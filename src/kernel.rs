@@ -76,6 +76,11 @@
 pub type Level = u64;
 pub const PROP: Level = 0;
 
+/// A universe successor must remain representable; wrapping would reach Prop.
+pub fn level_successor(level: Level) -> Result<Level, String> {
+    level.checked_add(1).ok_or_else(|| "universe level overflow".to_string())
+}
+
 /// The term language. Read each constructor as a typing rule with the shape
 /// `name(inputs...)`; the rule itself (premises and conclusion) lives in
 /// `infer`/`whnf`/`defeq` below.
@@ -142,13 +147,22 @@ impl Env {
             .map(|(_, d)| d)
     }
 
-    pub fn push_axiom(&mut self, name: String, ty: Term) {
-        self.decls.push((name, Decl::Axiom { ty }));
+    fn push(&mut self, name: String, decl: Decl) -> Result<(), String> {
+        // Constants refer to global names, so redefining one would change the
+        // meaning of declarations that have already been checked.
+        if self.lookup(&name).is_some() {
+            return Err(format!("duplicate declaration `{name}`"));
+        }
+        self.decls.push((name, decl));
+        Ok(())
     }
 
-    pub fn push_def(&mut self, name: String, ty: Term, value: Term) {
-        self.decls
-            .push((name, Decl::Def { ty, value }));
+    pub fn push_axiom(&mut self, name: String, ty: Term) -> Result<(), String> {
+        self.push(name, Decl::Axiom { ty })
+    }
+
+    pub fn push_def(&mut self, name: String, ty: Term, value: Term) -> Result<(), String> {
+        self.push(name, Decl::Def { ty, value })
     }
 }
 
@@ -635,13 +649,16 @@ pub fn defeq(env: &Env, ctx: &Ctx, a: &Term, b: &Term, fuel: &mut u64) -> Result
                 && defeq(env, ctx, &h1, &h2, fuel)?
                 && defeq(env, ctx, &u1, &u2, fuel)?)
         }
-        (Term::Sigma(a1, b1), Term::Sigma(a2, b2))
-        | (Term::Sum(a1, b1), Term::Sum(a2, b2)) => {
+        (Term::Sigma(a1, b1), Term::Sigma(a2, b2)) => {
             if !defeq(env, ctx, &a1, &a2, fuel)? {
                 return Ok(false);
             }
             let ctx1 = ctx.extended((*a1).clone(), None);
             defeq(env, &ctx1, &b1, &b2, fuel)
+        }
+        (Term::Sum(a1, b1), Term::Sum(a2, b2)) => {
+            // Neither summand binds a variable; both live in the same scope.
+            Ok(defeq(env, ctx, &a1, &a2, fuel)? && defeq(env, ctx, &b1, &b2, fuel)?)
         }
         (Term::Pair(s1, a1, b1), Term::Pair(s2, a2, b2)) => Ok(defeq(env, ctx, &s1, &s2, fuel)?
             && defeq(env, ctx, &a1, &a2, fuel)?
@@ -702,7 +719,7 @@ fn check_motive_pi(
 #[allow(clippy::too_many_lines)]
 pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, String> {
     match t {
-        Term::Sort(l) => Ok(Term::Sort(l + 1)),
+        Term::Sort(l) => Ok(Term::Sort(level_successor(*l)?)),
         Term::Bound(i) => match ctx.bound_entry(*i) {
             Some(e) => Ok(shift(&e.ty, 0, (*i + 1) as isize)),
             None => Err(format!("unbound variable ${i}")),
@@ -1230,5 +1247,67 @@ mod tests {
             Box::new(Term::Succ(Box::new(Term::Zero))),
         );
         assert!(check_closed(&env, &proof, &claim).is_err());
+    }
+
+    #[test]
+    fn sum_conversion_preserves_local_scope() {
+        let env = Env::new();
+        let ctx = Ctx::default()
+            .extended(Term::Sort(1), Some(Term::Unit))
+            .extended(Term::Sort(1), Some(Term::NatTy));
+        let sum = |right| Term::Sum(Box::new(Term::NatTy), Box::new(right));
+        // Bound(0) unfolds to Nat, while Bound(1) unfolds to Unit.
+        // Sum has no binder: adding one would move both lookups incorrectly.
+        assert!(defeq(
+            &env, &ctx, &sum(Term::Bound(0)), &sum(Term::NatTy), &mut fuel()
+        ).unwrap());
+        assert!(!defeq(
+            &env, &ctx, &sum(Term::Bound(1)), &sum(Term::NatTy), &mut fuel()
+        ).unwrap());
+    }
+
+    #[test]
+    fn universe_successor_does_not_wrap() {
+        let env = Env::new();
+        let ctx = Ctx::default();
+        let top = infer(&env, &ctx, &Term::Sort(u64::MAX - 1), &mut fuel()).unwrap();
+        assert_eq!(top, Term::Sort(u64::MAX));
+        let error = infer(&env, &ctx, &Term::Sort(u64::MAX), &mut fuel())
+            .expect_err("the universe successor must not wrap to Prop");
+        assert_eq!(error, "universe level overflow");
+    }
+
+    #[test]
+    fn duplicate_insertion_preserves_environment() {
+        for first_axiom in [false, true] {
+            for second_axiom in [false, true] {
+                let mut env = Env::new();
+                if first_axiom {
+                    env.push_axiom("P".into(), Term::Sort(0)).unwrap();
+                } else {
+                    env.push_def("P".into(), Term::Sort(0),
+                        Term::Eq(Box::new(Term::NatTy), Box::new(Term::Zero), Box::new(Term::Zero)))
+                        .unwrap();
+                }
+                let result = if second_axiom {
+                    env.push_axiom("P".into(), Term::Sort(1))
+                } else {
+                    env.push_def("P".into(), Term::Sort(1), Term::NatTy)
+                };
+                assert_eq!(result.unwrap_err(), "duplicate declaration `P`");
+                assert_eq!(env.decls.len(), 1);
+                match env.lookup("P").unwrap() {
+                    Decl::Axiom { ty } => {
+                        assert!(first_axiom);
+                        assert_eq!(*ty, Term::Sort(0));
+                    }
+                    Decl::Def { ty, value } => {
+                        assert!(!first_axiom);
+                        assert_eq!(*ty, Term::Sort(0));
+                        assert!(matches!(value, Term::Eq(..)));
+                    }
+                }
+            }
+        }
     }
 }

@@ -23,6 +23,7 @@ that proposition; checking a proof means type-checking the term.
 cargo build
 ./target/debug/mini-kernel examples/logic.mk
 ./target/debug/mini-kernel examples/nat.mk
+./target/debug/mini-kernel examples/prime-factorization.mk
 cargo test
 ```
 
@@ -44,6 +45,17 @@ worked computation traces, answered checkpoints, and guided exercises.
 Its preface gives a first-reading route through the examples and a second
 route through the implementation details.
 
+The chapter on prime factorization develops the **fundamental theorem of
+arithmetic**: every natural greater than one has a prime factorization,
+and every other prime factorization has the same multiplicities. The
+complete proof is checked by this kernel in
+[`examples/prime-factorization.mk`](examples/prime-factorization.mk), with
+no axiom declarations or Lean/Mathlib dependency. Its
+[arithmetic library](arithmetic/README.md) builds strong induction,
+division, Bézout certificates, Euclid's lemma, and both halves of the
+theorem. Concrete certificates cover primes 2, 3 and 5, factorizations
+of 12 and 60, and reordered factors.
+
 ## Architecture: three judgments
 
 ```
@@ -59,8 +71,10 @@ The code implements three classic type-theory judgments:
 - `defeq(env, ctx, a, b)` — *conversion*: normalize both sides with
   `whnf` (beta/delta/zeta/iota), then compare structurally under binders.
 
-`Env` is the global environment (axioms + defs, append-only, no forward
-references). `Ctx` is the local context (types, plus values for `let`).
+`Env` is the global environment (axioms + defs, append-only, unique names,
+no forward references). Reusing a global name is rejected so earlier
+proofs keep the meaning they had when checked. `Ctx` is the local context
+(types, plus values for `let`).
 Bound variables are nameless de Bruijn indices (`Bound(0)` = innermost
 binder); the names in the source are resolved to indices once, at
 elaboration, and the kernel never sees them again.
@@ -78,6 +92,11 @@ elaboration, and the kernel never sees them again.
   equality symmetry via path induction.
 - [`examples/nat.mk`](examples/nat.mk) — addition by recursion, with
   `1 + 1 = 2` proved by computation (`refl` after reduction).
+- [`arithmetic/README.md`](arithmetic/README.md) — the proof map and
+  regeneration instructions for the complete prime-factorization example.
+- [`scripts/generate_arithmetic.py`](scripts/generate_arithmetic.py) — an
+  untrusted helper that constructs explicit proof terms; both kernels
+  check its generated output. Run with `--check` to detect stale files.
 
 ## Worked trace: how `1 + 1 = 2` checks
 
@@ -113,4 +132,15 @@ indexed from the front (wrong variable past one binder;
 `nested_binder_lookup`), and substitution once applied a spurious extra
 shift at the replacement site (invisible at depth 0, corrupts open terms
 under binders; `eqSymm`). If you touch `shift`, `subst`, or contexts,
-run `cargo test` — those two tests exist for exactly that moment.
+run `cargo test` — those tests exist for exactly that moment. The larger
+arithmetic proof also caught sum conversion introducing a nonexistent
+binder, which could confuse local aliases; `sum_conversion_preserves_local_scope`
+now checks both acceptance and rejection in that situation.
+
+An adversarial audit caught global redefinitions changing earlier proof
+types, and universe successors overflowing the machine integer range.
+Both implementations now reject duplicate names at environment insertion
+and return an error when universe arithmetic would overflow. Regressions
+cover mixed axiom/definition collisions, preservation of the original
+declaration, valid local shadowing, and universe boundaries in both the
+kernel and the surface syntax.

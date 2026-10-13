@@ -13,7 +13,10 @@ The Rust unit tests cover identity typing, beta conversion, ill-typed
 application, rejection of an unbound variable, reflexivity acceptance
 and rejection, and the `nested_binder_lookup` regression. Syntax tests
 cover rejected checks, unknown constants, and natural-number literals.
-The `examples_pass` test checks both maintained example files.
+The `examples_pass` test checks all three maintained example files,
+including the complete prime-factorization theorem and its supporting
+library. Additional tests reject the composite-prime certificate for
+four and the wrong product thirteen for the factors of twelve.
 
 Run them from the repository root:
 
@@ -31,6 +34,31 @@ entries from the front confused the first variable with the innermost
 one. Shifting a substitution replacement twice corrupted references in
 open terms under binders. Both can be invisible in very small closed
 examples; deeper, dependent examples made them visible.
+
+The prime-factorization library exposed a third error: Rust conversion
+treated `Sum` like a dependent `Sigma` and introduced a binder when
+comparing its right component. A sum has no binder, so this changed
+the meaning of local references. The regression checks that local
+aliases unfold in the correct scope and that distinct summands remain
+distinct. The C\# implementation already compared sums in their original
+scope; both implementations now run this regression.
+
+An adversarial audit found two further gaps. Reusing a global name could
+change the type of an earlier proof: a proposition with reflexivity
+evidence could be redefined as `Empty`, and the old evidence would then
+appear to prove `Empty`. Both environments now reject duplicate names
+before insertion, including collisions between axioms and definitions.
+The original declaration remains intact after a rejected insertion.
+
+Universe levels also needed checked arithmetic. The successor of the
+largest machine level previously panicked in Rust's debug build and
+wrapped to `Prop` in C\#. Both implementations now report universe
+overflow as an error, including when expanding surface `Type` notation.
+Boundary regressions check that representable successors still work.
+
+These examples distinguish a growing test suite from a proof of the
+checker's soundness. Valid proofs exercise many paths; deliberately
+invalid inputs are needed to challenge the rejection paths too.
 
 == A repeatable debugging routine
 

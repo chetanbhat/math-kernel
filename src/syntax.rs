@@ -61,7 +61,7 @@
 //! and a real elaborator's unification is exactly the machinery this file
 //! refuses to build.
 
-use crate::kernel::{check, sort_of, Ctx, Env, Term};
+use crate::kernel::{check, level_successor, sort_of, Ctx, Env, Term};
 
 #[derive(Clone, Debug)]
 pub enum RawTerm {
@@ -287,8 +287,8 @@ fn elab_list(items: &[RawTerm], scope: &mut Vec<String>) -> Result<Term, String>
                 match &args[0] {
                     RawTerm::Atom(n) => n
                         .parse::<u64>()
-                        .map(|k| Term::Sort(k + 1))
-                        .map_err(|_| "usage: (Type N)".to_string()),
+                        .map_err(|_| "usage: (Type N)".to_string())
+                        .and_then(|k| level_successor(k).map(Term::Sort)),
                     _ => Err("usage: (Type N)".to_string()),
                 }
             }
@@ -535,7 +535,7 @@ pub fn elaborate_source(src: &str) -> Result<(Env, Vec<String>), String> {
                 let mut fuel = 100_000u64;
                 sort_of(&env, &Ctx::default(), &ty, &mut fuel)
                     .map_err(|e| ctx_err(tag, e))?;
-                env.push_axiom(name.clone(), ty);
+                env.push_axiom(name.clone(), ty).map_err(|e| ctx_err(tag, e))?;
                 log.push(format!("{tag}: ok axiom {name}"));
             }
             RawDecl::Def { name, ty, body } => {
@@ -546,7 +546,7 @@ pub fn elaborate_source(src: &str) -> Result<(Env, Vec<String>), String> {
                     .map_err(|e| ctx_err(tag, e))?;
                 check(&env, &Ctx::default(), &body, &ty, &mut fuel)
                     .map_err(|e| ctx_err(tag, e))?;
-                env.push_def(name.clone(), ty, body);
+                env.push_def(name.clone(), ty, body).map_err(|e| ctx_err(tag, e))?;
                 log.push(format!("{tag}: ok def {name}"));
             }
             RawDecl::Check { term, ty } => {
@@ -576,6 +576,7 @@ mod tests {
         for src in [
             include_str!("../examples/logic.mk"),
             include_str!("../examples/nat.mk"),
+            include_str!("../examples/prime-factorization.mk"),
         ] {
             elaborate_source(src).expect("example file should elaborate");
         }
@@ -594,8 +595,62 @@ mod tests {
     }
 
     #[test]
+    fn rejects_global_redefinitions() {
+        let cases = [
+            ("(def P Prop (Eq Nat zero zero)) (def h P (refl Nat zero)) \
+              (def P Prop Empty) (check h Empty)", 3, "P"),
+            ("(axiom X Prop) (axiom X (Type 0))", 2, "X"),
+            ("(axiom X Prop) (def X Prop Empty)", 2, "X"),
+            ("(def X Prop Empty) (axiom X Prop)", 2, "X"),
+            ("(def x Nat zero) (def x Nat x)", 2, "x"),
+        ];
+        for (src, tag, name) in cases {
+            let error = elaborate_source(src).expect_err("global names must not be redefined");
+            assert_eq!(error, format!("declaration {tag}: duplicate declaration `{name}`"));
+        }
+        // Local shadowing has lexical scope and remains valid.
+        elaborate_source("(def x Nat zero) \
+            (check (lam (x : Unit) x) (pi (x : Unit) Unit)) (check x Nat)").unwrap();
+    }
+
+    #[test]
+    fn rejects_universe_overflow() {
+        for src in [
+            "(check (Sort 18446744073709551615) Prop)",
+            "(check (Type 18446744073709551615) (Type 0))",
+            "(check (Type 18446744073709551614) Prop)",
+        ] {
+            let error = elaborate_source(src).expect_err("universe arithmetic must not overflow");
+            assert_eq!(error, "declaration 1: universe level overflow");
+        }
+        elaborate_source("(check (Sort 18446744073709551614) (Sort 18446744073709551615))")
+            .expect("a representable universe successor must remain valid");
+    }
+
+    #[test]
     fn nat_literals_work() {
         let ok = "(check 2 Nat)";
         assert!(elaborate_source(ok).is_ok());
+    }
+
+    #[test]
+    fn rejects_composite_prime_certificate() {
+        let src = concat!(
+            include_str!("../examples/prime-factorization.mk"),
+            include_str!("../tests/fixtures/prime-four.mk"),
+        );
+        let error = elaborate_source(src)
+            .expect_err("four is composite, so its prime certificate must fail");
+        assert!(error.contains("type mismatch"), "{error}");
+    }
+
+    #[test]
+    fn rejects_wrong_factorization_product() {
+        let src = concat!(
+            include_str!("../examples/prime-factorization.mk"),
+            "\n(check (refl Nat (Prod 3 twelveFactors)) (Eq Nat (Prod 3 twelveFactors) 13))\n",
+        );
+        let error = elaborate_source(src).expect_err("2 * 2 * 3 is twelve, not thirteen");
+        assert!(error.contains("type mismatch"), "{error}");
     }
 }

@@ -144,6 +144,10 @@ pub type Level = u64;
 pub const PROP: Level = 0;
 ```
 
+The machine representation has a largest level. An operation requiring
+a successor beyond it returns an error; it must never wrap around to
+zero and accidentally classify a higher universe as `Prop`.
+
 Do not confuse a natural-number term such as `zero` with a universe
 level. Both involve numbers, but one is a value in the term language
 and the other is bookkeeping about types.

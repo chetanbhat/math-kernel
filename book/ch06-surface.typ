@@ -34,6 +34,11 @@ names, but its body is checked before its own name is installed.
 You cannot define recursion by referring to the definition currently
 being checked; use a built-in recursor.
 
+Global names are unique. A second declaration using the same name is
+rejected, whether the declarations are axioms or definitions. This keeps
+an earlier proof's global references stable. Local binders can still
+shadow names because their scope is recorded explicitly by indices.
+
 == A complete file you can run
 
 Save this block as `book-scratch.mk` in the repository root:

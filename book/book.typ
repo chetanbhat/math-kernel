@@ -38,5 +38,6 @@
 #include "ch05b-typing2.typ"
 #include "ch06-surface.typ"
 #include "ch07-proofs.typ"
+#include "ch07b-arithmetic.typ"
 #include "ch08-csharp.typ"
 #include "ch09-verification.typ"

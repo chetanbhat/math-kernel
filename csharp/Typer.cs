@@ -45,7 +45,7 @@ public static class Typer
     /// Type synthesis. Returns the type of a well-typed term, else throws.
     public static Term Infer(Env env, Ctx ctx, Term t, Fuel fuel) => t switch
     {
-        Term.Sort(var l) => new Term.Sort(l + 1),
+        Term.Sort(var l) => new Term.Sort(Kernel.LevelSuccessor(l)),
         Term.Bound(var i) => ctx.BoundEntry(i) is { } e
             ? Kernel.Shift(e.Ty, 0, i + 1)
             : throw new KernelException($"unbound variable ${i}"),

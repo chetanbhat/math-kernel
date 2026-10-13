@@ -13,14 +13,26 @@ Layout mirrors the Rust side: [Term.cs](Term.cs),
 [Program.cs](Program.cs) (CLI plus selftest).
 
 ```sh
-dotnet run --project csharp ../examples/logic.mk   # from repo root
-dotnet run --project csharp ../examples/nat.mk
-dotnet run --project csharp selftest               # 12 built-in checks
+dotnet run --project csharp -- examples/logic.mk   # from repo root
+dotnet run --project csharp -- examples/nat.mk
+dotnet run --project csharp -- examples/prime-factorization.mk
+dotnet run --project csharp -- selftest
 ```
 
 It shares the `../examples/*.mk` files with the Rust checker; both
 produce byte-identical output on them. `dotnet` here lives at
 `~/.dotnet/dotnet` rather than on `PATH`.
+
+The prime-factorization example proves existence and uniqueness for all
+naturals greater than one, using the same core term language and no
+axiom declarations. The selftest also rejects a primality certificate for
+four and an incorrect product for the factors of twelve. See the
+[arithmetic library guide](../arithmetic/README.md) for the proof map.
+
+Global names cannot be redefined, and universe successors use checked
+arithmetic with matching Rust error messages. The selftest covers both
+guards, preservation of an existing declaration after a collision, and
+valid local shadowing and representable universe boundaries.
 
 ## How to read the two implementations together
 

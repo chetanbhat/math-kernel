@@ -40,10 +40,21 @@ public sealed class Env
         return null;
     }
 
-    public void PushAxiom(string name, Term ty) => _decls.Add((name, new Decl.Axiom(ty)));
+    private void Push(string name, Decl decl)
+    {
+        // Global references resolve by name; checked declarations must retain
+        // the meaning of those names for the lifetime of the environment.
+        if (Lookup(name) is not null)
+        {
+            throw new KernelException($"duplicate declaration `{name}`");
+        }
+        _decls.Add((name, decl));
+    }
+
+    public void PushAxiom(string name, Term ty) => Push(name, new Decl.Axiom(ty));
 
     public void PushDef(string name, Term ty, Term value) =>
-        _decls.Add((name, new Decl.Def(ty, value)));
+        Push(name, new Decl.Def(ty, value));
 }
 
 public sealed record CtxEntry(Term Ty, Term? Val);
@@ -102,6 +113,10 @@ public sealed class Fuel
 public static class Kernel
 {
     public const ulong Prop = 0;
+
+    public static ulong LevelSuccessor(ulong level) => level == ulong.MaxValue
+        ? throw new KernelException("universe level overflow")
+        : level + 1;
 
     /// Shift de Bruijn indices at or above <paramref name="cutoff"/> by
     /// <paramref name="delta"/> (negative allowed).

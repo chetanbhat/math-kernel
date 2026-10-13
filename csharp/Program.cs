@@ -98,6 +98,23 @@ public static class SelfTest
         }
     }
 
+    private static void RequireKernelError(string expected, Action body)
+    {
+        try
+        {
+            body();
+        }
+        catch (KernelException e)
+        {
+            if (e.Message == expected)
+            {
+                return;
+            }
+            throw new KernelException($"expected error '{expected}', got '{e.Message}'");
+        }
+        throw new KernelException($"expected error '{expected}', but the operation succeeded");
+    }
+
     private static Term LamIdNat() =>
         new Term.Lam("n", new Term.NatTy(), new Term.Bound(0));
 
@@ -159,8 +176,108 @@ public static class SelfTest
         ExpectFail("rejects_unknown_const", () =>
             Syntax.ElaborateSource("(check nosuchthing Nat)"));
 
+        ExpectOk("sum_conversion_preserves_local_scope", () =>
+        {
+            var ctx = Ctx.Empty
+                .Extended(new Term.Sort(1), new Term.Unit())
+                .Extended(new Term.Sort(1), new Term.NatTy());
+            Term Sum(Term right) => new Term.Sum(new Term.NatTy(), right);
+            if (!Kernel.Defeq(env, ctx, Sum(new Term.Bound(0)), Sum(new Term.NatTy()), Fuel.Fresh())
+                || Kernel.Defeq(env, ctx, Sum(new Term.Bound(1)), Sum(new Term.NatTy()), Fuel.Fresh()))
+            {
+                throw new KernelException("Sum comparison changed the local scope");
+            }
+        });
+
         ExpectOk("nat_literals_work", () =>
             Syntax.ElaborateSource("(check 2 Nat)"));
+
+        ExpectOk("universe_successor_does_not_wrap", () =>
+        {
+            Term top = Typer.Infer(env, Ctx.Empty, new Term.Sort(ulong.MaxValue - 1), Fuel.Fresh());
+            if (!top.Equals(new Term.Sort(ulong.MaxValue)))
+            {
+                throw new KernelException("incorrect representable universe successor");
+            }
+            RequireKernelError("universe level overflow", () =>
+                Typer.Infer(env, Ctx.Empty, new Term.Sort(ulong.MaxValue), Fuel.Fresh()));
+        });
+
+        ExpectOk("duplicate_insertion_preserves_environment", () =>
+        {
+            foreach (bool firstAxiom in new[] { false, true })
+            {
+                foreach (bool secondAxiom in new[] { false, true })
+                {
+                    var declarations = new Env();
+                    if (firstAxiom)
+                    {
+                        declarations.PushAxiom("P", new Term.Sort(0));
+                    }
+                    else
+                    {
+                        declarations.PushDef("P", new Term.Sort(0),
+                            new Term.Eq(new Term.NatTy(), new Term.Zero(), new Term.Zero()));
+                    }
+                    RequireKernelError("duplicate declaration `P`", () =>
+                    {
+                        if (secondAxiom)
+                        {
+                            declarations.PushAxiom("P", new Term.Sort(1));
+                        }
+                        else
+                        {
+                            declarations.PushDef("P", new Term.Sort(1), new Term.NatTy());
+                        }
+                    });
+                    bool preserved = declarations.Lookup("P") switch
+                    {
+                        Decl.Axiom(var ty) => firstAxiom && ty.Equals(new Term.Sort(0)),
+                        Decl.Def(var ty, var value) => !firstAxiom && ty.Equals(new Term.Sort(0)) && value is Term.Eq,
+                        _ => false,
+                    };
+                    if (!preserved)
+                    {
+                        throw new KernelException("duplicate insertion changed the existing declaration");
+                    }
+                }
+            }
+        });
+
+        ExpectOk("rejects_global_redefinitions", () =>
+        {
+            var cases = new (string Source, int Tag, string Name)[]
+            {
+                ("(def P Prop (Eq Nat zero zero)) (def h P (refl Nat zero)) " +
+                 "(def P Prop Empty) (check h Empty)", 3, "P"),
+                ("(axiom X Prop) (axiom X (Type 0))", 2, "X"),
+                ("(axiom X Prop) (def X Prop Empty)", 2, "X"),
+                ("(def X Prop Empty) (axiom X Prop)", 2, "X"),
+                ("(def x Nat zero) (def x Nat x)", 2, "x"),
+            };
+            foreach (var (source, tag, name) in cases)
+            {
+                RequireKernelError($"declaration {tag}: duplicate declaration `{name}`", () =>
+                    Syntax.ElaborateSource(source));
+            }
+            Syntax.ElaborateSource("(def x Nat zero) " +
+                "(check (lam (x : Unit) x) (pi (x : Unit) Unit)) (check x Nat)");
+        });
+
+        ExpectOk("rejects_universe_overflow", () =>
+        {
+            foreach (string source in new[]
+            {
+                "(check (Sort 18446744073709551615) Prop)",
+                "(check (Type 18446744073709551615) (Type 0))",
+                "(check (Type 18446744073709551614) Prop)",
+            })
+            {
+                RequireKernelError("declaration 1: universe level overflow", () =>
+                    Syntax.ElaborateSource(source));
+            }
+            Syntax.ElaborateSource("(check (Sort 18446744073709551614) (Sort 18446744073709551615))");
+        });
 
         string? examples = FindExamplesDir();
         if (examples is null)
@@ -169,12 +286,19 @@ public static class SelfTest
         }
         else
         {
-            foreach (string file in new[] { "logic.mk", "nat.mk" })
+            foreach (string file in new[] { "logic.mk", "nat.mk", "prime-factorization.mk" })
             {
                 string path = Path.Combine(examples, file);
                 ExpectOk($"example_{file}", () =>
                     Syntax.ElaborateSource(File.ReadAllText(path)));
             }
+            string arithmetic = File.ReadAllText(Path.Combine(examples, "prime-factorization.mk"));
+            string composite = File.ReadAllText(Path.Combine(examples, "..", "tests", "fixtures", "prime-four.mk"));
+            ExpectFail("rejects_composite_prime_certificate", () =>
+                Syntax.ElaborateSource(arithmetic + composite));
+            ExpectFail("rejects_wrong_factorization_product", () =>
+                Syntax.ElaborateSource(arithmetic +
+                    "\n(check (refl Nat (Prod 3 twelveFactors)) (Eq Nat (Prod 3 twelveFactors) 13))\n"));
         }
 
         Console.WriteLine($"selftest: {_passed} passed, {_failed} failed");

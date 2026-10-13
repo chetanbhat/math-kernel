@@ -209,7 +209,7 @@ public static class Syntax
             switch (head)
             {
                 case "Type" when args.Length == 1 && args[0] is RawTerm.Atom(var tn) && ulong.TryParse(tn, out ulong tk):
-                    return new Term.Sort(tk + 1);
+                    return new Term.Sort(Kernel.LevelSuccessor(tk));
                 case "Type":
                     throw new KernelException("usage: (Type N)");
                 case "Sort" when args.Length == 1 && args[0] is RawTerm.Atom(var sn) && ulong.TryParse(sn, out ulong sk):

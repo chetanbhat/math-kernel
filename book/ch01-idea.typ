@@ -70,9 +70,11 @@ in the environment.
 
 For a first pass, read "The language of proofs," then the examples in
 "Surface syntax and elaboration" and "Proofs, traced." This gives you
-something concrete to run before you study variable bookkeeping. Come
-back to contexts, substitution, reduction, and typing when you want to
-understand how the checker reaches its answer.
+something concrete to run before you study variable bookkeeping.
+Then read "Prime factorization: a complete theorem" for a larger result
+built from those same rules. Come back to contexts, substitution,
+reduction, and typing when you want to understand how the checker
+reaches its answer.
 
 For an implementation pass, read in order. Contexts explain where
 variables live; substitution explains how a function call replaces a
