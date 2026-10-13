@@ -120,3 +120,97 @@ complete input coverage. This remains a recursive, allocation-based kernel:
 reduction fuel is not a bound on parsing depth, unary numeral expansion,
 substitution size, native stack use, or memory. Resource isolation and a
 mechanized metatheory remain separate work from this logic audit.
+
+## Follow-up: resource-exhaustion hardening (2026-10-13)
+
+Reproduced first, in the debug CLI on the default 8 MiB stack: `(check 2000
+Nat)` aborted with SIGABRT (exit 134, outside the documented 0/1/2 contract;
+`RUST_BACKTRACE` prints no frames for stack overflow, so the sites were pinned
+by depth correlation plus reading — per-`Succ` recursion in `infer`'s `Succ`
+arm, `map_vars`, derived `Clone`/`PartialEq`/`Drop` over the `Box` spine, and
+`pp_rec`; 5000 nested `lam`s aborted the same way via `parse_term` /
+`elab_term` / `infer` / `pp_rec` recursion). Depth-correlated, not flaky: Nat
+2000/5000/10000 all aborted; 100 lams failed cleanly (exit 1) while 5000
+aborted. The release CLI's `(check 100000 Nat)` abort from the task report is
+the same per-`Succ` recursion with smaller release frames.
+
+### Limits and constants
+
+| Limit | Constant (both ports) | Effect |
+| --- | --- | --- |
+| `Nat`-literal magnitude | `MAX_NAT_LITERAL = 10_000_000` (`Syntax.MaxNatLiteral`) | Larger magnitudes fail with `nat literal too large` |
+| Binder nesting (`lam`/`pi`/`let`/`Sigma`) | `MAX_BINDER_DEPTH = 10_000` (`Syntax.MaxBinderDepth`) | Deeper nesting fails with `maximum nesting depth exceeded` |
+| Raw parenthesization depth | `MAX_SYNTAX_DEPTH = 100_000` (`Syntax.MaxSyntaxDepth`) | Same clean error; must exceed the binder cap severalfold since one surface binder nests ≥ 2 lists |
+| Error-message width | `PP_LIMIT = 2000` chars + `...` (`Typer.PpLimit`) | `type mismatch`, `expected a type`, and non-`Pi` head errors truncate per side at a Unicode scalar boundary, byte-identically |
+| Checker stack | 256 MiB thread in both CLIs | Front-end only; deep-but-legal inputs check there instead of aborting |
+
+The Nat cap holds 5× margin over the demonstrated 2M literal; the binder cap
+was validated at cap − 1 (9999 nested `lam`s check in both ports). Capping
+only turns acceptance into clean rejection: every cap site returns `Err` /
+throws, and conversion/inference semantics are unchanged apart from the
+numeral fast paths below, which return the same verdicts iteratively.
+
+### What changed
+
+Front ends (`src/syntax.rs`, `csharp/Syntax.cs`, both `Program`/`main` CLIs):
+literals elaborate to a compact constant instead of a `Succ` spine, the three
+caps above are enforced during parsing/elaboration, and each CLI runs
+`elaborate_source` on a 256 MiB thread. CLI log lines and exit codes are
+unchanged.
+
+Trusted core (representation + fast paths only, no rule changes):
+
+- New `Term::NatLit(u64)` / `Term.NatLit(ulong)` meaning `k` successors of
+  `zero` with no heap spine. `infer` types it `Nat`; `whnf` reduces
+  `natRec` over it by iota (`0` → base, `k+1` → step applied to `NatLit(k)`
+  and the recursion); shifting/substitution treat it as atomic; it prints as
+  decimal digits.
+- `nat_value` / `NatValue`: iterative closed-numeral value over
+  `Zero`/`Succ`/`NatLit` (overflow → `None`, falls back to the old path).
+  `infer`'s `Succ` arm accepts a closed numeral iteratively; `defeq` compares
+  two closed numerals by value (so false claims over million-scale numerals
+  report `type mismatch`, not fuel exhaustion) and peels mixed
+  `Succ`-vs-`NatLit` layers one fuel-burning step at a time (a stuck `Succ`
+  against zero is unequal — the `nat.mk` `1 + 1 = 2` computation exercises
+  exactly this path).
+- `Ctx` is now a persistent innermost-first stack (Rust `Rc`-linked,
+  C# parent-linked) with identical lookup order: extending is O(1) instead of
+  re-cloning the whole prefix. Measured cause: 9000 nested binders peaked at
+  6.7 GiB RSS (Rust, release) before this change and 44 MiB after; without it
+  a 10k binder cap would be irresponsible on ordinary machines.
+- Mismatch/type/head errors print through `pp_short` / `PpShort` (limit 2000
+  chars + `...`, scalar-boundary truncation on both sides).
+
+### Measured headroom (release, `/usr/bin/time -v` per process)
+
+| Case | Rust | C# |
+| --- | --- | --- |
+| `(check 1000000 Nat)` | 0.00 s, 2.0 MB | 0.06 s, 30 MB |
+| `(check 2000000 Nat)` | 0.00 s, 2.0 MB | 0.06 s, 30 MB |
+| 9000 nested `lam`s (well-typed) | 0.06 s, 44 MB | 0.22 s, 64 MB |
+| 9999 nested `lam`s (cap − 1) | 0.06 s, 49 MB | 0.27 s, 70 MB |
+| over-cap literal / nesting | exit 1, instant | exit 1, instant |
+
+(C# wall time is dominated by `dotnet` host startup; debug builds also pass:
+2M literal instantly, 9999 nesting cleanly.) The millions script is committed
+as `scripts/stress_limits.py` and is deliberately not in the default gates.
+Two tiny reject fixtures pin the differential behavior byte-for-byte:
+`tests/soundness/reject/nat-literal-too-large.mk` and
+`tests/soundness/reject/huge-false-claim.mk`. Programmatic regression tests
+live in `src/kernel_tests.rs` and `csharp/SelfTest.cs`; every deep-term test
+runs on its own 256 MiB thread because the default test-thread stack is
+2 MiB.
+
+Verification completed: **32 Rust tests in debug and release, 69 C# self-tests
+in debug and release, and 174 differential CLI cases (`check_ports.py --cases
+64`) all passed**; `cargo clippy --all-targets -- -D warnings` clean;
+`generate_arithmetic.py --check` current. `scripts/stress_limits.py` passes in
+both ports.
+
+Residuals: direct kernel-API callers can still build over-cap-depth terms
+(surface caps cover only elaborated input) — deep-term API tests use
+big-stack threads. Fuel exhaustion still reports as such for genuinely
+expensive non-numeral conversion; only numeral false-claims were regraded to
+`type mismatch`. Raw-syntax depth errors carry no `declaration N:` tag
+(pre-existing file-level behavior, identical in both ports). `natRec` over a
+huge `NatLit` target burns its fuel and rejects rather than hanging.

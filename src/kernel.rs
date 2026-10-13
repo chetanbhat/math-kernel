@@ -54,9 +54,9 @@
 //! is only a pretty-printing hint: alpha-equivalent terms with different
 //! hints are definitionally equal (see [`defeq`]).
 //!
-//! `Ctx.entries` is stored outermost-first (`entries[0]` is the first
-//! variable pushed), so looking up `Bound(i)` indexes from the *back*;
-//! see [`Ctx::bound_entry`]. A type stored in the context was elaborated
+//! `Ctx` is a persistent innermost-first stack (`head` is `Bound(0)`),
+//! shared between parent and child scopes, so looking up `Bound(i)` walks
+//! `i` parent links; see [`Ctx::bound_entry`]. A type stored in the context was elaborated
 //! under a shorter prefix, so on lookup it is shifted up by `i + 1` to
 //! account for the binders between its home prefix and the current end.
 //!
@@ -104,6 +104,12 @@ pub enum Term {
     NatTy,
     Zero,
     Succ(Box<Term>),
+    /// Compact `Nat` literal: `NatLit(k)` means `k` applications of `Succ`
+    /// to `Zero`, without a `k`-deep heap spine. Surface decimal literals
+    /// elaborate to this form (see `syntax::MAX_NAT_LITERAL`); `Succ` still
+    /// exists for explicitly written successors. Conversion compares mixed
+    /// `Succ`/`NatLit` numerals by value (see [`nat_value`]).
+    NatLit(u64),
     NatRec(Box<Term>, Box<Term>, Box<Term>, Box<Term>),
     Eq(Box<Term>, Box<Term>, Box<Term>),
     Refl(Box<Term>, Box<Term>),
@@ -179,36 +185,56 @@ struct CtxEntry {
     val: Option<Term>,
 }
 
+/// One context entry plus its parent scope. Contexts share their prefix:
+/// extending clones one `Rc`, so deep-but-legal binder nesting costs O(1)
+/// per level instead of re-cloning the whole prefix (which made 9000 nested
+/// binders resident in ~7 GiB).
+#[derive(Debug)]
+struct CtxNode {
+    entry: CtxEntry,
+    parent: Option<std::rc::Rc<CtxNode>>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Ctx {
-    entries: Vec<CtxEntry>,
+    /// Innermost-first stack: `head` is `Bound(0)`. `len` is the number of
+    /// entries, so `Bound(i)` is valid exactly when `i < len`.
+    head: Option<std::rc::Rc<CtxNode>>,
+    len: usize,
 }
 
 impl Ctx {
     // Only typing rules may append entries, after validating their premises.
     fn extended(&self, ty: Term, val: Option<Term>) -> Ctx {
-        let mut entries = self.entries.clone();
-        entries.push(CtxEntry { ty, val });
-        Ctx { entries }
+        Ctx {
+            head: Some(std::rc::Rc::new(CtxNode {
+                entry: CtxEntry { ty, val },
+                parent: self.head.clone(),
+            })),
+            len: self.len + 1,
+        }
     }
 
-    /// Look up de Bruijn index `i` (`Bound(0)` is the innermost binder).
-    /// Entries are stored outermost-first, so index from the back:
-    /// `Bound(i)` in a context of length `n` refers to `entries[n - 1 - i]`.
+    /// Look up de Bruijn index `i` (`Bound(0)` is the innermost binder,
+    /// i.e. `head`; each step outward follows one `parent` link).
     ///
-    /// Worked example: context `[p : Prop, h : p]` (so `entries[0]` is `p`,
-    /// `entries[1]` is `h`). `Bound(0)` is `h` (`entries[2 - 1 - 0]`) and
-    /// `Bound(1)` is `p` (`entries[2 - 1 - 1]`). An earlier version of this
-    /// file indexed from the front (`entries[i]`), which silently returned
-    /// the *wrong variable* whenever two or more binders were in scope;
-    /// the `nested_binder_lookup` test pins the correct order.
+    /// Worked example: context `[p : Prop, h : p]` (pushed `p` first, then
+    /// `h`). `Bound(0)` is `h` and `Bound(1)` is `p`. An earlier version of
+    /// this file indexed a front-stored vector (`entries[i]`), which
+    /// silently returned the *wrong variable* whenever two or more binders
+    /// were in scope; the `nested_binder_lookup` test pins the correct order.
     ///
     /// Returns `None` when `i` is out of range, which `infer` reports as an
     /// "unbound variable" error (a closed term must never mention one).
     fn bound_entry(&self, i: usize) -> Option<&CtxEntry> {
-        i.checked_add(1)
-            .and_then(|offset| self.entries.len().checked_sub(offset))
-            .and_then(|j| self.entries.get(j))
+        if i >= self.len {
+            return None;
+        }
+        let mut node = self.head.as_deref()?;
+        for _ in 0..i {
+            node = node.parent.as_deref()?;
+        }
+        Some(&node.entry)
     }
 }
 
@@ -226,7 +252,7 @@ fn map_vars(
     };
     Ok(match t {
         Term::Bound(i) => return var(*i, depth),
-        Term::Sort(_) | Term::Const(_) | Term::NatTy | Term::Zero
+        Term::Sort(_) | Term::Const(_) | Term::NatTy | Term::Zero | Term::NatLit(_)
         | Term::Empty | Term::Unit | Term::Star => t.clone(),
         Term::App(f, a) => Term::App(child(f)?, child(a)?),
         Term::Lam(x, d, b) => Term::Lam(x.clone(), child(d)?, body(b)?),
@@ -264,6 +290,29 @@ pub fn shift(t: &Term, cutoff: usize, n: isize) -> Result<Term, String> {
 fn lift(t: &Term, depth: usize) -> Result<Term, String> {
     let n = isize::try_from(depth).map_err(|_| "variable index overflow")?;
     shift(t, 0, n)
+}
+
+/// Iterative value of a closed `Nat` numeral: `Zero`, `Succ` spines, and the
+/// compact `NatLit` form all count. Returns `None` for open terms, non-`Nat`
+/// terms, and values exceeding `u64`.
+///
+/// This is iterative (no call-stack use) so that million-scale numerals are
+/// cheap: typing checks them without recursing per `Succ`, and conversion
+/// compares them by value instead of burning a unit of fuel per constructor.
+pub fn nat_value(t: &Term) -> Option<u64> {
+    let mut acc: u64 = 0;
+    let mut cur = t;
+    loop {
+        match cur {
+            Term::Zero => return Some(acc),
+            Term::NatLit(k) => return acc.checked_add(*k),
+            Term::Succ(p) => {
+                acc = acc.checked_add(1)?;
+                cur = p;
+            }
+            _ => return None,
+        }
+    }
 }
 
 /// Replace the outermost binder and remove it in one traversal.
@@ -349,6 +398,23 @@ pub fn whnf(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Stri
                             Box::new(Term::App(s, p)),
                             Box::new(rec),
                         );
+                    }
+                    Term::NatLit(k) => {
+                        if k == 0 {
+                            cur = *z;
+                        } else {
+                            let pred = Box::new(Term::NatLit(k - 1));
+                            let rec = Term::NatRec(
+                                m.clone(),
+                                z.clone(),
+                                s.clone(),
+                                pred.clone(),
+                            );
+                            cur = Term::App(
+                                Box::new(Term::App(s, pred)),
+                                Box::new(rec),
+                            );
+                        }
                     }
                     _ => return Ok(Term::NatRec(m, z, s, Box::new(nh))),
                 }
@@ -438,6 +504,30 @@ pub fn defeq(env: &Env, ctx: &Ctx, a: &Term, b: &Term, fuel: &mut u64) -> Result
     if wa == wb {
         return Ok(true);
     }
+    // Numerals compare by value, mixing `Succ` spines and `NatLit`: a
+    // structural walk would recurse per `Succ` and burn fuel per step, so a
+    // false claim over a million-scale numeral would report fuel exhaustion
+    // instead of the correct type mismatch.
+    if let (Some(x), Some(y)) = (nat_value(&wa), nat_value(&wb)) {
+        return Ok(x == y);
+    }
+    // One side a `Succ` spine, the other a compact literal: peel one layer
+    // off both (a stuck `Succ` against zero is simply unequal). Each layer
+    // burns fuel through the recursive call, so this still terminates.
+    if let (Term::Succ(x), Term::NatLit(k)) = (&wa, &wb) {
+        return if *k == 0 {
+            Ok(false)
+        } else {
+            defeq(env, ctx, x, &Term::NatLit(*k - 1), fuel)
+        };
+    }
+    if let (Term::NatLit(k), Term::Succ(y)) = (&wa, &wb) {
+        return if *k == 0 {
+            Ok(false)
+        } else {
+            defeq(env, ctx, &Term::NatLit(*k - 1), y, fuel)
+        };
+    }
     match (wa, wb) {
         (Term::App(f1, a1), Term::App(f2, a2)) => {
             Ok(defeq(env, ctx, &f1, &f2, fuel)? && defeq(env, ctx, &a1, &a2, fuel)?)
@@ -517,7 +607,7 @@ pub fn sort_of(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Level, 
     let ty = infer(env, ctx, t, fuel)?;
     match whnf(env, ctx, &ty, fuel)? {
         Term::Sort(k) => Ok(k),
-        other => Err(format!("expected a type, got {}", pp(&other))),
+        other => Err(format!("expected a type, got {}", pp_short(&other))),
     }
 }
 
@@ -591,7 +681,7 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
                     check_known_type(env, ctx, a, &dom, fuel)?;
                     subst_top(a, &cod)
                 }
-                _ => Err(format!("application head is not a Pi type: {}", pp(&fty))),
+                _ => Err(format!("application head is not a Pi type: {}", pp_short(&fty))),
             }
         }
         Term::Let(_, ty, v, b) => {
@@ -603,7 +693,15 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
         }
         Term::NatTy => Ok(Term::Sort(1)),
         Term::Zero => Ok(Term::NatTy),
+        Term::NatLit(_) => Ok(Term::NatTy),
         Term::Succ(n) => {
+            // A closed numeral checks iteratively: recursing per `Succ`
+            // overflows the stack on million-scale literals (the elaborator
+            // only builds `Succ` spines for explicitly written `succ`
+            // applications, but the same fast path covers them).
+            if nat_value(t).is_some() {
+                return Ok(Term::NatTy);
+            }
             check_known_type(env, ctx, n, &Term::NatTy, fuel)?;
             Ok(Term::NatTy)
         }
@@ -863,8 +961,8 @@ fn check_known_type(env: &Env, ctx: &Ctx, t: &Term, expected: &Term, fuel: &mut 
     } else {
         Err(format!(
             "type mismatch: inferred {} but expected {}",
-            pp(&got),
-            pp(expected)
+            pp_short(&got),
+            pp_short(expected)
         ))
     }
 }
@@ -879,6 +977,24 @@ pub fn check_closed(env: &Env, t: &Term, expected: &Term) -> Result<(), String> 
 pub fn pp(t: &Term) -> String {
     let mut names = Vec::new();
     pp_rec(t, &mut names)
+}
+
+/// Maximum characters of a pretty-printed term inside an error message.
+/// Mismatch errors over deep types would otherwise dump megabytes of `Pi`
+/// spine to stderr; longer output is cut at a character boundary and suffixed
+/// with `...`, identically in both ports.
+pub const PP_LIMIT: usize = 2000;
+
+/// [`pp`], bounded by [`PP_LIMIT`] for use in error messages.
+pub fn pp_short(t: &Term) -> String {
+    let s = pp(t);
+    if s.chars().count() > PP_LIMIT {
+        let mut out: String = s.chars().take(PP_LIMIT).collect();
+        out.push_str("...");
+        out
+    } else {
+        s
+    }
 }
 
 fn pp_rec(t: &Term, names: &mut Vec<String>) -> String {
@@ -918,6 +1034,7 @@ fn pp_rec(t: &Term, names: &mut Vec<String>) -> String {
         }
         Term::NatTy => "Nat".to_string(),
         Term::Zero => "zero".to_string(),
+        Term::NatLit(k) => k.to_string(),
         Term::Succ(n) => format!("(succ {})", pp_rec(n, names)),
         Term::NatRec(m, z, s, n) => format!(
             "(natRec {} {} {} {})",

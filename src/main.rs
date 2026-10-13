@@ -14,20 +14,24 @@ use std::process::ExitCode;
 
 use syntax::elaborate_source;
 
+/// Stack size for the checker thread. Elaboration and checking recurse over
+/// term depth (binders, `succ` chains, pretty-printing), so deep-but-legal
+/// inputs need far more than the default 8 MiB main-thread stack; running
+/// them on this thread turns would-be aborts (SIGABRT, outside the 0/1/2
+/// contract) into clean rejections. This is a front-end change only: the
+/// kernel's rules are untouched. Inputs deeper than `MAX_BINDER_DEPTH` /
+/// `MAX_SYNTAX_DEPTH` are still rejected by the elaborator's caps.
+const CHECKER_STACK: usize = 256 * 1024 * 1024;
+
 fn usage() -> String {
     "usage: mini-kernel <file.mk>".to_string()
 }
 
-fn main() -> ExitCode {
-    let args: Vec<String> = env::args().collect();
-    if args.len() != 2 {
-        eprintln!("{}", usage());
-        return ExitCode::from(2);
-    }
-    let src = match fs::read_to_string(&args[1]) {
+fn run_file(path: &str) -> ExitCode {
+    let src = match fs::read_to_string(path) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("cannot read {}: {e}", args[1]);
+            eprintln!("cannot read {path}: {e}");
             return ExitCode::from(2);
         }
     };
@@ -41,6 +45,32 @@ fn main() -> ExitCode {
         Err(e) => {
             eprintln!("error: {e}");
             ExitCode::from(1)
+        }
+    }
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = env::args().collect();
+    if args.len() != 2 {
+        eprintln!("{}", usage());
+        return ExitCode::from(2);
+    }
+    let path = args[1].clone();
+    let child = std::thread::Builder::new()
+        .name("mini-kernel-check".to_string())
+        .stack_size(CHECKER_STACK)
+        .spawn(move || run_file(&path));
+    match child {
+        Ok(handle) => match handle.join() {
+            Ok(code) => code,
+            Err(_) => {
+                eprintln!("error: checker thread failed");
+                ExitCode::from(1)
+            }
+        },
+        Err(e) => {
+            eprintln!("error: cannot start checker thread: {e}");
+            ExitCode::from(2)
         }
     }
 }

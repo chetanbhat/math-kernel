@@ -227,6 +227,102 @@ fn variable_arithmetic_fails_closed() {
     assert_eq!(shift(&Term::Bound(0), 1, -1).unwrap(), Term::Bound(0));
 }
 
+/// Run `f` on a large-stack thread: Rust test threads are 2 MiB, so any
+/// deep-term test must bring its own stack.
+fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+    std::thread::Builder::new()
+        .stack_size(256 * 1024 * 1024)
+        .spawn(f)
+        .expect("checker thread")
+        .join()
+        .expect("checker thread")
+}
+
+#[test]
+fn numerals_compare_by_value() {
+    assert_eq!(nat_value(&Term::NatLit(3)), Some(3));
+    assert_eq!(nat_value(&Term::Zero), Some(0));
+    let spine = Term::Succ(Box::new(Term::Succ(Box::new(Term::Zero))));
+    assert_eq!(nat_value(&spine), Some(2));
+    assert_eq!(nat_value(&Term::NatTy), None);
+    assert_eq!(nat_value(&Term::Bound(0)), None);
+    let env = Env::new();
+    // Mixed `Succ`/`NatLit` numerals are definitionally equal by value ...
+    let mixed = Term::Succ(Box::new(Term::NatLit(2)));
+    assert!(defeq(&env, &Ctx::default(), &mixed, &Term::NatLit(3), &mut fuel()).unwrap());
+    // ... and unequal ones are `false`, not a fuel error.
+    assert!(!defeq(&env, &Ctx::default(), &mixed, &Term::NatLit(4), &mut fuel()).unwrap());
+    // A closed numeral checks as `Nat` without recursing per `Succ`.
+    assert_eq!(
+        infer(&env, &Ctx::default(), &mixed, &mut fuel()).unwrap(),
+        Term::NatTy
+    );
+    assert_eq!(
+        infer(&env, &Ctx::default(), &Term::NatLit(1_000_000), &mut fuel()).unwrap(),
+        Term::NatTy
+    );
+}
+
+#[test]
+fn natrec_computes_over_compact_literals() {
+    // Successor step: `natRec` over `NatLit(2)` must be convertible with
+    // `(succ (succ zero))`, pinning the `whnf` iota rule for compact
+    // literals end to end (weak-head reduction stops one layer out, so the
+    // assertion goes through conversion, which unfolds both layers).
+    let motive = Term::Lam("u".into(), Box::new(Term::NatTy), Box::new(Term::NatTy));
+    let step = Term::Lam(
+        "n".into(),
+        Box::new(Term::NatTy),
+        Box::new(Term::Lam(
+            "ih".into(),
+            Box::new(Term::NatTy),
+            Box::new(Term::Succ(Box::new(Term::Bound(0)))),
+        )),
+    );
+    let target = Term::NatRec(
+        Box::new(motive),
+        Box::new(Term::Zero),
+        Box::new(step),
+        Box::new(Term::NatLit(2)),
+    );
+    let two = Term::Succ(Box::new(Term::Succ(Box::new(Term::Zero))));
+    let mut f = fuel();
+    assert!(defeq(&Env::new(), &Ctx::default(), &target, &two, &mut f).unwrap());
+}
+
+#[test]
+fn false_claims_over_big_literals_report_mismatch() {
+    // A wrong equation between million-scale numerals is a type mismatch,
+    // not a fuel error: conversion compares numerals by value.
+    let big = Term::NatLit(1_000_000);
+    let proof = Term::Refl(Box::new(Term::NatTy), Box::new(big.clone()));
+    let claim = Term::Eq(
+        Box::new(Term::NatTy),
+        Box::new(big),
+        Box::new(Term::NatLit(1_000_001)),
+    );
+    assert_eq!(
+        check_closed(&Env::new(), &proof, &claim).unwrap_err(),
+        "type mismatch: inferred (Eq Nat 1000000 1000000) but expected (Eq Nat 1000000 1000001)"
+    );
+}
+
+#[test]
+fn mismatch_errors_truncate_deep_types() {
+    // A 600-deep `Pi` type would print ~15k characters unbounded; the error
+    // must stay within twice the per-side limit plus framing, ending in `...`.
+    let mut ty = Term::NatTy;
+    for i in 0..600 {
+        ty = Term::Pi(format!("x{i}"), Box::new(Term::NatTy), Box::new(ty));
+    }
+    // Checking and pretty-printing 600 nested binders needs more than the
+    // 2 MiB test-thread stack.
+    let err = on_big_stack(move || check_closed(&Env::new(), &Term::Zero, &ty).unwrap_err());
+    assert!(err.starts_with("type mismatch: inferred "), "{err}");
+    assert!(err.ends_with("..."), "{err}");
+    assert!(err.len() <= 2 * (PP_LIMIT + 3) + 64, "{}", err.len());
+}
+
 #[test]
 fn variable_operations_agree_with_name_resolution() {
     use crate::syntax::{elab_term, parse_file, RawDecl};

@@ -80,33 +80,51 @@ public sealed record CtxEntry(Term Ty, Term? Val);
 
 public sealed class Ctx
 {
-    private readonly List<CtxEntry> _entries = new();
+    // Persistent innermost-first stack: _head is Bound(0), shared with all
+    // child contexts, so extending is O(1) (copying the whole prefix per
+    // binder made deep-but-legal nesting quadratic in memory).
+    private readonly CtxEntry? _head;
+    private readonly Ctx? _parent;
 
-    public int Count => _entries.Count;
+    public int Count { get; }
 
     public static Ctx Empty { get; } = new Ctx();
 
-    // Only trusted typing/conversion rules append already validated entries.
-    internal Ctx Extended(Term ty, Term? val)
+    private Ctx()
     {
-        var next = new Ctx();
-        next._entries.AddRange(_entries);
-        next._entries.Add(new CtxEntry(ty, val));
-        return next;
     }
+
+    private Ctx(CtxEntry head, Ctx parent, int count)
+    {
+        _head = head;
+        _parent = parent;
+        Count = count;
+    }
+
+    // Only trusted typing/conversion rules append already validated entries.
+    internal Ctx Extended(Term ty, Term? val) =>
+        new(new CtxEntry(ty, val), this, Count + 1);
 
     /// <summary>
     /// Look up de Bruijn index <c>i</c> (<c>Bound(0)</c> is the innermost
-    /// binder). Entries are stored outermost-first, so index from the back:
-    /// <c>Bound(i)</c> in a context of length <c>n</c> is
-    /// <c>entries[n - 1 - i]</c>. Indexing from the front instead silently
-    /// returns the wrong variable past one binder — the port carries the
-    /// same <c>nested_binder_lookup</c> regression test as the Rust side.
+    /// binder, i.e. <c>_head</c>; each step outward follows one parent
+    /// link). Indexing from the wrong end silently returns the wrong
+    /// variable past one binder — the port carries the same
+    /// <c>nested_binder_lookup</c> regression test as the Rust side.
     /// Returns <c>null</c> when out of range (an unbound variable error).
     /// </summary>
     public CtxEntry? BoundEntry(int i)
     {
-        return i >= 0 && i < Count ? _entries[Count - 1 - i] : null;
+        if (i < 0 || i >= Count)
+        {
+            return null;
+        }
+        Ctx ctx = this;
+        for (; i > 0; i--)
+        {
+            ctx = ctx._parent!;
+        }
+        return ctx._head;
     }
 }
 
@@ -146,7 +164,7 @@ public static class Kernel
         return t switch
         {
             Term.Bound(var i) => i < 0 ? throw new KernelException("variable index overflow") : var(i, depth),
-            Term.Sort or Term.Const or Term.NatTy or Term.Zero or Term.Empty or Term.Unit or Term.Star => t,
+            Term.Sort or Term.Const or Term.NatTy or Term.Zero or Term.NatLit or Term.Empty or Term.Unit or Term.Star => t,
             Term.App(var f, var a) => new Term.App(Child(f), Child(a)),
             Term.Lam(var x, var d, var b) => new Term.Lam(x, Child(d), Body(b)),
             Term.Pi(var x, var d, var b) => new Term.Pi(x, Child(d), Body(b)),
@@ -194,6 +212,40 @@ public static class Kernel
     /// the argument lifted by depth, and decrement references beyond it.
     public static Term SubstTop(Term s, Term t) => MapVars(t, 0, (i, depth) =>
         i < depth ? new Term.Bound(i) : i == depth ? Shift(s, 0, depth) : new Term.Bound(i - 1));
+
+    /// Iterative value of a closed <c>Nat</c> numeral (<c>Zero</c>,
+    /// <c>Succ</c> spines, and the compact <c>NatLit</c> form); <c>null</c>
+    /// for open terms, non-<c>Nat</c> terms, and values above
+    /// <c>ulong</c>. Iterative so million-scale numerals stay cheap.
+    public static ulong? NatValue(Term t)
+    {
+        ulong acc = 0;
+        Term cur = t;
+        while (true)
+        {
+            switch (cur)
+            {
+                case Term.Zero:
+                    return acc;
+                case Term.NatLit(var k):
+                    if (ulong.MaxValue - acc < k)
+                    {
+                        return null;
+                    }
+                    return acc + k;
+                case Term.Succ(var p):
+                    if (acc == ulong.MaxValue)
+                    {
+                        return null;
+                    }
+                    acc++;
+                    cur = p;
+                    break;
+                default:
+                    return null;
+            }
+        }
+    }
 
     /// Assumes checked inputs; this is not a proof-checking entry point.
     /// Reduces only the outermost redex, repeatedly: beta on applied
@@ -254,6 +306,18 @@ public static class Kernel
                     {
                         var rec = new Term.NatRec(m, z, s, p);
                         cur = new Term.App(new Term.App(s, p), rec);
+                        continue;
+                    }
+                    if (nh is Term.NatLit(var k))
+                    {
+                        if (k == 0)
+                        {
+                            cur = z;
+                            continue;
+                        }
+                        Term pred = new Term.NatLit(k - 1);
+                        var rec = new Term.NatRec(m, z, s, pred);
+                        cur = new Term.App(new Term.App(s, pred), rec);
                         continue;
                     }
                     return new Term.NatRec(m, z, s, nh);
@@ -348,6 +412,25 @@ public static class Kernel
         if (wa.Equals(wb))
         {
             return true;
+        }
+        // Numerals compare by value, mixing Succ spines and NatLit: a
+        // structural walk would recurse per Succ and burn fuel per step, so a
+        // false claim over a million-scale numeral would report fuel
+        // exhaustion instead of the correct type mismatch.
+        if (NatValue(wa) is { } x && NatValue(wb) is { } y)
+        {
+            return x == y;
+        }
+        // One side a Succ spine, the other a compact literal: peel one layer
+        // off both (a stuck Succ against zero is simply unequal). Each layer
+        // burns fuel through the recursive call, so this still terminates.
+        if (wa is Term.Succ { Pred: var px } && wb is Term.NatLit(var kx))
+        {
+            return kx != 0 && Defeq(env, ctx, px, new Term.NatLit(kx - 1), fuel);
+        }
+        if (wa is Term.NatLit(var ky) && wb is Term.Succ { Pred: var py })
+        {
+            return ky != 0 && Defeq(env, ctx, new Term.NatLit(ky - 1), py, fuel);
         }
         if (wa is Term.App f1 && wb is Term.App f2)
         {

@@ -63,6 +63,25 @@
 
 use crate::kernel::{check, level_successor, Ctx, Env, Term};
 
+/// Largest accepted `Nat` literal. Literals elaborate to the compact
+/// `Term::NatLit` form, so values up to this cap check in O(1) stack and
+/// easily cover the millions scale; larger magnitudes are rejected with
+/// `nat literal too large` instead of building a stack-killing `Succ` spine.
+pub const MAX_NAT_LITERAL: u64 = 10_000_000;
+
+/// Largest accepted binder-nesting depth: the number of `lam`/`pi`/`let`/
+/// `Sigma` binders enclosing a term. Deeper nesting is rejected with
+/// `maximum nesting depth exceeded` instead of overflowing the stack during
+/// elaboration or checking.
+pub const MAX_BINDER_DEPTH: usize = 10_000;
+
+/// Largest accepted raw parenthesization depth (list nesting in the source).
+/// This must exceed `MAX_BINDER_DEPTH` severalfold, since one surface binder
+/// nests at least two lists (e.g. `(lam (x : Nat) BODY)`), and explicitly
+/// written `succ` chains nest one list per level. Same clean error as the
+/// binder cap.
+pub const MAX_SYNTAX_DEPTH: usize = 100_000;
+
 #[derive(Clone, Debug)]
 pub enum RawTerm {
     Atom(String),
@@ -122,7 +141,10 @@ impl Parser {
         t.ok_or_else(|| "unexpected end of input".to_string())
     }
 
-    fn parse_term(&mut self) -> Result<RawTerm, String> {
+    fn parse_term(&mut self, depth: usize) -> Result<RawTerm, String> {
+        if depth > MAX_SYNTAX_DEPTH {
+            return Err("maximum nesting depth exceeded".to_string());
+        }
         let t = self.next()?;
         if t == "(" {
             let mut items = Vec::new();
@@ -133,7 +155,7 @@ impl Parser {
                         self.next()?;
                         break;
                     }
-                    Some(_) => items.push(self.parse_term()?),
+                    Some(_) => items.push(self.parse_term(depth + 1)?),
                 }
             }
             Ok(RawTerm::List(items))
@@ -145,7 +167,7 @@ impl Parser {
     }
 
     fn parse_decl(&mut self) -> Result<RawDecl, String> {
-        match self.parse_term()? {
+        match self.parse_term(0)? {
             RawTerm::List(items) => {
                 let head = match items.first() {
                     Some(RawTerm::Atom(h)) => h.clone(),
@@ -205,12 +227,11 @@ pub fn parse_file(src: &str) -> Result<Vec<RawDecl>, String> {
     Ok(decls)
 }
 
-fn nat_literal(n: u64) -> Term {
-    let mut t = Term::Zero;
-    for _ in 0..n {
-        t = Term::Succ(Box::new(t));
+fn nat_literal(n: u64) -> Result<Term, String> {
+    if n > MAX_NAT_LITERAL {
+        return Err("nat literal too large".to_string());
     }
-    t
+    Ok(Term::NatLit(n))
 }
 
 fn resolve(name: &str, scope: &[String]) -> Option<Term> {
@@ -264,6 +285,9 @@ fn elab_binder(
         Some(_) => return Err("unreachable".to_string()),
         None => None,
     };
+    if scope.len() >= MAX_BINDER_DEPTH {
+        return Err("maximum nesting depth exceeded".to_string());
+    }
     scope.push(name.clone());
     Ok((name, ty, val))
 }
@@ -501,7 +525,7 @@ pub fn elab_term(raw: &RawTerm, scope: &mut Vec<String>) -> Result<Term, String>
                 return Ok(b);
             }
             if let Ok(k) = n.parse::<u64>() {
-                return Ok(nat_literal(k));
+                return nat_literal(k);
             }
             match n.as_str() {
                 "Prop" => Ok(Term::Sort(0)),
@@ -642,6 +666,62 @@ mod tests {
     fn nat_literals_work() {
         let ok = "(check 2 Nat)";
         assert!(elaborate_source(ok).is_ok());
+    }
+
+    /// Deep-term tests bring their own stack: Rust test threads are 2 MiB.
+    fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+        std::thread::Builder::new()
+            .stack_size(256 * 1024 * 1024)
+            .spawn(f)
+            .expect("checker thread")
+            .join()
+            .expect("checker thread")
+    }
+
+    /// A well-typed `n`-deep identity: nested `lam`s over `Nat` returning
+    /// `zero`, checked against the matching nested `pi` type.
+    fn nested_lams(n: usize) -> String {
+        let mut term = "zero".to_string();
+        let mut ty = "Nat".to_string();
+        for i in (0..n).rev() {
+            term = format!("(lam (x{i} : Nat) {term})");
+            ty = format!("(pi (x{i} : Nat) {ty})");
+        }
+        format!("(check {term} {ty})")
+    }
+
+    #[test]
+    fn nat_literal_cap_boundary() {
+        assert!(elaborate_source("(check 10000000 Nat)").is_ok());
+        assert!(elaborate_source("(check 2000000 Nat)").is_ok());
+        let err = elaborate_source("(check 10000001 Nat)").unwrap_err();
+        assert_eq!(err, "declaration 1: nat literal too large");
+    }
+
+    #[test]
+    fn binder_nesting_cap_boundary() {
+        on_big_stack(|| {
+            // Just under the cap checks successfully ...
+            assert!(elaborate_source(&nested_lams(MAX_BINDER_DEPTH - 1)).is_ok());
+            // ... and one binder past it fails cleanly instead of crashing.
+            let err = elaborate_source(&nested_lams(MAX_BINDER_DEPTH + 1)).unwrap_err();
+            assert_eq!(err, "declaration 1: maximum nesting depth exceeded");
+        });
+    }
+
+    #[test]
+    fn syntax_nesting_cap_is_clean() {
+        on_big_stack(|| {
+            // Explicit `succ` nesting past the raw-syntax cap fails cleanly.
+            let mut term = "zero".to_string();
+            for _ in 0..MAX_SYNTAX_DEPTH + 1000 {
+                term = format!("(succ {term})");
+            }
+            let err = elaborate_source(&format!("(check {term} Nat)")).unwrap_err();
+            // Raw-syntax errors surface before per-declaration tagging, like
+            // the pre-existing `unclosed \`(\`` error.
+            assert_eq!(err, "maximum nesting depth exceeded");
+        });
     }
 
     #[test]

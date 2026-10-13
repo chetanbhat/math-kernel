@@ -28,6 +28,20 @@ public abstract record RawDecl
 
 public static class Syntax
 {
+    /// Largest accepted <c>Nat</c> literal; larger magnitudes fail with
+    /// <c>nat literal too large</c>. Matches the Rust
+    /// <c>syntax::MAX_NAT_LITERAL</c> exactly.
+    public const ulong MaxNatLiteral = 10_000_000;
+
+    /// Largest accepted binder-nesting depth; deeper nesting fails with
+    /// <c>maximum nesting depth exceeded</c>. Matches the Rust
+    /// <c>syntax::MAX_BINDER_DEPTH</c> exactly.
+    public const int MaxBinderDepth = 10_000;
+
+    /// Largest accepted raw parenthesization depth (same clean error as the
+    /// binder cap). Matches the Rust <c>syntax::MAX_SYNTAX_DEPTH</c> exactly.
+    public const int MaxSyntaxDepth = 100_000;
+
     public static List<string> Tokenize(string src)
     {
         var toks = new List<string>();
@@ -80,8 +94,12 @@ public static class Syntax
 
         private string? Peek() => _pos < _toks.Count ? _toks[_pos] : null;
 
-        public RawTerm ParseTerm()
+        public RawTerm ParseTerm(int depth = 0)
         {
+            if (depth > MaxSyntaxDepth)
+            {
+                throw new KernelException("maximum nesting depth exceeded");
+            }
             string t = Next();
             if (t == "(")
             {
@@ -98,7 +116,7 @@ public static class Syntax
                         Next();
                         break;
                     }
-                    items.Add(ParseTerm());
+                    items.Add(ParseTerm(depth + 1));
                 }
                 return new RawTerm.Seq(items.ToArray());
             }
@@ -159,12 +177,11 @@ public static class Syntax
 
     private static Term NatLiteral(ulong n)
     {
-        Term t = new Term.Zero();
-        for (ulong k = 0; k < n; k++)
+        if (n > MaxNatLiteral)
         {
-            t = new Term.Succ(t);
+            throw new KernelException("nat literal too large");
         }
-        return t;
+        return new Term.NatLit(n);
     }
 
     private static Term? Resolve(string name, List<string> scope)
@@ -204,6 +221,10 @@ public static class Syntax
         }
         Term ty = ElabTerm(tyRaw, scope);
         Term? val = valRaw is null ? null : ElabTerm(valRaw, scope);
+        if (scope.Count >= MaxBinderDepth)
+        {
+            throw new KernelException("maximum nesting depth exceeded");
+        }
         scope.Add(name);
         return (name, ty, val);
     }

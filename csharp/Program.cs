@@ -11,6 +11,12 @@ namespace MiniKernel;
 /// </summary>
 public static class Program
 {
+    /// Stack size for the checker thread: elaboration and checking recurse
+    /// over term depth, so deep-but-legal inputs need far more than a
+    /// default thread stack. A front-end change only; the typing rules are
+    /// untouched. Inputs deeper than the elaborator caps are still rejected.
+    private const int CheckerStackBytes = 256 * 1024 * 1024;
+
     public static int Main(string[] args)
     {
         if (args.Length == 1 && args[0] == "selftest")
@@ -22,14 +28,24 @@ public static class Program
             Console.Error.WriteLine("usage: mini-kernel <file.mk> | selftest");
             return 2;
         }
+        string path = args[0];
+        int code = 2;
+        var thread = new Thread(() => { code = RunFile(path); }, CheckerStackBytes);
+        thread.Start();
+        thread.Join();
+        return code;
+    }
+
+    private static int RunFile(string path)
+    {
         string src;
         try
         {
-            src = File.ReadAllText(args[0]);
+            src = File.ReadAllText(path);
         }
         catch (Exception e)
         {
-            Console.Error.WriteLine($"cannot read {args[0]}: {e.Message}");
+            Console.Error.WriteLine($"cannot read {path}: {e.Message}");
             return 2;
         }
         try

@@ -34,6 +34,12 @@ public abstract record Term
     public sealed record NatTy : Term;
     public sealed record Zero : Term;
     public sealed record Succ(Term Pred) : Term;
+    /// <summary>
+    /// Compact <c>Nat</c> literal: <c>NatLit(k)</c> means <c>k</c>
+    /// applications of <c>Succ</c> to <c>Zero</c> with no heap spine.
+    /// Conversion compares mixed <c>Succ</c>/<c>NatLit</c> numerals by value.
+    /// </summary>
+    public sealed record NatLit(ulong Value) : Term;
     public sealed record NatRec(Term Motive, Term ZeroCase, Term StepCase, Term Target) : Term;
     public sealed record Eq(Term Ty, Term Lhs, Term Rhs) : Term;
     public sealed record Refl(Term Ty, Term Value) : Term;

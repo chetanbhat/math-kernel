@@ -20,7 +20,7 @@ public static class Typer
         {
             return k;
         }
-        throw new KernelException($"expected a type, got {Pp(ty)}");
+        throw new KernelException($"expected a type, got {PpShort(ty)}");
     }
 
     private static void CheckMotivePi(Env env, Ctx ctx, Term m, Term dom, string what, Fuel fuel)
@@ -61,6 +61,7 @@ public static class Typer
         Term.Let(_, var ty, var v, var b) => InferLet(env, ctx, ty, v, b, fuel),
         Term.NatTy => new Term.Sort(1),
         Term.Zero => new Term.NatTy(),
+        Term.NatLit => new Term.NatTy(),
         Term.Succ(var n) => InferSucc(env, ctx, n, fuel),
         Term.NatRec(var m, var z, var s, var n) => InferNatRec(env, ctx, m, z, s, n, fuel),
         Term.Eq(var a, var x, var y) => InferEq(env, ctx, a, x, y, fuel),
@@ -92,7 +93,7 @@ public static class Typer
             CheckKnownType(env, ctx, a, dom, fuel);
             return Kernel.SubstTop(a, cod);
         }
-        throw new KernelException($"application head is not a Pi type: {Pp(fty)}");
+        throw new KernelException($"application head is not a Pi type: {PpShort(fty)}");
     }
 
     private static Term InferLet(Env env, Ctx ctx, Term ty, Term v, Term b, Fuel fuel)
@@ -105,6 +106,12 @@ public static class Typer
 
     private static Term InferSucc(Env env, Ctx ctx, Term n, Fuel fuel)
     {
+        // A closed numeral checks iteratively: recursing per Succ overflows
+        // the stack on million-scale literals.
+        if (Kernel.NatValue(n) is not null)
+        {
+            return new Term.NatTy();
+        }
         CheckKnownType(env, ctx, n, new Term.NatTy(), fuel);
         return new Term.NatTy();
     }
@@ -348,7 +355,7 @@ public static class Typer
         Term got = Infer(env, ctx, t, fuel);
         if (!Kernel.Defeq(env, ctx, got, expected, fuel))
         {
-            throw new KernelException($"type mismatch: inferred {Pp(got)} but expected {Pp(expected)}");
+            throw new KernelException($"type mismatch: inferred {PpShort(got)} but expected {PpShort(expected)}");
         }
     }
 
@@ -359,6 +366,35 @@ public static class Typer
     {
         var names = new List<string>();
         return PpRec(t, names);
+    }
+
+    /// Maximum characters of a pretty-printed term inside an error message,
+    /// matching the Rust <c>PP_LIMIT</c>: longer output is cut at a Unicode
+    /// scalar boundary and suffixed with <c>...</c>, byte-identically.
+    public const int PpLimit = 2000;
+
+    /// <see cref="Pp(Term)"/>, bounded by <see cref="PpLimit"/> for errors.
+    public static string PpShort(Term t)
+    {
+        string s = Pp(t);
+        var sb = new System.Text.StringBuilder();
+        int count = 0;
+        bool truncated = false;
+        foreach (System.Text.Rune r in s.EnumerateRunes())
+        {
+            if (count >= PpLimit)
+            {
+                truncated = true;
+                break;
+            }
+            sb.Append(r.ToString());
+            count++;
+        }
+        if (truncated)
+        {
+            sb.Append("...");
+        }
+        return sb.ToString();
     }
 
     private static string PpRec(Term t, List<string> names) => t switch
@@ -373,6 +409,7 @@ public static class Typer
         Term.Let(var x, var ty, var v, var b) => PpLet(x, ty, v, b, names),
         Term.NatTy => "Nat",
         Term.Zero => "zero",
+        Term.NatLit(var k) => k.ToString(System.Globalization.CultureInfo.InvariantCulture),
         Term.Succ(var n) => $"(succ {PpRec(n, names)})",
         Term.NatRec(var m, var z, var s, var n) =>
             $"(natRec {PpRec(m, names)} {PpRec(z, names)} {PpRec(s, names)} {PpRec(n, names)})",

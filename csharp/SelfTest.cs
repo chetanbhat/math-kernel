@@ -71,6 +71,52 @@ public static class SelfTest
 
     private static Term One() => new Term.Succ(new Term.Zero());
 
+    /// Deep-term tests bring their own stack: the test runner thread is small.
+    private static void RunBigStack(Action body)
+    {
+        Exception? err = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                body();
+            }
+            catch (Exception e)
+            {
+                err = e;
+            }
+        }, 256 * 1024 * 1024);
+        thread.Start();
+        thread.Join();
+        if (err is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(err).Throw();
+        }
+    }
+
+    /// A well-typed <paramref name="n"/>-deep identity: nested <c>lam</c>s
+    /// over <c>Nat</c> returning <c>zero</c> against the matching nested
+    /// <c>pi</c> type.
+    private static string NestedLams(int n)
+    {
+        var sb = new System.Text.StringBuilder("(check ");
+        for (int i = 0; i < n; i++)
+        {
+            sb.Append($"(lam (x{i} : Nat) ");
+        }
+        sb.Append("zero");
+        sb.Append(')', n);
+        sb.Append(' ');
+        for (int i = 0; i < n; i++)
+        {
+            sb.Append($"(pi (x{i} : Nat) ");
+        }
+        sb.Append("Nat");
+        sb.Append(')', n);
+        sb.Append(')');
+        return sb.ToString();
+    }
+
     public static int Run()
     {
         var env = new Env();
@@ -183,6 +229,95 @@ public static class SelfTest
 
         ExpectOk("nat_literals_work", () =>
             Syntax.ElaborateSource("(check 2 Nat)"));
+
+        ExpectOk("numerals_compare_by_value", () =>
+        {
+            if (Kernel.NatValue(new Term.NatLit(3)) != 3
+                || Kernel.NatValue(new Term.Zero()) != 0
+                || Kernel.NatValue(new Term.NatTy()) is not null
+                || Kernel.NatValue(new Term.Bound(0)) is not null)
+                throw new KernelException("bad NatValue");
+            Term spine = new Term.Succ(new Term.Succ(new Term.Zero()));
+            if (Kernel.NatValue(spine) != 2)
+                throw new KernelException("bad NatValue for a Succ spine");
+            Term mixed = new Term.Succ(new Term.NatLit(2));
+            if (!Kernel.Defeq(env, Ctx.Empty, mixed, new Term.NatLit(3), Fuel.Fresh()))
+                throw new KernelException("mixed numerals should be equal by value");
+            if (Kernel.Defeq(env, Ctx.Empty, mixed, new Term.NatLit(4), Fuel.Fresh()))
+                throw new KernelException("distinct numerals should be unequal");
+            if (!Typer.Infer(env, Ctx.Empty, mixed, Fuel.Fresh()).Equals(new Term.NatTy()))
+                throw new KernelException("closed numeral should check as Nat");
+            if (!Typer.Infer(env, Ctx.Empty, new Term.NatLit(1_000_000), Fuel.Fresh()).Equals(new Term.NatTy()))
+                throw new KernelException("compact literal should check as Nat");
+        });
+
+        ExpectOk("natrec_computes_over_compact_literals", () =>
+        {
+            Term motive = new Term.Lam("u", new Term.NatTy(), new Term.NatTy());
+            Term step = new Term.Lam("n", new Term.NatTy(),
+                new Term.Lam("ih", new Term.NatTy(), new Term.Succ(new Term.Bound(0))));
+            Term target = new Term.NatRec(motive, new Term.Zero(), step, new Term.NatLit(2));
+            Term two = new Term.Succ(new Term.Succ(new Term.Zero()));
+            if (!Kernel.Defeq(env, Ctx.Empty, target, two, Fuel.Fresh()))
+                throw new KernelException("natRec over NatLit(2) should reach (succ (succ zero))");
+        });
+
+        ExpectOk("false_claims_over_big_literals_report_mismatch", () =>
+        {
+            Term big = new Term.NatLit(1_000_000);
+            RequireKernelError(
+                "type mismatch: inferred (Eq Nat 1000000 1000000) but expected (Eq Nat 1000000 1000001)",
+                () => Typer.CheckClosed(env,
+                    new Term.Refl(new Term.NatTy(), big),
+                    new Term.Eq(new Term.NatTy(), big, new Term.NatLit(1_000_001))));
+        });
+
+        ExpectOk("mismatch_errors_truncate_deep_types", () => RunBigStack(() =>
+        {
+            Term ty = new Term.NatTy();
+            for (int i = 0; i < 600; i++)
+                ty = new Term.Pi($"x{i}", new Term.NatTy(), ty);
+            try
+            {
+                Typer.CheckClosed(env, new Term.Zero(), ty);
+                throw new KernelException("expected a type mismatch");
+            }
+            catch (KernelException e)
+            {
+                if (!e.Message.StartsWith("type mismatch: inferred ", StringComparison.Ordinal)
+                    || !e.Message.EndsWith("...", StringComparison.Ordinal)
+                    || e.Message.Length > 2 * (Typer.PpLimit + 3) + 64)
+                    throw new KernelException($"unbounded mismatch error ({e.Message.Length} chars)");
+            }
+        }));
+
+        ExpectOk("nat_literal_cap_boundary", () =>
+        {
+            Syntax.ElaborateSource("(check 10000000 Nat)");
+            Syntax.ElaborateSource("(check 2000000 Nat)");
+            RequireKernelError("declaration 1: nat literal too large", () =>
+                Syntax.ElaborateSource("(check 10000001 Nat)"));
+        });
+
+        ExpectOk("binder_nesting_cap_boundary", () => RunBigStack(() =>
+        {
+            Syntax.ElaborateSource(NestedLams(Syntax.MaxBinderDepth - 1));
+            RequireKernelError("declaration 1: maximum nesting depth exceeded", () =>
+                Syntax.ElaborateSource(NestedLams(Syntax.MaxBinderDepth + 1)));
+        }));
+
+        ExpectOk("syntax_nesting_cap_is_clean", () => RunBigStack(() =>
+        {
+            var sb = new System.Text.StringBuilder("(check ");
+            for (int i = 0; i < Syntax.MaxSyntaxDepth + 1000; i++)
+                sb.Append("(succ ");
+            sb.Append("zero");
+            sb.Append(')', Syntax.MaxSyntaxDepth + 1000);
+            sb.Append(" Nat)");
+            // Raw-syntax errors surface before per-declaration tagging.
+            RequireKernelError("maximum nesting depth exceeded", () =>
+                Syntax.ElaborateSource(sb.ToString()));
+        }));
 
         ExpectOk("universe_successor_does_not_wrap", () =>
         {
