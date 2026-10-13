@@ -24,7 +24,7 @@ def natural(rng, depth, scope=()):
         return str(n), n
     a, av = natural(rng, depth - 1, scope)
     b, bv = natural(rng, depth - 1, scope)
-    kind = rng.randrange(9)
+    kind = rng.randrange(10)
     if kind == 0:
         return f'(succ {a})', av + 1
     if kind in (1, 2):
@@ -48,6 +48,14 @@ def natural(rng, depth, scope=()):
     if kind == 8:
         return (f'(eqRec Nat zero (lam (y : Nat) (lam (e : (Eq Nat zero y)) Nat)) '
                 f'{a} zero (refl Nat zero))'), av
+    if kind == 9:
+        # Shadowing: the inner let rebinds the lam parameter, so the body
+        # resolves `x` to the closed initializer, not the applied argument.
+        # The initializer is closed on purpose: an open one would be captured
+        # by the lam binder and the oracle value below would be wrong.
+        c, cv = natural(rng, depth - 1, ())
+        body, value = natural(rng, depth - 1, scope + (('x', cv),))
+        return f'((lam (x : Nat) (let (x : Nat := {c}) {body})) {b})', value
     n = rng.randrange(4)
     return (f'(natRec (lam (_ : Nat) Nat) {a} '
             f'(lam (n : Nat) (lam (ih : Nat) (succ ih))) {n})'), av + n

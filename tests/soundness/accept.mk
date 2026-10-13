@@ -66,3 +66,14 @@
 ; Sum conversion must not introduce a binder around either summand.
 (check (let (A : (Type 0) := Unit)
   (let (B : (Type 0) := Nat) (inr (Sum Nat B) zero))) (Sum Nat Nat))
+
+; Large elimination from a Prop sum into data is well-typed here (Prop is
+; proof-relevant): either empty proof computes to its own branch.
+(check (lam (s : (Sum Empty Empty)) (sumRec (lam (_ : (Sum Empty Empty)) Nat)
+  (lam (e : Empty) zero) (lam (e : Empty) 1) s))
+  (pi (s : (Sum Empty Empty)) Nat))
+
+; A natRec step need only have the right type; ignoring the hypothesis is fine.
+(check (lam (n : Nat) (natRec (lam (_ : Nat) Nat) zero
+  (lam (n : Nat) (lam (ih : Nat) n)) zero))
+  (pi (n : Nat) Nat))
