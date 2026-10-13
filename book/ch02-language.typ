@@ -1,6 +1,18 @@
-#import "reading.typ": checkpoint
+#import "reading.typ": checkpoint, intuition, recap
 
 = The language of proofs
+
+#intuition[
+Read `zero : Nat` as two separate facts stacked together. On the
+left, `zero` is one actual number. On the right, `Nat` is the label
+for all numbers. Now stack once more: `Nat : Type 0` says `Nat`
+itself is one actual type, and `Type 0` is the label for all small
+types. Proofs work the same way: `(refl Nat zero)` is one actual
+piece of evidence, and `Eq Nat zero zero` is its label. This chapter
+only teaches you to read those stacks. Try it now: in
+`h : Eq Nat zero zero`, which side is the evidence and which is the
+claim? (Answer: `h` is the evidence; the equality is the claim.)
+]
 
 The first useful distinction is between a *value*, a *type*, and a
 *type of types*. Keep the little chain `zero : Nat : Type 0` in mind.
@@ -29,7 +41,13 @@ evidence for the same `p`. Read the body the same way: it accepts `p`,
 accepts `h`, and returns `h`. There is nothing left to search for.
 
 `pi` describes a function's type; `lam` constructs the function.
-They both bind a variable, but they answer different questions:
+They answer two different questions, and mixing them up is the most
+common beginner stumble, so let us separate them with one example.
+`(pi (n : Nat) Nat)` only makes a promise: "give me a number, I give
+you back a number." It computes nothing. `(lam (n : Nat) n)` keeps
+that promise: "here is the function; it returns what you gave it."
+Whenever you see `pi`, read "a function that..."; whenever you see
+`lam`, read "here is a function that..."
 
 #table(
   columns: (1fr, 1fr),
@@ -101,7 +119,22 @@ Global names such as `add` live in another collection, the environment
 $Delta$ ("Delta"). You can read the code without memorizing the Greek
 letters: local context and global environment are the operational ideas.
 
+#recap[
+Just keep this chain: `zero : Nat : Type 0 : Type 1`. A value, then
+its type, then the type of that type. Everything below is details
+about keeping that chain from looping back on itself.
+]
+
 == Universes: the types of types
+
+Here is the problem in one line. You write `(pi (A : ?) A)` and must
+fill in `?` — what goes there if `A` is itself a type like `Nat`?
+The answer is a universe: `A : Type 0`, so write
+`(pi (A : (Type 0)) A)`. Then `Type 0` needs its own type, which is
+`Type 1`, and so on. We keep stepping up one level instead of saying
+"the type of all types is itself," which leads to contradictions.
+That is the entire reason universes exist; the level numbers below
+are just careful bookkeeping for "which step are we on?"
 
 If `Nat` is a type, what type does `Nat` itself have? This kernel answers
 `Type 0`. Then `Type 0` has type `Type 1`, and so on:
@@ -151,6 +184,19 @@ zero and accidentally classify a higher universe as `Prop`.
 Do not confuse a natural-number term such as `zero` with a universe
 level. Both involve numbers, but one is a value in the term language
 and the other is bookkeeping about types.
+
+#intuition[
+Do this one with your finger. Take `lam x. lam y. x` and put your
+finger on the last `x`. Step outward past one binder at a time and
+count. First you pass `y`: count 0. Next you pass `x`: count 1. You
+have found the binder that owns this `x`, at distance 1, so the
+kernel writes `Bound(1)`. If the body had been `y`, you would stop at
+the first binder and write `Bound(0)`. That is all a de Bruijn index
+is: how many binders you step past to find the owner. No names are
+stored, so renaming `x` to `a` changes nothing; the distance is still
+1. Try `lam x. lam y. lam z. x` before reading on: you should get
+`Bound(2)`.
+]
 
 == Variables as distances
 

@@ -1,6 +1,24 @@
-#import "reading.typ": checkpoint
+#import "reading.typ": checkpoint, intuition, recap
 
 = Reduction and equality
+
+#intuition[
+Try the arithmetic version first: `(2 + 3) * 4`. If someone asks
+"is the outside a multiplication?", you answer yes immediately,
+without computing `2 + 3`. If they ask "does it equal 20?", now you
+must compute inside: `5 * 4`, then `20`. The kernel does the same
+two-step dance. `whnf` is the first move: simplify only the outside
+until the shape shows (`*`, `succ`, `lam`, ...), and stop. `defeq`
+is the second move: if both outsides match, step inside and compare
+the pieces, simplifying further only where the comparison needs it.
+So `succ ((lam x. x) zero)` is already "a `succ`..." for `whnf`,
+and only `defeq` bothers to reduce the inner call to `zero`.
+]
+
+#recap[
+`whnf` = simplify the outside until you can see the shape, then stop.
+`defeq` = do that on both sides, then compare piece by piece.
+]
 
 Type checking needs to recognize when differently written types mean
 the same thing by computation. If a claimed equality mentions `add 1 1`
@@ -57,6 +75,17 @@ Sometimes exposing a head demands another computation. For
 `fst p`, we must expose `p` to see whether it is a pair. For
 `natRec m z s n`, we must expose `n` to see whether it is zero or a
 successor. Those demanded terms are normalized recursively.
+
+#intuition[
+Compare two nearly identical terms. `add zero 2` finishes: the
+recursor sees `2 = succ 1`, steps once, sees `1`, steps again, sees
+`zero`, stops. `add zero n`, with `n` an unknown variable, cannot
+take even the first step, because nobody knows whether `n` is `zero`
+or `succ` something. Nothing is wrong; the computation is simply
+waiting for `n` to be supplied. The book calls such waiting terms
+neutral. Remember: waiting is not an error, and a function whose body
+is waiting can still be perfectly well typed.
+]
 
 == When computation gets stuck
 
@@ -132,6 +161,15 @@ to construct evidence that depends on that assumption.
 
 This distinction will explain why a concrete addition equality can
 use `refl`, while a theorem about a variable may need induction.
+
+#intuition[
+Fuel is just a countdown you set before checking starts, say 10,000.
+Every beta, delta, zeta, or iota step spends 1. If the countdown hits
+zero mid-check, the kernel stops and reports "out of fuel." Read that
+as "I ran out of time," never as "this is false" — the check simply
+did not finish. One shared countdown covers nested calls, so a helper
+cannot quietly restart the clock for itself.
+]
 
 == Fuel: a limit on the checker's work
 

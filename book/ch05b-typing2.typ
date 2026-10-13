@@ -1,6 +1,23 @@
-#import "reading.typ": checkpoint
+#import "reading.typ": checkpoint, intuition, recap
 
 = Typing, part II: equality, pairs, sums
+
+#intuition[
+One tiny pair makes the whole chapter's rhythm visible. Build:
+`(pair Witness 2 (refl Nat 2))` puts a number and a proof about that
+number into one box. Use: `fst` opens the box and hands back `2`;
+`snd` hands back the proof, now known to be about `2`. Every section
+below repeats "build, then use" for a different box: `refl` builds an
+equality and `eqRec` uses it; `inl`/`inr` build a choice and `sumRec`
+uses it by asking which choice was made. When a paragraph feels new,
+ask one question first — "is this showing me how to build, or how to
+use?" — and the paragraph usually falls into place.
+]
+
+#recap[
+Build first, use second. `refl`/`pair`/`inl` build; `eqRec`/`fst`/
+`snd`/`sumRec` use. Ask "build or use?" whenever you get lost.
+]
 
 The remaining types reuse the same pattern: specify what values or
 proofs can be constructed, then specify how to use them. A constructor
@@ -28,6 +45,22 @@ agree with a claim written using computationally equal expressions.
 For a variable equality `e : Eq A x y`, the checker usually cannot
 compute `x` and `y` to identical expressions. Instead, `e` is evidence
 we may use explicitly with `eqRec`.
+
+#intuition[
+Here is the whole idea with the symmetry goal filled in, so nothing
+stays abstract. You have `e : Eq A x y` and you want `Eq A y x`.
+Step 1: write down what you want at a *generic* endpoint `z` with
+generic evidence `q : Eq A x z`. You want `Eq A z x`. That wish,
+written as a function of `z` and `q`, is the motive:
+`m z q = Eq A z x`. Step 2: check the wish at the easy endpoint,
+where `z` is just `x` and `q` is `refl`. The wish becomes
+`Eq A x x`, and `(refl A x)` proves it. Step 3: hand `m`, that easy
+proof, and your real `y` and `e` to `eqRec`. It returns exactly
+`m y e`, which computes to the `Eq A y x` you wanted. So `eqRec`
+never asks you to handle the hard case directly; you only ever prove
+the easy `refl` case, and you state the wish clearly. The formal
+paragraphs below are Steps 1-3 with the blanks left blank.
+]
 
 == Path induction: describe the reflexive case
 

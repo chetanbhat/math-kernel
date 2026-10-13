@@ -1,6 +1,30 @@
-#import "reading.typ": checkpoint
+#import "reading.typ": checkpoint, intuition, recap
 
 = Prime factorization: a complete theorem
+
+#intuition[
+Start with 12, by hand, and the whole chapter is just "do this for
+every number, and prove it always works." Existence first:
+`12 = 2 * 6`, then `6 = 2 * 3`, then `3 = 3 * 1`, and `1` needs no
+factors. Reading the primes off gives `[2, 2, 3]`. The proof below
+does exactly this for an unknown `n`: find one prime factor, recurse
+on the smaller leftover, and stop at 1. Strong induction is the
+promise that "recurse on something smaller" cannot loop forever.
+Uniqueness then asks a separate question: could a *different* list,
+say `[3, 2, 2]`, give the same 12? Count the 2s on both sides (two
+and two), count the 3s (one and one), and so on for every prime;
+Euclid's lemma is what lets counting settle it. The large library
+exists only because the kernel must be taught each school-level fact
+(cancel, divide, compare sizes) once, from scratch, before it can
+follow these two paragraphs. Read the two paragraphs again after the
+ingredient table; they are the theorem.
+]
+
+#recap[
+Existence: keep peeling off one prime factor until 1 remains.
+Uniqueness: every prime appears the same number of times on both
+sides. Two sentences; the rest of the chapter proves them carefully.
+]
 
 We are ready for a theorem whose content you might recognize from school:
 every natural number greater than one is a product of primes, and those
@@ -74,6 +98,15 @@ Then, for *any* divisor `d`, the result must establish `d = 1` or
 numbers that we choose to call prime.
 
 == Why all the supporting arithmetic?
+
+Read this table top to bottom as a teaching order, not a checklist.
+Row 1 teaches rearrangement (`a + b = b + a` and friends) because
+every later row needs to shuffle equations without changing their
+value. Only then can row 2 compare sizes, row 3 divide, and so on.
+Each row is usable the moment it is proved, and no row looks ahead.
+If a later proof feels mysterious, the missing idea is almost always
+one specific earlier row; the "What the next stage uses it for"
+column tells you which one to revisit.
 
 An informal proof can say "cancel the nonzero factor" and move on.
 Our checker needs evidence that cancellation is valid. It cannot use

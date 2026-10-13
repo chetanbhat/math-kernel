@@ -1,6 +1,19 @@
-#import "reading.typ": checkpoint
+#import "reading.typ": checkpoint, intuition, recap
 
 = Verification, omissions, exercises
+
+#intuition[
+Try the habit this chapter teaches, right now, on one pair. Good
+version: `(check (refl Nat zero) (Eq Nat zero zero))` — predict
+"accepted," because both sides are literally the same. Now change
+one digit: `(check (refl Nat zero) (Eq Nat zero 1))` — predict
+"rejected," because `zero` and `1` have different shapes and no
+computation turns one into the other. Run both and see. That
+predict-then-run loop, applied to one small change at a time, is how
+every test in this chapter was found, and it is the fastest way to
+learn where each rule's edge is. The exercises below ask you to do
+exactly this, with the answers hidden until you have predicted.
+]
 
 A useful way to learn a checker is to predict both an accepted input
 and a nearby rejected one. Acceptance tells you which rule applies;
@@ -73,6 +86,13 @@ CLIs on those fixtures and on generated true and false computation claims.
 These examples distinguish a growing test suite from a proof of the
 checker's soundness. Valid proofs exercise many paths; deliberately
 invalid inputs are needed to challenge the rejection paths too.
+
+#recap[
+When a check fails, write three short lines before touching the
+proof: (1) claimed type, (2) type the term actually made, (3) "should
+computation bridge them — yes or no, and by which rule?" Most
+failures are visible in line 3 alone.
+]
 
 == A repeatable debugging routine
 

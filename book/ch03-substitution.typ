@@ -1,6 +1,26 @@
-#import "reading.typ": checkpoint
+#import "reading.typ": checkpoint, intuition, recap
 
 = Contexts and substitution
+
+#intuition[
+Here is the only problem this chapter solves, shown once with real
+terms. Suppose the outside world has a value `a`, and you call
+`(lam x. lam y. x)` on `a`. You expect `lam y. a` back: the inner `y`
+was just passing through, and `a` should still mean the outside `a`.
+But inside `lam y. a`, that `a` is now one binder away, so it must be
+written `Bound(1)`. If you pasted `a` in unchanged as `Bound(0)`,
+you would get `lam y. y` — a different function that ignores the
+outside world entirely. That silent flip from "outside `a`" to
+"inner `y`" is called capture, and everything below exists to stop
+it. Contexts record which binders surround a term, shifting renumbers
+terms when binders are added, and substitution pastes an argument in
+while renumbering it so capture cannot happen.
+]
+
+#recap[
+One sentence: when a term moves under a new binder, add 1 to every
+index that points outside, and leave indices bound inside untouched.
+]
 
 We now need to keep a promise: when a term moves or a function is called,
 each variable must still refer to the binder it originally meant.
@@ -21,7 +41,15 @@ Inside `lam (p : Prop). lam (h : p). h`, there are two local entries:
 Entries are stored in the order they were introduced, outermost first.
 Indices count in the opposite direction, from the most recent binder.
 So index `i` in a context of length `n` means storage position
-`n - 1 - i`. Lookup also checks that the index is in range:
+`n - 1 - i`.
+
+Make it concrete. Introduce `p` first, then `h`, so storage is
+`[p, h]`. Now stand in the body and look outward: `h` is nearest
+(index 0), `p` is one step behind it (index 1). The list never
+reorders; only "how far back from the end" changes. With length 2,
+index `i` lives at position `2 - 1 - i`, which is the formula below.
+
+Lookup also checks that the index is in range:
 
 ```rust
 fn bound_entry(&self, i: usize) -> Option<&CtxEntry> {
@@ -119,7 +147,26 @@ A function call both replaces a variable and removes its binder.
 The kernel handles those operations together, so there is no separate
 substitution function with another copy of every constructor's scope rules.
 
+#intuition[
+Work the opening example by hand, in three slow steps. Start: `s`
+is the outside `a`, written `Bound(0)`, and the body is
+`lam y. Bound(1)` (the `1` means "the outer `x`"). Step 1: cross into
+`lam y`, so depth becomes 1. Step 2: the body index `1` equals the
+depth, so this is exactly the variable being replaced; paste `s`
+in, but first lift it by the depth: `lift(Bound(0), 1) = Bound(1)`.
+Step 3: read the result: `lam y. Bound(1)` still points past `y` to
+the outside `a`. If you had skipped the lift you would read
+`lam y. Bound(0)`, which points at `y` — capture. Every
+`lift(s, d)` below is Step 2 happening at depth `d`.
+]
+
 == One beta step, including index cleanup
+
+In plain words: calling a function removes one binder and pastes the
+argument in its place. Variables bound inside the body do not move.
+Variables that pointed past the removed binder move one step closer
+(`i` becomes `i - 1`). The pasted argument is lifted by how deeply
+it lands, so its own outward pointers still reach the same binders.
 
 The helper `subst_top(s, t)` substitutes argument `s` into lambda body
 `t`. At traversal depth `d`, each variable has exactly one meaning:

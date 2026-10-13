@@ -1,6 +1,24 @@
-#import "reading.typ": checkpoint
+#import "reading.typ": checkpoint, intuition, recap
 
 = Typing, part I: functions and numbers
+
+#intuition[
+Watch `infer` do the smallest possible job: given `(succ zero)`,
+what is its type? Step 1: look at the outside; it is `succ`, which
+needs a `Nat` inside. Step 2: check the inside; `zero` is a `Nat`.
+Step 3: answer `Nat`. Every typing rule in this chapter is that same
+three-beat pattern at larger size: name the outside shape, check each
+piece it needs, then build the answer. `check` adds one beat at the
+end: compare your answer with the claimed type using `defeq`, so
+`Nat` and a definition that computes to `Nat` both pass. If a rule
+below looks long, find its three beats first; the rest is detail
+about one of the beats.
+]
+
+#recap[
+To type anything: (1) say what shape it is, (2) check the pieces that
+shape needs, (3) build the result type. That is every rule below.
+]
 
 We have terms, scopes, substitution, and computation. Typing combines
 these pieces into a decision: is this expression well formed, and
@@ -179,6 +197,18 @@ It is supplied by the recursor, not assumed for the successor.
 For reflexivity, direct `refl` was already enough. That simple motive
 helps us understand the shape before tackling a theorem that actually
 needs its induction hypothesis.
+
+#intuition[
+Ignore the Rust syntax for a moment and read only this English
+sentence, which is all the code below is writing down: "the step
+takes a predecessor `p`, then takes a proof about `p`, then must
+return a proof about `succ p`." The code writes that sentence with
+numbers instead of names, because under two binders `p` is
+`Bound(1)` and the proof is `Bound(0)`. The table under the code is
+that one sentence split into rows. Read the table, nod, and you have
+understood the code; the `Box::new` wrappers are just how Rust stores
+a tree and carry no extra meaning.
+]
 
 == Implementation detail: count the step's binders
 

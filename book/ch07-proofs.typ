@@ -1,6 +1,19 @@
-#import "reading.typ": checkpoint
+#import "reading.typ": checkpoint, intuition, recap
 
 = Proofs, traced
+
+#intuition[
+Use the same two questions on every proof in this chapter, starting
+with the smallest one. Proof: `(refl Nat (add 1 1))`. Claimed type:
+`Eq Nat (add 1 1) 2`. Question 1: what type does the evidence
+actually make? `refl` always makes "X equals X", so here it makes
+`Eq Nat (add 1 1) (add 1 1)`. Question 2: does that compute to the
+claim? Only the last part differs, `add 1 1` versus `2`, and
+`add 1 1` computes to `2`, so yes. Two questions, proof accepted.
+Every longer proof below is those two questions asked about a bigger
+term; when you feel lost, stop and ask them out loud about the line
+in front of you.
+]
 
 We now follow complete proofs through the checker. Keep two questions
 separate as you read: what type does the evidence synthesize, and why
@@ -52,7 +65,18 @@ add m (succ p) computes to succ (add m p)
 These equations follow from the zero and successor rules of `natRec`.
 They also tell us which expressions will get stuck on a variable.
 
+#recap[
+`refl` alone proves a goal exactly when both sides compute to the
+same term. `add 1 1` and `2` do; `add zero n` (with unknown `n`) and
+`n` do not, so that goal will need induction instead.
+]
+
 == `1 + 1 = 2`, by computation
+
+Read the trace one arrow at a time. After each arrow, ask "which
+rule just fired — unfold a definition (delta), call a function
+(beta), or pick a recursor case (iota)?" Naming the rule out loud is
+the whole skill this section is teaching.
 
 The runnable claim can be written:
 

@@ -1,6 +1,21 @@
-#import "reading.typ": checkpoint
+#import "reading.typ": checkpoint, intuition, recap
 
 = Preface: what this book is
+
+#intuition[
+You hand the kernel exactly two things. First, a claim, for example
+"1 + 1 equals 2." Second, your evidence for it. The kernel does only
+one job: it checks that the evidence really matches the claim. It
+will not find evidence for you, and it will not fix a gap. If the two
+match, it prints `ok`. If not, it prints an error. Every chapter in
+this book explains one part of that single check, so you never need
+to hold the whole system in your head at once.
+]
+
+#recap[
+Claim = type. Evidence = term. Checking = "does this term have this
+type?" That one sentence is the whole book.
+]
 
 This book explains how a small program can check a mathematical proof.
 The program is a *trusted kernel*: the part of a proof assistant that
@@ -65,6 +80,14 @@ lets us follow the whole journey from written evidence to verdict.
 An `axiom` is a declared assumption; its truth is assumed rather than
 proved. A checked result can therefore depend on assumptions already
 in the environment.
+
+== How not to get stuck
+
+If a paragraph feels heavy, do this: read the blue box, run the small
+code example under it, then re-read the paragraph. Skip Rust and C\#
+listings on your first pass; they repeat the same idea in code. Stop
+at each "Pause and check" box; if you can say the answer in your own
+words, you are ready to continue.
 
 == Two ways through the book
 

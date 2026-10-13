@@ -1,6 +1,24 @@
-#import "reading.typ": checkpoint
+#import "reading.typ": checkpoint, intuition, recap
 
 = Surface syntax and elaboration
+
+#intuition[
+Follow one short line through all three stages, and the chapter is
+done. You type `(lam (n : Nat) n)`. Stage 1, tokenize: split into
+pieces `(`, `lam`, `(`, `n`, `:`, `Nat`, `)`, `n`, `)`. Stage 2,
+parse: group the pieces into a tree — a `lam` node holding a binder
+`(n : Nat)` and a body `n`. Stage 3, elaborate: walk the tree with a
+list of names in scope; when you reach the body `n`, the list is
+`[n]`, so `n` becomes `Bound(0)`, giving `Lam("n", NatTy, Bound(0))`.
+Only then does the kernel check types. If you can narrate those three
+stages for this line, you can narrate them for any file in this book;
+larger files just repeat the walk.
+]
+
+#recap[
+Text → tokens → tree → indices → type check. Five steps, always in
+that order. A misspelled name fails at step 4, not in the kernel.
+]
 
 The kernel represents variables with indices. We want to write names.
 The surface module is the bridge: it tokenizes a file, parses its

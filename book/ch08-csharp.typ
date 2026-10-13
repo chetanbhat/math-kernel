@@ -1,6 +1,18 @@
-#import "reading.typ": checkpoint
+#import "reading.typ": checkpoint, intuition, recap
 
 = The C\# twin
+
+#intuition[
+Prove it to yourself with the smallest rule in the book: `succ`.
+Rust says "the argument must be a `Nat`, the result is `Nat`."
+Find `Succ` in the C\# column and you will read the same sentence in
+different punctuation. Nothing new is being claimed; the same check
+was written twice, on purpose, so a mistake in one copy can be caught
+by the other. So read this chapter as translation practice: pick any
+rule you already understand (start with `Succ`, then try application),
+read it in your stronger language first, then confirm the other
+column says the same thing. You are not learning a second kernel.
+]
 
 The C\# port implements the same term language and checking rules as
 the Rust version. If you are more comfortable with C\#, start there;
