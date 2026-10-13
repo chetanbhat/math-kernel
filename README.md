@@ -1,7 +1,7 @@
 # mini-kernel
 
 A clean-room minimal dependent-type kernel in the spirit of Lean's trusted
-core, written from scratch in Rust (plus a line-for-line C# port in
+core, written from scratch in Rust (plus a matching C# port in
 [`csharp`](csharp)). No Lean source was copied or referenced.
 
 ## The idea in one paragraph
@@ -85,7 +85,7 @@ elaboration, and the kernel never sees them again.
 
 - [`src/kernel.rs`](src/kernel.rs) — the trusted core. Start with its
   module docs (theory, judgments, de Bruijn tutorial, fuel), then
-  `shift`/`subst`, `whnf` (rule table), `defeq`, and `infer` arm by arm.
+  `map_vars`/`subst_top`, `whnf` (rule table), `defeq`, and `infer` arm by arm.
 - [`src/syntax.rs`](src/syntax.rs) — tokenizer, tree parser, elaborator.
   Its module docs carry the full grammar and explain why some terms need
   type annotations (`pair` needs its `Sigma`, `inl` its `Sum`).
@@ -133,7 +133,7 @@ Documented in place so they stay caught: context entries were once
 indexed from the front (wrong variable past one binder;
 `nested_binder_lookup`), and substitution once applied a spurious extra
 shift at the replacement site (invisible at depth 0, corrupts open terms
-under binders; `eqSymm`). If you touch `shift`, `subst`, or contexts,
+under binders; `eqSymm`). If you touch `shift`, `subst_top`, or contexts,
 run `cargo test` — those tests exist for exactly that moment. The larger
 arithmetic proof also caught sum conversion introducing a nonexistent
 binder, which could confuse local aliases; `sum_conversion_preserves_local_scope`
@@ -153,6 +153,14 @@ certificates now live in `Type 0`; the full theorem still checks in both ports.
 It also closed unchecked declaration insertion and malformed claimed types,
 rejected discarded unary arguments, and hardened variable-index bounds.
 See [the audit notes](AUDIT.md) for reproductions, scope, and verification.
+
+The latest pass made C# declaration insertion atomic across threads and
+replaced both kernels' duplicate variable traversals with one scope-aware walk.
+Substitution now removes its binder directly, with checked index arithmetic;
+dead conversion cases and a redundant universe branch are gone. Tests live in
+[`src/kernel_tests.rs`](src/kernel_tests.rs) and
+[`csharp/SelfTest.cs`](csharp/SelfTest.cs), including shared constructor-wide
+scope checks against independently resolved names.
 
 The shared adversarial corpus and generated computation checks can be compared
 across both CLIs with:

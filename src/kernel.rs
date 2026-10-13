@@ -62,10 +62,10 @@
 //!
 //! # Fuel
 //!
-//! Reduction and equality take a `&mut u64` fuel counter that is decremented
-//! on every step; exhaustion is an error, never a silent success. This turns
-//! potential non-termination (e.g. unfolding a recursive `def` forever) into
-//! a loud failure instead of a hang.
+//! Reduction and nontrivial equality steps share a `&mut u64` fuel counter;
+//! exhaustion is an error. This caps expensive conversion, not syntax depth,
+//! substitution size, or native stack use. Recursive global defs are rejected
+//! by environment insertion, independently of fuel.
 
 /// Universe level: 0 is `Prop`, n >= 1 is `Type (n - 1)`.
 ///
@@ -212,233 +212,73 @@ impl Ctx {
     }
 }
 
-/// Shift de Bruijn indices at or above `cutoff` by `n` (negative allowed).
-///
-/// Shifting repairs indices when a term moves under more binders (`n > 0`)
-/// or when an outer binder disappears (`n == -1`, used by [`subst_top`]).
-/// Only *free* indices (those `>= cutoff`, i.e. bound outside the traversed
-/// prefix) move; indices bound by binders inside `t` are preserved by
-/// raising `cutoff` as each binder is crossed. Domains shift at the current
-/// cutoff while bodies shift one higher, because the body lives under one
-/// more binder — get this wrong and variables silently point at the wrong
-/// binder, the classic de Bruijn bug this file's tests guard against.
-pub fn shift(t: &Term, cutoff: usize, n: isize) -> Term {
-    match t {
-        Term::Sort(_) | Term::Const(_) | Term::NatTy | Term::Zero | Term::Empty
-        | Term::Unit | Term::Star => t.clone(),
-        Term::Bound(i) => {
-            if *i >= cutoff {
-                Term::Bound((*i as isize + n) as usize)
-            } else {
-                t.clone()
-            }
-        }
-        Term::App(f, a) => Term::App(
-            Box::new(shift(f, cutoff, n)),
-            Box::new(shift(a, cutoff, n)),
-        ),
-        Term::Lam(x, d, b) => Term::Lam(
-            x.clone(),
-            Box::new(shift(d, cutoff, n)),
-            Box::new(shift(b, cutoff + 1, n)),
-        ),
-        Term::Pi(x, d, b) => Term::Pi(
-            x.clone(),
-            Box::new(shift(d, cutoff, n)),
-            Box::new(shift(b, cutoff + 1, n)),
-        ),
-        Term::Let(x, ty, v, b) => Term::Let(
-            x.clone(),
-            Box::new(shift(ty, cutoff, n)),
-            Box::new(shift(v, cutoff, n)),
-            Box::new(shift(b, cutoff + 1, n)),
-        ),
-        Term::Succ(p) => Term::Succ(Box::new(shift(p, cutoff, n))),
-        Term::NatRec(m, z, s, k) => Term::NatRec(
-            Box::new(shift(m, cutoff, n)),
-            Box::new(shift(z, cutoff, n)),
-            Box::new(shift(s, cutoff, n)),
-            Box::new(shift(k, cutoff, n)),
-        ),
-        Term::Eq(a, x, y) => Term::Eq(
-            Box::new(shift(a, cutoff, n)),
-            Box::new(shift(x, cutoff, n)),
-            Box::new(shift(y, cutoff, n)),
-        ),
-        Term::Refl(a, x) => Term::Refl(
-            Box::new(shift(a, cutoff, n)),
-            Box::new(shift(x, cutoff, n)),
-        ),
-        Term::EqRec(a, l, m, h, x, e) => Term::EqRec(
-            Box::new(shift(a, cutoff, n)),
-            Box::new(shift(l, cutoff, n)),
-            Box::new(shift(m, cutoff, n)),
-            Box::new(shift(h, cutoff, n)),
-            Box::new(shift(x, cutoff, n)),
-            Box::new(shift(e, cutoff, n)),
-        ),
-        Term::EmptyRec(m, h) => Term::EmptyRec(
-            Box::new(shift(m, cutoff, n)),
-            Box::new(shift(h, cutoff, n)),
-        ),
-        Term::UnitRec(m, h, u) => Term::UnitRec(
-            Box::new(shift(m, cutoff, n)),
-            Box::new(shift(h, cutoff, n)),
-            Box::new(shift(u, cutoff, n)),
-        ),
-        Term::Sigma(a, b) => Term::Sigma(
-            Box::new(shift(a, cutoff, n)),
-            Box::new(shift(b, cutoff + 1, n)),
-        ),
-        Term::Pair(s, a, b) => Term::Pair(
-            Box::new(shift(s, cutoff, n)),
-            Box::new(shift(a, cutoff, n)),
-            Box::new(shift(b, cutoff, n)),
-        ),
-        Term::Fst(p) => Term::Fst(Box::new(shift(p, cutoff, n))),
-        Term::Snd(p) => Term::Snd(Box::new(shift(p, cutoff, n))),
-        Term::Sum(a, b) => Term::Sum(
-            Box::new(shift(a, cutoff, n)),
-            Box::new(shift(b, cutoff, n)),
-        ),
-        Term::Inl(s, a) => Term::Inl(
-            Box::new(shift(s, cutoff, n)),
-            Box::new(shift(a, cutoff, n)),
-        ),
-        Term::Inr(s, b) => Term::Inr(
-            Box::new(shift(s, cutoff, n)),
-            Box::new(shift(b, cutoff, n)),
-        ),
-        Term::SumRec(m, l, r, s) => Term::SumRec(
-            Box::new(shift(m, cutoff, n)),
-            Box::new(shift(l, cutoff, n)),
-            Box::new(shift(r, cutoff, n)),
-            Box::new(shift(s, cutoff, n)),
-        ),
-    }
+/// One scope-aware traversal for all variable operations. Only Lam/Pi/Let
+/// bodies and Sigma codomains add a binder; annotations and values do not.
+fn map_vars(
+    t: &Term,
+    depth: usize,
+    var: &impl Fn(usize, usize) -> Result<Term, String>,
+) -> Result<Term, String> {
+    let child = |t| map_vars(t, depth, var).map(Box::new);
+    let body = |t| {
+        let next = depth.checked_add(1).ok_or("variable index overflow")?;
+        map_vars(t, next, var).map(Box::new)
+    };
+    Ok(match t {
+        Term::Bound(i) => return var(*i, depth),
+        Term::Sort(_) | Term::Const(_) | Term::NatTy | Term::Zero
+        | Term::Empty | Term::Unit | Term::Star => t.clone(),
+        Term::App(f, a) => Term::App(child(f)?, child(a)?),
+        Term::Lam(x, d, b) => Term::Lam(x.clone(), child(d)?, body(b)?),
+        Term::Pi(x, d, b) => Term::Pi(x.clone(), child(d)?, body(b)?),
+        Term::Let(x, ty, v, b) => Term::Let(x.clone(), child(ty)?, child(v)?, body(b)?),
+        Term::Sigma(a, b) => Term::Sigma(child(a)?, body(b)?),
+        Term::Succ(n) => Term::Succ(child(n)?),
+        Term::NatRec(m, z, s, n) => Term::NatRec(child(m)?, child(z)?, child(s)?, child(n)?),
+        Term::Eq(a, x, y) => Term::Eq(child(a)?, child(x)?, child(y)?),
+        Term::Refl(a, x) => Term::Refl(child(a)?, child(x)?),
+        Term::EqRec(a, l, m, h, x, e) =>
+            Term::EqRec(child(a)?, child(l)?, child(m)?, child(h)?, child(x)?, child(e)?),
+        Term::EmptyRec(m, h) => Term::EmptyRec(child(m)?, child(h)?),
+        Term::UnitRec(m, h, u) => Term::UnitRec(child(m)?, child(h)?, child(u)?),
+        Term::Pair(s, a, b) => Term::Pair(child(s)?, child(a)?, child(b)?),
+        Term::Fst(p) => Term::Fst(child(p)?),
+        Term::Snd(p) => Term::Snd(child(p)?),
+        Term::Sum(a, b) => Term::Sum(child(a)?, child(b)?),
+        Term::Inl(s, a) => Term::Inl(child(s)?, child(a)?),
+        Term::Inr(s, b) => Term::Inr(child(s)?, child(b)?),
+        Term::SumRec(m, l, r, s) => Term::SumRec(child(m)?, child(l)?, child(r)?, child(s)?),
+    })
 }
 
-/// Substitute `s` for de Bruijn index `j` in `t`.
-///
-/// This is the standard capture-avoiding substitution (TAPL, chapter 6):
-/// each crossed binder increments `j` (the target sits one level deeper)
-/// and weakens `s` with `shift(s, 0, 1)` (it must stay meaningful under the
-/// extra binder). At the replacement site `s` is used **unchanged** — the
-/// weakening along the path already put it in exactly the right scope.
-/// An earlier version of this file applied one more `shift(s, 0, j)` at the
-/// site, which is the identity at depth 0 (so every top-level test passed)
-/// but corrupts open terms substituted under binders; the `eqSymm` example
-/// in `examples/logic.mk` is the regression test that caught it.
-pub fn subst(t: &Term, j: usize, s: &Term) -> Term {
-    match t {
-        // `s` is weakened on each crossed binder by the recursive cases
-        // below, so it is already correctly scoped here: no extra shift.
-        Term::Bound(i) => {
-            if *i == j {
-                s.clone()
-            } else {
-                t.clone()
-            }
-        }
-        Term::Lam(x, d, b) => Term::Lam(
-            x.clone(),
-            Box::new(subst(d, j, s)),
-            Box::new(subst(b, j + 1, &shift(s, 0, 1))),
-        ),
-        Term::Pi(x, d, b) => Term::Pi(
-            x.clone(),
-            Box::new(subst(d, j, s)),
-            Box::new(subst(b, j + 1, &shift(s, 0, 1))),
-        ),
-        Term::Let(x, ty, v, b) => Term::Let(
-            x.clone(),
-            Box::new(subst(ty, j, s)),
-            Box::new(subst(v, j, s)),
-            Box::new(subst(b, j + 1, &shift(s, 0, 1))),
-        ),
-        Term::Sigma(a, b) => Term::Sigma(
-            Box::new(subst(a, j, s)),
-            Box::new(subst(b, j + 1, &shift(s, 0, 1))),
-        ),
-        Term::App(f, a) => Term::App(
-            Box::new(subst(f, j, s)),
-            Box::new(subst(a, j, s)),
-        ),
-        Term::Sort(_) | Term::Const(_) | Term::NatTy | Term::Zero | Term::Empty
-        | Term::Unit | Term::Star => t.clone(),
-        Term::Succ(p) => Term::Succ(Box::new(subst(p, j, s))),
-        Term::NatRec(m, z, k, n) => Term::NatRec(
-            Box::new(subst(m, j, s)),
-            Box::new(subst(z, j, s)),
-            Box::new(subst(k, j, s)),
-            Box::new(subst(n, j, s)),
-        ),
-        Term::Eq(a, x, y) => Term::Eq(
-            Box::new(subst(a, j, s)),
-            Box::new(subst(x, j, s)),
-            Box::new(subst(y, j, s)),
-        ),
-        Term::Refl(a, x) => Term::Refl(
-            Box::new(subst(a, j, s)),
-            Box::new(subst(x, j, s)),
-        ),
-        Term::EqRec(a, l, m, h, x, e) => Term::EqRec(
-            Box::new(subst(a, j, s)),
-            Box::new(subst(l, j, s)),
-            Box::new(subst(m, j, s)),
-            Box::new(subst(h, j, s)),
-            Box::new(subst(x, j, s)),
-            Box::new(subst(e, j, s)),
-        ),
-        Term::EmptyRec(m, h) => Term::EmptyRec(
-            Box::new(subst(m, j, s)),
-            Box::new(subst(h, j, s)),
-        ),
-        Term::UnitRec(m, h, u) => Term::UnitRec(
-            Box::new(subst(m, j, s)),
-            Box::new(subst(h, j, s)),
-            Box::new(subst(u, j, s)),
-        ),
-        Term::Pair(ty, a, b) => Term::Pair(
-            Box::new(subst(ty, j, s)),
-            Box::new(subst(a, j, s)),
-            Box::new(subst(b, j, s)),
-        ),
-        Term::Fst(p) => Term::Fst(Box::new(subst(p, j, s))),
-        Term::Snd(p) => Term::Snd(Box::new(subst(p, j, s))),
-        Term::Sum(a, b) => Term::Sum(
-            Box::new(subst(a, j, s)),
-            Box::new(subst(b, j, s)),
-        ),
-        Term::Inl(ty, a) => Term::Inl(
-            Box::new(subst(ty, j, s)),
-            Box::new(subst(a, j, s)),
-        ),
-        Term::Inr(ty, b) => Term::Inr(
-            Box::new(subst(ty, j, s)),
-            Box::new(subst(b, j, s)),
-        ),
-        Term::SumRec(m, l, r, s2) => Term::SumRec(
-            Box::new(subst(m, j, s)),
-            Box::new(subst(l, j, s)),
-            Box::new(subst(r, j, s)),
-            Box::new(subst(s2, j, s)),
-        ),
-    }
+/// Shift free indices by `n`, rejecting overflow and capture of local binders.
+pub fn shift(t: &Term, cutoff: usize, n: isize) -> Result<Term, String> {
+    map_vars(t, cutoff, &|i, depth| {
+        if i < depth { return Ok(Term::Bound(i)); }
+        i.checked_add_signed(n).filter(|j| *j >= depth).map(Term::Bound)
+            .ok_or_else(|| "variable index overflow".to_string())
+    })
 }
 
-/// Substitute the outermost binder: `([0 := s] t)` with index cleanup.
-///
-/// Used by every beta step (`App(Lam, arg)` becomes `subst_top(arg, body)`)
-/// and by every dependent elimination whose result type mentions the target
-/// (e.g. `Snd(p)` has type `B[Fst(p)/x]`). First `s` is lifted (it will be
-/// used one binder deeper), then index 0 is replaced throughout `t`, then
-/// everything shifts down by one because the eliminated binder is gone.
-pub fn subst_top(s: &Term, t: &Term) -> Term {
-    shift(&subst(t, 0, &shift(s, 0, 1)), 0, -1)
+/// Lift an argument into the scope of `depth` additional binders.
+fn lift(t: &Term, depth: usize) -> Result<Term, String> {
+    let n = isize::try_from(depth).map_err(|_| "variable index overflow")?;
+    shift(t, 0, n)
+}
+
+/// Replace the outermost binder and remove it in one traversal.
+/// At depth d: indices below d are local; d becomes the lifted argument;
+/// indices above d lose one binder. No temporary up/down shifts are needed.
+pub fn subst_top(s: &Term, t: &Term) -> Result<Term, String> {
+    map_vars(t, 0, &|i, depth| match i.cmp(&depth) {
+        std::cmp::Ordering::Less => Ok(Term::Bound(i)),
+        std::cmp::Ordering::Equal => lift(s, depth),
+        std::cmp::Ordering::Greater => Ok(Term::Bound(i - 1)),
+    })
 }
 
 /// Weak head normal form: beta + delta + zeta + iota.
+/// This low-level operation assumes checked inputs; it does not validate them.
 ///
 /// Reduces only the *outermost* redex, repeatedly, and stops at the first
 /// term whose head is not reducible. The rules, in the order the `match`
@@ -477,7 +317,7 @@ pub fn whnf(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Stri
                 let fh = whnf(env, ctx, &f, fuel)?;
                 match fh {
                     Term::Lam(_, _, b) => {
-                        cur = subst_top(&a, &b);
+                        cur = subst_top(&a, &b)?;
                     }
                     _ => return Ok(Term::App(Box::new(fh), a)),
                 }
@@ -490,12 +330,12 @@ pub fn whnf(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Stri
             },
             Term::Bound(i) => match ctx.bound_entry(i).and_then(|e| e.val.clone()) {
                 Some(v) => {
-                    cur = shift(&v, 0, (i + 1) as isize);
+                    cur = lift(&v, i + 1)?;
                 }
                 None => return Ok(Term::Bound(i)),
             },
             Term::Let(_, _, v, b) => {
-                cur = subst_top(&v, &b);
+                cur = subst_top(&v, &b)?;
             }
             Term::NatRec(m, z, s, n) => {
                 let nh = whnf(env, ctx, &n, fuel)?;
@@ -573,6 +413,7 @@ pub fn whnf(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Stri
 }
 
 /// Definitional equality up to whnf, structural below binders.
+/// This compares already checked terms; it is not a proof-checking entry point.
 ///
 /// The algorithm: if the terms are already syntactically equal, succeed
 /// fast (this also makes reflexivity proofs cheap). Otherwise reduce both
@@ -581,11 +422,9 @@ pub fn whnf(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Stri
 /// so alpha-equivalent terms are equal. `Const`s that survive `whnf` are
 /// axioms or stuck builtins and compare by name only.
 ///
-/// Two honest limitations, both documented rather than hidden: there is no
-/// eta (a bare `f` is not equal to `lam x. f x` here, though Lean equates
-/// them), and `let`-bound context values are unfolded by `whnf`, so the
-/// structural `Let` case below only fires for neutral lets. Returns `Ok(true
-/// / false)`; `Err` means fuel ran out, never "not equal".
+/// There is no eta: a bare `f` is not equal to `lam x. f x` here. Lets always
+/// reduce in `whnf`; there is no neutral-let case. Returns `Ok(true/false)`;
+/// `Err` means a resource/index limit was reached, never "not equal".
 pub fn defeq(env: &Env, ctx: &Ctx, a: &Term, b: &Term, fuel: &mut u64) -> Result<bool, String> {
     if a == b {
         return Ok(true);
@@ -600,9 +439,6 @@ pub fn defeq(env: &Env, ctx: &Ctx, a: &Term, b: &Term, fuel: &mut u64) -> Result
         return Ok(true);
     }
     match (wa, wb) {
-        (Term::Sort(i), Term::Sort(j)) => Ok(i == j),
-        (Term::Bound(i), Term::Bound(j)) => Ok(i == j),
-        (Term::Const(x), Term::Const(y)) => Ok(x == y),
         (Term::App(f1, a1), Term::App(f2, a2)) => {
             Ok(defeq(env, ctx, &f1, &f2, fuel)? && defeq(env, ctx, &a1, &a2, fuel)?)
         }
@@ -614,18 +450,6 @@ pub fn defeq(env: &Env, ctx: &Ctx, a: &Term, b: &Term, fuel: &mut u64) -> Result
             let ctx1 = ctx.extended((*t1).clone(), None);
             defeq(env, &ctx1, &b1, &b2, fuel)
         }
-        (Term::Let(_, t1, v1, b1), Term::Let(_, t2, v2, b2)) => {
-            if !defeq(env, ctx, &t1, &t2, fuel)? || !defeq(env, ctx, &v1, &v2, fuel)? {
-                return Ok(false);
-            }
-            let ctx1 = ctx.extended((*t1).clone(), Some((*v1).clone()));
-            defeq(env, &ctx1, &b1, &b2, fuel)
-        }
-        (Term::Zero, Term::Zero)
-        | (Term::Empty, Term::Empty)
-        | (Term::Unit, Term::Unit)
-        | (Term::Star, Term::Star)
-        | (Term::NatTy, Term::NatTy) => Ok(true),
         (Term::Succ(x), Term::Succ(y)) => defeq(env, ctx, &x, &y, fuel),
         (Term::Fst(x), Term::Fst(y)) | (Term::Snd(x), Term::Snd(y)) => {
             defeq(env, ctx, &x, &y, fuel)
@@ -731,7 +555,7 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
     match t {
         Term::Sort(l) => Ok(Term::Sort(level_successor(*l)?)),
         Term::Bound(i) => match ctx.bound_entry(*i) {
-            Some(e) => Ok(shift(&e.ty, 0, (*i + 1) as isize)),
+            Some(e) => lift(&e.ty, *i + 1),
             None => Err(format!("unbound variable ${i}")),
         },
         Term::Const(n) => match env.lookup(n) {
@@ -765,7 +589,7 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
             match fty {
                 Term::Pi(_, dom, cod) => {
                     check_known_type(env, ctx, a, &dom, fuel)?;
-                    Ok(subst_top(a, &cod))
+                    subst_top(a, &cod)
                 }
                 _ => Err(format!("application head is not a Pi type: {}", pp(&fty))),
             }
@@ -775,7 +599,7 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
             check_known_type(env, ctx, v, ty, fuel)?;
             let ctx1 = ctx.extended((**ty).clone(), Some((**v).clone()));
             let bty = infer(env, &ctx1, b, fuel)?;
-            Ok(subst_top(v, &bty))
+            subst_top(v, &bty)
         }
         Term::NatTy => Ok(Term::Sort(1)),
         Term::Zero => Ok(Term::NatTy),
@@ -798,9 +622,9 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
             // `(n : Nat) -> motive n -> motive (succ n)`. Index audit (the
             // part most likely to be wrong in any kernel): inside the inner
             // `Pi`, `Bound(0)` is the hypothesis `ih` and `Bound(1)` is `n`,
-            // so `motive n` is `App(shift(m, 0, 1), Bound(0))` in the step
+            // so `motive n` is `App(lift(m, 1), Bound(0))` in the step
             // domain (one binder deep, `m` lifted once) and
-            // `App(shift(m, 0, 2), Succ(Bound(1)))` in the codomain (two
+            // `App(lift(m, 2), Succ(Bound(1)))` in the codomain (two
             // binders deep, `m` lifted twice). Count the lifts or the types
             // silently refer to the wrong variables.
             let s_ty = Term::Pi(
@@ -809,11 +633,11 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
                 Box::new(Term::Pi(
                     "ih".to_string(),
                     Box::new(Term::App(
-                        Box::new(shift(m, 0, 1)),
+                        Box::new(lift(m, 1)?),
                         Box::new(Term::Bound(0)),
                     )),
                     Box::new(Term::App(
-                        Box::new(shift(m, 0, 2)),
+                        Box::new(lift(m, 2)?),
                         Box::new(Term::Succ(Box::new(Term::Bound(1)))),
                     )),
                 )),
@@ -855,8 +679,8 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
                     match cod1w {
                         Term::Pi(_, dom2, cod2) => {
                             let exp = Term::Eq(
-                                Box::new(shift(a, 0, 1)),
-                                Box::new(shift(lhs, 0, 1)),
+                                Box::new(lift(a, 1)?),
+                                Box::new(lift(lhs, 1)?),
                                 Box::new(Term::Bound(0)),
                             );
                             if !defeq(env, &ctx1, &dom2, &exp, fuel)? {
@@ -923,7 +747,7 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
             match sw {
                 Term::Sigma(dom, cod) => {
                     check_known_type(env, ctx, a, &dom, fuel)?;
-                    let bty = subst_top(a, &cod);
+                    let bty = subst_top(a, &cod)?;
                     check_known_type(env, ctx, b, &bty, fuel)?;
                     Ok((**s).clone())
                 }
@@ -940,18 +764,14 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
         Term::Snd(p) => {
             let pty = whnf(env, ctx, &infer(env, ctx, p, fuel)?, fuel)?;
             match pty {
-                Term::Sigma(_, cod) => Ok(subst_top(&Term::Fst(p.clone()), &cod)),
+                Term::Sigma(_, cod) => subst_top(&Term::Fst(p.clone()), &cod),
                 _ => Err("snd of a non-Sigma value".to_string()),
             }
         }
         Term::Sum(a, b) => {
             let i = sort_of(env, ctx, a, fuel)?;
             let j = sort_of(env, ctx, b, fuel)?;
-            Ok(Term::Sort(if i == PROP && j == PROP {
-                PROP
-            } else {
-                i.max(j)
-            }))
+            Ok(Term::Sort(i.max(j)))
         }
         Term::Inl(s, a) => {
             sort_of(env, ctx, s, fuel)?;
@@ -992,8 +812,8 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
                 Term::Sum(a, b) => ((*a).clone(), (*b).clone()),
                 _ => return Err("sumRec motive domain must be a Sum type".to_string()),
             };
-            let m1 = shift(m, 0, 1);
-            let dom1 = shift(&dom, 0, 1);
+            let m1 = lift(m, 1)?;
+            let dom1 = lift(&dom, 1)?;
             let l_ty = Term::Pi(
                 "a".to_string(),
                 Box::new(la),
@@ -1163,216 +983,5 @@ fn pp_rec(t: &Term, names: &mut Vec<String>) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn fuel() -> u64 {
-        100_000
-    }
-
-    fn lam_id_nat() -> Term {
-        Term::Lam(
-            "n".to_string(),
-            Box::new(Term::NatTy),
-            Box::new(Term::Bound(0)),
-        )
-    }
-
-    #[test]
-    fn identity_types() {
-        let env = Env::new();
-        let mut f = fuel();
-        let ty = infer(&env, &Ctx::default(), &lam_id_nat(), &mut f).unwrap();
-        assert_eq!(
-            ty,
-            Term::Pi(
-                "n".to_string(),
-                Box::new(Term::NatTy),
-                Box::new(Term::NatTy)
-            )
-        );
-    }
-
-    #[test]
-    fn beta_defeq() {
-        let env = Env::new();
-        let mut f = fuel();
-        let applied = Term::App(
-            Box::new(lam_id_nat()),
-            Box::new(Term::Succ(Box::new(Term::Zero))),
-        );
-        let one = Term::Succ(Box::new(Term::Zero));
-        assert!(defeq(&env, &Ctx::default(), &applied, &one, &mut f).unwrap());
-    }
-
-    #[test]
-    fn rejects_ill_typed_app() {
-        let env = Env::new();
-        let mut f = fuel();
-        let bad = Term::App(Box::new(Term::Zero), Box::new(Term::Zero));
-        assert!(infer(&env, &Ctx::default(), &bad, &mut f).is_err());
-    }
-
-    #[test]
-    fn rejects_open_term_as_closed() {
-        let env = Env::new();
-        let mut f = fuel();
-        assert!(infer(&env, &Ctx::default(), &Term::Bound(0), &mut f).is_err());
-    }
-
-    #[test]
-    fn environment_rejects_invalid_declarations_atomically() {
-        let mut env = Env::new();
-        for ty in [Term::Zero, Term::Bound(0), Term::Const("bad".into())] {
-            assert!(env.push_axiom("bad".into(), ty).is_err());
-            assert!(env.lookup("bad").is_none());
-        }
-        for value in [Term::Zero, Term::Bound(0), Term::Const("bad".into())] {
-            assert!(env.push_def("bad".into(), Term::Empty, value).is_err());
-            assert!(env.lookup("bad").is_none());
-        }
-        env.push_def("bad".into(), Term::NatTy, Term::Zero).unwrap();
-        check_closed(&env, &Term::Const("bad".into()), &Term::NatTy).unwrap();
-    }
-
-    #[test]
-    fn check_validates_claim_before_conversion() {
-        let erased_bad_claim = Term::Let(
-            "unused".into(), Box::new(Term::NatTy), Box::new(Term::Star),
-            Box::new(Term::NatTy),
-        );
-        assert!(check_closed(&Env::new(), &Term::Zero, &erased_bad_claim).is_err());
-    }
-
-    #[test]
-    fn extreme_bound_indices_are_errors() {
-        let env = Env::new();
-        for ctx in [Ctx::default(), Ctx::default().extended(Term::NatTy, None)] {
-            for i in [1, usize::MAX - 1, usize::MAX] {
-                assert_eq!(infer(&env, &ctx, &Term::Bound(i), &mut fuel()).unwrap_err(),
-                    format!("unbound variable ${i}"));
-            }
-        }
-    }
-
-    #[test]
-    fn exhausted_conversion_fails_closed() {
-        let env = Env::new();
-        let ctx = Ctx::default();
-        assert!(whnf(&env, &ctx, &Term::Zero, &mut 0).is_err());
-        assert!(defeq(&env, &ctx, &Term::NatTy, &Term::Unit, &mut 0).is_err());
-        assert!(check(&env, &ctx, &Term::Zero, &Term::NatTy, &mut 0).is_err());
-    }
-
-    #[test]
-    fn succ_of_zero_is_nat_by_refl() {
-        let env = Env::new();
-        let one = Term::Succ(Box::new(Term::Zero));
-        let proof = Term::Refl(Box::new(Term::NatTy), Box::new(one.clone()));
-        let claim = Term::Eq(
-            Box::new(Term::NatTy),
-            Box::new(one.clone()),
-            Box::new(one),
-        );
-        assert!(check_closed(&env, &proof, &claim).is_ok());
-    }
-
-    // Pins the context-index order: the inner domain and body both mention
-    // the *outer* binder, so front-indexing the context (the original bug)
-    // checks this against the wrong variable and fails.
-    #[test]
-    fn nested_binder_lookup() {
-        // (pi (p : Prop) (pi (h : p) p)) : Prop. The inner domain and body
-        // both mention the outer binder, pinning context-index order.
-        let inner = Term::Pi(
-            "h".to_string(),
-            Box::new(Term::Bound(0)),
-            Box::new(Term::Bound(1)),
-        );
-        let ty = Term::Pi(
-            "p".to_string(),
-            Box::new(Term::Sort(0)),
-            Box::new(inner),
-        );
-        let mut f = fuel();
-        let sort = infer(&Env::new(), &Ctx::default(), &ty, &mut f).unwrap();
-        assert_eq!(sort, Term::Sort(0));
-    }
-
-    #[test]
-    fn wrong_equality_rejected() {
-        let env = Env::new();
-        let proof = Term::Refl(
-            Box::new(Term::NatTy),
-            Box::new(Term::Zero),
-        );
-        let claim = Term::Eq(
-            Box::new(Term::NatTy),
-            Box::new(Term::Zero),
-            Box::new(Term::Succ(Box::new(Term::Zero))),
-        );
-        assert!(check_closed(&env, &proof, &claim).is_err());
-    }
-
-    #[test]
-    fn sum_conversion_preserves_local_scope() {
-        let env = Env::new();
-        let ctx = Ctx::default()
-            .extended(Term::Sort(1), Some(Term::Unit))
-            .extended(Term::Sort(1), Some(Term::NatTy));
-        let sum = |right| Term::Sum(Box::new(Term::NatTy), Box::new(right));
-        // Bound(0) unfolds to Nat, while Bound(1) unfolds to Unit.
-        // Sum has no binder: adding one would move both lookups incorrectly.
-        assert!(defeq(
-            &env, &ctx, &sum(Term::Bound(0)), &sum(Term::NatTy), &mut fuel()
-        ).unwrap());
-        assert!(!defeq(
-            &env, &ctx, &sum(Term::Bound(1)), &sum(Term::NatTy), &mut fuel()
-        ).unwrap());
-    }
-
-    #[test]
-    fn universe_successor_does_not_wrap() {
-        let env = Env::new();
-        let ctx = Ctx::default();
-        let top = infer(&env, &ctx, &Term::Sort(u64::MAX - 1), &mut fuel()).unwrap();
-        assert_eq!(top, Term::Sort(u64::MAX));
-        let error = infer(&env, &ctx, &Term::Sort(u64::MAX), &mut fuel())
-            .expect_err("the universe successor must not wrap to Prop");
-        assert_eq!(error, "universe level overflow");
-    }
-
-    #[test]
-    fn duplicate_insertion_preserves_environment() {
-        for first_axiom in [false, true] {
-            for second_axiom in [false, true] {
-                let mut env = Env::new();
-                if first_axiom {
-                    env.push_axiom("P".into(), Term::Sort(0)).unwrap();
-                } else {
-                    env.push_def("P".into(), Term::Sort(0),
-                        Term::Eq(Box::new(Term::NatTy), Box::new(Term::Zero), Box::new(Term::Zero)))
-                        .unwrap();
-                }
-                let result = if second_axiom {
-                    env.push_axiom("P".into(), Term::Sort(1))
-                } else {
-                    env.push_def("P".into(), Term::Sort(1), Term::NatTy)
-                };
-                assert_eq!(result.unwrap_err(), "duplicate declaration `P`");
-                assert_eq!(env.decls.len(), 1);
-                match env.lookup("P").unwrap() {
-                    Decl::Axiom { ty } => {
-                        assert!(first_axiom);
-                        assert_eq!(*ty, Term::Sort(0));
-                    }
-                    Decl::Def { ty, value } => {
-                        assert!(!first_axiom);
-                        assert_eq!(*ty, Term::Sort(0));
-                        assert!(matches!(value, Term::Eq(..)));
-                    }
-                }
-            }
-        }
-    }
-}
+#[path = "kernel_tests.rs"]
+mod tests;

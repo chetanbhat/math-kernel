@@ -51,7 +51,7 @@ the kernel does not identify arbitrary proofs of a proposition, and permits
 case analysis of propositional sums into data. Adding proof irrelevance would
 require revisiting those elimination rules.
 
-## Verification
+## Verification of the first pass
 
 Completed: 23 Rust tests in both debug and release, 56 C# self-tests, and
 163 differential CLI cases all passed. Clippy passed with warnings denied,
@@ -75,6 +75,45 @@ and exhausted conversion fuel. The differential script compares exit codes,
 stdout, and stderr for all examples and fixtures, plus deterministic generated
 computations and deliberately false equalities checked against independently
 computed integer results.
+
+## Follow-up review: concurrency, index arithmetic, and a smaller core
+
+The follow-up rechecked every typing premise and reduction/conversion case in
+both ports. It reproduced two additional implementation defects:
+
+| Finding | Reproduction and scope | Correction |
+| --- | --- | --- |
+| Concurrent C# insertion bypassed unique names | Eight threads sharing one `Env` all accepted a definition named `P` in each of three runs. A slow validation lets another declaration pass the duplicate check before insertion; subsequent lookups can change the meaning of already checked constants. This affects concurrent API callers; the CLI is sequential. | One reentrant lock covers the duplicate check, validation, and insertion. Lookups use the same lock. The reproduction now accepts exactly one definition. Rust already requires an exclusive mutable environment borrow for insertion. |
+| Variable arithmetic could wrap or capture | Rust `shift(Bound(usize::MAX), 0, 1)` returned `Bound(0)` even in debug; C# `Shift(Bound(int.MaxValue), 0, 1)` returned a negative index. Other boundary inputs could panic or silently shift a free reference into a local binder. These were low-level helper defects; no accepted ill-typed CLI proof was found from them. | Checked arithmetic rejects overflow, underflow, negative C# indices, and capture. Rust errors propagate as `Result`; C# reports `KernelException`. |
+
+Shifting and substitution now share one exhaustive variable traversal per port.
+Only `Lam`, `Pi`, `Let` bodies and `Sigma` codomains increase depth. Binder
+removal has three cases: preserve indices below depth, replace the index equal
+to depth with the lifted argument, and decrement indices above depth. This
+removes the general `subst`/`Subst` helper and its duplicate constructor walk,
+as well as the old temporary lift and final downshift. Rust's `shift` and
+`subst_top` signatures now return `Result<Term, String>`.
+
+Conversion no longer contains an unreachable structural `Let` case or atomic
+cases already covered by structural equality. `Sum` formation uses `max(i,j)`
+directly; its special case for two zero levels was redundant. These changes
+remove 196 nonblank, non-comment implementation lines (Rust 899 → 741; C#
+`Kernel.cs` 412 → 374). Moving tests into `src/kernel_tests.rs` and
+`csharp/SelfTest.cs` is excluded from that reduction.
+
+The scope oracle in `tests/substitution.txt` covers all term constructors at
+multiple binder depths. In each port, 174 substitution comparisons and 58
+shift comparisons use independently resolved named syntax as the expected
+result, including open replacements and references beyond the removed binder.
+The arithmetic differential generator now includes references to surrounding
+lambda/let variables and equality transport, with integer evaluation as its
+independent oracle. Every generated true equality is paired with a false one.
+
+Verification completed: **25 Rust tests in debug and release, 59 C# self-tests,
+and 547 differential CLI cases passed**. Clippy with warnings denied and the C#
+release build passed; generated arithmetic sources are current; the updated
+Typst book compiles. The full factorization proof still checks in both ports.
+The extended differential run was `python3 scripts/check_ports.py --cases 256`.
 
 Passing these checks gives regression evidence, not a proof of soundness or
 complete input coverage. This remains a recursive, allocation-based kernel:

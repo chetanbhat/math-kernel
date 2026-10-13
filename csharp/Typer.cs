@@ -270,7 +270,7 @@ public static class Typer
     {
         ulong i = SortOf(env, ctx, a, fuel);
         ulong j = SortOf(env, ctx, b, fuel);
-        return new Term.Sort(i == Kernel.Prop && j == Kernel.Prop ? Kernel.Prop : Math.Max(i, j));
+        return new Term.Sort(Math.Max(i, j));
     }
 
     private static Term InferInl(Env env, Ctx ctx, Term s, Term a, Fuel fuel)

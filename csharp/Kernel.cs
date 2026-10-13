@@ -30,36 +30,44 @@ public sealed class Env
 
     public Decl? Lookup(string name)
     {
-        for (int i = _decls.Count - 1; i >= 0; i--)
+        lock (_decls)
         {
-            if (_decls[i].Name == name)
+            for (int i = _decls.Count - 1; i >= 0; i--)
             {
-                return _decls[i].Decl;
+                if (_decls[i].Name == name)
+                {
+                    return _decls[i].Decl;
+                }
             }
+            return null;
         }
-        return null;
     }
 
     private void Push(string name, Decl decl)
     {
-        // Global references resolve by name; checked declarations must retain
-        // the meaning of those names for the lifetime of the environment.
-        if (Lookup(name) is not null)
+        // Validation may be slow; serialize the entire transaction so two
+        // callers cannot both pass the name check against an old environment.
+        lock (_decls)
         {
-            throw new KernelException($"duplicate declaration `{name}`");
+            // Global references resolve by name; checked declarations must retain
+            // the meaning of those names for the lifetime of the environment.
+            if (Lookup(name) is not null)
+            {
+                throw new KernelException($"duplicate declaration `{name}`");
+            }
+            // Validate against the old environment before making anything visible.
+            var fuel = Fuel.Fresh();
+            switch (decl)
+            {
+                case Decl.Axiom(var ty):
+                    Typer.SortOf(this, Ctx.Empty, ty, fuel);
+                    break;
+                case Decl.Def(var ty, var value):
+                    Typer.Check(this, Ctx.Empty, value, ty, fuel);
+                    break;
+            }
+            _decls.Add((name, decl));
         }
-        // Validate against the old environment before making anything visible.
-        var fuel = Fuel.Fresh();
-        switch (decl)
-        {
-            case Decl.Axiom(var ty):
-                Typer.SortOf(this, Ctx.Empty, ty, fuel);
-                break;
-            case Decl.Def(var ty, var value):
-                Typer.Check(this, Ctx.Empty, value, ty, fuel);
-                break;
-        }
-        _decls.Add((name, decl));
     }
 
     public void PushAxiom(string name, Term ty) => Push(name, new Decl.Axiom(ty));
@@ -129,73 +137,65 @@ public static class Kernel
         ? throw new KernelException("universe level overflow")
         : level + 1;
 
-    /// Shift de Bruijn indices at or above <paramref name="cutoff"/> by
-    /// <paramref name="delta"/> (negative allowed).
-    public static Term Shift(Term t, int cutoff, int delta) => t switch
+    // Scope rules live here once: only Lam/Pi/Let bodies and Sigma
+    // codomains bind. Annotations, let values, and Sum summands do not.
+    private static Term MapVars(Term t, int depth, Func<int, int, Term> var)
     {
-        Term.Sort or Term.Const or Term.NatTy or Term.Zero or Term.Empty
-            or Term.Unit or Term.Star => t,
-        Term.Bound(var i) => i >= cutoff ? new Term.Bound(i + delta) : t,
-        Term.App(var f, var a) => new Term.App(Shift(f, cutoff, delta), Shift(a, cutoff, delta)),
-        Term.Lam(var x, var d, var b) => new Term.Lam(x, Shift(d, cutoff, delta), Shift(b, cutoff + 1, delta)),
-        Term.Pi(var x, var d, var b) => new Term.Pi(x, Shift(d, cutoff, delta), Shift(b, cutoff + 1, delta)),
-        Term.Let(var x, var ty, var v, var b) => new Term.Let(x, Shift(ty, cutoff, delta), Shift(v, cutoff, delta), Shift(b, cutoff + 1, delta)),
-        Term.Succ(var p) => new Term.Succ(Shift(p, cutoff, delta)),
-        Term.NatRec(var m, var z, var s, var n) => new Term.NatRec(Shift(m, cutoff, delta), Shift(z, cutoff, delta), Shift(s, cutoff, delta), Shift(n, cutoff, delta)),
-        Term.Eq(var a, var x, var y) => new Term.Eq(Shift(a, cutoff, delta), Shift(x, cutoff, delta), Shift(y, cutoff, delta)),
-        Term.Refl(var a, var x) => new Term.Refl(Shift(a, cutoff, delta), Shift(x, cutoff, delta)),
-        Term.EqRec(var a, var l, var m, var h, var x, var e) => new Term.EqRec(Shift(a, cutoff, delta), Shift(l, cutoff, delta), Shift(m, cutoff, delta), Shift(h, cutoff, delta), Shift(x, cutoff, delta), Shift(e, cutoff, delta)),
-        Term.EmptyRec(var m, var h) => new Term.EmptyRec(Shift(m, cutoff, delta), Shift(h, cutoff, delta)),
-        Term.UnitRec(var m, var h, var u) => new Term.UnitRec(Shift(m, cutoff, delta), Shift(h, cutoff, delta), Shift(u, cutoff, delta)),
-        Term.Sigma(var a, var b) => new Term.Sigma(Shift(a, cutoff, delta), Shift(b, cutoff + 1, delta)),
-        Term.Pair(var s, var a, var b) => new Term.Pair(Shift(s, cutoff, delta), Shift(a, cutoff, delta), Shift(b, cutoff, delta)),
-        Term.Fst(var p) => new Term.Fst(Shift(p, cutoff, delta)),
-        Term.Snd(var p) => new Term.Snd(Shift(p, cutoff, delta)),
-        Term.Sum(var a, var b) => new Term.Sum(Shift(a, cutoff, delta), Shift(b, cutoff, delta)),
-        Term.Inl(var s, var a) => new Term.Inl(Shift(s, cutoff, delta), Shift(a, cutoff, delta)),
-        Term.Inr(var s, var b) => new Term.Inr(Shift(s, cutoff, delta), Shift(b, cutoff, delta)),
-        Term.SumRec(var m, var l, var r, var s) => new Term.SumRec(Shift(m, cutoff, delta), Shift(l, cutoff, delta), Shift(r, cutoff, delta), Shift(s, cutoff, delta)),
-        _ => throw new KernelException("shift: unknown term"),
-    };
+        Term Child(Term c) => MapVars(c, depth, var);
+        Term Body(Term b) => MapVars(b, AddIndex(depth, 1), var);
+        return t switch
+        {
+            Term.Bound(var i) => i < 0 ? throw new KernelException("variable index overflow") : var(i, depth),
+            Term.Sort or Term.Const or Term.NatTy or Term.Zero or Term.Empty or Term.Unit or Term.Star => t,
+            Term.App(var f, var a) => new Term.App(Child(f), Child(a)),
+            Term.Lam(var x, var d, var b) => new Term.Lam(x, Child(d), Body(b)),
+            Term.Pi(var x, var d, var b) => new Term.Pi(x, Child(d), Body(b)),
+            Term.Let(var x, var ty, var v, var b) => new Term.Let(x, Child(ty), Child(v), Body(b)),
+            Term.Sigma(var a, var b) => new Term.Sigma(Child(a), Body(b)),
+            Term.Succ(var n) => new Term.Succ(Child(n)),
+            Term.NatRec(var m, var z, var s, var n) => new Term.NatRec(Child(m), Child(z), Child(s), Child(n)),
+            Term.Eq(var a, var x, var y) => new Term.Eq(Child(a), Child(x), Child(y)),
+            Term.Refl(var a, var x) => new Term.Refl(Child(a), Child(x)),
+            Term.EqRec(var a, var l, var m, var h, var x, var e) => new Term.EqRec(Child(a), Child(l), Child(m), Child(h), Child(x), Child(e)),
+            Term.EmptyRec(var m, var h) => new Term.EmptyRec(Child(m), Child(h)),
+            Term.UnitRec(var m, var h, var u) => new Term.UnitRec(Child(m), Child(h), Child(u)),
+            Term.Pair(var s, var a, var b) => new Term.Pair(Child(s), Child(a), Child(b)),
+            Term.Fst(var p) => new Term.Fst(Child(p)),
+            Term.Snd(var p) => new Term.Snd(Child(p)),
+            Term.Sum(var a, var b) => new Term.Sum(Child(a), Child(b)),
+            Term.Inl(var s, var a) => new Term.Inl(Child(s), Child(a)),
+            Term.Inr(var s, var b) => new Term.Inr(Child(s), Child(b)),
+            Term.SumRec(var m, var l, var r, var s) => new Term.SumRec(Child(m), Child(l), Child(r), Child(s)),
+            _ => throw new KernelException("variable traversal: unknown term"),
+        };
+    }
 
-    /// Substitute <paramref name="s"/> for index <paramref name="j"/>
-    /// (TAPL chapter 6): each crossed binder increments <paramref name="j"/>
-    /// and weakens <paramref name="s"/> with <c>Shift(s, 0, 1)</c>; at the
-    /// replacement site <paramref name="s"/> is used unchanged, the weakening
-    /// along the path having already scoped it correctly. An extra shift at
-    /// the site is the identity at depth 0 — which is why the bug hid through
-    /// every top-level test on the Rust side — and corrupts open terms under
-    /// binders; the shared <c>eqSymm</c> example guards both ports.
-    public static Term Subst(Term t, int j, Term s) => t switch
+    private static int AddIndex(int i, int delta)
     {
-        Term.Bound(var i) => i == j ? s : t,
-        Term.Lam(var x, var d, var b) => new Term.Lam(x, Subst(d, j, s), Subst(b, j + 1, Shift(s, 0, 1))),
-        Term.Pi(var x, var d, var b) => new Term.Pi(x, Subst(d, j, s), Subst(b, j + 1, Shift(s, 0, 1))),
-        Term.Let(var x, var ty, var v, var b) => new Term.Let(x, Subst(ty, j, s), Subst(v, j, s), Subst(b, j + 1, Shift(s, 0, 1))),
-        Term.Sigma(var a, var b) => new Term.Sigma(Subst(a, j, s), Subst(b, j + 1, Shift(s, 0, 1))),
-        Term.App(var f, var a) => new Term.App(Subst(f, j, s), Subst(a, j, s)),
-        Term.Sort or Term.Const or Term.NatTy or Term.Zero or Term.Empty
-            or Term.Unit or Term.Star => t,
-        Term.Succ(var p) => new Term.Succ(Subst(p, j, s)),
-        Term.NatRec(var m, var z, var k, var n) => new Term.NatRec(Subst(m, j, s), Subst(z, j, s), Subst(k, j, s), Subst(n, j, s)),
-        Term.Eq(var a, var x, var y) => new Term.Eq(Subst(a, j, s), Subst(x, j, s), Subst(y, j, s)),
-        Term.Refl(var a, var x) => new Term.Refl(Subst(a, j, s), Subst(x, j, s)),
-        Term.EqRec(var a, var l, var m, var h, var x, var e) => new Term.EqRec(Subst(a, j, s), Subst(l, j, s), Subst(m, j, s), Subst(h, j, s), Subst(x, j, s), Subst(e, j, s)),
-        Term.EmptyRec(var m, var h) => new Term.EmptyRec(Subst(m, j, s), Subst(h, j, s)),
-        Term.UnitRec(var m, var h, var u) => new Term.UnitRec(Subst(m, j, s), Subst(h, j, s), Subst(u, j, s)),
-        Term.Pair(var ty, var a, var b) => new Term.Pair(Subst(ty, j, s), Subst(a, j, s), Subst(b, j, s)),
-        Term.Fst(var p) => new Term.Fst(Subst(p, j, s)),
-        Term.Snd(var p) => new Term.Snd(Subst(p, j, s)),
-        Term.Sum(var a, var b) => new Term.Sum(Subst(a, j, s), Subst(b, j, s)),
-        Term.Inl(var ty, var a) => new Term.Inl(Subst(ty, j, s), Subst(a, j, s)),
-        Term.Inr(var ty, var b) => new Term.Inr(Subst(ty, j, s), Subst(b, j, s)),
-        Term.SumRec(var m, var l, var r, var s2) => new Term.SumRec(Subst(m, j, s), Subst(l, j, s), Subst(r, j, s), Subst(s2, j, s)),
-        _ => throw new KernelException("subst: unknown term"),
-    };
+        long result = (long)i + delta;
+        return result >= 0 && result <= int.MaxValue ? (int)result
+            : throw new KernelException("variable index overflow");
+    }
 
-    /// Substitute the outermost binder, with index cleanup.
-    public static Term SubstTop(Term s, Term t) => Shift(Subst(t, 0, Shift(s, 0, 1)), 0, -1);
+    /// Shift free indices, rejecting overflow and capture of local binders.
+    public static Term Shift(Term t, int cutoff, int delta)
+    {
+        if (cutoff < 0) throw new KernelException("variable index overflow");
+        return MapVars(t, cutoff, (i, depth) =>
+        {
+            if (i < depth) return new Term.Bound(i);
+            int shifted = AddIndex(i, delta);
+            return shifted >= depth ? new Term.Bound(shifted)
+                : throw new KernelException("variable index overflow");
+        });
+    }
 
+    /// Remove a binder in one pass: preserve locals, replace its index with
+    /// the argument lifted by depth, and decrement references beyond it.
+    public static Term SubstTop(Term s, Term t) => MapVars(t, 0, (i, depth) =>
+        i < depth ? new Term.Bound(i) : i == depth ? Shift(s, 0, depth) : new Term.Bound(i - 1));
+
+    /// Assumes checked inputs; this is not a proof-checking entry point.
     /// Reduces only the outermost redex, repeatedly: beta on applied
     /// lambdas, delta on <c>def</c> constants, zeta on <c>let</c> and
     /// let-valued context entries, iota on recursors over constructors
@@ -335,7 +335,7 @@ public static class Kernel
     }
 
     /// Definitional equality up to weak head normal form, structural below
-    /// binders. Binder name hints are ignored.
+    /// binders. Assumes checked terms. Binder name hints are ignored.
     public static bool Defeq(Env env, Ctx ctx, Term a, Term b, Fuel fuel)
     {
         if (a.Equals(b))
@@ -349,18 +349,6 @@ public static class Kernel
         {
             return true;
         }
-        if (wa is Term.Sort s1 && wb is Term.Sort s2)
-        {
-            return s1.Level == s2.Level;
-        }
-        if (wa is Term.Bound b1 && wb is Term.Bound b2)
-        {
-            return b1.Index == b2.Index;
-        }
-        if (wa is Term.Const c1 && wb is Term.Const c2)
-        {
-            return c1.Name == c2.Name;
-        }
         if (wa is Term.App f1 && wb is Term.App f2)
         {
             return Defeq(env, ctx, f1.Fn, f2.Fn, fuel) && Defeq(env, ctx, f1.Arg, f2.Arg, fuel);
@@ -372,34 +360,6 @@ public static class Kernel
         if (wa is Term.Pi p1 && wb is Term.Pi p2)
         {
             return DefeqBinder(env, ctx, p1.Domain, p1.Body, p2.Domain, p2.Body, fuel);
-        }
-        if (wa is Term.Let t1 && wb is Term.Let t2)
-        {
-            if (!Defeq(env, ctx, t1.Ty, t2.Ty, fuel) || !Defeq(env, ctx, t1.Value, t2.Value, fuel))
-            {
-                return false;
-            }
-            return Defeq(env, ctx.Extended(t1.Ty, t1.Value), t1.Body, t2.Body, fuel);
-        }
-        if (wa is Term.Zero && wb is Term.Zero)
-        {
-            return true;
-        }
-        if (wa is Term.Empty && wb is Term.Empty)
-        {
-            return true;
-        }
-        if (wa is Term.Unit && wb is Term.Unit)
-        {
-            return true;
-        }
-        if (wa is Term.Star && wb is Term.Star)
-        {
-            return true;
-        }
-        if (wa is Term.NatTy && wb is Term.NatTy)
-        {
-            return true;
         }
         if (wa is Term.Succ u1 && wb is Term.Succ u2)
         {

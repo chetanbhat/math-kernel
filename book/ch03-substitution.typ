@@ -25,7 +25,9 @@ So index `i` in a context of length `n` means storage position
 
 ```rust
 fn bound_entry(&self, i: usize) -> Option<&CtxEntry> {
-    self.entries.len().checked_sub(i + 1).and_then(|j| self.entries.get(j))
+    i.checked_add(1)
+        .and_then(|offset| self.entries.len().checked_sub(offset))
+        .and_then(|j| self.entries.get(j))
 }
 ```
 
@@ -83,18 +85,18 @@ That outside reference moves; the lambda's own variable does not.
 an outer context supplies its binder.
 
 The domain of a lambda is outside its new binder. Its body is inside.
-That distinction accounts for the two different cutoffs in the code:
+Both shifting and substitution use one traversal, `map_vars`, which
+records this distinction once:
 
 ```rust
-Term::Lam(x, d, b) => Term::Lam(
-    x.clone(),
-    Box::new(shift(d, cutoff, n)),
-    Box::new(shift(b, cutoff + 1, n)),
-),
+Term::Lam(x, d, b) => Term::Lam(x.clone(), child(d)?, body(b)?),
 ```
 
-`Pi`, `Sigma`, and `Let` have the same scope boundary. A let's value,
-like its annotation, is read before its binder enters scope.
+`child` keeps the current depth; `body` increases it by one. `Pi`,
+`Sigma`, and `Let` have the same scope boundary. A let's value, like
+its annotation, is read before its binder enters scope. `Sum` has
+no binder at all. Index arithmetic is checked: overflow, underflow,
+and shifting a free reference into a local binder are errors.
 
 == Substitution: replace without capture
 
@@ -113,44 +115,42 @@ If we simply insert its old representation `Bound(0)`, we get
 `lam y. y`. A new binder has *captured* the argument and changed the
 program's meaning.
 
-`subst(t, j, s)` replaces index `j` in term `t` with replacement `s`.
-On entering a binder's body it increments `j`, because the target is
-one binder farther away. It also shifts `s` up by one, so the
-replacement's outside references survive the new binder. At the
-replacement site it inserts the already-shifted `s` unchanged.
-
-Substitution alone does not remove a binder. A function call also
-needs to account for the lambda binder disappearing, which is why
-the kernel has a separate helper.
+A function call both replaces a variable and removes its binder.
+The kernel handles those operations together, so there is no separate
+substitution function with another copy of every constructor's scope rules.
 
 == One beta step, including index cleanup
 
-The helper `subst_top(s, t)` substitutes the argument `s` into a
-lambda body `t` and removes the used binder:
+The helper `subst_top(s, t)` substitutes argument `s` into lambda body
+`t`. At traversal depth `d`, each variable has exactly one meaning:
+
+#table(
+  columns: (auto, 1fr, 1fr),
+  [*Index*], [*Meaning*], [*Result*],
+  [`i < d`], [Bound inside the traversed term.], [Keep `Bound(i)`.],
+  [`i = d`], [The binder being removed.], [Insert `s` lifted by `d`.],
+  [`i > d`], [A reference past the removed binder.], [Use `Bound(i - 1)`.],
+)
 
 ```rust
-pub fn subst_top(s: &Term, t: &Term) -> Term {
-    shift(&subst(t, 0, &shift(s, 0, 1)), 0, -1)
+pub fn subst_top(s: &Term, t: &Term) -> Result<Term, String> {
+    map_vars(t, 0, &|i, depth| match i.cmp(&depth) {
+        std::cmp::Ordering::Less => Ok(Term::Bound(i)),
+        std::cmp::Ordering::Equal => lift(s, depth),
+        std::cmp::Ordering::Greater => Ok(Term::Bound(i - 1)),
+    })
 }
 ```
 
-Read this from the inside outward: temporarily lift the argument,
-substitute for index zero, then shift down as the old binder is removed.
-For our open example, `s = Bound(0)` and
-`t = lam y. Bound(1)`. Here is every stage:
+`lift(s, d)` is a checked shift by `d` with cutoff zero. The argument
+is lifted only where it is inserted. There is no temporary lift for
+the disappearing binder and no final traversal to undo that lift.
 
-#table(
-  columns: (1fr, 1fr),
-  [*Stage*], [*Term or replacement*],
-  [Lift the argument once.], [`s` becomes `Bound(1)`.],
-  [Cross the `y` binder during substitution.], [Target becomes index 1; replacement becomes `Bound(2)`.],
-  [Replace the body's index 1.], [`lam y. Bound(2)`],
-  [Remove the old `x` binder.], [`lam y. Bound(1)`],
-)
-
-The final one still points to `a`. This example is easier to audit
-than a large proof because we can say exactly which binder every
-index is supposed to mean.
+For our open example, `s = Bound(0)` and `t = lam y. Bound(1)`.
+Crossing `y` sets depth to one. The body's index equals that depth,
+so we insert `lift(s, 1) = Bound(1)`. The result is `lam y. Bound(1)`,
+which still refers to the outside `a`. A reference to `y` itself
+would have index zero and remain untouched.
 
 The same helper works in *types*. If a function returns `B(x)`,
 applying it to `a` returns a term of type `B(a)`. Substitution is the
@@ -163,12 +163,12 @@ the replacement site. That looked harmless in tests with no crossed
 binders: `j` was zero. It also left closed arguments such as `zero`
 unchanged because there were no outside references to shift.
 
-Open arguments under binders expose the error. The path through the
-term has already shifted the replacement the required number of times;
-another shift makes it point too far outward. The equality-symmetry
-proof in `examples/logic.mk` exercises precisely this situation.
-When reading `subst`, keep this invariant in mind: the replacement is
-already expressed in the scope where it will be inserted.
+Open arguments under binders expose the error. The current algorithm
+lifts the original replacement exactly once, by the insertion depth.
+The equality-symmetry proof in `examples/logic.mk` exercises this
+situation. The shared `tests/substitution.txt` templates also check
+every constructor against independent name resolution: substitute in
+the named syntax, resolve names, and compare with kernel substitution.
 
 #checkpoint[
 Why does moving `lam x. x` under a new binder preserve its body's zero,
@@ -178,6 +178,6 @@ while moving an open `Bound(0)` changes it to one?
 itself, and its distance to that outside binder increases.
 ]
 
-Sources: `shift`, `subst`, `subst_top`, and `Ctx::bound_entry` in
-`src/kernel.rs`; `Kernel.Shift/Subst/SubstTop` and `Ctx.BoundEntry`
+Sources: `map_vars`, `shift`, `subst_top`, and `Ctx::bound_entry` in
+`src/kernel.rs`; `Kernel.MapVars/Shift/SubstTop` and `Ctx.BoundEntry`
 in `csharp/Kernel.cs`.

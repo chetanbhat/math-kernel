@@ -16,19 +16,23 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def natural(rng, depth):
+def natural(rng, depth, scope=()):
     if depth == 0:
+        if scope and rng.randrange(2):
+            return rng.choice(scope)
         n = rng.randrange(4)
         return str(n), n
-    a, av = natural(rng, depth - 1)
-    b, bv = natural(rng, depth - 1)
-    kind = rng.randrange(8)
+    a, av = natural(rng, depth - 1, scope)
+    b, bv = natural(rng, depth - 1, scope)
+    kind = rng.randrange(9)
     if kind == 0:
         return f'(succ {a})', av + 1
-    if kind == 1:
-        return f'((lam (x : Nat) (succ x)) {a})', av + 1
-    if kind == 2:
-        return f'(let (x : Nat := {a}) (succ x))', av + 1
+    if kind in (1, 2):
+        name = f'x{depth}'
+        body, value = natural(rng, depth - 1, scope + ((name, av),))
+        if kind == 1:
+            return f'((lam ({name} : Nat) {body}) {a})', value
+        return f'(let ({name} : Nat := {a}) {body})', value
     if kind == 3:
         return f'(fst (pair (Sigma (x : Nat) Nat) {a} {b}))', av
     if kind == 4:
@@ -41,6 +45,9 @@ def natural(rng, depth):
         return term, av + (side == 'inr')
     if kind == 6:
         return f'(unitRec (lam (_ : Unit) Nat) {a} star)', av
+    if kind == 8:
+        return (f'(eqRec Nat zero (lam (y : Nat) (lam (e : (Eq Nat zero y)) Nat)) '
+                f'{a} zero (refl Nat zero))'), av
     n = rng.randrange(4)
     return (f'(natRec (lam (_ : Nat) Nat) {a} '
             f'(lam (n : Nat) (lam (ih : Nat) (succ ih))) {n})'), av + n

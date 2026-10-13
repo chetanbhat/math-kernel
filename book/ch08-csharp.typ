@@ -18,7 +18,7 @@ that a rule shared by both implementations is correct.
   [*Rust*], [*C\#*], [*Responsibility*],
   [`Term` enum], [`Term` records], [Represent the language's syntax trees.],
   [`Ctx`], [`Ctx`], [Store local types and optional let-values.],
-  [`shift` / `subst`], [`Kernel.Shift` / `Subst`], [Keep references correct when scope changes.],
+  [`shift` / `subst_top`], [`Kernel.Shift` / `SubstTop`], [Keep references correct when scope changes.],
   [`whnf` / `defeq`], [`Kernel.Whnf` / `Defeq`], [Compute and compare terms.],
   [`infer` / `check`], [`Typer.Infer` / `Check`], [Validate evidence and compute its type.],
   [`elaborate_source`], [`Syntax.ElaborateSource`], [Process the declarations in a source file.],
@@ -106,4 +106,4 @@ hints do not affect meaning. `Defeq` handles those additional cases.
 ]
 
 Sources: `csharp/Term.cs`, `csharp/Kernel.cs`, `csharp/Typer.cs`,
-`csharp/Syntax.cs`, and `csharp/Program.cs`.
+`csharp/Syntax.cs`, and `csharp/Program.cs`, `csharp/SelfTest.cs`.

@@ -1,0 +1,31 @@
+; Untyped syntax templates: name resolution is an independent scope oracle.
+; __x is the removed binder; __a and __b are surrounding free variables.
+__x
+__a
+Prop
+(Type 2)
+global
+Nat
+zero
+Empty
+Unit
+star
+(app __x __x)
+(lam (z : __x) (app __x z))
+(pi (z : __x) (app __x z))
+(let (z : __x := __x) (app __x z))
+(Sigma (z : __x) (app __x z))
+(succ __x)
+(natRec __x __x __x __x)
+(Eq __x __x __x)
+(refl __x __x)
+(eqRec __x __x __x __x __x __x)
+(emptyRec __x __x)
+(unitRec __x __x __x)
+(pair __x __x __x)
+(fst __x)
+(snd __x)
+(Sum __x __x)
+(inl __x __x)
+(inr __x __x)
+(sumRec __x __x __x __x)

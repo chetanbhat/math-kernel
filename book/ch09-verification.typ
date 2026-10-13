@@ -197,6 +197,6 @@ Build this book from the repository root with:
 typst compile book/book.typ book/mini-kernel.pdf
 ```
 
-Sources: the test modules in `src/kernel.rs` and `src/syntax.rs`;
-`SelfTest` in `csharp/Program.cs`; `examples/logic.mk` and
+Sources: `src/kernel_tests.rs` and the test module in `src/syntax.rs`;
+`SelfTest` in `csharp/SelfTest.cs`; `examples/logic.mk` and
 `examples/nat.mk`.

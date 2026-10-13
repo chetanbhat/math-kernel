@@ -201,7 +201,7 @@ one, and the outside motive must be shifted twice.
   [The final codomain], [1], [2],
 )
 
-Those counts explain the `shift(m, 0, 1)` and `shift(m, 0, 2)` calls
+Those counts explain the `lift(m, 1)` and `lift(m, 2)` calls
 in the `NatRec` arm. Here is the actual construction; the source names
 the predecessor `n` rather than `p`:
 
@@ -212,11 +212,11 @@ let s_ty = Term::Pi(
     Box::new(Term::Pi(
         "ih".to_string(),
         Box::new(Term::App(
-            Box::new(shift(m, 0, 1)),
+            Box::new(lift(m, 1)?),
             Box::new(Term::Bound(0)),
         )),
         Box::new(Term::App(
-            Box::new(shift(m, 0, 2)),
+            Box::new(lift(m, 2)?),
             Box::new(Term::Succ(Box::new(Term::Bound(1)))),
         )),
     )),

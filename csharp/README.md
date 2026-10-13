@@ -1,6 +1,6 @@
 # mini-kernel (C# port)
 
-A line-for-line port of the Rust clean-room kernel to modern .NET
+A rule-for-rule port of the Rust clean-room kernel to modern .NET
 (C# 12, `net8.0`, zero external packages so it builds offline).
 Terms are immutable `record` hierarchies, which give structural equality
 for the definitional-equality fast path; errors throw
@@ -10,7 +10,7 @@ Layout mirrors the Rust side: [Term.cs](Term.cs),
 [Kernel.cs](Kernel.cs) (reduction, equality),
 [Typer.cs](Typer.cs) (typing, pretty-printer),
 [Syntax.cs](Syntax.cs) (surface syntax),
-[Program.cs](Program.cs) (CLI plus selftest).
+[Program.cs](Program.cs) (CLI), [SelfTest.cs](SelfTest.cs) (tests).
 
 ```sh
 dotnet run --project csharp -- examples/logic.mk   # from repo root
@@ -34,7 +34,8 @@ arithmetic with matching Rust error messages. The selftest covers both
 guards, preservation of an existing declaration after a collision, and
 valid local shadowing and representable universe boundaries.
 
-Environment insertion validates declarations before mutation, and public
+Environment insertion serializes validation and mutation under a reentrant lock,
+so concurrent callers cannot install duplicate names. Public
 `Check` validates the claimed type before conversion. `Sigma` uses the maximum
 component universe level; projected data witnesses stay in `Type`, while
 `Pi` into `Prop` remains impredicative. The shared adversarial fixtures in
@@ -58,7 +59,7 @@ header says which Rust file it ports and calls out only what differs:
 - **Values, not borrows.** `Ctx.Extended` copies the prefix (immutable
   style); `Fuel` is a small mutable object threaded through calls where
   Rust threads `&mut u64`.
-- **No test framework.** `Program.SelfTest` mirrors the Rust unit tests
+- **No test framework.** `SelfTest` mirrors the Rust unit tests
   case for case with plain asserts, then elaborates the shared examples
   (found by walking up from the build output directory), so the port
   verifies itself with no NuGet packages.
@@ -67,8 +68,11 @@ header says which Rust file it ports and calls out only what differs:
 
 Records make the term language a one-page algebraic datatype with
 equality included — compare with the Rust `enum` plus derived
-`PartialEq`. Pattern matching in `switch` expressions carries `shift`
-and `subst` almost symbol for symbol. The two historical bugs (context
-indexing from the wrong end; the extra substitution shift) are ported
-along with their regression tests, so a reader can watch each fail and
-pass in both languages.
+`PartialEq`. Shifting and substitution use one shared variable traversal
+in each language. Regression tests in both ports guard the historical
+context-indexing and extra-substitution-shift bugs.
+
+`Kernel.SubstTop` directly removes a binder; the old general `Kernel.Subst`
+helper has been removed. `Shift` and `SubstTop` report index arithmetic failures
+with `KernelException`, including negative C# indices. The equivalent Rust
+helpers now return `Result<Term, String>`.
