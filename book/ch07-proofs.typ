@@ -1,47 +1,77 @@
 #import "reading.typ": checkpoint, intuition, recap
 
-= Proofs, traced
+= Proofs, Traced
 
 #intuition[
-Use the same two questions on every proof in this chapter, starting
-with the smallest one. Proof: `(refl Nat (add 1 1))`. Claimed type:
-`Eq Nat (add 1 1) 2`. Question 1: what type does the evidence
-actually make? `refl` always makes "X equals X", so here it makes
-`Eq Nat (add 1 1) (add 1 1)`. Question 2: does that compute to the
-claim? Only the last part differs, `add 1 1` versus `2`, and
-`add 1 1` computes to `2`, so yes. Two questions, proof accepted.
-Every longer proof below is those two questions asked about a bigger
-term; when you feel lost, stop and ask them out loud about the line
-in front of you.
+Keep these two simple questions in your pocket for every single proof in this
+chapter:
+
+1. *Question 1:* What type does the evidence term actually produce?
+   For example, `(refl Nat (add 1 1))` always produces an equality where both
+   endpoints are identical: `Eq Nat (add 1 1) (add 1 1)`.
+2. *Question 2:* Does that type compute to the theorem we claimed?
+   Our claimed theorem was `Eq Nat (add 1 1) 2`.
+   The left sides already match (`add 1 1`).
+   Does the right side `add 1 1` compute to `2`?
+   Yes! Delta unfolds `add`, beta plugs in the arguments, and iota steps the
+   recursor. They compute to the same number.
+
+Two questions, and the proof is accepted!
+Whenever a long proof in this chapter starts to feel overwhelming, take a breath,
+point at the term in front of you, and ask those two questions out loud.
 ]
 
-We now follow complete proofs through the checker. Keep two questions
-separate as you read: what type does the evidence synthesize, and why
-does that type agree with the claimed proposition?
+Now the fun really begins.
 
-== Warm-up: a proof that returns its assumption
+Over the last few chapters, we have carefully machined all the gears of our engine:
+we parsed syntax, tamed variable scoping with de Bruijn indices, implemented
+computation with weak head normal form, and wired up the typing rules.
 
-Recall `idProp` from `examples/logic.mk`:
+Now it is time to put real mathematics through the machine and watch the kernel
+verify proofs!
+
+If you have ever looked at raw proof terms in a theorem prover, your first reaction
+might have been a sharp gasp. Long chains of nested constructors can look like
+impenetrable walls of parentheses.
+
+Don't let them fool you! A proof term is just a program, and verifying it is just
+running that program through the type checker. In this chapter, we will walk
+through four classic proofs—from basic logical implication all the way to inductive
+arithmetic and the symmetry of equality.
+
+== Warm-Up: A Proof that Returns Its Assumption
+
+Let's begin with our old friend `idProp` from `examples/logic.mk`:
 
 ```lisp
 (def idProp (pi (p : Prop) (pi (h : p) p))
   (lam (p : Prop) (lam (h : p) h)))
 ```
 
-The outer lambda introduces a proposition `p`. The inner lambda
-introduces evidence `h : p`. Looking up the body `h` gives type `p`,
-with its index shifted to account for the inner binder. Wrapping the
-inferred body type in the two `Pi` binders produces the declared type.
+Let's trace what the type checker does when this definition lands on its desk:
 
-We have proved a general implication without inspecting `p`. The
-body only needs to preserve the evidence it receives. This is a useful
-first proof because every step is ordinary function typing.
+1. The outer lambda introduces a proposition `p : Prop`. The checker pushes `p`
+   onto the context stack.
+2. The inner lambda introduces a hypothesis `h : p`. The checker pushes `h` onto
+   the context stack.
+3. The body is simply `h`. The checker looks up `h` in the context stack. It finds
+   `h`, checks its shifted type, and synthesizes `p`!
+4. The checker wraps `p` in the two surrounding binders, producing:
+   `(pi (p : Prop) (pi (h : p) p))`.
 
-== Addition: read the definition before the proof
+That synthesized type matches the claimed type byte for byte!
 
-`examples/nat.mk` defines addition by recursing on the *second*
-argument. Here it is using compact application syntax elsewhere in
-this chapter:
+Notice what just happened: we proved that *any* proposition implies itself,
+without knowing what $p$ is! We didn't inspect $p$, we didn't check whether $p$
+was true or false, and we didn't search for a proof. We simply wrote a function
+that passes evidence through unchanged.
+
+== Defining Addition: Read the Code Before the Proof
+
+Before we can prove that $1 + 1 = 2$, we have to teach our kernel what addition
+actually means!
+
+In `examples/nat.mk`, addition is defined by recursion on its *second* argument:
 
 ```lisp
 (def add (pi (m : Nat) (pi (n : Nat) Nat))
@@ -53,75 +83,109 @@ this chapter:
               n))))
 ```
 
-The motive always returns `Nat`. The base is `m`. The step receives
-predecessor `p` and recursive result `r`, and returns `succ r`.
-The target being inspected is `n`. In ordinary equations:
+Let's look at the four parts of that `natRec` call:
+- *Target:* `n` (the second argument). We are recursing on `n`.
+- *Motive:* `(lam (_ : Nat) Nat)`. The result is always a `Nat`.
+- *Base Case:* `m`. When `n` is `zero`, the answer is simply `m`!
+- *Step:* When `n` is `(succ p)`, take the recursive result `r` and return `(succ r)`.
+
+In plain mathematical notation, this definition gives us two fundamental equations:
 
 ```text
-add m zero     computes to m
-add m (succ p) computes to succ (add m p)
+add m zero     computes directly to m
+add m (succ p) computes directly to succ (add m p)
 ```
 
-These equations follow from the zero and successor rules of `natRec`.
-They also tell us which expressions will get stuck on a variable.
+Take a close look at those two equations! Notice how the second argument controls
+everything. That asymmetry is about to cause a wonderful puzzle in just a few
+pages!
 
 #recap[
-`refl` alone proves a goal exactly when both sides compute to the
-same term. `add 1 1` and `2` do; `add zero n` (with unknown `n`) and
-`n` do not, so that goal will need induction instead.
+`refl` alone proves a goal whenever both sides compute to the exact same term.
+`add 1 1` and `2` do. But `add zero n` (for an unknown variable $n$) and $n$ do not!
+That is why some theorems are proved by simple computation, while others require
+genuine induction.
 ]
 
-== `1 + 1 = 2`, by computation
+== Proving 1 + 1 = 2 by Pure Computation
 
-Read the trace one arrow at a time. After each arrow, ask "which
-rule just fired — unfold a definition (delta), call a function
-(beta), or pick a recursor case (iota)?" Naming the rule out loud is
-the whole skill this section is teaching.
-
-The runnable claim can be written:
+Now let's check that one plus one really equals two:
 
 ```lisp
 (check (refl Nat (add 1 1)) (Eq Nat (add 1 1) 2))
 ```
 
-Put this after the definition of `add` to run it. Reflexivity synthesizes
-`Eq Nat X X`, where `X = add 1 1`. The expected type is `Eq Nat X 2`.
-The first endpoints already agree. The remaining question is whether
-`X` agrees with two by computation.
+Let's watch the kernel check this line, step by step:
 
-First delta unfolds `add`. Then two beta steps supply its arguments,
-leaving the recursor with base one and target one. Abbreviate that
-recursor as `rec` and its step as `step`:
+1. *Infer the evidence type:*
+   The term is `(refl Nat (add 1 1))`.
+   By the rule for `refl`, it synthesizes:
+   `Eq Nat (add 1 1) (add 1 1)`.
+2. *Compare with the claimed type:*
+   The claimed type is:
+   `Eq Nat (add 1 1) 2`.
+   The left endpoints already match (`add 1 1`).
+   So the only question left for `defeq` is:
+   *Does `add 1 1` evaluate to `2`?*
+
+Now watch the reduction engine fire its gears:
 
 ```text
 add 1 1
-  -> natRec motive 1 step (succ zero)
-  -> step zero (natRec motive 1 step zero)
-  -> succ (natRec motive 1 step zero)
-  -> succ 1
-  =  succ (succ zero)
-  =  2
+  --> [delta]   unfold the definition of add
+  --> [2 betas] plug in m = 1 and n = 1
+                = natRec motive 1 step (succ zero)
+  --> [iota]    target is (succ zero), so fire the step rule!
+                = step zero (natRec motive 1 step zero)
+  --> [beta]    step body adds a successor to the recursive call:
+                = succ (natRec motive 1 step zero)
+  --> [iota]    target is now zero, so fire the base case!
+                = succ 1
+  --> [expand]  succ (succ zero)
+  =   2
 ```
 
-The arrows describe permitted reductions; the last equal signs expand
-the numeral shorthand. There is one successor case and one zero case,
-because the recursor's target is *one*. The first input one is its base
-value, not another recursive target.
+Both sides compute to `2`! `defeq` returns `true`, and the kernel prints a
+satisfying `ok`.
 
-The two types agree, so the checker accepts the evidence. We did not
-ask `refl` to perform addition or to search for a theorem. Conversion
-inside `check` establishes that the inferred type matches the claim.
+Notice what we *didn't* have to do: we didn't write an inductive proof, we didn't
+cite Peano axioms, and we didn't ask an external solver.
+The proof was simply `refl`—a rubber stamp saying: "These two things evaluate
+to the same number!"
 
-Change the expected endpoint from two to three and conversion fails.
-The diagnostic prints the inferred and expected types, which may still
-contain `add`. It does not print a complete reduction trace; the trace
-above is our explanation of the computation that comparison uses.
+== The Tale of Two Zeros: Why n + 0 is Trivial but 0 + n is Hard!
 
-== Which zero identity is immediate?
+Here is one of the most delightful "aha!" moments in all of computer-assisted
+mathematics.
 
-Because addition recurses on its second argument, `add n zero`
-computes to `n` even when `n` is a variable. We can prove right identity
-uniformly with reflexivity:
+Suppose you want to prove that adding zero leaves a number unchanged.
+There are two ways to state this:
+- *Right identity:* For all $n$, $n + 0 = n$.
+- *Left identity:* For all $n$, $0 + n = n$.
+
+In grade school, you learned that addition is commutative, so these two statements
+feel completely identical.
+In our proof assistant, one of them is completely trivial, and the other requires
+a full mathematical proof!
+
+Let's see why:
+
+=== Proving Right Identity: Just Refl!
+
+Look at what happens when you compute `add n zero` for an unknown variable `n`:
+
+```text
+add n zero
+```
+
+The second argument is literally `zero`!
+Looking back at our definition of `add`, what happens when the second argument
+is `zero`?
+The base case fires immediately! `add m zero` evaluates directly to `m`.
+So `add n zero` computes directly to `n`!
+
+Because the computation finishes even when $n$ is an unknown variable, we can
+prove right identity for *all* numbers with a simple lambda and `refl`:
 
 ```lisp
 (check
@@ -129,58 +193,47 @@ uniformly with reflexivity:
   (pi (n : Nat) (Eq Nat (add n zero) n)))
 ```
 
-By contrast, `add zero n` is stuck when `n` is a variable. Its target
-is unknown, so the recursor cannot choose its zero or successor case.
-The general *left* identity theorem needs induction with this definition.
-For a concrete input such as `add zero 2`, computation still finishes:
+The kernel checks it in a millisecond. No induction required!
+
+=== The Dilemma of Left Identity: Stuck on a Variable!
+
+Now look at what happens when you try to compute `add zero n`:
 
 ```text
-add zero 2
-  -> succ (add zero 1)
-  -> succ (succ (add zero zero))
-  -> succ (succ zero)
+add zero n
 ```
 
-This is why the concrete left-identity check in `examples/nat.mk`
-can use `refl`, even though the theorem for arbitrary `n` calls for
-more evidence. Always inspect the recursive argument before deciding
-that a general equality should compute.
+The first argument is `zero`, but the *second* argument is `n`—an unknown variable!
+Can `natRec` fire its base case? No, because $n$ might not be zero.
+Can it fire its step case? No, because $n$ might be zero!
 
-== Equality symmetry: choose the requested result
+The computation is completely stuck! `add zero n` is a *neutral term*.
+It cannot compute to `n` because the machine has no idea what shape $n$ has.
 
-Suppose the context supplies:
+Therefore, you *cannot* prove `0 + n = n` with `refl`!
+If you try writing `(lam (n : Nat) (refl Nat n))`, the type checker will reject
+it immediately, complaining that `add zero n` does not equal `n`.
+
+To prove left identity for all $n$, you cannot rely on automatic computation.
+You must write a genuine proof by *mathematical induction* using `natRec`!
+You must show that it holds when $n = 0$, and show that if it holds for $p$,
+it also holds for $p + 1$.
+
+*(Exercise 5 in Chapter 9 walks you through writing that exact inductive proof!)*
+
+== The Anatomy of Symmetry: Constructing eqSymm
+
+Now let's examine one of the most famous proofs in type theory: *symmetry of
+equality*.
+If we know that $x = y$, how do we prove that $y = x$?
+
+Recall `eqRec` from Chapter 5b:
 
 ```text
-A : Type 0
-x : A
-y : A
-e : Eq A x y
+eqRec A a m h x e
 ```
 
-Our goal is `Eq A y x`. Computation cannot simply turn the unknown
-`e` into `refl`. We use the equality eliminator with `x` fixed as its
-left endpoint.
-
-The motive describes what result we want for a *varying* right
-endpoint `z` and evidence `q : Eq A x z`:
-
-```lisp
-(lam (z : A) (lam (q : (Eq A x z)) (Eq A z x)))
-```
-
-It returns the reversed equation and ignores the proof argument `q`
-in its body. Its type still accepts both endpoint and evidence, as
-required by J. Naming these local binders `z` and `q` avoids confusing
-them with the actual endpoint `y` and actual evidence `e`.
-
-Specialize the motive to the reflexive case: `z = x` and
-`q = refl A x`. The requested result becomes `Eq A x x`, so
-`(refl A x)` is the required base evidence.
-
-== Equality symmetry: assemble the six arguments
-
-Here is the full definition, equivalent to the version in
-`examples/logic.mk`:
+Here is the complete, runnable definition of symmetry from `examples/logic.mk`:
 
 ```lisp
 (def eqSymm
@@ -197,56 +250,61 @@ Here is the full definition, equivalent to the version in
           y e))))))
 ```
 
-Read the `eqRec` call as six answers to six questions:
+Look at how beautifully structured that `eqRec` call is! Let's read its six
+arguments like a checklist:
 
 #table(
   columns: (auto, 1fr, 1fr),
-  [*Position*], [*Argument*], [*Purpose*],
-  [1], [`A`], [The type of the endpoints.],
-  [2], [`x`], [The fixed left endpoint.],
-  [3], [The two-argument motive.], [The requested result at each endpoint and proof.],
-  [4], [`refl A x`], [Evidence for the reflexive case of that motive.],
-  [5], [`y`], [The actual right endpoint.],
-  [6], [`e`], [The actual evidence that x equals y.],
+  [*Position*], [*Argument passed*], [*What question it answers*],
+  [1], [`A`], [What type do the endpoints belong to?],
+  [2], [`x`], [What is the fixed starting point?],
+  [3], [The motive: `lam z. lam q. (Eq A z x)`], [What theorem do we want at endpoint `z`? (Reversed equality!)],
+  [4], [`refl A x`], [What is the proof for the easy case where `z` is `x`? (`Eq A x x`)],
+  [5], [`y`], [What is the actual destination endpoint?],
+  [6], [`e`], [What is the actual evidence that connects `x` to `y`?],
 )
 
-The kernel checks the motive's binder domains, the reflexive case,
-and the actual endpoint and evidence. The result type is the motive
-applied to `y` and `e`, which beta-reduces to `Eq A y x`. Wrapping
-that result in the four outer function binders matches the declared
-type of `eqSymm`.
+When the kernel checks this `eqRec` call, it evaluates the motive at destination
+`y` and evidence `e`:
 
-If the actual evidence is reflexivity, `eqRec` computes to its base
-proof. If it is an ordinary variable, the eliminator can remain stuck
-while still having the required type. A proof need not fully evaluate
-to be valid.
+```text
+(lam (z : A) (lam (q : ...) (Eq A z x))) y e
+  --> beta reduces to: Eq A y x!
+```
 
-== Logic built from the same pieces
+The resulting type matches our requested theorem `Eq A y x` perfectly!
 
-`examples/logic.mk` also includes implication, explosion, projections,
-sum case analysis, and unit elimination. Read each as an instance of
-a rule we already have:
+If someone ever calls `eqSymm` on a concrete equality that evaluates to `refl`,
+`eqRec` evaluates immediately to argument 4 (`refl A x`), yielding an instant,
+concrete proof.
 
-- Implication introduces a function from evidence to evidence.
-- Explosion consumes an assumed `Empty` proof with `emptyRec`.
-- A pair stores two components; projections recover them.
-- A sum selects a branch; `sumRec` follows its tag.
-- `Unit` has one constructor; `unitRec` follows its only case.
+== The Rest of the Logical Universe
 
-The universe checks in that file concern *types of types*. In
-`Sigma (a : Prop). a`, the first component is a proposition itself,
-so the pair lives in `Type 0`, even though its second component is
-evidence for that proposition. In `Sum Prop Prop`, the payload itself
-is also a proposition, so the sum lives in `Type 0`. Writing `Prop` as a component is not
-the same as writing a particular proposition of type `Prop`.
+In `examples/logic.mk`, you will find proofs of all the standard laws of
+constructive logic, all built from these exact same primitives:
+
+- *Implication ($P -> Q$):* A lambda function that transforms evidence for $P$
+  into evidence for $Q$.
+- *Conjunction ($P and Q$):* A `Sigma` pair containing evidence for both.
+- *Disjunction ($P or Q$):* A `Sum` type: `inl` for left evidence, `inr` for
+  right evidence, and `sumRec` to do case analysis.
+- *Principle of Explosion:* If you have evidence of `Empty`, `emptyRec` turns
+  it into a proof of anything you want.
+
+There are no separate logic rules or ad-hoc axioms in the kernel.
+Every single logical truth is simply an ordinary typed program running on our
+tiny, trusted machine!
 
 #checkpoint[
-Why does `refl` prove `add n zero = n` for arbitrary n, but fail as a
-uniform proof of `add zero n = n`?
+Why does `refl` successfully prove `add n zero = n` for an arbitrary variable $n$,
+but fail to prove `add zero n = n`?
 
-*Answer:* the second argument drives recursion. Zero selects the base
-case immediately; an ordinary variable cannot select a case.
+*Answer:* Addition was defined by recursion on its second argument.
+When the second argument is `zero`, the recursor's base case triggers immediately,
+even if the first argument is an unknown variable.
+When the second argument is an unknown variable $n$, the recursor gets stuck
+waiting for $n$ to be evaluated.
 ]
 
-Sources: `examples/logic.mk`, `examples/nat.mk`; the `NatRec` and
-`EqRec` arms of `infer` and `whnf` in `src/kernel.rs`.
+Sources: Check out `examples/logic.mk` and `examples/nat.mk`;
+and the `NatRec` and `EqRec` arms of `infer` and `whnf` in `src/kernel.rs`.

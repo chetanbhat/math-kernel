@@ -1,145 +1,218 @@
 #import "reading.typ": checkpoint, intuition, recap
 
-= Preface: what this book is
+= Preface: Welcome to the Machine
 
 #intuition[
-You hand the kernel exactly two things. First, a claim, for example
-"1 + 1 equals 2." Second, your evidence for it. The kernel does only
-one job: it checks that the evidence really matches the claim. It
-will not find evidence for you, and it will not fix a gap. If the two
-match, it prints `ok`. If not, it prints an error. Every chapter in
-this book explains one part of that single check, so you never need
-to hold the whole system in your head at once.
+Imagine you hand a program two things. First, a claim: "one plus one equals two."
+Second, an argument: your step-by-step evidence for why that claim is true.
+The program does exactly one job: it checks whether your evidence actually
+supports your claim. It won't find the proof for you, and it won't gloss over
+a missing step. If the evidence fits, it prints `ok`. If there's a flaw, it
+prints an error. That tiny, incorruptible referee is called a *trusted kernel*.
+Every chapter in this book builds one piece of that referee, so you never have
+to hold the whole machine in your head at once.
 ]
 
 #recap[
-Claim = type. Evidence = term. Checking = "does this term have this
-type?" That one sentence is the whole book.
+A claim is a type. Evidence is a term. Checking a proof is just asking:
+"does this term have this type?" That single punchline is the entire book.
 ]
 
-This book explains how a small program can check a mathematical proof.
-The program is a *trusted kernel*: the part of a proof assistant that
-decides whether supplied evidence establishes a supplied claim. We
-build the idea in plain language, then connect it to the Rust
-implementation in `src/` and the C\# implementation in `csharp/`.
+Welcome! If you have ever opened up a modern proof assistant like Lean, Coq, or
+Agda, you might have felt like you stumbled into an ancient cathedral where monks
+chant in Greek letters. Impredicative universes! Dependent Pi-types! Path
+induction! It is easy to assume that you need a PhD in mathematical logic just to
+open the front door.
 
-You do not need to know dependent type theory before starting. You do
-need some familiarity with functions, variables, and ordinary types
-such as integers. We will use those familiar ideas as stepping stones.
-When an explanation introduces a new word, try the small example before
-reading the implementation. The example is the meaning; the code is how
-we preserve that meaning.
+I have wonderful news: you don't.
 
-== Begin with a claim and some evidence
+Underneath the intimidating academic vocabulary, a proof assistant is just a
+compiler. In fact, its heart is one of the cleanest, most elegant little
+interpreters you will ever build. If you know what a function is, how an `if`
+statement branches, and how to pass an argument into a method, you already have
+all the equipment you need to understand every single line of this codebase.
 
-Suppose someone claims that one plus one equals two. A calculator can
-evaluate the expression and compare the result with two. Now suppose
-someone claims that adding zero on the right leaves *every* natural
-number unchanged. A calculator cannot test every number one by one.
-We need evidence that works for an arbitrary number.
+This book is a step-by-step guide to building a *trusted kernel*—the tiny core
+at the bottom of a proof assistant that decides whether an argument holds water.
+We will build every concept from intuitive first principles, and then we will look
+at the exact code that runs it in Rust (`src/`) and C\# (`csharp/`).
 
-The kernel has a common format for both jobs:
+You don't need any prior background in type theory. We will start with everyday
+ideas—integers, function calls, and variable lookup—and gently stretch them
+until they can check genuine mathematical proofs. Whenever a new concept
+arrives, we will play with a tiny example first. The example gives you the
+mental model; the code is just how we teach that model to the machine.
+
+== Claims, Evidence, and a Picky Referee
+
+Suppose your friend Alice turns to you and says, "One plus one equals two."
+You don't need a supercomputer or a philosopher to believe her. You can count
+on your fingers, or pop open a Python shell and type `1 + 1 == 2`. The machine
+runs the arithmetic, sees `2 == 2`, and prints `True`.
+
+Now suppose Alice looks you in the eye and makes a much bolder claim:
+"For *every* natural number $n$, adding zero on the right leaves $n$ completely
+unchanged."
+
+Suddenly, your Python shell is helpless. You can test $0 + 0 = 0$. You can test
+$1 + 0 = 1$. You can write a loop that tests the first hundred million numbers.
+The loop will run, the fans on your laptop will spin up, and every test will pass.
+Yet you still haven't proved Alice's claim. Why? Because the natural numbers
+never end. Testing individual cases can find a bug, but it can never establish a
+universal truth.
+
+To be truly convinced, you don't need a calculator that runs forever. You need
+an *argument*. You need a recipe that explains why the property holds for an
+arbitrary number $n$, sight unseen.
+
+Our kernel reduces both problems—testing $1 + 1 = 2$ and proving facts about all
+numbers—into a single, uniform conversation:
 
 ```text
-claim:     a type describing the evidence required
-evidence:  a term built from the kernel's small language
+claim:     a TYPE describing what we want to establish
+evidence:  a TERM written in the kernel's tiny language
 question:  does this term have this type?
 ```
 
-The phrase "a proof is a program" can sound mysterious. Here it has a
-precise meaning: we represent the claim as a type and ask the type
-checker to validate a term of that type. Some terms compute numbers;
-others supply evidence. Both are built from the same language.
+You might have heard logicians talk about the *Curry-Howard isomorphism*. Don't
+let the multi-syllable name intimidate you. It is simply a brilliant, practical
+pun:
 
-== Where the kernel sits
+*A theorem is just a type. A proof is just a program.*
 
-In a larger proof assistant, a user might write a tactic such as "solve
-this by induction." That tactic constructs evidence. The kernel checks
-the evidence it receives, using explicit rules for each term form.
-This separation makes a small checker useful even when the tools that
-produce proofs become complicated.
+In ordinary programming, you write a type like `String` or `int`, and the
+compiler makes sure you don't accidentally pass a string where an integer was
+expected. In our proof kernel, we do the exact same thing! A mathematical claim
+like "for all $n$, $n + 0 = n$" is written down as a type. A proof of that claim
+is an expression (which we call a *term*).
 
-Our repository makes the pipeline unusually visible:
+Checking a proof is literally just running a type checker. If your term type-checks
+against the claimed type, your proof is valid. That's the whole magic trick.
+The rest of this book is just us rolling up our sleeves to build the type checker
+that pulls it off.
+
+== Where the Kernel Sits
+
+If you use a full-featured proof assistant like Lean or Coq, you spend most of
+your time writing *tactics*—high-level instructions like "simplify this",
+"rewrite using lemma 3", or "solve this by induction."
+
+Tactics are wonderful conveniences, but they are also complicated, sprawling
+pieces of software. They have heuristics, search algorithms, and thousands of lines
+of helper code. If all of that complex code had to be 100% bug-free for a proof
+to be trusted, we would be in trouble.
+
+Instead, proof assistants use a clever architectural division of labor:
 
 ```text
-examples/nat.mk          human-readable declarations
+examples/nat.mk          human-readable definitions and proofs
         |
         v
-src/syntax.rs           parse; replace local names with indices
+src/syntax.rs           parse text; replace variable names with indices
         |
         v
 src/kernel.rs           check types; compute; compare
         |
         v
-ok or error             the verdict for each declaration
+ok or error             the final, uncompromised verdict
 ```
 
-The surface language is intentionally explicit. It does not fill in
-missing arguments or invent proofs. That gives us less convenience but
-lets us follow the whole journey from written evidence to verdict.
-An `axiom` is a declared assumption; its truth is assumed rather than
-proved. A checked result can therefore depend on assumptions already
-in the environment.
+Tactics live on the outside. Their only job is to assemble a proof term. Once
+the tactic finishes, it hands that term over to the *kernel*.
 
-== How not to get stuck
+The kernel is intentionally small, paranoid, and simple. It doesn't know about
+tactics. It doesn't guess, search, or fill in missing steps. It just looks at the
+term, looks at the claimed type, and mechanically checks each rule. Because the
+kernel is tiny—just a few hundred lines of code—you and I can inspect every single
+line and satisfy ourselves that it contains no sneaky backdoors.
 
-If a paragraph feels heavy, do this: read the blue box, run the small
-code example under it, then re-read the paragraph. Skip Rust and C\#
-listings on your first pass; they repeat the same idea in code. Stop
-at each "Pause and check" box; if you can say the answer in your own
-words, you are ready to continue.
+In our repository, the pipeline is completely laid bare. There are no magic
+black boxes. When you write a definition (`def`), an assumed premise (`axiom`),
+or an anonymous test (`check`), the kernel checks it right in front of your eyes.
 
-== Two ways through the book
+== How Not to Get Stuck
 
-For a first pass, read "The language of proofs," then the examples in
-"Surface syntax and elaboration" and "Proofs, traced." This gives you
-something concrete to run before you study variable bookkeeping.
-Then read "Prime factorization: a complete theorem" for a larger result
-built from those same rules. Come back to contexts, substitution,
-reduction, and typing when you want to understand how the checker
-reaches its answer.
+Learning type theory often feels like climbing a steep cliff because authors
+tend to dump all the formal syntax, typing rules, and operational semantics on
+page two. We won't do that.
 
-For an implementation pass, read in order. Contexts explain where
-variables live; substitution explains how a function call replaces a
-variable; reduction explains how terms compute; typing explains which
-computations are allowed. Equality, pairs, and sums then reuse those
-pieces. The C\# chapter is a second view of the same rules.
+Here is my recommended recipe whenever a paragraph feels a bit dense:
+1. *Read the blue box first.* It gives you the concrete mental model with a
+   single toy example before any technical terminology appears.
+2. *Run the snippet.* Don't just read the code; run it using the CLI and watch
+   the output.
+3. *Pause at the checkpoints.* Each chapter ends with a "Pause and check" box.
+   If you can answer it in your own words, you are in great shape to move on.
+4. *Don't panic over code listings.* The Rust and C\# snippets show the engine
+   gears. If you get bogged down in syntax, focus on the prose and the traces
+   first, then return to the code once the idea clicks.
 
-Each chapter ends with source pointers and a small checkpoint with an
-answer. Use these as places to stop. You do not need to memorize a
-recursor's full type or a block of nested Rust constructors on first
-contact.
+== Two Ways Through the Book
 
-== Notation we will use
+Depending on what brings you here, there are two great paths through these pages:
 
-`t : T` reads "term `t` has type `T`." For example, `zero : Nat`
-says that zero is a natural number. `A -> B` is a function type.
-`(x : A) -> B(x)` is a function type whose result type may depend on
-the argument. The arrow describes a *type*; `lam` constructs an actual
-function with that type.
+*The Conceptual Tour (The Gentle Ramp):*
+Start with Chapter 2 ("The language of proofs") to see how claims and evidence
+are written. Then skip straight to Chapter 6 ("Surface syntax and elaboration")
+and Chapter 7 ("Proofs, traced"). This lets you see real proofs in action, run
+concrete examples, and watch the kernel verify addition and symmetry before you
+worry about internal compiler plumbing. After that, explore Chapter 7b for the
+complete Fundamental Theorem of Arithmetic.
 
-Code blocks marked `lisp` use the runnable `.mk` surface syntax.
-Blocks marked `text` are explanatory traces or pseudocode. Rust and
-C\# listings show selected implementation pieces; surrounding details
-live at the source pointers. In a trace we often write `add m n` rather
-than spelling out both nested `app` constructors.
+*The Systems Tour (Under the Hood):*
+If you love compiler architecture and want to build a kernel from scratch, read
+straight through in order. Chapter 2 introduces the abstract syntax. Chapter 3
+tackles variables and substitution (how function arguments actually get plugged
+in). Chapter 4 shows how terms compute and reduce. Chapters 5 and 5b build the
+typing rules. Chapter 8 tours the identical C\# twin, and Chapter 9 explores
+soundness bugs, verification audits, and exercises.
 
-== Your first run
+== The Notation We Will Use
 
-From the repository root:
+Before we dive in, let's establish a few friendly ground rules for our notation:
+
+- `t : T` is read aloud as *"term `t` has type `T`."* For example, `zero : Nat`
+  means `zero` is an expression whose type is `Nat`.
+- `A -> B` is an ordinary function type: give it an `A`, and it hands you back a `B`.
+- `(x : A) -> B(x)` is a *dependent* function type: the type of the result can
+  actually mention the argument `x`!
+- `pi` is the type of a function; `lam` is the actual function body itself.
+- Code blocks marked `lisp` show our runnable `.mk` surface syntax (which uses
+  clean S-expressions).
+- Code blocks marked `text` show computation traces or conceptual diagrams.
+- Rust and C\# blocks show the actual production code from the repository.
+
+== Your Very First Run
+
+Let's make sure everything works before we write another word. Open your terminal,
+navigate to the repository root, and run:
 
 ```sh
 cargo run -- examples/nat.mk
 ```
 
-You should see one `ok` line for each declaration. You have just asked
-the kernel to check the definition of addition and proofs about concrete
-inputs. Keep that file open as you read: our eventual goal is to explain
-why its final equality checks succeed.
+If everything is working, your screen will light up with a tidy column of `ok`
+messages:
+
+```text
+ok
+ok
+ok
+...
+```
+
+Each `ok` represents a real mathematical definition or proof that the kernel
+just verified from scratch—including the definition of addition and proofs about
+concrete numbers.
+
+Keep that file handy! Our mission over the next few chapters is to understand
+every single gear inside the engine that produced those `ok`s.
 
 #checkpoint[
-What does the kernel receive when a tactic has finished its work?
+When a tactic in a proof assistant finishes its search, what does it hand over
+to the kernel?
 
-*Answer:* an explicit term and a claimed type. The kernel validates
-that evidence using its typing and computation rules.
+*Answer:* It hands over an explicit proof term (the evidence) and the claimed
+theorem (the type). The kernel never searches for proofs; it simply checks that
+the term matches the type according to strict rules.
 ]

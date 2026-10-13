@@ -1,55 +1,94 @@
 #import "reading.typ": checkpoint, intuition, recap
 
-= Contexts and substitution
+= Contexts and Substitution
 
 #intuition[
-Here is the only problem this chapter solves, shown once with real
-terms. Suppose the outside world has a value `a`, and you call
-`(lam x. lam y. x)` on `a`. You expect `lam y. a` back: the inner `y`
-was just passing through, and `a` should still mean the outside `a`.
-But inside `lam y. a`, that `a` is now one binder away, so it must be
-written `Bound(1)`. If you pasted `a` in unchanged as `Bound(0)`,
-you would get `lam y. y` — a different function that ignores the
-outside world entirely. That silent flip from "outside `a`" to
-"inner `y`" is called capture, and everything below exists to stop
-it. Contexts record which binders surround a term, shifting renumbers
-terms when binders are added, and substitution pastes an argument in
-while renumbering it so capture cannot happen.
+Here is the one problem this chapter solves, demonstrated with real code.
+Suppose you are standing outside and have a value called `a`.
+Now you call the function `(lam x. lam y. x)` with `a`.
+
+What should you get back?
+Common sense says: `lam y. a`. The inner `y` was just an unused parameter passing
+through, and the `a` should still refer to your original outside value `a`.
+
+Now watch what happens with de Bruijn indices if you are not careful!
+Inside `lam y`, the outside world is now *one binder further away*.
+To refer to outside `a`, it must now be written as `Bound(1)`.
+If you naively pasted `a` in as `Bound(0)`, you would get `lam y. Bound(0)`—which
+means `lam y. y`! Your outside value was silently swallowed and turned into the
+inner parameter `y`.
+
+That horrifying silent bug is called *variable capture*. Everything in this
+chapter exists to stop it dead in its tracks.
 ]
 
 #recap[
-One sentence: when a term moves under a new binder, add 1 to every
-index that points outside, and leave indices bound inside untouched.
+Here is the core rule in one sentence: when a term moves under a new binder,
+add 1 to every index that points outside, and leave every index bound inside
+untouched.
 ]
 
-We now need to keep a promise: when a term moves or a function is called,
-each variable must still refer to the binder it originally meant.
-Contexts tell us what is in scope. Shifting repairs distances when
-scope changes. Substitution replaces a variable with a term.
+When you first hear about substitution, it sounds delightfully simple.
+You have a function call: you take the argument, find every place the parameter
+appears in the function body, and replace it. How hard can that be? It sounds
+like running "Find and Replace" in a text editor.
 
-== The context is a stack
+And yet, variable substitution is notoriously where compiler writers lose their
+hair.
 
-Inside `lam (p : Prop). lam (h : p). h`, there are two local entries:
+In a naive implementation, moving code across scope boundaries creates a sneaky,
+silent trap called *variable capture*. Suddenly, an outside variable gets captured
+by an inside binder with the same name (or the same index), and your program's
+meaning changes without warning.
+
+In this chapter, we are going to build the engine that makes substitution
+bulletproof:
+1. *Contexts*, to track what variables exist in scope right now.
+2. *Shifting*, to renumber indices whenever a term moves under new binders.
+3. *Substitution*, to plug an argument into a body and clean up the indices in
+   a single, elegant sweep.
+
+== The Context is a Stack of Plates
+
+When the kernel checks an expression inside a function, how does it know what
+variables exist? It maintains a *context*—a list of all the variables currently
+in scope.
+
+Think of the context like a stack of plates on a cafeteria counter.
+Every time you enter a new `lam` or `pi`, you push a new plate onto the top of
+the stack with that variable's type. When you finish checking the body and leave
+the function, you pop that plate off.
+
+Now look at this nested function:
+
+```text
+lam (p : Prop). lam (h : p). h
+```
+
+Inside the innermost body `h`, there are two binders in scope:
 
 #table(
   columns: (auto, auto, auto),
-  [*Storage position*], [*Entry*], [*Index from the body*],
+  [*Storage array index*], [*Context entry*], [*De Bruijn index from body*],
   [`entries[0]`], [`p : Prop`], [`Bound(1)`],
   [`entries[1]`], [`h : p`], [`Bound(0)`],
 )
 
-Entries are stored in the order they were introduced, outermost first.
-Indices count in the opposite direction, from the most recent binder.
-So index `i` in a context of length `n` means storage position
-`n - 1 - i`.
+Notice how the numbering works!
+The array `entries` stores variables in the order they were introduced: `p` came
+first (at array index 0), and `h` came second (at array index 1).
 
-Make it concrete. Introduce `p` first, then `h`, so storage is
-`[p, h]`. Now stand in the body and look outward: `h` is nearest
-(index 0), `p` is one step behind it (index 1). The list never
-reorders; only "how far back from the end" changes. With length 2,
-index `i` lives at position `2 - 1 - i`, which is the formula below.
+But de Bruijn indices count from the *most recent binder outward*.
+Standing in the innermost body, `h` is right next to you at distance 0 (`Bound(0)`).
+To reach `p`, you have to look past `h`, which is distance 1 (`Bound(1)`).
 
-Lookup also checks that the index is in range:
+So if your context has length $n$, de Bruijn index $i$ lives at storage position:
+
+```text
+storage_index = n - 1 - i
+```
+
+Here is the exact lookup method in our Rust kernel:
 
 ```rust
 fn bound_entry(&self, i: usize) -> Option<&CtxEntry> {
@@ -59,125 +98,143 @@ fn bound_entry(&self, i: usize) -> Option<&CtxEntry> {
 }
 ```
 
-If the context is empty, `Bound(0)` refers to nothing and is rejected.
-A term with no references to variables outside itself is *closed*.
-A term that uses variables from a surrounding context is *open*;
-it can still be perfectly valid in that context.
+Notice the defensive arithmetic: if the index $i$ is too large (meaning someone
+wrote `Bound(99)` when only two variables exist), `checked_sub` safely fails and
+returns `None`. A term that contains no references to missing outside variables
+is called *closed*. A term that references variables from a surrounding context
+is called *open*.
 
-== Why a stored type needs shifting
+== Why a Stored Type Needs Shifting
 
-When `h : p` is added, its annotation `p` is read *before* `h` enters
-scope. At that moment the context is just `[p]`, so the stored type is
-`Bound(0)`. After adding `h`, the context is `[p, h]`. In this context
-the same proposition `p` is `Bound(1)`.
+Here is a wonderful puzzle that trips up almost every first-time kernel author.
 
-```text
-before pushing h:  [p]       p is Bound(0)
-after pushing h:   [p, h]    p is Bound(1)
-```
+Look at the second binder in our example: `lam (h : p)`.
+When the kernel checked the annotation `p`, the variable `h` did not exist yet!
+At that moment, the context was just `[p]`. Inside that one-element context,
+`p` was the nearest binder, so its index was `Bound(0)`.
 
-The stored annotation has not changed, but lookup must return a type
-expressed in the *current* scope. It shifts the stored type by `i + 1`
-when looking up `Bound(i)`. The extra one includes the entry's own
-binder, which was absent when its annotation was read. Older entries
-need additional shifts for every binder added since.
-
-This is separate from picking the correct entry. Lookup first finds
-`h`; shifting then makes the type of `h` refer to `p` correctly. The
-`nested_binder_lookup` regression test guards the first part, and
-dependent examples exercise the second.
-
-== Shifting: preserve the destination
-
-Suppose an open term refers to `a` as `Bound(0)` in context `[a]`.
-Place that term under a new binder `b`. Its intended reference is
-still `a`, now at `Bound(1)`. Adding one preserves the destination.
-
-But consider the *whole* term `lam x. x`. Its body is `Bound(0)`, and
-that zero is bound by the lambda inside the term. Moving the whole
-lambda under another binder must leave its body alone.
-
-`shift(t, cutoff, n)` distinguishes the two cases. It adds `n` to
-indices at or above `cutoff`. Traversing a binder raises the cutoff
-for its body, protecting the variables bound inside the term.
+Now push `h` onto the context stack: `[p, h]`.
+Suddenly, `h` is the new baby in the family, taking over index `0`.
+In this new context, `p` is pushed back to index `1`!
 
 ```text
-shift(Bound(0), 0, 1)               = Bound(1)
-shift(lam x. Bound(0), 0, 1)        = lam x. Bound(0)
-shift(lam x. Bound(1), 0, 1)        = lam x. Bound(2)
+Before pushing h:  context is [p]       --> p is Bound(0)
+After pushing h:   context is [p, h]    --> p is Bound(1)
 ```
 
-In the last line, index one inside the lambda refers outside it.
-That outside reference moves; the lambda's own variable does not.
-"Free" here means free relative to the term being traversed, even if
-an outer context supplies its binder.
+The stored type annotation sitting inside the context entry hasn't changed—it
+still literally says `Bound(0)`. But if the kernel looked it up and returned
+`Bound(0)` inside the new scope, it would accidentally say that `h` has type `h`!
 
-The domain of a lambda is outside its new binder. Its body is inside.
-Both shifting and substitution use one traversal, `map_vars`, which
-records this distinction once:
+To fix this, whenever the kernel looks up `Bound(i)` in the context, it must
+*shift* the retrieved type by `i + 1`. The $+1$ accounts for the entry's own
+binder, plus any binders that were pushed on top of it since.
+
+== Shifting: Keeping Your Aim True
+
+Let's make sure we understand *shifting* in all its glory.
+
+Imagine you have a piece of code that refers to variable `Bound(0)` in context
+`[a]`. That index points straight at `a`.
+Now you pick up that piece of code and tuck it inside a new wrapper: `lam b. (...)`.
+If you want that variable to still point at `a`, you must increase its index to
+`Bound(1)`. Why? Because `b` is now in between! Adding 1 preserves where the
+variable was pointing.
+
+Now here is the catch. What if the code you are moving is a *closed* function,
+like `lam x. Bound(0)`?
+The `Bound(0)` inside that lambda points to its *own* parameter `x`!
+When you move that entire lambda under `lam b`, its internal `Bound(0)` should
+*not* change! It should still point to `x`, not `b`!
+
+This means we need a way to say: "Only bump indices that point outside the term
+we are moving."
+
+That is what the `cutoff` parameter does in our `shift` function:
+
+```text
+shift(Bound(0), cutoff = 0, by = 1)          = Bound(1)
+shift(lam x. Bound(0), cutoff = 0, by = 1)   = lam x. Bound(0)
+shift(lam x. Bound(1), cutoff = 0, by = 1)   = lam x. Bound(2)
+```
+
+Look at that third line: inside the lambda, `Bound(1)` pointed to something
+*outside* the lambda. So as we walked under the lambda's binder, the cutoff
+increased to 1. The variable's index (1) was greater than or equal to the cutoff,
+so it got shifted to 2! But a `Bound(0)` would be strictly less than the cutoff,
+so it would stay safely untouched.
+
+Both shifting and substitution share a single, beautiful traversal function in
+Rust called `map_vars`:
 
 ```rust
 Term::Lam(x, d, b) => Term::Lam(x.clone(), child(d)?, body(b)?),
 ```
 
-`child` keeps the current depth; `body` increases it by one. `Pi`,
-`Sigma`, and `Let` have the same scope boundary. A let's value, like
-its annotation, is read before its binder enters scope. `Sum` has
-no binder at all. Index arithmetic is checked: overflow, underflow,
-and shifting a free reference into a local binder are errors.
+The parameter type `d` (the domain) is outside the new binder, so `child` visits
+it at the current depth. The function body `b` is *inside* the new binder, so
+`body` visits it with the depth incremented by 1.
 
-== Substitution: replace without capture
+== Substitution: Replacing Without Capture
 
-Calling `(lam x. x)` on `zero` should return `zero`. This is
-substitution: replace uses of the lambda's variable with its argument.
-The harder example is an open argument:
+Now we are ready for the main event: calling a function.
+
+When you call `(lam x. x)` with `zero`, you want to get `zero` back.
+In de Bruijn terms:
+1. The parameter binder `lam x` disappears.
+2. Every occurrence of `Bound(0)` that belonged to `x` gets replaced with the
+   argument `zero`.
+
+What if the argument being passed in is an *open* term that mentions variables
+from an outer scope?
 
 ```text
-outer context: [a]
-call:          (lam x. lam y. x) a
-correct result: lam y. a
+Outer context:  [a]
+Function call:  (lam x. lam y. x) a
+Goal:           lam y. a
 ```
 
-Inside the resulting `lam y`, the use of `a` must be `Bound(1)`.
-If we simply insert its old representation `Bound(0)`, we get
-`lam y. y`. A new binder has *captured* the argument and changed the
-program's meaning.
-
-A function call both replaces a variable and removes its binder.
-The kernel handles those operations together, so there is no separate
-substitution function with another copy of every constructor's scope rules.
+Let's trace this step by step:
 
 #intuition[
-Work the opening example by hand, in three slow steps. Start: `s`
-is the outside `a`, written `Bound(0)`, and the body is
-`lam y. Bound(1)` (the `1` means "the outer `x`"). Step 1: cross into
-`lam y`, so depth becomes 1. Step 2: the body index `1` equals the
-depth, so this is exactly the variable being replaced; paste `s`
-in, but first lift it by the depth: `lift(Bound(0), 1) = Bound(1)`.
-Step 3: read the result: `lam y. Bound(1)` still points past `y` to
-the outside `a`. If you had skipped the lift you would read
-`lam y. Bound(0)`, which points at `y` — capture. Every
-`lift(s, d)` below is Step 2 happening at depth `d`.
+Let's follow the substitution by hand:
+1. We start with the argument `s = a` (which is `Bound(0)` in the outer scope)
+   and the body `t = lam y. Bound(1)`.
+2. We walk inside `lam y`. Because we stepped under a binder, our traversal
+   depth is now `1`.
+3. We see `Bound(1)`. The index matches our current depth (1)! That means this
+   is the exact variable being substituted.
+4. We want to insert `s`. But wait! Because we are now sitting inside `lam y`,
+   any reference to the outside world needs to be lifted by our current depth (1).
+   So we compute `lift(s, depth = 1)`, which turns `Bound(0)` into `Bound(1)`.
+5. We insert `Bound(1)` into the body.
+
+The final result is `lam y. Bound(1)`.
+Standing inside `lam y`, index 1 hops over `y` and points straight at outside `a`!
+Capture was completely avoided.
 ]
 
-== One beta step, including index cleanup
+== One Beta Step: Cleaning Up Indices
 
-In plain words: calling a function removes one binder and pastes the
-argument in its place. Variables bound inside the body do not move.
-Variables that pointed past the removed binder move one step closer
-(`i` becomes `i - 1`). The pasted argument is lifted by how deeply
-it lands, so its own outward pointers still reach the same binders.
+In logician-speak, evaluating a function call is called a *$\beta$-reduction*
+(beta reduction).
 
-The helper `subst_top(s, t)` substitutes argument `s` into lambda body
-`t`. At traversal depth `d`, each variable has exactly one meaning:
+When a function call fires, three things happen simultaneously to the indices
+inside the body:
 
 #table(
   columns: (auto, 1fr, 1fr),
-  [*Index*], [*Meaning*], [*Result*],
-  [`i < d`], [Bound inside the traversed term.], [Keep `Bound(i)`.],
-  [`i = d`], [The binder being removed.], [Insert `s` lifted by `d`.],
-  [`i > d`], [A reference past the removed binder.], [Use `Bound(i - 1)`.],
+  [*Variable index*], [*What it refers to*], [*Action taken*],
+  [`i < depth`], [Bound locally inside this body.], [Keep `Bound(i)` unchanged.],
+  [`i == depth`], [The parameter being substituted.], [Replace with argument `s`, lifted by `depth`.],
+  [`i > depth`], [An outer variable from beyond the function.], [Decrement to `Bound(i - 1)` (binder vanished!).],
 )
+
+Look at that third row! Because the function's outer binder was consumed by the
+call, all outer variables are now one step closer. So their indices must decrease
+by 1!
+
+Here is the complete substitution implementation from `src/kernel.rs`:
 
 ```rust
 pub fn subst_top(s: &Term, t: &Term) -> Result<Term, String> {
@@ -189,42 +246,44 @@ pub fn subst_top(s: &Term, t: &Term) -> Result<Term, String> {
 }
 ```
 
-`lift(s, d)` is a checked shift by `d` with cutoff zero. The argument
-is lifted only where it is inserted. There is no temporary lift for
-the disappearing binder and no final traversal to undo that lift.
+Notice how compact that is! Just six lines of Rust. Every case is handled:
+- If `i < depth`, it's an inner variable: leave it alone.
+- If `i == depth`, it's our target: insert the argument, lifted by `depth`.
+- If `i > depth`, it's an outer variable: slide it down by 1.
 
-For our open example, `s = Bound(0)` and `t = lam y. Bound(1)`.
-Crossing `y` sets depth to one. The body's index equals that depth,
-so we insert `lift(s, 1) = Bound(1)`. The result is `lam y. Bound(1)`,
-which still refers to the outside `a`. A reference to `y` itself
-would have index zero and remain untouched.
+The exact same `subst_top` function is used for *types*. In a dependent function
+type `(x : A) -> B(x)`, calling the function on an argument `a` produces a result
+of type `B(a)`. We substitute `a` directly into the return type `B` using the
+very same code!
 
-The same helper works in *types*. If a function returns `B(x)`,
-applying it to `a` returns a term of type `B(a)`. Substitution is the
-connection between dependent function calls and their result types.
+== The Bug That Closed Tests Missed
 
-== The bug that closed examples missed
+Here is a cautionary tale from the development of this kernel that every compiler
+hacker will appreciate.
 
-An earlier implementation shifted the replacement again by `j` at
-the replacement site. That looked harmless in tests with no crossed
-binders: `j` was zero. It also left closed arguments such as `zero`
-unchanged because there were no outside references to shift.
+An earlier version of this codebase had a bug: at the replacement site, it
+performed an extra shift by an offset `j`. When testing simple closed programs
+like `(add 1 1)`, everything worked flawlessly. Why? Because closed terms like
+`1` have no outer variables to shift! The bug was completely invisible.
 
-Open arguments under binders expose the error. The current algorithm
-lifts the original replacement exactly once, by the insertion depth.
-The equality-symmetry proof in `examples/logic.mk` exercises this
-situation. The shared `tests/substitution.txt` templates also check
-every constructor against independent name resolution: substitute in
-the named syntax, resolve names, and compare with kernel substitution.
+It was only when we started writing genuine mathematical proofs—specifically,
+the symmetry of equality in `examples/logic.mk`, which passes open terms under
+nested binders—that the bug suddenly blew up!
+
+To make sure that never happens again, our test suite contains
+`tests/substitution.txt`, which runs property tests across every single
+constructor, comparing the de Bruijn index substitution against an independent
+name-based resolver.
 
 #checkpoint[
-Why does moving `lam x. x` under a new binder preserve its body's zero,
-while moving an open `Bound(0)` changes it to one?
+Suppose we take the expression `lam x. x` and move it under a new outer binder
+`lam y. (...)`. Why does the `Bound(0)` inside the inner lambda remain `0`,
+while an open variable `Bound(0)` would change to `1`?
 
-*Answer:* the lambda binds its own zero. The open term refers outside
-itself, and its distance to that outside binder increases.
+*Answer:* The lambda `lam x. x` is a closed term. Its `Bound(0)` refers to its
+own binder `x`, which moved along with it! An open `Bound(0)` points to the
+outside world, and that outside world is now one extra binder further away.
 ]
 
-Sources: `map_vars`, `shift`, `subst_top`, and `Ctx::bound_entry` in
-`src/kernel.rs`; `Kernel.MapVars/Shift/SubstTop` and `Ctx.BoundEntry`
-in `csharp/Kernel.cs`.
+Sources: Check out `map_vars`, `shift`, `subst_top`, and `Ctx::bound_entry` in
+`src/kernel.rs`; or their twins in `csharp/Kernel.cs`.

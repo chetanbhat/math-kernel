@@ -1,36 +1,65 @@
 #import "reading.typ": checkpoint, intuition, recap
 
-= Typing, part II: equality, pairs, sums
+= Typing, Part II: Equality, Pairs, and Sums
 
 #intuition[
-One tiny pair makes the whole chapter's rhythm visible. Build:
-`(pair Witness 2 (refl Nat 2))` puts a number and a proof about that
-number into one box. Use: `fst` opens the box and hands back `2`;
-`snd` hands back the proof, now known to be about `2`. Every section
-below repeats "build, then use" for a different box: `refl` builds an
-equality and `eqRec` uses it; `inl`/`inr` build a choice and `sumRec`
-uses it by asking which choice was made. When a paragraph feels new,
-ask one question first — "is this showing me how to build, or how to
-use?" — and the paragraph usually falls into place.
+Let's look at one tiny pair to make the rhythm of this entire chapter instantly
+visible:
+
+```lisp
+(pair Witness 2 (refl Nat 2))
+```
+
+This tiny box packs two things together: a number (`2`), and a proof about that
+number (`(refl Nat 2)`).
+To *build* the box, you use `pair`.
+To *use* the box, you have two keys: `fst` opens the box and hands back the number
+`2`; `snd` hands back the proof, now known to be about `2`!
+
+Every single section in this chapter repeats that exact same rhythm:
+- `refl` builds an equality; `eqRec` uses it.
+- `pair` builds a bundle; `fst` and `snd` use it.
+- `inl` and `inr` build a choice; `sumRec` uses it.
+
+Whenever a rule starts to look intimidating, just stop and ask:
+"Am I *building* the box, or am I *using* it?"
+That single question will keep you oriented every time.
 ]
 
 #recap[
-Build first, use second. `refl`/`pair`/`inl` build; `eqRec`/`fst`/
-`snd`/`sumRec` use. Ask "build or use?" whenever you get lost.
+Build first, use second.
+Constructors (`refl`, `pair`, `inl`, `inr`, `star`) build data and evidence.
+Eliminators (`eqRec`, `fst`, `snd`, `sumRec`, `unitRec`, `emptyRec`) consume them.
 ]
 
-The remaining types reuse the same pattern: specify what values or
-proofs can be constructed, then specify how to use them. A constructor
-builds evidence or data. An *eliminator* consumes it by following the
-cases its constructors permit.
+In the previous chapter, we built the machinery for functions and natural numbers.
+If this were an ordinary programming language, we might be tempted to stop here.
+After all, we have variables, loops (via recursion), and arithmetic!
 
-== Equality begins with reflexivity
+Yet a mathematical proof assistant needs to do much more than compute numbers.
+It needs to state that two values are equal. It needs to bundle a witness together
+with a certificate showing the witness satisfies a theorem. It needs to handle
+"either/or" cases, and it needs to reason about impossible contradictions.
 
-`Eq A x y` is the proposition that `x` and `y`, both of type `A`, are
-equal. The kernel checks `A` is a type and checks both endpoints against
-it. The equality itself lives in `Prop`.
+The wonderful news is that we don't need a dozen disparate concepts to pull this
+off. Every single type in this chapter obeys one shared, rhythmic pattern:
 
-`(refl A x)` constructs evidence with inferred type `Eq A x x`:
+1. A *constructor* tells you how to build values or evidence of that type.
+2. An *eliminator* tells you how to consume or use that evidence.
+
+Once you see this rhythm, all the intimidating names in type theory—Sigma types,
+path induction, sum eliminators—dissolve into familiar programming patterns.
+
+== Equality Begins with Reflexivity
+
+Let's start with the crown jewel of mathematical logic: *equality*.
+
+In our kernel, `Eq A x y` is the proposition that two values `x` and `y` (both
+of type `A`) are equal. It lives squarely in the universe of propositions:
+`Prop`.
+
+How do you *build* evidence that two things are equal?
+With the simplest constructor in the world: `refl` (reflexivity)!
 
 ```lisp
 (check (refl Nat zero) (Eq Nat zero zero))
@@ -38,71 +67,68 @@ it. The equality itself lives in `Prop`.
        (Eq Nat zero zero))
 ```
 
-The second succeeds because the application computes to zero. Reflexivity
-always starts with matching endpoints; conversion lets its inferred type
-agree with a claim written using computationally equal expressions.
+Look at that second line. The expression `((lam (n : Nat) n) zero)` computes to
+`zero`.
+`refl` always synthesizes evidence that a term equals *itself*:
+`Eq Nat x x`. But because the type checker uses `defeq`, it happily compares
+`Eq Nat ((lam ...) zero) ((lam ...) zero)` with `Eq Nat zero zero` and says,
+"Yep! They evaluate to the exact same endpoints. Proof accepted!"
 
-For a variable equality `e : Eq A x y`, the checker usually cannot
-compute `x` and `y` to identical expressions. Instead, `e` is evidence
-we may use explicitly with `eqRec`.
+That handles the easy case where two expressions compute to identical values.
+But what happens when you have an assumed equality between variables, like
+`e : Eq A x y`?
+Because `x` and `y` are unknown variables, they cannot compute to each other.
+How do you *use* `e` to prove something new?
+You need an eliminator!
 
-#intuition[
-Here is the whole idea with the symmetry goal filled in, so nothing
-stays abstract. You have `e : Eq A x y` and you want `Eq A y x`.
-Step 1: write down what you want at a *generic* endpoint `z` with
-generic evidence `q : Eq A x z`. You want `Eq A z x`. That wish,
-written as a function of `z` and `q`, is the motive:
-`m z q = Eq A z x`. Step 2: check the wish at the easy endpoint,
-where `z` is just `x` and `q` is `refl`. The wish becomes
-`Eq A x x`, and `(refl A x)` proves it. Step 3: hand `m`, that easy
-proof, and your real `y` and `e` to `eqRec`. It returns exactly
-`m y e`, which computes to the `Eq A y x` you wanted. So `eqRec`
-never asks you to handle the hard case directly; you only ever prove
-the easy `refl` case, and you state the wish clearly. The formal
-paragraphs below are Steps 1-3 with the blanks left blank.
-]
+== Path Induction: The Swiss Army Knife of Equality
 
-== Path induction: describe the reflexive case
-
-Keep a type `A` and a left endpoint `a` fixed. We want a result for any
-right endpoint `x` and any equality evidence `e : Eq A a x`. To say
-what result we want, give a motive `m x e`.
-
-The equality eliminator asks us to provide that result in the reflexive
-case, where `x` is `a` and `e` is `(refl A a)`. It then constructs a
-result at the actual endpoint and evidence:
+The equality eliminator is called `eqRec`, or as logicians affectionately call it,
+the *$J$ rule* (or *path induction*):
 
 ```text
 eqRec A a m h x e
-
-m : (x : A) -> (e : Eq A a x) -> Sort k
-h : m a (refl A a)
-e : Eq A a x
-result : m x e
 ```
 
-This rule is called *path induction* or *J*. It is a built-in rule for
-using equality evidence, just as `natRec` is a rule for using numbers.
-It does not enumerate equality proofs or assume the actual `e` is
-syntactically reflexivity. When `e` does compute to `refl`, the
-eliminator computes to its reflexive-case term `h`.
+If you look at the six arguments of `eqRec` in a textbook, your head might spin.
+So let's walk through the intuition step by step:
 
-Why must the motive accept two arguments? The requested type can depend
-on both the endpoint and the equality evidence. A motive may ignore
-one, but the checker still requires the full two-binder shape. It
-compares the second binder's domain with `Eq A a x` using `defeq`,
-so a definition that unfolds to this type is accepted too.
+#intuition[
+Suppose you have an equality `e : Eq A x y`, and your goal is to prove symmetry:
+`Eq A y x`.
 
-For symmetry, choose `m x e = Eq A x a`. The reflexive case becomes
-`Eq A a a`, which `(refl A a)` proves. At the actual endpoint `x`,
-the result is `Eq A x a`: the reversed equality. The proof chapter
-walks through the runnable term argument by argument.
+How does `eqRec` solve this for you?
+1. *State your wish (The Motive `m`):*
+   Write down what theorem you want to establish for an arbitrary endpoint `z`
+   and arbitrary evidence `q : Eq A x z`.
+   Here, your wish is: `m z q = Eq A z x`.
+2. *Prove the easy case (The Base Proof `h`):*
+   `eqRec` says: "Don't worry about proving it for `y` yet. Just prove it for the
+   trivial case where `z` is literally `x` and the proof is `refl`!"
+   In that easy case, your wish becomes `Eq A x x`. And what proves that?
+   `refl A x`! Done!
+3. *Collect your reward:*
+   You hand the wish `m`, the trivial proof `h`, and your real evidence `e` over
+   to `eqRec`.
+   `eqRec` magically transports your proof along the path `e`, handing you back
+   exactly `m y e`—which evaluates to `Eq A y x`!
+]
 
-== Dependent pairs: a value and something about it
+Look at the genius of this: `eqRec` never asks you to prove the hard theorem for
+arbitrary `x` and `y`. It only asks you to prove it for the reflexive case where
+the two endpoints are identical!
 
-An ordinary pair stores two values with independently known types.
-A dependent pair lets the second component's type mention the first.
-`Sigma` describes this shape:
+When the actual evidence `e` happens to compute to `refl`, `eqRec` reduces
+immediately to your base proof `h`. That is the iota reduction for equality.
+
+== Dependent Pairs: A Witness and Its Certificate
+
+In ordinary programming, a pair `(x, y)` bundles two values together—say, an
+integer and a boolean. The type is written `(int, bool)`. The type of `y` has
+nothing to do with the value of `x`.
+
+A *dependent pair* (written `Sigma`) is far more interesting:
+*the type of the second element can depend on the actual value of the first element!*
 
 ```lisp
 (def Witness (Type 0) (Sigma (n : Nat) (Eq Nat n n)))
@@ -111,27 +137,39 @@ A dependent pair lets the second component's type mention the first.
 (check (snd witness) (Eq Nat 2 2))
 ```
 
-The first component is a number. The second is evidence about *that*
-number. To check `(pair S a b)`, expose `S` as a `Sigma`, check `a`
-against its domain, then substitute `a` into the second component's
-type and check `b` against that specialized type.
+Look closely at `Witness`:
+- The first element is a number `n : Nat`.
+- The second element is evidence that *that specific number* equals itself:
+  `Eq Nat n n`!
 
-Notice that `Witness` is declared in `Type 0`. A `Sigma` uses the maximum
-of its two component universe levels. Its first projection exposes the
-witness, so a data-bearing pair cannot be hidden in impredicative `Prop`.
-Only pairs whose two components are propositions stay in `Prop`.
-The impredicative rule for `Pi` does not apply to `Sigma`.
+When we construct the pair `(pair Witness 2 (refl Nat 2))`, the first element
+is `2`, and the second element is a proof of `Eq Nat 2 2`.
 
-The pair carries its type `S` explicitly. Looking at `2` and its
-reflexivity proof is not enough to recover the intended family of
-second-component types in general. The kernel verifies the given
-family instead of guessing one.
+This is how mathematicians express *"there exists"*!
+When you prove "there exists an $n$ such that $P(n)$", you construct a `Sigma`
+pair containing the witness $n$ and the proof that $P(n)$ holds!
 
-== Projections preserve dependency
+=== Why Sigma is Not Impredicative
 
-`fst p` returns the first component and has the `Sigma` domain type.
-`snd p` returns the second component, but its type must account for
-which first component the pair contains:
+Notice where `Witness` lives: `Type 0`, not `Prop`!
+Why can't a `Sigma` pair live in `Prop` like a function does?
+
+Think about what `fst` does: it extracts the first element!
+If someone could pack an arbitrary large data structure (like a 3D mesh or a big
+array) into a `Sigma` pair, label the whole pair as a proposition in `Prop`, and
+then use `fst` to pull that data back out into the program, they would violate
+*proof irrelevance*—the foundational principle that propositions are just truth
+values, not computational storage boxes.
+
+Therefore, `Sigma` is predicative: its universe level is the maximum of its
+two components: `i.max(j)`. A pair only lives in `Prop` if *both* components are
+already propositions.
+
+== Projections: Opening the Box
+
+To use a `Sigma` pair `p`, you have two projection operators:
+- `fst p` extracts the first component. Its type is the domain `A`.
+- `snd p` extracts the second component. Its type is `B(fst p)`!
 
 ```text
 p : Sigma (x : A). B(x)
@@ -139,35 +177,31 @@ fst p : A
 snd p : B(fst p)
 ```
 
-If `p` is an ordinary variable, `fst p` may stay unevaluated. That is
-still a valid expression to put in the second projection's type. If
-`p` unfolds to our concrete witness pair, `fst p` computes to two and
-that type agrees with `Eq Nat 2 2`.
+Look at the type of `snd p`: it mentions `fst p`!
+If `p` is an unknown variable, `fst p` stays unevaluated inside the type.
+The moment `p` is replaced by a concrete pair `(pair S 2 proof)`, `fst p`
+reduces to `2`, and the type becomes `B(2)`!
 
-For conjunction, take propositions `p` and `q` and use
-`(Sigma (h : p) q)`. The second type ignores `h`, so this pair just
-contains evidence for each proposition. For an existential shape, let
-that second proposition depend on the witness, as above.
+== Sum Types: Choosing a Branch
 
-== Sums: choose one side and attach a tag
+What if you want to say "either $A$ is true, or $B$ is true"?
+In programming, that is a tagged union or an `enum`. In type theory, it is
+called a *sum type*: `Sum A B`.
 
-`Sum A B` means a value comes from `A` or from `B`. `inl` selects the
-left side and `inr` the right. The tag matters even if both sides
-happen to have the same type:
+To *build* a sum:
+- `(inl S a)` injects value `a` into the left branch.
+- `(inr S b)` injects value `b` into the right branch.
 
 ```lisp
 (check (inl (Sum Nat Nat) 2) (Sum Nat Nat))
 (check (inr (Sum Nat Nat) 2) (Sum Nat Nat))
 ```
 
-The injections carry the full sum type because a left value says
-nothing about the intended right type. `inl (Sum Nat Unit) 2` and
-`inl (Sum Nat Nat) 2` are different choices of sum, despite carrying
-the same number.
+Why does `inl` carry the full sum type `(Sum Nat Nat)`?
+Because if you only wrote `inl 2`, the compiler would have no idea what type was
+supposed to be on the right side! Carrying the type explicitly avoids any guessing.
 
-`sumRec` is case analysis. Its motive says what result type to use for
-any tagged input; each branch must deliver that result for its own
-injection. A constant motive gives familiar pattern matching:
+To *use* a sum, we use `sumRec` (case analysis):
 
 ```lisp
 (check
@@ -178,32 +212,47 @@ injection. A constant motive gives familiar pattern matching:
   Nat)
 ```
 
-This term computes to three: the tag selects the right branch, which
-adds a successor. With `inl` it selects the left branch and returns two.
+Look at the three parts:
+1. The motive: what return type do we want? (Here, always `Nat`).
+2. The left branch: what to do if the input is `inl a`.
+3. The right branch: what to do if the input is `inr b`.
 
-The universe of `Sum A B` is determined by the universes of `A` and
-`B`. If both are propositions, the sum is a proposition. Otherwise
-it takes the larger level. In particular, `(Sum Prop Prop)` lives
-in `Type 0`, because its *components are the universe `Prop` itself*,
-whose type is `Type 0`. It stores a chosen proposition, not evidence
-for one of two fixed propositions. This distinction explains the
-universe check in `examples/logic.mk`.
+Because the input was `inr 2`, `sumRec` selects the right branch, adds 1,
+and evaluates to `3`!
 
-== Empty and Unit: zero cases and one case
+== The Extremes: Empty and Unit
 
-`Empty : Prop` has no constructor. `emptyRec T h` accepts evidence
-`h : Empty` and returns a term of any requested type `T`. It represents
-reasoning from an impossible assumption. The rule does not create an
-argument `h`; the surrounding context must supply it.
+Finally, we meet the two most extreme datatypes in the universe:
 
-`Unit : Type 0` has one constructor, `star`. With only one case,
-`unitRec m h star` computes to `h`, where `h : m star`. These two
-extremes make the constructor/eliminator relationship visible: no cases
-to supply for `Empty`, exactly one case to supply for `Unit`.
+*`Unit` (The Trivial Type):*
+`Unit` has exactly *one* constructor: `star`.
+It contains no information. In logic, it represents a trivially true proposition.
+Its eliminator `unitRec m h star` has only one case to handle, and computes
+directly to `h`.
 
-== All these rules meet at check
+*`Empty` (The Impossible Type / Falsehood):*
+`Empty` has *zero* constructors. There is no way to build a value of type `Empty`.
+It represents an impossible contradiction.
+Its eliminator is called `emptyRec`:
 
-Every definition body and anonymous check eventually uses this code:
+```text
+emptyRec T h
+```
+
+If someone hands you evidence `h : Empty`, they have handed you an impossible
+object. From an impossible assumption, you can conclude *anything*!
+Logicians call this *ex falso quodlibet* ("from falsehood, anything follows") or
+the *principle of explosion*.
+
+Notice how clean the symmetry is:
+- `Unit` has one constructor, so `unitRec` requires one case.
+- `Empty` has zero constructors, so `emptyRec` requires zero cases!
+
+== How Every Rule Meets at `check`
+
+No matter what high-level mathematics you write—whether you are adding numbers,
+inverting an equality, or projecting from a pair—every single definition and
+theorem eventually funnels down to this exact six-line method in `src/kernel.rs`:
 
 ```rust
 let got = infer(env, ctx, t, fuel)?;
@@ -217,19 +266,20 @@ if defeq(env, ctx, &got, expected, fuel)? {
 }
 ```
 
-The error prints the inferred and expected types. Those types are
-pretty-printed as stored; the message does not promise fully normalized
-forms. Conversion may have computed during comparison without replacing
-both original trees in the diagnostic.
+This is the beating heart of the entire trusted kernel.
+First, it infers the type that term `t` actually synthesizes.
+Then, it asks `defeq` whether that synthesized type matches what the user
+claimed.
+If `defeq` says yes, the theorem is proved! If not, it prints a clean error
+showing where the expectation and reality diverged.
 
 #checkpoint[
-If `p : Sigma (n : Nat). Eq Nat n n`, what type does `snd p` have
-before any projection can compute?
+Suppose someone has a dependent pair `p : Sigma (n : Nat). Eq Nat n n`.
+Before any projection computes, what is the exact type of `snd p`?
 
-*Answer:* `Eq Nat (fst p) (fst p)`. The first projection specializes
-both occurrences of the dependent variable.
+*Answer:* `Eq Nat (fst p) (fst p)`. The second projection's type substitutes
+the first projection `fst p` into every occurrence of the dependent variable `n`.
 ]
 
-Sources: `infer` (Eq/EqRec/Sigma/Pair/Sum/Inl/Inr/SumRec/Empty/Unit
-arms) and `check` in `src/kernel.rs`; `Typer.InferRest` and
-`Typer.Check` in `csharp/Typer.cs`.
+Sources: Check out `infer` arms for Eq, EqRec, Sigma, Pair, Sum, Inl, Inr, SumRec,
+Empty, and Unit in `src/kernel.rs`; and their counterparts in `csharp/Typer.cs`.

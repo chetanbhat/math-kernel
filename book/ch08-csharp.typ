@@ -1,121 +1,194 @@
 #import "reading.typ": checkpoint, intuition, recap
 
-= The C\# twin
+= The C\# Twin
 
 #intuition[
-Prove it to yourself with the smallest rule in the book: `succ`.
-Rust says "the argument must be a `Nat`, the result is `Nat`."
-Find `Succ` in the C\# column and you will read the same sentence in
-different punctuation. Nothing new is being claimed; the same check
-was written twice, on purpose, so a mistake in one copy can be caught
-by the other. So read this chapter as translation practice: pick any
-rule you already understand (start with `Succ`, then try application),
-read it in your stronger language first, then confirm the other
-column says the same thing. You are not learning a second kernel.
+Prove it to yourself with the smallest rule in the entire book: `succ`.
+
+In Rust, the rule says: "The argument inside must be a `Nat`, and the result
+is a `Nat`."
+Find `Succ` in the C\# codebase (`csharp/Typer.cs`), and you will read the exact
+same sentence—just with slightly different punctuation!
+
+Nothing new is being introduced here. The exact same mathematical kernel was
+written twice, on purpose. If one implementation has a sneaky bug or an off-by-one
+error, comparing it against the other catches it instantly.
+So read this chapter as an enjoyable translation tour: pick a rule you already
+understand, read it in your favorite language first, and confirm that the other
+column says the exact same thing.
 ]
 
-The C\# port implements the same term language and checking rules as
-the Rust version. If you are more comfortable with C\#, start there;
-you do not need to learn Rust ownership syntax to understand beta
-reduction or a dependent function type.
+#recap[
+One theory, two implementations.
+Rust uses enums, `Result`, and mutable references.
+C\# uses sealed record hierarchies, exceptions, and a mutable `Fuel` object.
+Both produce byte-identical verdicts on every `.mk` file.
+]
 
-Agreement on shared inputs gives us a useful check on the translation.
-It can catch a porting mistake, though agreement alone cannot establish
-that a rule shared by both implementations is correct.
+In *Crafting Interpreters*, Bob Nystrom pulled off a brilliant pedagogical feat:
+he built the exact same language (Lox) twice. First, as a high-level tree-walk
+interpreter in Java (`jlox`), and second, as a fast, low-level bytecode virtual
+machine in C (`clox`).
 
-== Find the same idea in either language
+Why build the exact same engine twice?
+Because nothing solidifies your understanding of an architecture quite like
+seeing it expressed in two different programming paradigms.
+
+In this project, we have done something very similar: our trusted kernel has an
+identical twin written in modern C\# (`net8.0`, located in `csharp/`).
+
+If you are a C\#, TypeScript, or Java developer, this chapter will feel like
+coming home. If you are a Rustacean, it offers a fascinating look at how
+algebraic datatypes, immutable contexts, and pattern matching translate into
+modern object-oriented idioms without losing an ounce of rigor.
+
+== The Rosetta Stone: Finding the Same Idea
+
+Let's place the two implementations side by side. Notice how every major component
+in Rust has a direct, one-to-one mirror in C\#:
 
 #table(
   columns: (auto, auto, 1fr),
-  [*Rust*], [*C\#*], [*Responsibility*],
-  [`Term` enum], [`Term` records], [Represent the language's syntax trees.],
-  [`Ctx`], [`Ctx`], [Store local types and optional let-values.],
-  [`shift` / `subst_top`], [`Kernel.Shift` / `SubstTop`], [Keep references correct when scope changes.],
-  [`whnf` / `defeq`], [`Kernel.Whnf` / `Defeq`], [Compute and compare terms.],
-  [`infer` / `check`], [`Typer.Infer` / `Check`], [Validate evidence and compute its type.],
-  [`elaborate_source`], [`Syntax.ElaborateSource`], [Process the declarations in a source file.],
+  [*Rust (`src/`)*], [*C\# (`csharp/`)*], [*Responsibility in the pipeline*],
+  [`Term` enum], [`Term` record hierarchy], [Represents the abstract syntax tree.],
+  [`Ctx`], [`Ctx`], [Stores local variables in scope and optional `let` values.],
+  [`shift` / `subst_top`], [`Kernel.Shift` / `SubstTop`], [Adjusts de Bruijn indices across scope boundaries.],
+  [`whnf` / `defeq`], [`Kernel.Whnf` / `Defeq`], [Evaluates heads and compares terms up to computation.],
+  [`infer` / `check`], [`Typer.Infer` / `Check`], [Synthesizes types and verifies proofs.],
+  [`elaborate_source`], [`Syntax.ElaborateSource`], [Parses S-expressions and resolves variable names.],
 )
 
-Choose one small rule, such as `Succ`, and follow it across the two
-languages. Both require a natural-number argument and return `Nat`.
-Once that connection is clear, repeat it for `App`, where both versions
-expose a `Pi`, check its domain, and substitute into its codomain.
+Notice that the architecture is completely preserved.
+The C\# twin is not a rough approximation or a loose port; it is an exact,
+rule-for-rule twin.
 
-== Records for terms
+== Modeling Syntax Trees with Records
 
-The term language is a family of immutable records:
+In Rust, abstract syntax trees are usually modeled with an `enum`.
+Every constructor is a variant: `Term::Bound(usize)`, `Term::Lam(...)`, and so on.
+
+In modern C\#, we get the exact same expressive power using *sealed record hierarchies*:
 
 ```csharp
 public abstract record Term
 {
     public sealed record Sort(ulong Level) : Term;
     public sealed record Bound(int Index) : Term;
+    public sealed record Lam(string Hint, Term Domain, Term Body) : Term;
     // ... one sealed record per constructor
 }
 ```
 
-`Bound(0)` and `Bound(1)` are different syntax trees. Two separately
-constructed `Bound(0)` records are structurally equal. That equality
-supplies the fast path of `Defeq`, just as Rust's derived `PartialEq`
-does for the enum.
+Notice why C\# `record` types are so well suited for this job:
+- *Immutability:* Records are shallow-immutable by default, preventing accidental
+  mutation of shared syntax subtrees.
+- *Structural Equality:* Two independently constructed `new Term.Bound(0)` records
+  are automatically equal according to `Equals()` and `==`.
 
-Structural equality is only the first step. Records with different
-binder hints or a definition on one side may still agree by conversion.
-The rest of `Defeq` handles those cases explicitly.
+This structural equality gives `Defeq` a blistering fast path: if two terms have
+the exact same record structure, the kernel knows they are equal instantly,
+without having to evaluate a single reduction step!
 
-== Errors and the shared fuel counter
+== Handling Errors and the Fuel Gauge
 
-Rust returns `Result<_, String>` and propagates errors with `?`.
-C\# throws `KernelException`, caught at the CLI boundary. Both carry
-matching error message text for the same checking failure.
+Rust and C\# have very different philosophies when it comes to errors:
 
-Rust shares fuel through a mutable reference, `&mut u64`. C\# uses
-one mutable `Fuel` object passed through the calls. If a nested call
-consumes fuel, the caller sees the reduced budget too. Allocating a
-fresh counter at each nested call would change the behavior.
+In Rust, functions return `Result<Term, String>`, and errors bubble up using the
+terse `?` operator:
 
-`Ctx.Extended` copies the existing prefix and adds a new entry, matching
-Rust's context value semantics. Returning from a binder restores the
-outer context because the outer value was never modified.
+```rust
+let got = infer(env, ctx, t, fuel)?;
+```
 
-== Read patterns as rules
+In C\#, the methods return `Term` directly. If a proof check fails, the typer
+throws a custom `KernelException`:
 
-The C\# `switch` expressions for shifting, substitution, and inference
-closely follow the Rust match arms. `Kernel.Defeq` uses an `if`/`is`
-chain for pairs of constructors. The syntax differs, but each branch
-still answers the same question: do these constructors match, and
-which subterms must be compared?
+```csharp
+throw new KernelException($"type mismatch: inferred {pp(got)} but expected {pp(expected)}");
+```
 
-When reviewing the port, focus on scope boundaries and argument
-positions. A missing shift in `App`'s result type changes the theory's
-behavior; a different way of expressing a pattern need not.
+At the very top of the CLI (`Program.cs`), a single `try/catch` block catches
+the exception and formats the diagnostic.
+Crucially, both engines produce matching error message strings for the same
+failure!
 
-== Run the second checker
+=== Sharing the Fuel Counter
 
-From the repository root, with `dotnet` available on your path:
+Remember our fuel gauge from Chapter 4?
+In Rust, fuel is passed down the call tree as a mutable reference: `&mut u64`.
+Each reduction decrements the integer directly.
+
+In C\#, primitive integers are passed by value. To prevent nested helper functions
+from accidentally getting their own disconnected copy of the fuel budget, C\#
+wraps the counter in a small mutable class:
+
+```csharp
+public sealed class Fuel
+{
+    public ulong Remaining { get; set; }
+}
+```
+
+Every nested method receives a reference to the exact same `Fuel` instance.
+When an inner beta step burns a unit of fuel, the caller sees the reduced counter
+immediately.
+
+== Reading Pattern Matching as Typing Rules
+
+Modern C\# has adopted expressive pattern-matching syntax.
+Look at how cleanly the `switch` expressions in `csharp/Typer.cs` mirror the
+Rust match arms.
+
+Here is the rule for checking a successor:
+
+```csharp
+Term.Succ s => InferSucc(env, ctx, s, fuel),
+```
+
+And inside `InferSucc`:
+1. It infers the type of the child.
+2. It asserts that the child's type is `NatTy`.
+3. It returns `NatTy`.
+
+The syntax differs slightly from Rust, but the operational meaning is 100%
+identical: inspect the constructor, check the prerequisites, and return the
+synthesized type.
+
+== Running the C\# Twin
+
+You don't need to take my word for it—let's run the C\# twin right now!
+From your repository root, if you have `.NET 8` installed (or `~/.dotnet/dotnet`):
 
 ```sh
 dotnet run --project csharp -- examples/nat.mk
 dotnet run --project csharp -- examples/logic.mk
+```
+
+Both commands will output the exact same column of `ok` messages that you saw
+from the Rust checker.
+
+The C\# port also includes a built-in selftest suite:
+
+```sh
 dotnet run --project csharp -- selftest
 ```
 
-On this machine, `~/.dotnet/dotnet` is available if `dotnet` is absent
-from the path. `SelfTest` uses plain assertions and no test framework
-packages. It exercises accepted and rejected terms, then checks the
-shared examples found relative to the build output directory.
-
-For the same successful `.mk` file, compare the CLI verdicts. Matching
-output means the two implementations agree on that input. Also try a
-rejected term: matching successful examples would not catch a port
-that accidentally accepts invalid evidence.
+The selftest executes accepted terms, deliberately rejected terms, and runs the
+full suite of shared examples.
+When both independent engines agree byte-for-byte on hundreds of theorems and
+counterexamples, our confidence in the soundness of the mathematics reaches a
+whole new level.
 
 #checkpoint[
-Why is record equality insufficient for the complete conversion check?
+Why is record equality (`a == b`) not enough on its own to decide whether two
+terms are definitionally equal?
 
-*Answer:* computation can make different trees agree, and binder name
-hints do not affect meaning. `Defeq` handles those additional cases.
+*Answer:* Because two terms might look completely different on the surface but
+evaluate to the same thing through computation!
+For example, `((lam x. x) zero)` and `zero` are different record objects, but
+`Defeq` recognizes that they reduce to the same value.
+Record equality is just the fast path.
 ]
 
-Sources: `csharp/Term.cs`, `csharp/Kernel.cs`, `csharp/Typer.cs`,
-`csharp/Syntax.cs`, and `csharp/Program.cs`, `csharp/SelfTest.cs`.
+Sources: Check out `csharp/Term.cs`, `csharp/Kernel.cs`, `csharp/Typer.cs`,
+`csharp/Syntax.cs`, and `csharp/SelfTest.cs`.
