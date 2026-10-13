@@ -1,6 +1,6 @@
 ; Natural numbers: addition by recursion, with proofs by computation.
 ; The punchline of this file: (add one one) reduces to two by iota steps
-; (delta-unfold add, beta twice, then natRec on succ/succ/zero), so `refl` —
+; (delta-unfold add, beta twice, then natRec on succ/zero), so `refl` —
 ; which only proves `X = X` — proves `1 + 1 = 2`, because the checker's
 ; definitional equality computes the left side down to the right side.
 
@@ -25,8 +25,8 @@
 (check (app (app add one) one) Nat)
 
 ; 1 + 1 is definitionally 2, so reflexivity is the proof. If you change two
-; to (succ (succ (succ zero))), this fails with the computed normal form
-; shown in the error — try it.
+; to (succ (succ (succ zero))), this fails with the inferred and expected
+; types shown in the error — try it.
 (check (refl Nat (app (app add one) one))
        (Eq Nat (app (app add one) one) two))
 
@@ -34,8 +34,9 @@
 (check (refl Nat (app (app add 1) 1))
        (Eq Nat (app (app add 1) 1) 2))
 
-; Zero is a left identity *by computation*: (add zero two) iota-reduces to
-; two in one natRec-zero step, so again refl suffices. (Right identity needs
-; induction — a good first exercise: prove it with natRec into Prop.)
+; Concrete left identity *by computation*: (add zero two) reduces through
+; two successor cases and a zero case, so again refl suffices. General left
+; identity (add zero n = n) needs induction because n is the recursive
+; target. Right identity (add n zero = n) computes directly to the base n.
 (check (refl Nat (app (app add zero) two))
        (Eq Nat (app (app add zero) two) two))

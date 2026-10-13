@@ -1,43 +1,160 @@
+#import "reading.typ": checkpoint
+
 = Verification, omissions, exercises
 
-== What is tested
+A useful way to learn a checker is to predict both an accepted input
+and a nearby rejected one. Acceptance tells you which rule applies;
+rejection helps reveal the rule's boundary. This chapter gives you a
+small routine for exploring without losing track of the claim.
 
-Every rule has a witness. Kernel units cover identity typing, beta
-conversion, ill-typed application, open terms, `refl` acceptance and
-rejection, and the `nested_binder_lookup` regression test. Syntax tests
-cover rejection of bad checks and unknown constants plus `Nat` literals.
-`examples_pass` elaborates both example files — the maintained
-end-to-end gate. The C\# `selftest` mirrors all of it, and the two CLIs
-are diffed for byte-identical output on every shared input, accept and
-reject alike.
+== What the repository checks
 
-== Bugs caught, kept caught
+The Rust unit tests cover identity typing, beta conversion, ill-typed
+application, rejection of an unbound variable, reflexivity acceptance
+and rejection, and the `nested_binder_lookup` regression. Syntax tests
+cover rejected checks, unknown constants, and natural-number literals.
+The `examples_pass` test checks both maintained example files.
 
-Two real defects fell to this suite, and both are fenced in prose at
-the repair site: context entries indexed from the front (wrong variable
-past one binder) and a spurious extra shift at the substitution site
-(invisible at depth 0 and for closed terms, corrupting open terms under
-binders). Touch `shift`, `subst`, or contexts, and these are the tests
-that must stay green.
+Run them from the repository root:
 
-== Deliberate omissions
+```sh
+cargo test
+```
 
-Universe polymorphism, user-declared inductives, quotient types, eta
-conversion, coercions, elaboration with unification and implicits, and
-partial application of recursors. Each is named where it would otherwise
-be a silent hole — notably the missing eta in `defeq`. They are future
-chapters, not oversights.
+The C\# selftest mirrors these cases. Comparing the two CLIs on shared
+inputs adds a check that the translation preserves observable behavior.
+These are concrete tests of implementations, not a mathematical proof
+that every possible input is handled correctly.
 
-== Exercises
+Two historical errors are particularly instructive. Looking up context
+entries from the front confused the first variable with the innermost
+one. Shifting a substitution replacement twice corrupted references in
+open terms under binders. Both can be invisible in very small closed
+examples; deeper, dependent examples made them visible.
 
-1. Prove right identity of addition by induction (`natRec` into
-   `Prop`): the file tells you where to start.
-2. Break a universe claim in `logic.mk` and read the resulting error;
-   predict it first from the formation rules.
-3. Add `eta` to `defeq` (compare `Lam` against neutral terms) and find
-   which tests change character.
-4. Port one chapter's rule to a third language; the differential test
-   tells you when you agree.
+== A repeatable debugging routine
 
-Build this book with `typst compile book/book.typ book/mini-kernel.pdf`
-from the repository root.
+When a check fails, first write down the claimed type in words. Then
+ask what type the term should infer. Use the error's inferred and
+expected types to locate the difference. Finally ask whether that
+difference should disappear by computation.
+
+For example, `(refl Nat zero)` infers `Eq Nat zero zero`. Against
+`Eq Nat zero 1`, the disagreement is in the second endpoint. Zero and
+one have different constructor heads, so no permitted reduction repairs
+it. Against `Eq Nat zero (idNat zero)`, delta and beta *do* repair it.
+
+If the term uses a recursor, identify its target. A variable target
+can block computation, even when every component is well typed. If the
+error mentions a motive, check its binder domains and requested base
+case before looking at the step's implementation.
+
+Make experiments in `book-scratch.mk`, keeping the maintained examples
+as a reference. A failed experiment is useful when you predicted which
+rule would refuse it.
+
+== Guided exercises
+
+1. *Binding, without arithmetic.* Write a two-input function on `Nat`
+   returning the second input. Predict the body index and its type.
+
+   *Hint:* the second input is the nearest binder.
+
+   *Answer:* `(lam (x : Nat) (lam (y : Nat) y))` has type
+   `(pi (x : Nat) (pi (y : Nat) Nat))`; its body is `Bound(0)`.
+
+2. *Evidence versus proposition.* Check both `Eq Nat zero zero`
+   and `(refl Nat zero)` against their correct types.
+
+   *Answer:* `(check (Eq Nat zero zero) Prop)` and
+   `(check (refl Nat zero) (Eq Nat zero zero))`. Checking the proof
+   itself against `Prop` fails: its type is the particular equality.
+
+3. *Choose a sum branch.* Change `inr` to `inl` in the `sumRec`
+   example from the pair-and-sum chapter. Predict the result before
+   running it. Then use `refl` to check the predicted value.
+
+   *Hint:* the left branch returns its input; the right branch applies
+   `succ`. For input two, the results are two and three respectively.
+
+4. *Right identity by computation.* After the `add` definition, prove
+   `(pi (n : Nat) (Eq Nat (add n zero) n))`.
+
+   *Answer:* use `(lam (n : Nat) (refl Nat n))`. The recursion target
+   is zero, so the inferred and expected types agree by computation.
+
+5. *Left identity by induction.* Prove
+   `(pi (n : Nat) (Eq Nat (add zero n) n))`. A concrete numeral is
+   easy; the exercise is to prove it uniformly for a variable.
+
+   *First step:* use motive
+   `(lam (n : Nat) (Eq Nat (add zero n) n))` and base
+   `(refl Nat zero)`.
+
+   *Step goal:* from `ih : Eq Nat (add zero p) p`, produce
+   `Eq Nat (succ (add zero p)) (succ p)`. You need to turn equality
+   evidence into equality after applying `succ`.
+
+   *Hint:* derive successor congruence with `eqRec`. For fixed `a`,
+   use motive `m b e = Eq Nat (succ a) (succ b)` and reflexive case
+   `refl Nat (succ a)`. Apply that function to `ih` in the induction
+   step. Computation then aligns the goal with the definition of `add`.
+
+The last exercise combines three already familiar pieces: a motive,
+a base case, and equality elimination in the step. Return to the
+symmetry proof to see how to assemble the `eqRec` arguments.
+
+== What this kernel leaves out
+
+The implementation fixes its universe levels and its menu of datatypes.
+It does not support universe polymorphism, user-declared inductives,
+quotient types, eta conversion, coercions, or elaboration with unification
+and implicit arguments. Built-in recursors are fully applied.
+
+These omissions explain why examples spell out annotations and motives
+that a larger proof assistant might infer. You can study a complete
+checking path here without also studying all of those convenience and
+extension mechanisms.
+
+After the guided exercises, useful implementation projects are adding
+eta conversion with suitable tests, or translating one rule to a third
+language and comparing accepted and rejected inputs. Keep a small
+example that exposes each new rule rather than relying solely on a
+large end-to-end proof.
+
+== A short glossary to come back to
+
+#table(
+  columns: (auto, 1fr),
+  [*Word*], [*Meaning in this book*],
+  [Term], [An expression representing a value, type, or proof.],
+  [Binder], [A form that introduces a local variable for its body.],
+  [Context], [The local variables currently in scope, with types and optional values.],
+  [Environment], [Global declarations checked or assumed earlier.],
+  [Dependent type], [A type that can mention a term, such as `Eq Nat n n`.],
+  [Universe], [A type classifying types: `Prop`, `Type 0`, and higher levels.],
+  [Synthesis], [Computing a term's type; `infer`.],
+  [Conversion], [Comparing terms up to the supported computations; `defeq`.],
+  [Motive], [The requested result type as a function of an eliminator's target.],
+  [Constructor], [A way to build a value or evidence, such as `succ` or `refl`.],
+  [Eliminator], [A rule for using such values or evidence by their cases.],
+  [Neutral term], [A computation blocked on an unknown variable or opaque constant.],
+  [Open term], [A term referring to variables supplied by an outside context.],
+)
+
+#checkpoint[
+Does a fuel-exhaustion error mean a proposition is false?
+
+*Answer:* no. It means checking did not finish within its work budget.
+No proof has been accepted by that failed check.
+]
+
+Build this book from the repository root with:
+
+```sh
+typst compile book/book.typ book/mini-kernel.pdf
+```
+
+Sources: the test modules in `src/kernel.rs` and `src/syntax.rs`;
+`SelfTest` in `csharp/Program.cs`; `examples/logic.mk` and
+`examples/nat.mk`.

@@ -1,17 +1,39 @@
+#import "reading.typ": checkpoint
+
 = Typing, part I: functions and numbers
 
-`infer` synthesizes a term's type; `check` synthesizes and compares up to
-`defeq`. `sort_of` infers a term's level — every type annotation and
-declaration type passes through it, so non-types are rejected at the door.
-`check` is where proofs meet propositions: `refl` proves `1 + 1 = 2`
-because `defeq` computes the claim's left side down to its right side.
+We have terms, scopes, substitution, and computation. Typing combines
+these pieces into a decision: is this expression well formed, and
+what type does it have? Read each rule as a small recipe. The checker
+validates the ingredients before producing the result type.
 
-== Functions
+== Start with the easiest rules
 
-Pi formation checks the domain in the current context and the codomain
-under one more binder, then places the result: `Prop` if the codomain
-lands there (impredicativity), otherwise the maximum of the two levels
-(predicativity — no type contains itself):
+`zero` has type `Nat`. For `(succ n)`, the checker first verifies
+`n : Nat` and then returns `Nat`. For a local variable, it looks up
+and shifts the stored type. For a global constant, it retrieves the
+declared type from the environment.
+
+These rules illustrate *synthesis*: infer the type from the term.
+`check` adds a claimed type and asks whether the inferred type agrees
+with it by `defeq`. Checking therefore accepts types that have different
+spellings but compute to the same thing.
+
+There is also a question to ask of every annotation: is it actually
+*a type*? `sort_of` infers the annotation's type and requires that it
+reduce to a universe, `Sort(k)`. `Nat` passes because its type is
+`Type 0`. `zero` fails because its type is `Nat`, which is not a
+universe. So `(lam (x : zero) x)` is rejected before checking its body.
+
+== Function types: validate the input and output
+
+Take `(pi (n : Nat) (Eq Nat n n))`. Its domain `Nat` must be a type
+in the current context. Its codomain `Eq Nat n n` must be a type in
+an extended context where `n : Nat` is available. Only the codomain
+may mention this newly introduced `n`.
+
+The checker also computes the universe of the whole function type.
+The implementation's rule is:
 
 ```rust
 let i = sort_of(env, ctx, a, fuel)?;
@@ -20,37 +42,196 @@ let j = sort_of(env, &ctx1, b, fuel)?;
 Ok(Term::Sort(if j == PROP { PROP } else { i.max(j) }))
 ```
 
-Application first reduces the head's type to weak-head form — a head
-that is only *definitionally* a `Pi` (through a projection or an
-unfolded definition) applies just as well — then checks the argument
-and substitutes it into the codomain. That substitution is what makes
-dependent functions compute in their types.
+Here `i` is the domain's universe level and `j` the codomain's. If the
+codomain is a proposition (`j = 0`), the function type is a proposition
+as well. Otherwise take the larger level.
 
-`let x : T := v; b` checks `T`, checks `v` against it, elaborates `b`
-with `x` bound to the value (so later uses unfold by zeta), and returns
-`b`'s type with `v` substituted in.
+#table(
+  columns: (1fr, auto, auto, auto),
+  [*Function type*], [*i*], [*j*], [*Result*],
+  [`(pi (n : Nat) Nat)`], [1], [1], [`Type 0`],
+  [`(pi (n : Nat) (Eq Nat n n))`], [1], [0], [`Prop`],
+  [`(pi (A : (Type 0)) A)`], [2], [1], [`Type 1`],
+)
 
-== Numbers
+The last row is a useful universe check. The annotation `Type 0`
+itself has type `Type 1`, so the domain contributes level two in the
+kernel's numbering. Choosing a type is a different operation from
+choosing a value of one fixed type.
 
-`NatRec(m, z, s, n)`: the motive `m : Nat → Sort _` states what is
-proved at each number; `z : m zero` is the base; the step takes `n` and
-the hypothesis `m n` to `m (succ n)`; the result is `m n`. One
-eliminator serves induction (motive into `Prop`) and recursion (into
-`Type`). The expected step type is built by hand, and its indices are
-the most error-prone lines in the kernel:
+== Lambdas: infer the body under a new variable
 
-```rust
-// `(n : Nat) -> motive n -> motive (succ n)`; inside the inner Pi,
-// Bound(0) is `ih` and Bound(1) is `n`.
-let s_ty = Term::Pi("n", Box::new(Term::NatTy), Box::new(Term::Pi("ih",
-  Box::new(Term::App(Box::new(shift(m, 0, 1)), Box::new(Term::Bound(0)))),
-  Box::new(Term::App(Box::new(shift(m, 0, 2)),
-    Box::new(Term::Succ(Box::new(Term::Bound(1)))))))));
+For `(lam (n : Nat) n)`, validate `Nat`, extend the context by
+`n : Nat`, and infer the body's type. The body is `n`, so it has type
+`Nat`. Wrap that result in a `Pi`:
+
+```text
+term:           lam (n : Nat). n
+body's type:    Nat, in context [n : Nat]
+inferred type:  pi (n : Nat). Nat
 ```
 
-Audit it: one binder deep, `m` is lifted once; two deep, twice. Miscount
-and the types silently name the wrong variables.
+For `(lam (n : Nat) (refl Nat n))`, the body has type `Eq Nat n n`.
+Wrapping it produces `(pi (n : Nat) (Eq Nat n n))`. This is the same
+recipe; the second result type happens to depend on the binder.
 
-Sources: `infer` (Pi/Lam/App/Let/NatRec arms), `sort_of`,
+== Application: specialize the result type
+
+If `f : (x : A) -> B(x)`, applying `f` to `a` has three obligations:
+
+1. Infer the type of `f` and expose it with `whnf`. It must be a `Pi`.
+2. Check that `a` has the domain type `A`.
+3. Return `B(a)`, substituting `a` for the codomain's bound variable.
+
+For an ordinary identity function on `Nat`, the result type is simply
+`Nat`. For the reflexivity function above, applying it to `zero`
+returns a term of type `Eq Nat zero zero`.
+
+The checker normalizes the function's *type* before inspecting it.
+A type stored as a global definition may unfold to a `Pi`, and that
+works just as well as a visibly written `Pi`. This is one practical
+reason that conversion is part of typing.
+
+== Let: a variable with a known value
+
+An ordinary binder gives the checker a type but no value. A `let`
+gives it both:
+
+```lisp
+(check
+  (let (n : Nat := zero) (refl Nat n))
+  (Eq Nat zero zero))
+```
+
+Validate the annotation `Nat`, check the value `zero`, and extend the
+context with `n : Nat := zero`. In that context the body has type
+`Eq Nat n n`. Because the value is known, zeta reduction can unfold
+`n` during comparison. The final inferred type also substitutes
+`zero` for `n`, so the local variable cannot escape its scope.
+
+The binder is non-recursive: its value is read before the new variable
+is introduced.
+
+== Natural numbers: two constructors, two cases
+
+`Nat` has constructors `zero` and `succ`. A literal `2` is shorthand
+for `(succ (succ zero))`. To define a computation on numbers, explain
+what it does at zero and how it proceeds from a number to its successor.
+The built-in `natRec` packages that pattern:
+
+```text
+natRec motive base step target
+```
+
+First use a motive that always returns `Nat`. The word *motive* means
+"the type of the result for each possible target." Here the result
+type does not vary, so the motive ignores its input:
+
+```lisp
+(check
+  (natRec (lam (_ : Nat) Nat)
+          zero
+          (lam (p : Nat) (lam (r : Nat) (succ r)))
+          2)
+  Nat)
+```
+
+The base is zero. The step receives the predecessor `p` and the
+recursive result `r`, then returns `succ r`. At target two, the trace
+is:
+
+```text
+rec 2 = step 1 (rec 1)
+      = succ (rec 1)
+      = succ (step 0 (rec 0))
+      = succ (succ (rec 0))
+      = succ (succ zero)
+```
+
+Here `rec n` abbreviates the same `natRec` expression with target `n`.
+The predecessor `p` and result `r` are distinct arguments; this step
+ignores `p`, but another computation may use it.
+
+== The same recursor can prove a theorem
+
+Now let the motive be `m n = Eq Nat n n`. The result requested at
+number `n` is evidence for that number's reflexive equality. The base
+must prove `m zero`. The step must turn evidence of `m p` into evidence
+of `m (succ p)`.
+
+#table(
+  columns: (auto, 1fr),
+  [*Argument*], [*Required type*],
+  [`m`], [`(n : Nat) -> Sort k`, for some universe k],
+  [`z`], [`m zero`],
+  [`s`], [`(p : Nat) -> (ih : m p) -> m (succ p)`],
+  [`n`], [`Nat`],
+  [Whole expression], [`m n`],
+)
+
+When the motive returns data types, this is recursion. When it returns
+propositions, this is induction. The *induction hypothesis* `ih` is
+just the recursive result viewed as evidence about the predecessor.
+It is supplied by the recursor, not assumed for the successor.
+
+For reflexivity, direct `refl` was already enough. That simple motive
+helps us understand the shape before tackling a theorem that actually
+needs its induction hypothesis.
+
+== Implementation detail: count the step's binders
+
+The checker constructs the required step type by hand. Before reading
+the constructors, write the named type:
+
+```text
+(p : Nat) -> (ih : m p) -> m (succ p)
+```
+
+In the annotation of `ih`, only `p` has been added, so `p` is index
+zero and the outside motive must be shifted once. In the final
+codomain both `p` and `ih` have been added. Now `ih` is zero, `p` is
+one, and the outside motive must be shifted twice.
+
+#table(
+  columns: (1fr, auto, auto),
+  [*Place being constructed*], [*Index of p*], [*Lift of m*],
+  [The type annotation of `ih`], [0], [1],
+  [The final codomain], [1], [2],
+)
+
+Those counts explain the `shift(m, 0, 1)` and `shift(m, 0, 2)` calls
+in the `NatRec` arm. Here is the actual construction; the source names
+the predecessor `n` rather than `p`:
+
+```rust
+let s_ty = Term::Pi(
+    "n".to_string(),
+    Box::new(Term::NatTy),
+    Box::new(Term::Pi(
+        "ih".to_string(),
+        Box::new(Term::App(
+            Box::new(shift(m, 0, 1)),
+            Box::new(Term::Bound(0)),
+        )),
+        Box::new(Term::App(
+            Box::new(shift(m, 0, 2)),
+            Box::new(Term::Succ(Box::new(Term::Bound(1)))),
+        )),
+    )),
+);
+```
+
+Each `Box::new` stores a subtree. The outer `Pi` binds the predecessor;
+the inner `Pi` binds the induction hypothesis. If you can recover the
+table above, you can audit this tree without memorizing it.
+
+#checkpoint[
+If `f : (n : Nat) -> Eq Nat n n`, what is the type of `(f 2)`?
+
+*Answer:* `Eq Nat 2 2`. Application substitutes the actual argument
+into the dependent codomain.
+]
+
+Sources: `infer` (Pi/Lam/App/Let/NatRec arms), `sort_of`, and
 `check_motive_pi` in `src/kernel.rs`; `Typer.Infer*` in
 `csharp/Typer.cs`.

@@ -22,8 +22,9 @@
 
 ; Universe levels matter even for connectives. (Sigma (a : Prop) a) still
 ; lives in Prop: Sigma is impredicative when its codomain is, exactly like Pi.
-; (Sum Prop Prop) instead lives one level up in (Type 0): a plain pair of
-; types cannot squeeze back into Prop. Change either claim and watch it fail.
+; (Sum Prop Prop) instead lives one level up in (Type 0): each payload is
+; a proposition itself, not evidence for a fixed proposition. Sum of two
+; particular propositions stays in Prop. Change either claim and watch it fail.
 (check (Sigma (a : Prop) a) Prop)
 (check (Sum Prop Prop) (Type 0))
 

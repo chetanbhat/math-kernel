@@ -1,60 +1,183 @@
+#import "reading.typ": checkpoint
+
 = The language of proofs
 
-== Propositions as types
+The first useful distinction is between a *value*, a *type*, and a
+*type of types*. Keep the little chain `zero : Nat : Type 0` in mind.
+Zero is a value; `Nat` describes natural-number values; `Type 0`
+classifies types such as `Nat`. This chapter extends ordinary type
+checking until it can describe evidence for mathematical claims.
 
-The kernel rests on one correspondence: a proposition is a type, and a
-proof of it is a term (program) of that type. Implication $A arrow B$ is
-the function type from $A$ to $B$: proving it means writing a function
-that turns evidence for $A$ into evidence for $B$. Conjunction is a pair;
-a proof of $A mono A$ proves each side. Absurdity is the empty type, with
-no constructor and hence no closed proof — which is why logic stays
-consistent. Universal quantification is the dependent function type:
-$(x : A) arrow B(x)$, where the result type may mention $x$.
+== Propositions as types, one function at a time
 
-== The three judgments
+Imagine a proposition `p` and a piece of evidence `h` for it. We write
+`h : p`. The proposition says what must be established; the term is
+its evidence. We do not treat `p` as a Boolean that has already
+evaluated to true or false.
 
-Type theory is presented as judgments — checkable claims. The kernel
-implements three, and every function in it serves one of them:
+To prove "if `p`, then `p`," accept evidence for `p` and return it.
+Here is the entire proof, packaged to work for any proposition:
 
-- $Gamma tack.r t : T$ — *synthesis* (`infer`): given term $t$ in
-  context $Gamma$, compute its type $T$.
-- $Gamma tack.r t <= T$ — *checking* (`check`): verify $t$ against a
-  claimed type, up to computation.
-- $Gamma tack.r a equiv b$ — *conversion* (`defeq`): do $a$ and $b$
-  compute to the same thing?
+```lisp
+(def idProp (pi (p : Prop) (pi (h : p) p))
+  (lam (p : Prop) (lam (h : p) h)))
+```
 
-$Gamma$ is the context of variables in scope; the global declarations
-live in a separate environment $Delta$ of axioms and definitions.
+Read the claimed type outside in. First choose a proposition `p`.
+Then supply evidence `h` of that proposition. The result must be
+evidence for the same `p`. Read the body the same way: it accepts `p`,
+accepts `h`, and returns `h`. There is nothing left to search for.
 
-== Universes
+`pi` describes a function's type; `lam` constructs the function.
+They both bind a variable, but they answer different questions:
 
-Types need types too: the type of `Nat` is `Type 0`, whose type is
-`Type 1`, and so on — a predicative hierarchy where each level only
-classifies the ones below it, so no type ever contains itself.
-Alongside sits `Prop`, the universe of propositions, which is
-*impredicative*: a function type landing in `Prop` itself lives in
-`Prop`, whatever its domain. That single rule is what lets one
-proposition quantify over all numbers, all types, everything.
+#table(
+  columns: (1fr, 1fr),
+  [*Expression*], [*What it says*],
+  [`(pi (n : Nat) Nat)`], [A function accepts a number and returns a number.],
+  [`(lam (n : Nat) n)`], [Here is such a function: return the argument.],
+)
 
-In code, `Sort(0)` is `Prop` and `Sort(n+1)` is `Type n`:
+An implication `p -> q` is a function type taking evidence for `p`
+to evidence for `q`. A proof of an implication can be a function even
+when we have no argument to call it with. Proving "if `p`, then `p`"
+does not prove `p` outright.
+
+== What makes a function dependent?
+
+An ordinary function has a fixed result type, such as `Nat`. A
+*dependent* function may have a result type that mentions its argument.
+The following function takes a number `n` and returns evidence that
+this very number equals itself:
+
+```lisp
+(check
+  (lam (n : Nat) (refl Nat n))
+  (pi (n : Nat) (Eq Nat n n)))
+```
+
+At input zero, the result type is `Eq Nat zero zero`. At input one,
+it is `Eq Nat one one`. The number affects the type of the answer.
+`refl` supplies reflexivity evidence; its rule comes in the equality
+chapter.
+
+This is how universal quantification enters the language. A proof of
+"for every number `n`, `n = n`" is a function providing the required
+evidence for whichever `n` we supply. `Pi` is the conventional name
+for this dependent function type.
+
+Pairs and tagged alternatives give us other logical shapes. Evidence
+for a conjunction contains evidence for both sides. Evidence for a
+disjunction selects a side and contains evidence for that side. `Empty`
+has no constructor: an argument of type `Empty` would be evidence for
+an impossible case. The exact pair and sum rules come later.
+
+== Three questions the checker asks
+
+Consider `(app (lam (n : Nat) n) zero)`. The kernel can answer three
+related questions about it:
+
+1. *Infer:* what type does the expression have? The function accepts
+   `Nat`, the argument is a `Nat`, and the answer has type `Nat`.
+2. *Check:* does it have the claimed type `Nat`? Infer the type and
+   compare it with the claim.
+3. *Compare:* does the expression compute to the same thing as `zero`?
+   Yes: calling the identity function returns its argument.
+
+Mathematical notation compresses these questions into *judgments*,
+meaning claims the checker can establish:
+
+#table(
+  columns: (auto, auto, 1fr),
+  [*Notation*], [*Code*], [*Read it aloud*],
+  [$Gamma tack.r t : T$], [`infer`], [In the current scope, term t has type T.],
+  [$Gamma tack.r t <= T$], [`check`], [Check t against the claimed type T.],
+  [$Gamma tack.r a equiv b$], [`defeq`], [In the current scope, a and b agree by computation.],
+)
+
+$Gamma$ ("Gamma") records local variables in scope. The symbol
+$tack.r$ separates those assumptions from the judgment being made.
+Global names such as `add` live in another collection, the environment
+$Delta$ ("Delta"). You can read the code without memorizing the Greek
+letters: local context and global environment are the operational ideas.
+
+== Universes: the types of types
+
+If `Nat` is a type, what type does `Nat` itself have? This kernel answers
+`Type 0`. Then `Type 0` has type `Type 1`, and so on:
+
+```text
+zero    : Nat
+Nat     : Type 0
+Type 0  : Type 1
+Type 1  : Type 2
+```
+
+We keep climbing rather than declaring one universe to be its own type.
+The hierarchy is called *predicative*. Universe levels are part of
+typing, so `Type 0` and `Type 1` are not interchangeable in this checker.
+
+Propositions live in `Prop`. In particular, `Eq Nat zero zero : Prop`,
+but the proof `(refl Nat zero)` has type `Eq Nat zero zero`. The proof
+does not have type `Prop` directly. Likewise, `p : Prop` means "p is
+a proposition," while `h : p` means "h proves p."
+
+`Prop` itself has type `Type 0`. A function type whose result is a
+proposition remains in `Prop` even when its argument is a type from a
+higher universe. This rule is called *impredicativity*. It lets a
+single proposition quantify over arbitrary types. It applies to the
+whole function type; it does not say that all its inputs are proofs.
+
+The implementation uses one numeric representation for all universes:
+
+#table(
+  columns: (1fr, 1fr),
+  [*Surface notation*], [*Kernel representation*],
+  [`Prop`], [`Sort(0)`],
+  [`Type 0`], [`Sort(1)`],
+  [`Type 1`], [`Sort(2)`],
+  [`Type n`], [`Sort(n + 1)`],
+)
 
 ```rust
 pub type Level = u64;
 pub const PROP: Level = 0;
 ```
 
-== De Bruijn indices
+Do not confuse a natural-number term such as `zero` with a universe
+level. Both involve numbers, but one is a value in the term language
+and the other is bookkeeping about types.
 
-Bound variables are nameless: each variable is the number of binders
-between its use and its binder. $lambda x. lambda y. x$ becomes
-`Lam("x", _, Lam("y", _, Bound(1)))` — inside both lambdas, $x$ sits one
-binder out, so it is index 1. The strings are mere printing hints;
-alpha-equivalent terms with different hints are equal.
+== Variables as distances
 
-Why nameless? Named substitution must rename to avoid capture; indexed
-substitution is arithmetic (Chapter 3) and equality of binders is
-trivial. The price is that humans cannot read indices — hence the
-surface syntax of Chapter 6 resolves names to indices exactly once, and
-the kernel never sees a name again.
+Humans name variables; the kernel records how far away their binders
+are. A *binder* introduces a local variable: the `x` in `lam x` is
+one. Start at a variable use and walk out through binders. The nearest
+one has index zero, the next has index one.
 
-Sources: `Term` in `src/kernel.rs`; `Term` in `csharp/Term.cs`.
+```text
+named expression                body in the kernel
+lam x. x                        Bound(0)
+lam x. lam y. y                 Bound(0)
+lam x. lam y. x                 Bound(1)
+lam x. lam y. lam z. x          Bound(2)
+```
+
+These are *de Bruijn indices*. They make `lam x. x` and `lam y. y`
+describe the same binding structure. Renaming a bound variable does not
+change which variable the body uses. The strings on `Lam` and `Pi`
+remain as printing hints; conversion ignores those hints.
+
+Indices have a cost: moving a term into a different scope may change
+the distances. The next chapter explains that bookkeeping with small
+examples before showing the arithmetic.
+
+#checkpoint[
+In `lam x. lam y. x`, why is the last `x` index one?
+
+*Answer:* `y` is the nearest binder and gets zero. The use of `x`
+passes that binder to reach the next one, which gets one.
+]
+
+Sources: `Term`, `infer`, and `defeq` in `src/kernel.rs`;
+`Term` in `csharp/Term.cs` and typing rules in `csharp/Typer.cs`.

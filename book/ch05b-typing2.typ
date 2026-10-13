@@ -1,47 +1,202 @@
+#import "reading.typ": checkpoint
+
 = Typing, part II: equality, pairs, sums
 
-== Path induction
+The remaining types reuse the same pattern: specify what values or
+proofs can be constructed, then specify how to use them. A constructor
+builds evidence or data. An *eliminator* consumes it by following the
+cases its constructors permit.
 
-`EqRec` is the J rule: from `h : motive lhs refl`, conclude
-`motive x e` for any endpoint `x` and proof `e : Eq A lhs x`. The motive
-must therefore abstract over *both* — `Pi (x : A)` then
-`Pi (e : Eq A lhs x)` — before returning a `Sort`. The kernel enforces
-exactly that shape, comparing the motive's proof-domain against `Eq` up
-to `defeq` rather than syntactically, so motives through definitions are
-accepted. `Refl(A, x)` carries `A` explicitly because the equation's
-type is otherwise ambiguous, and `(Eq A x y)` itself always lives in
-`Prop`: equality of two terms is one proposition.
+== Equality begins with reflexivity
 
-== Pairs, sums, units, explosion
+`Eq A x y` is the proposition that `x` and `y`, both of type `A`, are
+equal. The kernel checks `A` is a type and checks both endpoints against
+it. The equality itself lives in `Prop`.
 
-`Sigma(A, B)` formation mirrors `Pi` (impredicative when `B` lands in
-`Prop`). `Pair(S, a, b)` carries its `Sigma` type `S`: the checker
-verifies `S`, checks `a` against its domain and `b` against `B[a/x]` —
-reconstructing a dependent `B` from components alone is impossible in
-general, so synthesis refuses to guess. `Fst(p)` projects the domain;
-`Snd(p)` substitutes `Fst(p)` into the codomain, a second use of
-`subst_top` in result types.
+`(refl A x)` constructs evidence with inferred type `Eq A x x`:
 
-`Sum(A, B)` needs both levels (a pair of types cannot squeeze into
-`Prop`), and `Inl`/`Inr` carry the sum type because one side is missing
-from the value. `sumRec`'s motive is `Pi` over the sum into a `Sort`,
-with left/right cases checked against the motive applied to each
-injection. `Empty` lives in `Prop` with `emptyRec` into any motive —
-explosion. `Unit`/`star`/`unitRec` close the menu.
+```lisp
+(check (refl Nat zero) (Eq Nat zero zero))
+(check (refl Nat ((lam (n : Nat) n) zero))
+       (Eq Nat zero zero))
+```
 
-== Checking
+The second succeeds because the application computes to zero. Reflexivity
+always starts with matching endpoints; conversion lets its inferred type
+agree with a claim written using computationally equal expressions.
+
+For a variable equality `e : Eq A x y`, the checker usually cannot
+compute `x` and `y` to identical expressions. Instead, `e` is evidence
+we may use explicitly with `eqRec`.
+
+== Path induction: describe the reflexive case
+
+Keep a type `A` and a left endpoint `a` fixed. We want a result for any
+right endpoint `x` and any equality evidence `e : Eq A a x`. To say
+what result we want, give a motive `m x e`.
+
+The equality eliminator asks us to provide that result in the reflexive
+case, where `x` is `a` and `e` is `(refl A a)`. It then constructs a
+result at the actual endpoint and evidence:
+
+```text
+eqRec A a m h x e
+
+m : (x : A) -> (e : Eq A a x) -> Sort k
+h : m a (refl A a)
+e : Eq A a x
+result : m x e
+```
+
+This rule is called *path induction* or *J*. It is a built-in rule for
+using equality evidence, just as `natRec` is a rule for using numbers.
+It does not enumerate equality proofs or assume the actual `e` is
+syntactically reflexivity. When `e` does compute to `refl`, the
+eliminator computes to its reflexive-case term `h`.
+
+Why must the motive accept two arguments? The requested type can depend
+on both the endpoint and the equality evidence. A motive may ignore
+one, but the checker still requires the full two-binder shape. It
+compares the second binder's domain with `Eq A a x` using `defeq`,
+so a definition that unfolds to this type is accepted too.
+
+For symmetry, choose `m x e = Eq A x a`. The reflexive case becomes
+`Eq A a a`, which `(refl A a)` proves. At the actual endpoint `x`,
+the result is `Eq A x a`: the reversed equality. The proof chapter
+walks through the runnable term argument by argument.
+
+== Dependent pairs: a value and something about it
+
+An ordinary pair stores two values with independently known types.
+A dependent pair lets the second component's type mention the first.
+`Sigma` describes this shape:
+
+```lisp
+(def Witness Prop (Sigma (n : Nat) (Eq Nat n n)))
+(def witness Witness (pair Witness 2 (refl Nat 2)))
+(check (fst witness) Nat)
+(check (snd witness) (Eq Nat 2 2))
+```
+
+The first component is a number. The second is evidence about *that*
+number. To check `(pair S a b)`, expose `S` as a `Sigma`, check `a`
+against its domain, then substitute `a` into the second component's
+type and check `b` against that specialized type.
+
+Notice that `Witness` is declared in `Prop`. This implementation gives
+`Sigma` the same universe rule as `Pi`: when the second component is a
+proposition, the whole `Sigma` lives in `Prop`, regardless of its domain.
+Keep this concrete rule in mind rather than importing expectations from
+another system.
+
+The pair carries its type `S` explicitly. Looking at `2` and its
+reflexivity proof is not enough to recover the intended family of
+second-component types in general. The kernel verifies the given
+family instead of guessing one.
+
+== Projections preserve dependency
+
+`fst p` returns the first component and has the `Sigma` domain type.
+`snd p` returns the second component, but its type must account for
+which first component the pair contains:
+
+```text
+p : Sigma (x : A). B(x)
+fst p : A
+snd p : B(fst p)
+```
+
+If `p` is an ordinary variable, `fst p` may stay unevaluated. That is
+still a valid expression to put in the second projection's type. If
+`p` unfolds to our concrete witness pair, `fst p` computes to two and
+that type agrees with `Eq Nat 2 2`.
+
+For conjunction, take propositions `p` and `q` and use
+`(Sigma (h : p) q)`. The second type ignores `h`, so this pair just
+contains evidence for each proposition. For an existential shape, let
+that second proposition depend on the witness, as above.
+
+== Sums: choose one side and attach a tag
+
+`Sum A B` means a value comes from `A` or from `B`. `inl` selects the
+left side and `inr` the right. The tag matters even if both sides
+happen to have the same type:
+
+```lisp
+(check (inl (Sum Nat Nat) 2) (Sum Nat Nat))
+(check (inr (Sum Nat Nat) 2) (Sum Nat Nat))
+```
+
+The injections carry the full sum type because a left value says
+nothing about the intended right type. `inl (Sum Nat Unit) 2` and
+`inl (Sum Nat Nat) 2` are different choices of sum, despite carrying
+the same number.
+
+`sumRec` is case analysis. Its motive says what result type to use for
+any tagged input; each branch must deliver that result for its own
+injection. A constant motive gives familiar pattern matching:
+
+```lisp
+(check
+  (sumRec (lam (_ : (Sum Nat Nat)) Nat)
+          (lam (a : Nat) a)
+          (lam (b : Nat) (succ b))
+          (inr (Sum Nat Nat) 2))
+  Nat)
+```
+
+This term computes to three: the tag selects the right branch, which
+adds a successor. With `inl` it selects the left branch and returns two.
+
+The universe of `Sum A B` is determined by the universes of `A` and
+`B`. If both are propositions, the sum is a proposition. Otherwise
+it takes the larger level. In particular, `(Sum Prop Prop)` lives
+in `Type 0`, because its *components are the universe `Prop` itself*,
+whose type is `Type 0`. It stores a chosen proposition, not evidence
+for one of two fixed propositions. This distinction explains the
+universe check in `examples/logic.mk`.
+
+== Empty and Unit: zero cases and one case
+
+`Empty : Prop` has no constructor. `emptyRec T h` accepts evidence
+`h : Empty` and returns a term of any requested type `T`. It represents
+reasoning from an impossible assumption. The rule does not create an
+argument `h`; the surrounding context must supply it.
+
+`Unit : Type 0` has one constructor, `star`. With only one case,
+`unitRec m h star` computes to `h`, where `h : m star`. These two
+extremes make the constructor/eliminator relationship visible: no cases
+to supply for `Empty`, exactly one case to supply for `Unit`.
+
+== All these rules meet at check
+
+Every definition body and anonymous check eventually uses this code:
 
 ```rust
 let got = infer(env, ctx, t, fuel)?;
-if defeq(env, ctx, &got, expected, fuel)? { Ok(()) }
-else { Err(format!("type mismatch: inferred {} but expected {}",
-                   pp(&got), pp(expected))) }
+if defeq(env, ctx, &got, expected, fuel)? {
+    Ok(())
+} else {
+    Err(format!(
+        "type mismatch: inferred {} but expected {}",
+        pp(&got), pp(expected)
+    ))
+}
 ```
 
-Both sides print pretty in the error, so a failed proof shows exactly
-what the checker computed versus what was claimed. Every `def` body and
-every `check` declaration ends here.
+The error prints the inferred and expected types. Those types are
+pretty-printed as stored; the message does not promise fully normalized
+forms. Conversion may have computed during comparison without replacing
+both original trees in the diagnostic.
+
+#checkpoint[
+If `p : Sigma (n : Nat). Eq Nat n n`, what type does `snd p` have
+before any projection can compute?
+
+*Answer:* `Eq Nat (fst p) (fst p)`. The first projection specializes
+both occurrences of the dependent variable.
+]
 
 Sources: `infer` (Eq/EqRec/Sigma/Pair/Sum/Inl/Inr/SumRec/Empty/Unit
-arms), `check` in `src/kernel.rs`; `Typer.InferRest`, `Typer.Check` in
-`csharp/Typer.cs`.
+arms) and `check` in `src/kernel.rs`; `Typer.InferRest` and
+`Typer.Check` in `csharp/Typer.cs`.

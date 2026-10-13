@@ -39,6 +39,11 @@ book](book/book.typ) (Typst sources; build with `typst compile
 book/book.typ book/mini-kernel.pdf`), which derives every rule
 step by step in prose, Rust, and C#.
 
+The book starts with ordinary functions and builds up to proofs, with
+worked computation traces, answered checkpoints, and guided exercises.
+Its preface gives a first-reading route through the examples and a second
+route through the implementation details.
+
 ## Architecture: three judgments
 
 ```

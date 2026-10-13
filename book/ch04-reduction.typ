@@ -1,53 +1,159 @@
+#import "reading.typ": checkpoint
+
 = Reduction and equality
 
-== Weak-head normalization
+Type checking needs to recognize when differently written types mean
+the same thing by computation. If a claimed equality mentions `add 1 1`
+and the proof mentions `2`, textual comparison is too strict. This
+chapter explains the computation that bridges the two spellings.
 
-`whnf` reduces only the outermost redex, repeatedly. It never looks under
-binders and never reduces an argument the head does not demand — that
-restraint is what "weak head" means, and it is enough, because conversion
-only ever needs to expose the head constructor.
+== Four names for familiar computations
+
+A *reduction* replaces an expression with the next expression it
+computes to. A reducible expression is sometimes called a *redex*.
+The Greek rule names are labels for operations you already know:
 
 #table(
-  columns: (auto, auto, auto),
-  [*Head*], [*Rule*], [*Example*],
-  [`App(f, a)`, `f → Lam`], [beta], [`(lam x. x) zero → zero`],
-  [`Const` of a `def`], [delta], [unfold the definition],
-  [`Bound(i)` with value], [zeta], [let-variable lookup],
-  [`Let(_, _, v, b)`], [zeta], [`b[v/x]`],
-  [`NatRec(…, zero / succ p)`], [iota], [recursion computes],
-  [`EqRec(…, refl)`], [iota], [transport along `refl` vanishes],
-  [`Fst/Snd(pair …)`], [iota], [projections compute],
-  [`SumRec(…, inl/inr …)`], [iota], [case analysis computes],
-  [`UnitRec(…, star)`], [iota], [unit elimination computes],
+  columns: (auto, 1fr, 1fr),
+  [*Rule*], [*Operation*], [*Example*],
+  [beta], [Call a function.], [`(lam x. x) zero` becomes `zero`.],
+  [delta], [Look up a definition's body.], [`one` becomes `succ zero`.],
+  [zeta], [Use a local let-value.], [`let x := zero; x` becomes `zero`.],
+  [iota], [Select a constructor's case.], [`fst (pair S a b)` becomes `a`.],
 )
 
-A term that stops with a variable, axiom, or stuck eliminator at its head
-— `natRec m z s n` for neutral `n`, say — is *neutral*: nothing more can
-be computed until its free variables are instantiated.
+Beta uses `subst_top` from the previous chapter. Delta consults the
+global environment. Zeta substitutes a let-value or unfolds a local
+context entry with a value. Iota is the computation rule for each
+datatype's eliminator, such as a recursor or projection.
 
-== Definitional equality
+An axiom has a type but no body, so delta cannot unfold it. A definition
+has both a checked type and a body, so it can compute when needed.
 
-`defeq(a, b)`: succeed fast if the terms are already syntactically equal
-(this makes every `refl` cheap); otherwise reduce both sides with `whnf`
-and compare head constructors, extending the context under binders.
-Hints are ignored, so $alpha$-equivalent terms are equal; surviving
-`Const`s are axioms and compare by name.
+== Weak-head normalization: uncover the outside
 
-Two honest limitations. There is no eta: a bare `f` is not equal to
-`lam x. f x` here, though Lean equates them. And `let`-bound context
-variables unfold inside `whnf`, so the structural `Let` case only fires
-for neutral lets. Both are fenced in comments at the implementation.
+The kernel's `whnf` function means *weak-head normalization*. Its job
+is to expose the outer shape of a term. It computes at the head until
+that shape stops changing, without fully evaluating every subterm.
 
-== Fuel
+Compare these two expressions:
 
-Every reduction and equality step decrements one shared counter;
-exhaustion is an error, never silent success. This converts potential
-non-termination — unfolding a recursive `def` forever — into a loud
-failure instead of a hang, and it bounds the whole reduction tree with a
-single budget.
+```text
+(lam x. x) zero          whnf returns zero
+lam x. ((lam y. y) x)    whnf returns the lambda as written
+```
 
-Sources: `whnf`, `defeq` in `src/kernel.rs`;
-`Kernel.Whnf`, `Kernel.Defeq`, `Kernel.DefeqBinder` in
-`csharp/Kernel.cs`. (The C\# port dispatches on an `if`/`is` chain
-because C\# forbids declared variables in `or`-patterns and will not
-share bindings across stacked `case` labels.)
+The first has a function call at its head, so beta fires. The second
+already has a lambda at its head. `whnf` does not go into the body to
+simplify its internal call.
+
+Likewise, `succ ((lam x. x) zero)` already exposes `succ`. Its argument
+remains unevaluated in weak-head form. The point is to reveal enough
+structure for the next decision. To check an application, we need to
+know whether the function's *type* exposes a `Pi`; we do not yet need
+to normalize everything inside that type.
+
+Sometimes exposing a head demands another computation. For
+`fst p`, we must expose `p` to see whether it is a pair. For
+`natRec m z s n`, we must expose `n` to see whether it is zero or a
+successor. Those demanded terms are normalized recursively.
+
+== When computation gets stuck
+
+Suppose `n : Nat` is an ordinary variable. We know its type, but not
+whether its value is zero or a successor. `natRec m z s n` cannot
+choose a case yet. It remains a *neutral* term: a computation waiting
+for information.
+
+That is a valid result, not a type error. A function can contain this
+stuck recursion; after we apply it to a concrete number, substitution
+may make the recursion compute. Definitions of arithmetic routinely
+work this way.
+
+The main iota rules are worth reading as small case analyses:
+
+#table(
+  columns: (1fr, 1fr),
+  [*Term*], [*Next expression*],
+  [`natRec m z s zero`], [`z`],
+  [`natRec m z s (succ p)`], [`s p (natRec m z s p)`],
+  [`eqRec A a m h a (refl A a)`], [`h`],
+  [`fst (pair S a b)` / `snd (pair S a b)`], [`a` / `b`],
+  [`sumRec m l r (inl S a)`], [`l a`],
+  [`sumRec m l r (inr S b)`], [`r b`],
+  [`unitRec m h star`], [`h`],
+)
+
+We will explain what the arguments mean in the typing chapters. For
+now, notice the common structure: inspect a constructor, then choose
+its corresponding case.
+
+== Definitional equality: compare as far as needed
+
+`defeq(a, b)` answers whether two terms agree by the computations this
+kernel supports. It follows a simple pattern:
+
+1. If the two syntax trees are already equal, succeed.
+2. Otherwise expose both heads with `whnf`.
+3. If the heads differ, fail. If they match, recursively compare their
+   relevant parts, extending the context when entering binders.
+
+This recursion explains why weak-head normalization is sufficient.
+For `succ ((lam x. x) zero)` and `succ zero`, both heads are `succ`.
+Comparison then descends to the arguments, where the function call
+reduces to zero. `whnf` alone had left that argument untouched;
+`defeq` reaches it because the comparison needs it.
+
+Binder hints are ignored during comparison. `lam x. x` and `lam y. y`
+have the same indexed bodies, so they agree. Constants with no
+unfoldable body compare by name.
+
+There is no eta rule here. If `f` is an axiom of function type,
+`f` and `lam x. f x` are not definitionally equal in this kernel.
+The supported conversion rules are an explicit implementation choice.
+
+== Equality by computation and equality with evidence
+
+There are two different ideas called equality:
+
+#table(
+  columns: (1fr, 1fr),
+  [*Definitional equality*], [*Propositional equality*],
+  [The checker establishes that two terms agree by computation.],
+  [`Eq A x y` is a type requesting evidence that x equals y.],
+  [Invoked internally by `defeq`.],
+  [Evidence is a term, such as `refl` or an `eqRec` expression.],
+)
+
+When `x` and `y` agree by computation, reflexivity can supply evidence
+for `Eq A x y`. But an assumption `e : Eq A x y` does not instruct
+`defeq` to replace every `x` with `y`. We use the equality eliminator
+to construct evidence that depends on that assumption.
+
+This distinction will explain why a concrete addition equality can
+use `refl`, while a theorem about a variable may need induction.
+
+== Fuel: a limit on the checker's work
+
+Reduction and comparison share a mutable work counter called *fuel*.
+Their computational steps consume it; running out produces an error.
+Nested calls share the counter, so they cannot each start an unlimited
+new budget.
+
+Fuel exhaustion means the checker did not finish within its budget.
+It does not mean it disproved the proposition, and it never counts as
+successful evidence. The surface language checks definitions before
+adding them and has no direct recursive definitions; recursion is
+supplied by built-in recursors. Fuel still bounds expensive reduction
+and guards lower-level calls on problematic terms or environments.
+
+#checkpoint[
+Does `whnf` fully simplify the body of `lam x. ((lam y. y) x)`?
+
+*Answer:* no. It has already exposed a lambda. A later comparison of
+lambda bodies can descend into the body and perform that beta step.
+]
+
+Sources: `whnf` and `defeq` in `src/kernel.rs`;
+`Kernel.Whnf`, `Kernel.Defeq`, and `Kernel.DefeqBinder` in
+`csharp/Kernel.cs`.
