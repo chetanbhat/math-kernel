@@ -1,0 +1,423 @@
+namespace MiniKernel;
+
+/// <summary>
+/// Tokenizer, tree parser, and name-to-index elaborator: the C# port of
+/// <c>src/syntax.rs</c>, whose module docs carry the full grammar and the
+/// rationale. The one thing to know here rather than there:
+/// <c>ElabTerm</c> threads a <c>List&lt;string&gt;</c> scope stack,
+/// outermost first, and a name resolves to its position counted back from
+/// the end — so in <c>(lam (x : Nat) (lam (y : Nat) x))</c> the body
+/// <c>x</c> elaborates with scope <c>["x", "y"]</c> to <c>Bound(1)</c>.
+/// Binder blocks elaborate their annotations <em>before</em> pushing the
+/// name (annotations live in the outer scope); the caller pops after the
+/// body. Unknown names become global <c>Const</c>s, failing later as
+/// "unknown constant" during checking.
+/// </summary>
+public abstract record RawTerm
+{
+    public sealed record Atom(string Text) : RawTerm;
+    public sealed record Seq(RawTerm[] Items) : RawTerm;
+}
+
+public abstract record RawDecl
+{
+    public sealed record Axiom(string Name, RawTerm Ty) : RawDecl;
+    public sealed record Def(string Name, RawTerm Ty, RawTerm Body) : RawDecl;
+    public sealed record Check(RawTerm Term, RawTerm Ty) : RawDecl;
+}
+
+public static class Syntax
+{
+    public static List<string> Tokenize(string src)
+    {
+        var toks = new List<string>();
+        int i = 0;
+        while (i < src.Length)
+        {
+            char c = src[i];
+            if (c == ';')
+            {
+                while (i < src.Length && src[i] != '\n')
+                {
+                    i++;
+                }
+            }
+            else if (char.IsWhiteSpace(c))
+            {
+                i++;
+            }
+            else if (c == '(' || c == ')')
+            {
+                toks.Add(c.ToString());
+                i++;
+            }
+            else
+            {
+                int j = i;
+                while (j < src.Length && !char.IsWhiteSpace(src[j]) && src[j] != '(' && src[j] != ')')
+                {
+                    j++;
+                }
+                toks.Add(src[i..j]);
+                i = j;
+            }
+        }
+        return toks;
+    }
+
+    private sealed class Parser
+    {
+        private readonly List<string> _toks;
+        private int _pos;
+
+        public Parser(List<string> toks) => _toks = toks;
+
+        public bool AtEnd => _pos >= _toks.Count;
+
+        private string Next() => _pos < _toks.Count
+            ? _toks[_pos++]
+            : throw new KernelException("unexpected end of input");
+
+        private string? Peek() => _pos < _toks.Count ? _toks[_pos] : null;
+
+        public RawTerm ParseTerm()
+        {
+            string t = Next();
+            if (t == "(")
+            {
+                var items = new List<RawTerm>();
+                while (true)
+                {
+                    string? p = Peek();
+                    if (p is null)
+                    {
+                        throw new KernelException("unclosed `(`");
+                    }
+                    if (p == ")")
+                    {
+                        Next();
+                        break;
+                    }
+                    items.Add(ParseTerm());
+                }
+                return new RawTerm.Seq(items.ToArray());
+            }
+            if (t == ")")
+            {
+                throw new KernelException("unexpected `)`");
+            }
+            return new RawTerm.Atom(t);
+        }
+
+        public RawDecl ParseDecl()
+        {
+            if (ParseTerm() is not RawTerm.Seq(var items) || items.Length == 0
+                || items[0] is not RawTerm.Atom(var head))
+            {
+                throw new KernelException("declaration must be a list starting with a keyword");
+            }
+            return head switch
+            {
+                "axiom" when items.Length == 3 && items[1] is RawTerm.Atom(var an) =>
+                    new RawDecl.Axiom(an, items[2]),
+                "def" when items.Length == 4 && items[1] is RawTerm.Atom(var dn) =>
+                    new RawDecl.Def(dn, items[2], items[3]),
+                "check" when items.Length == 3 =>
+                    new RawDecl.Check(items[1], items[2]),
+                "axiom" => throw new KernelException("usage: (axiom NAME TYPE)"),
+                "def" => throw new KernelException("usage: (def NAME TYPE BODY)"),
+                "check" => throw new KernelException("usage: (check TERM TYPE)"),
+                _ => throw new KernelException($"unknown declaration keyword `{head}`"),
+            };
+        }
+    }
+
+    public static List<RawDecl> ParseFile(string src)
+    {
+        var p = new Parser(Tokenize(src));
+        var decls = new List<RawDecl>();
+        while (!p.AtEnd)
+        {
+            decls.Add(p.ParseDecl());
+        }
+        return decls;
+    }
+
+    private static Term NatLiteral(ulong n)
+    {
+        Term t = new Term.Zero();
+        for (ulong k = 0; k < n; k++)
+        {
+            t = new Term.Succ(t);
+        }
+        return t;
+    }
+
+    private static Term? Resolve(string name, List<string> scope)
+    {
+        for (int k = scope.Count - 1, i = 0; k >= 0; k--, i++)
+        {
+            if (scope[k] == name)
+            {
+                return new Term.Bound(i);
+            }
+        }
+        return null;
+    }
+
+    /// Elaborate one binder block: <c>(X : T)</c> or <c>(X : T := V)</c>.
+    /// Pushes the name onto <paramref name="scope"/>; the caller must pop it.
+    private static (string Name, Term Ty, Term? Val) ElabBinder(RawTerm raw, List<string> scope)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0 || items[0] is not RawTerm.Atom(var name))
+        {
+            throw new KernelException("binder needs a name");
+        }
+        RawTerm? tyRaw = null;
+        RawTerm? valRaw = null;
+        if (items.Length == 3 && items[1] is RawTerm.Atom(":"))
+        {
+            tyRaw = items[2];
+        }
+        else if (items.Length == 5 && items[1] is RawTerm.Atom(":") && items[3] is RawTerm.Atom(":="))
+        {
+            tyRaw = items[2];
+            valRaw = items[4];
+        }
+        if (tyRaw is null)
+        {
+            throw new KernelException("binder must look like `(X : TYPE)` or `(X : TYPE := VALUE)`");
+        }
+        Term ty = ElabTerm(tyRaw, scope);
+        Term? val = valRaw is null ? null : ElabTerm(valRaw, scope);
+        scope.Add(name);
+        return (name, ty, val);
+    }
+
+    private static Term ElabSeq(RawTerm[] items, List<string> scope)
+    {
+        if (items.Length == 0)
+        {
+            throw new KernelException("empty `( )` is not a term");
+        }
+        if (items[0] is RawTerm.Atom(var head))
+        {
+            RawTerm[] args = items[1..];
+            RawTerm Arg(int i) => i < args.Length ? args[i]
+                : throw new KernelException($"`{head}` needs more arguments");
+            Term Elab(int i) => ElabTerm(Arg(i), scope);
+            switch (head)
+            {
+                case "Type" when args.Length == 1 && args[0] is RawTerm.Atom(var tn) && ulong.TryParse(tn, out ulong tk):
+                    return new Term.Sort(tk + 1);
+                case "Type":
+                    throw new KernelException("usage: (Type N)");
+                case "Sort" when args.Length == 1 && args[0] is RawTerm.Atom(var sn) && ulong.TryParse(sn, out ulong sk):
+                    return new Term.Sort(sk);
+                case "Sort":
+                    throw new KernelException("usage: (Sort N)");
+                case "app" when args.Length >= 1:
+                {
+                    Term f = ElabTerm(args[0], scope);
+                    foreach (RawTerm a in args[1..])
+                    {
+                        f = new Term.App(f, ElabTerm(a, scope));
+                    }
+                    return f;
+                }
+                case "app":
+                    throw new KernelException("usage: (app F A ...)");
+                case "lam" or "pi" when args.Length == 2:
+                {
+                    var (name, ty, val) = ElabBinder(args[0], scope);
+                    if (val is not null)
+                    {
+                        throw new KernelException($"({head} binder takes no value");
+                    }
+                    Term body = ElabTerm(args[1], scope);
+                    scope.RemoveAt(scope.Count - 1);
+                    return head == "lam"
+                        ? new Term.Lam(name, ty, body)
+                        : new Term.Pi(name, ty, body);
+                }
+                case "lam" or "pi":
+                    throw new KernelException($"usage: ({head} (X : T) BODY)");
+                case "let" when args.Length == 2:
+                {
+                    var (name, ty, val) = ElabBinder(args[0], scope);
+                    if (val is null)
+                    {
+                        throw new KernelException("let binder needs `:= VALUE`");
+                    }
+                    Term body = ElabTerm(args[1], scope);
+                    scope.RemoveAt(scope.Count - 1);
+                    return new Term.Let(name, ty, val, body);
+                }
+                case "let":
+                    throw new KernelException("usage: (let (X : T := V) BODY)");
+                case "succ" when args.Length == 1:
+                    return new Term.Succ(Elab(0));
+                case "natRec" when args.Length == 4:
+                    return new Term.NatRec(Elab(0), Elab(1), Elab(2), Elab(3));
+                case "natRec":
+                    throw new KernelException("usage: (natRec M Z S N)");
+                case "Eq" when args.Length == 3:
+                    return new Term.Eq(Elab(0), Elab(1), Elab(2));
+                case "Eq":
+                    throw new KernelException("usage: (Eq A X Y)");
+                case "refl" when args.Length == 2:
+                    return new Term.Refl(Elab(0), Elab(1));
+                case "refl":
+                    throw new KernelException("usage: (refl A X)");
+                case "eqRec" when args.Length == 6:
+                    return new Term.EqRec(Elab(0), Elab(1), Elab(2), Elab(3), Elab(4), Elab(5));
+                case "eqRec":
+                    throw new KernelException("usage: (eqRec A L M H X E)");
+                case "emptyRec" when args.Length == 2:
+                    return new Term.EmptyRec(Elab(0), Elab(1));
+                case "emptyRec":
+                    throw new KernelException("usage: (emptyRec M H)");
+                case "unitRec" when args.Length == 3:
+                    return new Term.UnitRec(Elab(0), Elab(1), Elab(2));
+                case "unitRec":
+                    throw new KernelException("usage: (unitRec M H U)");
+                case "Sigma" when args.Length == 2:
+                {
+                    var (_, a, val) = ElabBinder(args[0], scope);
+                    if (val is not null)
+                    {
+                        throw new KernelException("Sigma binder takes no value");
+                    }
+                    Term b = ElabTerm(args[1], scope);
+                    scope.RemoveAt(scope.Count - 1);
+                    return new Term.Sigma(a, b);
+                }
+                case "Sigma":
+                    throw new KernelException("usage: (Sigma (X : A) B)");
+                case "pair" when args.Length == 3:
+                    return new Term.Pair(Elab(0), Elab(1), Elab(2));
+                case "pair":
+                    throw new KernelException("usage: (pair S A B)");
+                case "fst" when args.Length == 1:
+                    return new Term.Fst(Elab(0));
+                case "fst":
+                    throw new KernelException("usage: (fst P)");
+                case "snd" when args.Length == 1:
+                    return new Term.Snd(Elab(0));
+                case "snd":
+                    throw new KernelException("usage: (snd P)");
+                case "Sum" when args.Length == 2:
+                    return new Term.Sum(Elab(0), Elab(1));
+                case "Sum":
+                    throw new KernelException("usage: (Sum A B)");
+                case "inl" when args.Length == 2:
+                    return new Term.Inl(Elab(0), Elab(1));
+                case "inl":
+                    throw new KernelException("usage: (inl S A)");
+                case "inr" when args.Length == 2:
+                    return new Term.Inr(Elab(0), Elab(1));
+                case "inr":
+                    throw new KernelException("usage: (inr S B)");
+                case "sumRec" when args.Length == 4:
+                    return new Term.SumRec(Elab(0), Elab(1), Elab(2), Elab(3));
+                case "sumRec":
+                    throw new KernelException("usage: (sumRec M L R S)");
+                default:
+                {
+                    Term f = ElabTerm(items[0], scope);
+                    foreach (RawTerm a in items[1..])
+                    {
+                        f = new Term.App(f, ElabTerm(a, scope));
+                    }
+                    return f;
+                }
+            }
+        }
+        Term fn = ElabTerm(items[0], scope);
+        foreach (RawTerm a in items[1..])
+        {
+            fn = new Term.App(fn, ElabTerm(a, scope));
+        }
+        return fn;
+    }
+
+    public static Term ElabTerm(RawTerm raw, List<string> scope)
+    {
+        if (raw is RawTerm.Atom(var n))
+        {
+            if (Resolve(n, scope) is { } b)
+            {
+                return b;
+            }
+            if (ulong.TryParse(n, out ulong k))
+            {
+                return NatLiteral(k);
+            }
+            return n switch
+            {
+                "Prop" => new Term.Sort(0),
+                "Nat" => new Term.NatTy(),
+                "zero" => new Term.Zero(),
+                "Empty" => new Term.Empty(),
+                "Unit" => new Term.Unit(),
+                "star" => new Term.Star(),
+                _ => new Term.Const(n),
+            };
+        }
+        if (raw is RawTerm.Seq(var items))
+        {
+            return ElabSeq(items, scope);
+        }
+        throw new KernelException("elab: unknown raw term");
+    }
+
+    /// Elaborate a whole source file, checking each declaration in order.
+    /// Returns the environment plus one log line per declaration.
+    public static (Env Env, List<string> Log) ElaborateSource(string src)
+    {
+        List<RawDecl> decls = ParseFile(src);
+        var env = new Env();
+        var log = new List<string>();
+        for (int i = 0; i < decls.Count; i++)
+        {
+            int tag = i + 1;
+            try
+            {
+                switch (decls[i])
+                {
+                    case RawDecl.Axiom(var name, var tyRaw):
+                    {
+                        Term ty = ElabTerm(tyRaw, new List<string>());
+                        Typer.SortOf(env, Ctx.Empty, ty, Fuel.Fresh());
+                        env.PushAxiom(name, ty);
+                        log.Add($"{tag}: ok axiom {name}");
+                        break;
+                    }
+                    case RawDecl.Def(var name, var tyRaw, var bodyRaw):
+                    {
+                        Term ty = ElabTerm(tyRaw, new List<string>());
+                        Term body = ElabTerm(bodyRaw, new List<string>());
+                        Typer.SortOf(env, Ctx.Empty, ty, Fuel.Fresh());
+                        Typer.Check(env, Ctx.Empty, body, ty, Fuel.Fresh());
+                        env.PushDef(name, ty, body);
+                        log.Add($"{tag}: ok def {name}");
+                        break;
+                    }
+                    case RawDecl.Check(var termRaw, var tyRaw):
+                    {
+                        Term term = ElabTerm(termRaw, new List<string>());
+                        Term ty = ElabTerm(tyRaw, new List<string>());
+                        Typer.Check(env, Ctx.Empty, term, ty, Fuel.Fresh());
+                        log.Add($"{tag}: ok check");
+                        break;
+                    }
+                }
+            }
+            catch (KernelException e)
+            {
+                throw new KernelException($"declaration {tag}: {e.Message}");
+            }
+        }
+        return (env, log);
+    }
+}

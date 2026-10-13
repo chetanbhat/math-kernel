@@ -1,0 +1,35 @@
+// A literate-programming book for the mini-kernel project.
+// Build from the repository root: typst compile book/book.typ book/mini-kernel.pdf
+#set page(paper: "a4", margin: (x: 2.5cm, y: 2.5cm))
+#set text(font: "New Computer Modern", size: 11pt)
+#set heading(numbering: "1.1")
+#set par(justify: true)
+#show raw.where(block: true): it => block(
+  fill: luma(245),
+  inset: 8pt,
+  radius: 4pt,
+  width: 100%,
+  it,
+)
+
+#align(center)[
+  #text(size: 24pt, weight: "bold")[The Mini-Kernel Book]
+  #v(0.5cm)
+  #text(size: 14pt)[A tiny trusted core for mathematics, built step by step]
+  #v(0.5cm)
+  #text(size: 11pt)[A literate companion to the Rust and C\# implementations]
+]
+
+#outline(title: "Contents", depth: 3)
+#pagebreak()
+
+#include "ch01-idea.typ"
+#include "ch02-language.typ"
+#include "ch03-substitution.typ"
+#include "ch04-reduction.typ"
+#include "ch05-typing.typ"
+#include "ch05b-typing2.typ"
+#include "ch06-surface.typ"
+#include "ch07-proofs.typ"
+#include "ch08-csharp.typ"
+#include "ch09-verification.typ"

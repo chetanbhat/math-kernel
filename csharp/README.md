@@ -1,0 +1,54 @@
+# mini-kernel (C# port)
+
+A line-for-line port of the Rust clean-room kernel to modern .NET
+(C# 12, `net8.0`, zero external packages so it builds offline).
+Terms are immutable `record` hierarchies, which give structural equality
+for the definitional-equality fast path; errors throw
+`KernelException` instead of returning `Result`.
+
+Layout mirrors the Rust side: [Term.cs](Term.cs),
+[Kernel.cs](Kernel.cs) (reduction, equality),
+[Typer.cs](Typer.cs) (typing, pretty-printer),
+[Syntax.cs](Syntax.cs) (surface syntax),
+[Program.cs](Program.cs) (CLI plus selftest).
+
+```sh
+dotnet run --project csharp ../examples/logic.mk   # from repo root
+dotnet run --project csharp ../examples/nat.mk
+dotnet run --project csharp selftest               # 12 built-in checks
+```
+
+It shares the `../examples/*.mk` files with the Rust checker; both
+produce byte-identical output on them. `dotnet` here lives at
+`~/.dotnet/dotnet` rather than on `PATH`.
+
+## How to read the two implementations together
+
+Start with the [root README](../README.md) (theory, judgments, worked
+trace of `1 + 1 = 2`) and the module docs in `src/kernel.rs` — they are
+the primary design record and are not duplicated here. Each C# file's
+header says which Rust file it ports and calls out only what differs:
+
+- **Error channel.** Rust returns `Result<_, String>`; C# throws
+  `KernelException` with the same message text. That sameness is load
+  bearing: it is what makes the differential test byte-identical.
+- **Equality dispatch.** `Kernel.Defeq` uses an `if`/`is` chain, one
+  branch per head-constructor pair, because C# forbids declared variables
+  in `or`-patterns and stacked `case` labels will not share bindings.
+- **Values, not borrows.** `Ctx.Extended` copies the prefix (immutable
+  style); `Fuel` is a small mutable object threaded through calls where
+  Rust threads `&mut u64`.
+- **No test framework.** `Program.SelfTest` mirrors the Rust unit tests
+  case for case with plain asserts, then elaborates the shared examples
+  (found by walking up from the build output directory), so the port
+  verifies itself with no NuGet packages.
+
+## Managed-language specifics worth noticing
+
+Records make the term language a one-page algebraic datatype with
+equality included — compare with the Rust `enum` plus derived
+`PartialEq`. Pattern matching in `switch` expressions carries `shift`
+and `subst` almost symbol for symbol. The two historical bugs (context
+indexing from the wrong end; the extra substitution shift) are ported
+along with their regression tests, so a reader can watch each fail and
+pass in both languages.

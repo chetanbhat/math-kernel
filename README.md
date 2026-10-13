@@ -1,0 +1,111 @@
+# mini-kernel
+
+A clean-room minimal dependent-type kernel in the spirit of Lean's trusted
+core, written from scratch in Rust (plus a line-for-line C# port in
+[`csharp`](csharp)). No Lean source was copied or referenced.
+
+## The idea in one paragraph
+
+Most mathematics can be represented in a tiny core: dependent function
+types, one impredicative universe of propositions (`Prop`), a predicative
+hierarchy of data universes (`Type 0, Type 1, ...`), and a handful of
+datatypes with dependent eliminators (`Nat`, `Eq`, `Empty`, `Unit`,
+`Sigma`, `Sum`). Everything a full proof assistant does — tactics,
+typeclasses, notation, Mathlib — elaborates down to terms in that core,
+and a small *trusted kernel* checks them. This repository is that kernel,
+plus the thinnest possible surface syntax to write terms in, plus proofs
+that it works. Proving a proposition means writing a term whose type is
+that proposition; checking a proof means type-checking the term.
+
+## Build and run
+
+```sh
+cargo build
+./target/debug/mini-kernel examples/logic.mk
+./target/debug/mini-kernel examples/nat.mk
+cargo test
+```
+
+The CLI prints one `ok` line per declaration and exits non-zero on the
+first failure, with the error on stderr. Exit 0 = checked, 1 = proof
+failure, 2 = usage/IO error.
+
+A C# port lives in [`csharp`](csharp) (`net8.0`, no external packages)
+and checks the same `examples/*.mk` files with byte-identical output;
+see [`csharp/README.md`](csharp/README.md).
+
+The literate companion to all of it is [the Mini-Kernel
+book](book/book.typ) (Typst sources; build with `typst compile
+book/book.typ book/mini-kernel.pdf`), which derives every rule
+step by step in prose, Rust, and C#.
+
+## Architecture: three judgments
+
+```
+.mk file ──▶ Syntax.elaborate_source ──▶ Env ──▶ Typer.Check ──▶ ok / error
+   names         names → de Bruijn        globals    infer + defeq
+```
+
+The code implements three classic type-theory judgments:
+
+- `infer(env, ctx, t)` — *synthesis*: compute the type of `t`.
+- `check(env, ctx, t, expected)` — *checking*: synthesize and compare up
+  to definitional equality. Every declaration body ends here.
+- `defeq(env, ctx, a, b)` — *conversion*: normalize both sides with
+  `whnf` (beta/delta/zeta/iota), then compare structurally under binders.
+
+`Env` is the global environment (axioms + defs, append-only, no forward
+references). `Ctx` is the local context (types, plus values for `let`).
+Bound variables are nameless de Bruijn indices (`Bound(0)` = innermost
+binder); the names in the source are resolved to indices once, at
+elaboration, and the kernel never sees them again.
+
+## File tour
+
+- [`src/kernel.rs`](src/kernel.rs) — the trusted core. Start with its
+  module docs (theory, judgments, de Bruijn tutorial, fuel), then
+  `shift`/`subst`, `whnf` (rule table), `defeq`, and `infer` arm by arm.
+- [`src/syntax.rs`](src/syntax.rs) — tokenizer, tree parser, elaborator.
+  Its module docs carry the full grammar and explain why some terms need
+  type annotations (`pair` needs its `Sigma`, `inl` its `Sum`).
+- [`src/main.rs`](src/main.rs) — CLI front end and exit codes.
+- [`examples/logic.mk`](examples/logic.mk) — connectives from scratch,
+  equality symmetry via path induction.
+- [`examples/nat.mk`](examples/nat.mk) — addition by recursion, with
+  `1 + 1 = 2` proved by computation (`refl` after reduction).
+
+## Worked trace: how `1 + 1 = 2` checks
+
+The claim is `(refl Nat (app (app add one) one)) : Eq Nat (app (app add
+one) one) two`. The checker synthesizes the proof's type, `Eq Nat X X`
+with `X = app (app add one) one`, and must show it definitionally equal
+to `Eq Nat X two` — i.e. show `X ≡ two`:
+
+1. `add` is a `def`, so delta unfolds it to its `lam`-body.
+2. Two beta steps substitute `one` for `m` and `n`, leaving
+   `natRec (lam (_ : Nat) Nat) one step one`.
+3. Iota fires twice: `natRec` on `succ p` becomes `step p (rec p)`,
+   and `step` beta-reduces to `succ (rec p)`; on `zero` it is the base.
+   Result: `succ (succ zero)` — that is `two`.
+4. Both sides now read `Eq Nat two two`: structurally equal, `refl`
+   is accepted.
+
+Every other proof in `examples/` is the same loop — synthesize, reduce,
+compare — with different redexes.
+
+## Deliberate omissions
+
+Universe polymorphism, general (user-declared) inductives, quotient
+types, eta conversion, coercions, and all elaboration (unification,
+implicits). Builtins are fully applied; there is no partial application
+of recursors. Each omission is fenced in code comments where it would
+otherwise be a silent hole — notably the missing eta in `defeq`.
+
+## Bugs this project has already caught
+
+Documented in place so they stay caught: context entries were once
+indexed from the front (wrong variable past one binder;
+`nested_binder_lookup`), and substitution once applied a spurious extra
+shift at the replacement site (invisible at depth 0, corrupts open terms
+under binders; `eqSymm`). If you touch `shift`, `subst`, or contexts,
+run `cargo test` — those two tests exist for exactly that moment.

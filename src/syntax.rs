@@ -1,0 +1,601 @@
+//! Minimal S-expression surface syntax for the kernel.
+//!
+//! # Why this file exists
+//!
+//! The kernel speaks de Bruijn indices; humans (and this file's tests) speak
+//! names. This module is the entire bridge: a tokenizer, a parenthesized
+//! tree parser, and an elaborator turning named surface terms into kernel
+//! `Term`s. It is deliberately *not* an elaborator in the Lean sense — no
+//! unification, no implicit arguments, no type inference beyond what the
+//! kernel does — so every type ascription the kernel needs must be written
+//! out by hand in the `.mk` file.
+//!
+//! # File shape
+//!
+//! A file is a sequence of declarations, checked strictly in order so that
+//! each declaration can only use earlier ones (there is no forward
+//! reference, exactly like Lean's environment):
+//!
+//! ```text
+//! (axiom NAME TYPE)      trusted assumption; TYPE must itself be a type
+//! (def NAME TYPE BODY)   BODY is checked against TYPE, then stored unfolded
+//! (check TERM TYPE)      anonymous obligation; checks TERM against TYPE
+//! ```
+//!
+//! # Term grammar (prefix, builtins fully applied)
+//!
+//! ```text
+//! Prop | (Sort N) | (Type N) | NAME | 0, 1, 2, ...    sorts, names, Nat literals
+//! zero | (succ N) | Nat | (natRec M Z S N)
+//! (app F A) | (lam (X : T) B) | (pi (X : T) B) | (let (X : T := V) B)
+//! (Eq A X Y) | (refl A X) | (eqRec A L M H X E)
+//! Empty | (emptyRec M H) | Unit | star | (unitRec M H U)
+//! (Sigma (X : A) B) | (pair S A B) | (fst P) | (snd P)
+//! (Sum A B) | (inl S A) | (inr S B) | (sumRec M L R S)
+//! ```
+//!
+//! A list headed by anything else, e.g. `(add x y)`, is left-nested
+//! application of its elaborated head. `;` starts a line comment. Bare
+//! integers are `Nat` literals (`2` means `(succ (succ zero))`).
+//!
+//! # Elaboration: names to de Bruijn indices
+//!
+//! `elab_term` carries a `scope: Vec<String>` stack of enclosing binder
+//! names, outermost first. A name resolves to its position counted back
+//! from the end: in `(lam (x : Nat) (lam (y : Nat) x))`, elaborating the
+//! body `x` with `scope = ["x", "y"]` finds `x` one slot back, i.e.
+//! `Bound(1)`. Unknown names become global `Const`s (resolved against the
+//! environment later, during checking — so a typo surfaces as "unknown
+//! constant", not as a silent new axiom).
+//!
+//! Binder blocks are `(X : TYPE)` — and only `(X : TYPE := VALUE)` for
+//! `let`. There are no multi-binder shorthands: nest `lam`s instead.
+//!
+//! # Why some terms need type annotations
+//!
+//! Kernel synthesis never guesses. `pair` needs its `Sigma` type because a
+//! dependent codomain cannot be reconstructed from the components;
+//! `inl`/`inr` need their `Sum` type because one side is missing; `refl`
+//! needs `A` because the equation's type is otherwise ambiguous. Writing
+//! `(pair S a b)` instead of `(pair a b)` is the price of a tiny kernel,
+//! and a real elaborator's unification is exactly the machinery this file
+//! refuses to build.
+
+use crate::kernel::{check, sort_of, Ctx, Env, Term};
+
+#[derive(Clone, Debug)]
+pub enum RawTerm {
+    Atom(String),
+    List(Vec<RawTerm>),
+}
+
+#[derive(Clone, Debug)]
+pub enum RawDecl {
+    Axiom { name: String, ty: RawTerm },
+    Def { name: String, ty: RawTerm, body: RawTerm },
+    Check { term: RawTerm, ty: RawTerm },
+}
+
+pub fn tokenize(src: &str) -> Result<Vec<String>, String> {
+    let mut toks = Vec::new();
+    let mut chars = src.chars().peekable();
+    while let Some(&c) = chars.peek() {
+        if c == ';' {
+            for c2 in chars.by_ref() {
+                if c2 == '\n' {
+                    break;
+                }
+            }
+        } else if c.is_whitespace() {
+            chars.next();
+        } else if c == '(' || c == ')' {
+            toks.push(c.to_string());
+            chars.next();
+        } else {
+            let mut atom = String::new();
+            while let Some(&d) = chars.peek() {
+                if d.is_whitespace() || d == '(' || d == ')' {
+                    break;
+                }
+                atom.push(d);
+                chars.next();
+            }
+            toks.push(atom);
+        }
+    }
+    Ok(toks)
+}
+
+struct Parser {
+    toks: Vec<String>,
+    pos: usize,
+}
+
+impl Parser {
+    fn peek(&self) -> Option<&str> {
+        self.toks.get(self.pos).map(String::as_str)
+    }
+
+    fn next(&mut self) -> Result<String, String> {
+        let t = self.toks.get(self.pos).cloned();
+        self.pos += 1;
+        t.ok_or_else(|| "unexpected end of input".to_string())
+    }
+
+    fn parse_term(&mut self) -> Result<RawTerm, String> {
+        let t = self.next()?;
+        if t == "(" {
+            let mut items = Vec::new();
+            loop {
+                match self.peek() {
+                    None => return Err("unclosed `(`".to_string()),
+                    Some(")") => {
+                        self.next()?;
+                        break;
+                    }
+                    Some(_) => items.push(self.parse_term()?),
+                }
+            }
+            Ok(RawTerm::List(items))
+        } else if t == ")" {
+            Err("unexpected `)`".to_string())
+        } else {
+            Ok(RawTerm::Atom(t))
+        }
+    }
+
+    fn parse_decl(&mut self) -> Result<RawDecl, String> {
+        match self.parse_term()? {
+            RawTerm::List(items) => {
+                let head = match items.first() {
+                    Some(RawTerm::Atom(h)) => h.clone(),
+                    _ => return Err("declaration must start with a keyword".to_string()),
+                };
+                match head.as_str() {
+                    "axiom" => {
+                        if items.len() != 3 {
+                            return Err("usage: (axiom NAME TYPE)".to_string());
+                        }
+                        Ok(RawDecl::Axiom {
+                            name: atom_name(&items[1])?,
+                            ty: items[2].clone(),
+                        })
+                    }
+                    "def" => {
+                        if items.len() != 4 {
+                            return Err("usage: (def NAME TYPE BODY)".to_string());
+                        }
+                        Ok(RawDecl::Def {
+                            name: atom_name(&items[1])?,
+                            ty: items[2].clone(),
+                            body: items[3].clone(),
+                        })
+                    }
+                    "check" => {
+                        if items.len() != 3 {
+                            return Err("usage: (check TERM TYPE)".to_string());
+                        }
+                        Ok(RawDecl::Check {
+                            term: items[1].clone(),
+                            ty: items[2].clone(),
+                        })
+                    }
+                    _ => Err(format!("unknown declaration keyword `{head}`")),
+                }
+            }
+            RawTerm::Atom(_) => Err("declaration must be a list".to_string()),
+        }
+    }
+}
+
+fn atom_name(r: &RawTerm) -> Result<String, String> {
+    match r {
+        RawTerm::Atom(n) => Ok(n.clone()),
+        RawTerm::List(_) => Err("expected a name".to_string()),
+    }
+}
+
+pub fn parse_file(src: &str) -> Result<Vec<RawDecl>, String> {
+    let toks = tokenize(src)?;
+    let mut p = Parser { toks, pos: 0 };
+    let mut decls = Vec::new();
+    while p.peek().is_some() {
+        decls.push(p.parse_decl()?);
+    }
+    Ok(decls)
+}
+
+fn nat_literal(n: u64) -> Term {
+    let mut t = Term::Zero;
+    for _ in 0..n {
+        t = Term::Succ(Box::new(t));
+    }
+    t
+}
+
+fn resolve(name: &str, scope: &[String]) -> Option<Term> {
+    scope
+        .iter()
+        .rev()
+        .position(|n| n == name)
+        .map(|i| Term::Bound(i))
+}
+
+/// Elaborate one binder block: `(X : T)` or `(X : T := V)`.
+///
+/// The type is elaborated *before* pushing the name (it lives in the outer
+/// scope), the value likewise, and only then is the name pushed for the body
+/// — which the caller elaborates and finally pops. Pushing too early would
+/// let the annotation refer to the variable being bound (scope leak);
+/// forgetting to pop would let later siblings resolve to a dead binder.
+/// Both mistakes produce terms that check against the wrong types.
+fn elab_binder(
+    raw: &RawTerm,
+    scope: &mut Vec<String>,
+    need_value: bool,
+) -> Result<(String, Term, Option<Term>), String> {
+    let items = match raw {
+        RawTerm::List(items) => items,
+        RawTerm::Atom(_) => return Err("expected a binder list".to_string()),
+    };
+    let name = match items.first() {
+        Some(RawTerm::Atom(n)) => n.clone(),
+        _ => return Err("binder needs a name".to_string()),
+    };
+    let (ty_raw, val_raw) = if items.len() == 3
+        && matches!(&items[1], RawTerm::Atom(s) if s == ":")
+    {
+        (Some(&items[2]), None)
+    } else if items.len() == 5
+        && matches!(&items[1], RawTerm::Atom(s) if s == ":")
+        && matches!(&items[3], RawTerm::Atom(s) if s == ":=")
+    {
+        (Some(&items[2]), Some(&items[4..5]))
+    } else {
+        (None, None)
+    };
+    let _ = need_value;
+    let ty_raw = ty_raw.ok_or_else(|| {
+        "binder must look like `(X : TYPE)` or `(X : TYPE := VALUE)`".to_string()
+    })?;
+    let ty = elab_term(ty_raw, scope)?;
+    let val = match val_raw {
+        Some([v]) => Some(elab_term(v, scope)?),
+        Some(_) => return Err("unreachable".to_string()),
+        None => None,
+    };
+    scope.push(name.clone());
+    Ok((name, ty, val))
+}
+
+fn elab_list(items: &[RawTerm], scope: &mut Vec<String>) -> Result<Term, String> {
+    if items.is_empty() {
+        return Err("empty `( )` is not a term".to_string());
+    }
+    if let RawTerm::Atom(head) = &items[0] {
+        let args = &items[1..];
+        let unary = |i: usize| {
+            args.get(i)
+                .cloned()
+                .ok_or_else(|| format!("`{head}` needs more arguments"))
+        };
+        match head.as_str() {
+            "Type" => {
+                if args.len() != 1 {
+                    return Err("usage: (Type N)".to_string());
+                }
+                match &args[0] {
+                    RawTerm::Atom(n) => n
+                        .parse::<u64>()
+                        .map(|k| Term::Sort(k + 1))
+                        .map_err(|_| "usage: (Type N)".to_string()),
+                    _ => Err("usage: (Type N)".to_string()),
+                }
+            }
+            "Sort" => {
+                if args.len() != 1 {
+                    return Err("usage: (Sort N)".to_string());
+                }
+                match &args[0] {
+                    RawTerm::Atom(n) => n
+                        .parse::<u64>()
+                        .map(Term::Sort)
+                        .map_err(|_| "usage: (Sort N)".to_string()),
+                    _ => Err("usage: (Sort N)".to_string()),
+                }
+            }
+            "app" => {
+                if args.is_empty() {
+                    return Err("usage: (app F A ...)".to_string());
+                }
+                let mut f = elab_term(&args[0], scope)?;
+                for a in &args[1..] {
+                    let av = elab_term(a, scope)?;
+                    f = Term::App(Box::new(f), Box::new(av));
+                }
+                Ok(f)
+            }
+            "lam" | "pi" => {
+                if args.len() != 2 {
+                    return Err(format!("usage: ({head} (X : T) BODY)"));
+                }
+                let (name, ty, val) = elab_binder(&args[0], scope, false)?;
+                if val.is_some() {
+                    return Err(format!("({head} binder takes no value"));
+                }
+                let body = elab_term(&args[1], scope)?;
+                scope.pop();
+                if head == "lam" {
+                    Ok(Term::Lam(name, Box::new(ty), Box::new(body)))
+                } else {
+                    Ok(Term::Pi(name, Box::new(ty), Box::new(body)))
+                }
+            }
+            "let" => {
+                if args.len() != 2 {
+                    return Err("usage: (let (X : T := V) BODY)".to_string());
+                }
+                let (name, ty, val) = elab_binder(&args[0], scope, true)?;
+                let val = val.ok_or_else(|| "let binder needs `:= VALUE`".to_string())?;
+                let body = elab_term(&args[1], scope)?;
+                scope.pop();
+                Ok(Term::Let(name, Box::new(ty), Box::new(val), Box::new(body)))
+            }
+            "succ" => Ok(Term::Succ(Box::new(elab_term(&unary(0)?, scope)?))),
+            "natRec" => {
+                if args.len() != 4 {
+                    return Err("usage: (natRec M Z S N)".to_string());
+                }
+                Ok(Term::NatRec(
+                    Box::new(elab_term(&args[0], scope)?),
+                    Box::new(elab_term(&args[1], scope)?),
+                    Box::new(elab_term(&args[2], scope)?),
+                    Box::new(elab_term(&args[3], scope)?),
+                ))
+            }
+            "Eq" => {
+                if args.len() != 3 {
+                    return Err("usage: (Eq A X Y)".to_string());
+                }
+                Ok(Term::Eq(
+                    Box::new(elab_term(&args[0], scope)?),
+                    Box::new(elab_term(&args[1], scope)?),
+                    Box::new(elab_term(&args[2], scope)?),
+                ))
+            }
+            "refl" => {
+                if args.len() != 2 {
+                    return Err("usage: (refl A X)".to_string());
+                }
+                Ok(Term::Refl(
+                    Box::new(elab_term(&args[0], scope)?),
+                    Box::new(elab_term(&args[1], scope)?),
+                ))
+            }
+            "eqRec" => {
+                if args.len() != 6 {
+                    return Err("usage: (eqRec A L M H X E)".to_string());
+                }
+                Ok(Term::EqRec(
+                    Box::new(elab_term(&args[0], scope)?),
+                    Box::new(elab_term(&args[1], scope)?),
+                    Box::new(elab_term(&args[2], scope)?),
+                    Box::new(elab_term(&args[3], scope)?),
+                    Box::new(elab_term(&args[4], scope)?),
+                    Box::new(elab_term(&args[5], scope)?),
+                ))
+            }
+            "emptyRec" => {
+                if args.len() != 2 {
+                    return Err("usage: (emptyRec M H)".to_string());
+                }
+                Ok(Term::EmptyRec(
+                    Box::new(elab_term(&args[0], scope)?),
+                    Box::new(elab_term(&args[1], scope)?),
+                ))
+            }
+            "unitRec" => {
+                if args.len() != 3 {
+                    return Err("usage: (unitRec M H U)".to_string());
+                }
+                Ok(Term::UnitRec(
+                    Box::new(elab_term(&args[0], scope)?),
+                    Box::new(elab_term(&args[1], scope)?),
+                    Box::new(elab_term(&args[2], scope)?),
+                ))
+            }
+            "Sigma" => {
+                if args.len() != 2 {
+                    return Err("usage: (Sigma (X : A) B)".to_string());
+                }
+                let (name, a, val) = elab_binder(&args[0], scope, false)?;
+                if val.is_some() {
+                    return Err("Sigma binder takes no value".to_string());
+                }
+                let _ = name;
+                let b = elab_term(&args[1], scope)?;
+                scope.pop();
+                Ok(Term::Sigma(Box::new(a), Box::new(b)))
+            }
+            "pair" => {
+                if args.len() != 3 {
+                    return Err("usage: (pair S A B)".to_string());
+                }
+                Ok(Term::Pair(
+                    Box::new(elab_term(&args[0], scope)?),
+                    Box::new(elab_term(&args[1], scope)?),
+                    Box::new(elab_term(&args[2], scope)?),
+                ))
+            }
+            "fst" => Ok(Term::Fst(Box::new(elab_term(&unary(0)?, scope)?))),
+            "snd" => Ok(Term::Snd(Box::new(elab_term(&unary(0)?, scope)?))),
+            "Sum" => {
+                if args.len() != 2 {
+                    return Err("usage: (Sum A B)".to_string());
+                }
+                Ok(Term::Sum(
+                    Box::new(elab_term(&args[0], scope)?),
+                    Box::new(elab_term(&args[1], scope)?),
+                ))
+            }
+            "inl" => {
+                if args.len() != 2 {
+                    return Err("usage: (inl S A)".to_string());
+                }
+                Ok(Term::Inl(
+                    Box::new(elab_term(&args[0], scope)?),
+                    Box::new(elab_term(&args[1], scope)?),
+                ))
+            }
+            "inr" => {
+                if args.len() != 2 {
+                    return Err("usage: (inr S B)".to_string());
+                }
+                Ok(Term::Inr(
+                    Box::new(elab_term(&args[0], scope)?),
+                    Box::new(elab_term(&args[1], scope)?),
+                ))
+            }
+            "sumRec" => {
+                if args.len() != 4 {
+                    return Err("usage: (sumRec M L R S)".to_string());
+                }
+                Ok(Term::SumRec(
+                    Box::new(elab_term(&args[0], scope)?),
+                    Box::new(elab_term(&args[1], scope)?),
+                    Box::new(elab_term(&args[2], scope)?),
+                    Box::new(elab_term(&args[3], scope)?),
+                ))
+            }
+            // General application: `(add x y)` is `App(App(add, x), y)`.
+            // Note this arm also catches misspelled keywords (e.g. `(lamm
+            // ...)`), which then fail later as unknown constants or arity
+            // mismatches rather than here — the error still points at the
+            // right declaration, just not at the misspelling itself.
+            _ => {
+                let mut f = elab_term(&items[0], scope)?;
+                for a in &items[1..] {
+                    let av = elab_term(a, scope)?;
+                    f = Term::App(Box::new(f), Box::new(av));
+                }
+                Ok(f)
+            }
+        }
+    } else {
+        let mut f = elab_term(&items[0], scope)?;
+        for a in &items[1..] {
+            let av = elab_term(a, scope)?;
+            f = Term::App(Box::new(f), Box::new(av));
+        }
+        Ok(f)
+    }
+}
+
+pub fn elab_term(raw: &RawTerm, scope: &mut Vec<String>) -> Result<Term, String> {
+    match raw {
+        RawTerm::Atom(n) => {
+            if let Some(b) = resolve(n, scope) {
+                return Ok(b);
+            }
+            if let Ok(k) = n.parse::<u64>() {
+                return Ok(nat_literal(k));
+            }
+            match n.as_str() {
+                "Prop" => Ok(Term::Sort(0)),
+                "Nat" => Ok(Term::NatTy),
+                "zero" => Ok(Term::Zero),
+                "Empty" => Ok(Term::Empty),
+                "Unit" => Ok(Term::Unit),
+                "star" => Ok(Term::Star),
+                _ => Ok(Term::Const(n.clone())),
+            }
+        }
+        RawTerm::List(items) => elab_list(items, scope),
+    }
+}
+
+/// Elaborate a whole source file, checking each declaration in order.
+/// Returns the environment plus one log line per declaration.
+///
+/// Order matters: each declaration is fully checked before it enters the
+/// environment, so later declarations can use earlier ones but never the
+/// reverse — the same acyclicity Lean's environment enforces. Each
+/// declaration gets fresh fuel, so one declaration's reduction budget can
+/// never starve (or subsidize) another's. The first failure aborts with its
+/// 1-based declaration number, which is what the CLI prints.
+pub fn elaborate_source(src: &str) -> Result<(Env, Vec<String>), String> {
+    let decls = parse_file(src)?;
+    let mut env = Env::new();
+    let mut log = Vec::new();
+    for (i, d) in decls.iter().enumerate() {
+        let tag = i + 1;
+        match d {
+            RawDecl::Axiom { name, ty } => {
+                let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
+                let mut fuel = 100_000u64;
+                sort_of(&env, &Ctx::default(), &ty, &mut fuel)
+                    .map_err(|e| ctx_err(tag, e))?;
+                env.push_axiom(name.clone(), ty);
+                log.push(format!("{tag}: ok axiom {name}"));
+            }
+            RawDecl::Def { name, ty, body } => {
+                let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
+                let body = elab_term(body, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
+                let mut fuel = 100_000u64;
+                sort_of(&env, &Ctx::default(), &ty, &mut fuel)
+                    .map_err(|e| ctx_err(tag, e))?;
+                check(&env, &Ctx::default(), &body, &ty, &mut fuel)
+                    .map_err(|e| ctx_err(tag, e))?;
+                env.push_def(name.clone(), ty, body);
+                log.push(format!("{tag}: ok def {name}"));
+            }
+            RawDecl::Check { term, ty } => {
+                let term =
+                    elab_term(term, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
+                let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
+                let mut fuel = 100_000u64;
+                check(&env, &Ctx::default(), &term, &ty, &mut fuel)
+                    .map_err(|e| ctx_err(tag, e))?;
+                log.push(format!("{tag}: ok check"));
+            }
+        }
+    }
+    Ok((env, log))
+}
+
+fn ctx_err(tag: usize, e: String) -> String {
+    format!("declaration {tag}: {e}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn examples_pass() {
+        for src in [
+            include_str!("../examples/logic.mk"),
+            include_str!("../examples/nat.mk"),
+        ] {
+            elaborate_source(src).expect("example file should elaborate");
+        }
+    }
+
+    #[test]
+    fn rejects_bad_check() {
+        let bad = "(check zero (pi (n : Nat) Nat))";
+        assert!(elaborate_source(bad).is_err());
+    }
+
+    #[test]
+    fn rejects_unknown_const() {
+        let bad = "(check nosuchthing Nat)";
+        assert!(elaborate_source(bad).is_err());
+    }
+
+    #[test]
+    fn nat_literals_work() {
+        let ok = "(check 2 Nat)";
+        assert!(elaborate_source(ok).is_ok());
+    }
+}
