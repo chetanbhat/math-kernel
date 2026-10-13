@@ -180,9 +180,9 @@ def order():
           app('pair',app('Sigma','(j : Nat)',eq(succ(p),succ('j'))),p,refl(succ(p))))),
       'Every natural number is zero or a successor, with evidence.')
     out.append('''; a <= b means there is a natural difference k with a + k = b.
-(def Le (pi (a : Nat) (pi (b : Nat) Prop))
+(def Le (pi (a : Nat) (pi (b : Nat) (Type 0)))
   (lam (a : Nat) (lam (b : Nat) (Sigma (k : Nat) (Eq Nat (add a k) b)))))
-(def Lt (pi (a : Nat) (pi (b : Nat) Prop))
+(def Lt (pi (a : Nat) (pi (b : Nat) (Type 0)))
   (lam (a : Nat) (lam (b : Nat) (Le (succ a) b))))
 
 ''')
@@ -283,17 +283,17 @@ def induction_library():
     pzero=app(step,'zero',lam([('j','Nat'),('hj',lt('j','zero'))],
       app('emptyRec',app(P,'j'),app('notSuccLeZero','j','hj'))))
     base=lam([('k','Nat'),('hk',le('k','zero'))],
-      app('transport',P,'zero','k',sym('k','zero',app('leZeroEq','k','hk')),pzero))
+      app('transportData',P,'zero','k',sym('k','zero',app('leZeroEq','k','hk')),pzero))
     ps=app(step,succ(p),lam([('j','Nat'),('hj',lt('j',succ(p)))],app('ih','j',app('lePred','j',p,'hj'))))
     res=app(P,'k')
     cases=either(le('k',p),eq('k',succ(p)))
     by_case=app('sumRec',lam([('_case',cases)],res),
       lam([('kp',le('k',p))],app('ih','k','kp')),
-      lam([('ks',eq('k',succ(p)))],app('transport',P,succ(p),'k',sym('k',succ(p),'ks'),ps)),
+      lam([('ks',eq('k',succ(p)))],app('transportData',P,succ(p),'k',sym('k',succ(p),'ks'),ps)),
       app('leSuccCases','k',p,'hk'))
     body=app(induction('n','v',goal,base,p,lam([('k','Nat'),('hk',le('k',succ(p)))],by_case)),
       'n',app('leRefl','n'))
-    emit('strongInduction',[(P,pi([('n','Nat')],'Prop')),(step,step_ty),('n','Nat')],app(P,'n'),body,
+    emit('strongInduction',[(P,pi([('n','Nat')],'(Type 0)')),(step,step_ty),('n','Nat')],app(P,'n'),body,
       'Strong induction: assume P at every smaller number, then establish P at n.')
     # Total comparison a<=b or b<a, induction on a returning a function of b.
     result=lambda x,y:either(le(x,y),lt(y,x))
@@ -550,9 +550,9 @@ def order_algebra():
       'Cancel a positive multiplier in a non-strict order comparison.')
     # Equal products give both order directions, and hence equality.
     P=lam([('v','Nat')],le(mul(c,a),'v'))
-    forward=app('transport',P,mul(c,a),mul(c,b),'e',app('leRefl',mul(c,a)))
+    forward=app('transportData',P,mul(c,a),mul(c,b),'e',app('leRefl',mul(c,a)))
     P=lam([('v','Nat')],le(mul(c,b),'v'))
-    backward=app('transport',P,mul(c,b),mul(c,a),sym(mul(c,a),mul(c,b),'e'),app('leRefl',mul(c,b)))
+    backward=app('transportData',P,mul(c,b),mul(c,a),sym(mul(c,a),mul(c,b),'e'),app('leRefl',mul(c,b)))
     emit('mulCancel',nnn+[('positive',le('1',c)),('e',eq(mul(c,a),mul(c,b)))],eq(a,b),
       app('leAntisymm',a,b,app('mulLeCancel',a,b,c,'positive',forward),app('mulLeCancel',b,a,c,'positive',backward)),
       'Cancel a positive multiplier in an equality.')
@@ -572,9 +572,9 @@ def division_library():
     lt=lambda a,b:app('Lt',a,b)
     dv=lambda d,n:app('Divides',d,n)
     dm=lambda d,n:app('DivMod',d,n)
-    out.append('''(def Divides (pi (d : Nat) (pi (n : Nat) Prop))
+    out.append('''(def Divides (pi (d : Nat) (pi (n : Nat) (Type 0)))
   (lam (d : Nat) (lam (n : Nat) (Sigma (q : Nat) (Eq Nat (mul d q) n)))))
-(def DivMod (pi (d : Nat) (pi (n : Nat) Prop))
+(def DivMod (pi (d : Nat) (pi (n : Nat) (Type 0)))
   (lam (d : Nat) (lam (n : Nat)
     (Sigma (q : Nat) (Sigma (r : Nat)
       (And (Eq Nat (add (mul d q) r) n) (Lt r d)))))))
@@ -591,7 +591,7 @@ def division_library():
     result=app('pair',dm(d,n),succ(q),app('pair',app('Sigma','(r : Nat)',app('And',eq(add(mul(d,succ(q)),'r'),n),lt('r',d))),r,
       app('pair',app('And',eq(lhs,n),lt(r,d)),e,prev_bound)))
     bound_e=trans(add(k,d),add(d,k),n,app('addComm',k,d),app('snd','dn'))
-    bound=app('transport',lam([('v','Nat')],lt(k,'v')),add(k,d),n,bound_e,
+    bound=app('transportData',lam([('v','Nat')],lt(k,'v')),add(k,d),n,bound_e,
       app('ltAddPositive',k,d,'positive'))
     left=lam([('dn',le(d,n))],letin(k,'Nat',app('fst','dn'),
       letin('previous',dm(d,k),app('rec',k,bound),result)))
@@ -628,9 +628,9 @@ def division_library():
     # Cancel a known divisible addend, using a quotient-order comparison.
     x=app('fst','da'); y=app('fst','ds')
     P=lam([('v','Nat')],le('v',add(a,b)))
-    h1=app('transport',P,a,mul(d,x),sym(mul(d,x),a,app('snd','da')),app('leAddRight',a,b))
+    h1=app('transportData',P,a,mul(d,x),sym(mul(d,x),a,app('snd','da')),app('leAddRight',a,b))
     P=lam([('v','Nat')],le(mul(d,x),'v'))
-    h2=app('transport',P,add(a,b),mul(d,y),sym(mul(d,y),add(a,b),app('snd','ds')),h1)
+    h2=app('transportData',P,add(a,b),mul(d,y),sym(mul(d,y),add(a,b),app('snd','ds')),h1)
     xy=app('mulLeCancel',x,y,d,'positive',h2)
     gap=app('fst','xy')
     lhs=add(a,mul(d,gap)); mid=add(mul(d,x),mul(d,gap)); mid2=mul(d,add(x,gap)); mid3=mul(d,y); rhs=add(a,b)
@@ -643,12 +643,12 @@ def division_library():
     # Positive numbers are nonzero, and nonzero numbers are positive.
     P=lam([('v','Nat')],le('1','v'))
     emit('positiveNeZero',[(n,'Nat'),('positive',le('1',n))],app('Not',eq(n,'zero')),
-      lam([('e',eq(n,'zero'))],app('notSuccLeZero','zero',app('transport',P,n,'zero','e','positive'))),
+      lam([('e',eq(n,'zero'))],app('notSuccLeZero','zero',app('transportData',P,n,'zero','e','positive'))),
       'A positive natural cannot be zero.')
     result=le('1',n); p=app('fst','ns')
     cases=app('Or',eq(n,'zero'),app('Sigma','(w : Nat)',eq(n,succ('w'))))
     rhs=lam([('ns',app('Sigma','(w : Nat)',eq(n,succ('w'))))],
-      app('transport',lam([('v','Nat')],le('1','v')),succ(p),n,sym(n,succ(p),app('snd','ns')),
+      app('transportData',lam([('v','Nat')],le('1','v')),succ(p),n,sym(n,succ(p),app('snd','ns')),
         app('leSucc','zero',p,app('zeroLe',p))))
     body=app('sumRec',lam([('_case',cases)],result),lam([('n0',eq(n,'zero'))],app('emptyRec',result,app('nonzero','n0'))),rhs,app('natCases',n))
     emit('nonzeroPositive',[(n,'Nat'),('nonzero',app('Not',eq(n,'zero')))],result,body,
@@ -667,7 +667,7 @@ def division_library():
       'A divisor of a positive number is positive.')
     P=lam([('v','Nat')],le(d,'v'))
     emit('divisorBound',[(d,'Nat'),(n,'Nat'),('positive',le('1',n)),('dn',dv(d,n))],le(d,n),
-      app('transport',P,mul(d,x),n,app('snd','dn'),
+      app('transportData',P,mul(d,x),n,app('snd','dn'),
         app('leMulPositive',d,x,app('dividesQuotientPositive',d,n,'positive','dn'))),
       'Every divisor of a positive n is <=n.')
     return ''.join(out)
@@ -688,12 +688,12 @@ def gcd_library():
     gc=lambda a,b:app('GcdCertificate',a,b)
     out.append('''; g + a*u + b*v = a*x + b*y is a signed Bezout identity encoded
 ; using four natural coefficients: g = a*(x-u) + b*(y-v).
-(def Bezout (pi (a : Nat) (pi (b : Nat) (pi (g : Nat) Prop)))
+(def Bezout (pi (a : Nat) (pi (b : Nat) (pi (g : Nat) (Type 0))))
   (lam (a : Nat) (lam (b : Nat) (lam (g : Nat)
     (Sigma (u : Nat) (Sigma (v : Nat) (Sigma (x : Nat) (Sigma (y : Nat)
       (Eq Nat (add g (add (mul a u) (mul b v)))
               (add (mul a x) (mul b y)))))))))))
-(def GcdCertificate (pi (a : Nat) (pi (b : Nat) Prop))
+(def GcdCertificate (pi (a : Nat) (pi (b : Nat) (Type 0)))
   (lam (a : Nat) (lam (b : Nat)
     (Sigma (g : Nat) (And (Divides g a)
       (And (Divides g b) (Bezout a b g)))))))
@@ -722,7 +722,7 @@ def gcd_library():
     old_be=app('snd',app('snd',app('snd','old')))
     dm_eq=app('fst',app('snd',app('snd','dm')))
     dm_bound=app('snd',app('snd',app('snd','dm')))
-    new_gb=app('transport',lam([('w','Nat')],dv(g,'w')),add(mul(a,q),r),b,dm_eq,
+    new_gb=app('transportData',lam([('w','Nat')],dv(g,'w')),add(mul(a,q),r),b,dm_eq,
       app('dividesAdd',g,mul(a,q),r,app('dividesMul',g,a,q,old_ga),old_gr))
     U=add(v,mul(q,x)); V=u; X=add(y,mul(q,u)); Y=x
     lhs=add(g,add(mul(a,U),mul(b,V)))
@@ -756,9 +756,9 @@ def gcd_library():
       'Euclidean step: recurse on the smaller remainder and transform the Bezout identity.')
     P=lam([('w','Nat')],pi([(b,'Nat')],gc('w',b)))
     cases=app('Or',eq(a,'zero'),app('Sigma','(w : Nat)',eq(a,succ('w'))))
-    zero=lam([('a0',eq(a,'zero'))],app('transport',P,'zero',a,sym(a,'zero','a0'),lam([(b,'Nat')],app('gcdZero',b))))
+    zero=lam([('a0',eq(a,'zero'))],app('transportData',P,'zero',a,sym(a,'zero','a0'),lam([(b,'Nat')],app('gcdZero',b))))
     p=app('fst','as')
-    pos=app('transport',lam([('w','Nat')],le('1','w')),succ(p),a,sym(a,succ(p),app('snd','as')),
+    pos=app('transportData',lam([('w','Nat')],le('1','w')),succ(p),a,sym(a,succ(p),app('snd','as')),
       app('leSucc','zero',p,app('zeroLe',p)))
     positive=lam([('as',app('Sigma','(w : Nat)',eq(a,succ('w'))))],
       lam([(b,'Nat')],app('gcdPositiveStep',a,pos,'rec',b)))
@@ -778,7 +778,7 @@ def primes_library():
     lt=lambda a,b:app('Lt',a,b)
     dv=lambda d,n:app('Divides',d,n)
     prime=lambda p:app('Prime',p)
-    out.append('''(def Prime (pi (p : Nat) Prop)
+    out.append('''(def Prime (pi (p : Nat) (Type 0))
   (lam (p : Nat)
     (And (Lt 1 p)
       (pi (d : Nat) (pi (dp : (Divides d p))
@@ -790,7 +790,7 @@ def primes_library():
       'Every prime is positive.')
     P=lam([('v','Nat')],lt('1','v'))
     emit('primeNotOne',[(p,'Nat'),('hp',prime(p))],app('Not',eq(p,'1')),
-      lam([('e',eq(p,'1'))],app('ltIrrefl','1',app('transport',P,p,'1','e',app('fst','hp')))),
+      lam([('e',eq(p,'1'))],app('ltIrrefl','1',app('transportData',P,p,'1','e',app('fst','hp')))),
       'One is not prime.')
     g,u,v,x,y='g','u','v','x','y'
     gpa=app('fst',app('snd','gc')); gaa=app('fst',app('snd',app('snd','gc')))
@@ -810,12 +810,12 @@ def primes_library():
       app('dividesMul',p,p,mul(x,b),app('dividesRefl',p)),app('dividesMul',p,mul(a,b),y,'pab'))
     # Transfer divisibility of B to A+b, then cancel the divisible A.
     B_to_sum=trans(B,add(b,A),add(A,b),sym(add(b,A),B,e),app('addComm',b,A))
-    pSum=app('transport',lam([('w','Nat')],dv(p,'w')),B,add(A,b),B_to_sum,pB)
+    pSum=app('transportData',lam([('w','Nat')],dv(p,'w')),B,add(A,b),B_to_sum,pB)
     right=app('dividesDifference',p,app('primePositive',p,'hp'),A,b,pA,pSum)
     result=app('Or',dv(p,a),dv(p,b))
     g_one=lam([('g1',eq(g,'1'))],app('inr',result,right))
     g_p=lam([('gp',eq(g,p))],app('inl',result,
-      app('transport',lam([('w','Nat')],dv('w',a)),g,p,'gp',gaa)))
+      app('transportData',lam([('w','Nat')],dv('w',a)),g,p,'gp',gaa)))
     cases=app('Or',eq(g,'1'),eq(g,p))
     body=app('sumRec',lam([('_case',cases)],result),g_one,g_p,
       app(app('snd','hp'),g,gpa))
@@ -869,7 +869,7 @@ def primality_decision():
     yes=lam([('r0',eq(r,'zero'))],app('inl',result,app('pair',dv(d,n),q,e)))
     dr=app('dividesDifference',d,'positive',mul(d,q),r,
       app('dividesMul',d,d,q,app('dividesRefl',d)),
-      app('transport',lam([('w','Nat')],dv(d,'w')),n,add(mul(d,q),r),sym(add(mul(d,q),r),n,dm_eq),'dn'))
+      app('transportData',lam([('w','Nat')],dv(d,'w')),n,add(mul(d,q),r),sym(add(mul(d,q),r),n,dm_eq),'dn'))
     bad=app('notLtLe',r,d,dm_bound,app('divisorBound',d,r,app('nonzeroPositive',r,'r_nonzero'),dr))
     no=lam([('r_nonzero',app('Not',eq(r,'zero')))],app('inr',result,lam([('dn',dv(d,n))],bad)))
     body=app('sumRec',lam([('_case',app('Or',eq(r,'zero'),app('Not',eq(r,'zero'))))],result),yes,no,app('eqDec',r,'zero'))
@@ -912,7 +912,7 @@ def primality_decision():
       app('sumRec',lam([('_case',app('Or',app(P,succ(p)),app(Q,succ(p))))],res),pointP,pointQ,app(decide,succ(p))))
     previousQ=lam([('witness',someq)],app('inr',res,'witness'))
     step=app('sumRec',lam([('_case',result(p))],res),previousP,previousQ,'ih')
-    emit('boundedAlternatives',[(P,pi([('i','Nat')],'Prop')),(Q,pi([('i','Nat')],'Prop')),
+    emit('boundedAlternatives',[(P,pi([('i','Nat')],'Prop')),(Q,pi([('i','Nat')],'(Type 0)')),
       (decide,pi([('i','Nat')],app('Or',app(P,'i'),app(Q,'i')))),('n','Nat')],result('n'),
       induction('n','v',result,base,p,step),'Combine finitely many witnessed alternatives into a bounded universal or a counterexample.')
     return out
@@ -933,10 +933,10 @@ def prime_or_composite_library():
     out.append('''(def DivisorOkay (pi (d : Nat) (pi (n : Nat) Prop))
   (lam (d : Nat) (lam (n : Nat)
     (pi (dn : (Divides d n)) (Or (Eq Nat d 1) (Eq Nat d n))))))
-(def BadDivisor (pi (d : Nat) (pi (n : Nat) Prop))
+(def BadDivisor (pi (d : Nat) (pi (n : Nat) (Type 0)))
   (lam (d : Nat) (lam (n : Nat)
     (And (Divides d n) (And (Not (Eq Nat d 1)) (Not (Eq Nat d n)))))))
-(def Composite (pi (n : Nat) Prop)
+(def Composite (pi (n : Nat) (Type 0))
   (lam (n : Nat)
     (Sigma (d : Nat) (Sigma (k : Nat)
       (And (Lt 1 d) (And (Lt 1 k) (Eq Nat (mul d k) n)))))))
@@ -1002,7 +1002,7 @@ def prime_or_composite_library():
     d='d'; k='k'; factor_e=app('snd',app('snd',app('snd','composite')))
     dgt=app('fst',app('snd','composite')); kgt=app('fst',app('snd',app('snd','composite')))
     kne=lam([('k1',eq(k,'1'))],app('ltIrrefl','1',
-      app('transport',lam([('w','Nat')],lt('1','w')),k,'1','k1',kgt)))
+      app('transportData',lam([('w','Nat')],lt('1','w')),k,'1','k1',kgt)))
     bound=app('factorProperBound',d,k,n,app('ltToLe','1',n,'gt'),factor_e,kne)
     p=app('fst','smaller_prime'); hp=app('fst',app('snd','smaller_prime')); pd=app('snd',app('snd','smaller_prime'))
     dn=app('pair',dv(d,n),k,factor_e)
@@ -1040,10 +1040,10 @@ def factorization_existence():
   (lam (len : Nat) (lam (f : Sequence)
     (natRec (lam (_ : Nat) Nat) 1
       (lam (i : Nat) (lam (r : Nat) (mul r (f i)))) len))))
-(def AllPrime (pi (len : Nat) (pi (f : Sequence) Prop))
+(def AllPrime (pi (len : Nat) (pi (f : Sequence) (Type 0)))
   (lam (len : Nat) (lam (f : Sequence)
     (pi (i : Nat) (pi (bound : (Lt i len)) (Prime (f i)))))))
-(def Factorization (pi (n : Nat) Prop)
+(def Factorization (pi (n : Nat) (Type 0))
   (lam (n : Nat)
     (Sigma (len : Nat) (Sigma (f : Sequence)
       (And (AllPrime len f) (Eq Nat (Prod len f) n))))))
@@ -1082,7 +1082,7 @@ def factorization_existence():
       'Extend a checked factorization of k to a checked factorization of p*k.')
     # Strong induction on the number, splitting off a prime divisor.
     goal=lambda v:pi([('positive',le('1',v))],fact(v))
-    yes=lam([('n1',eq(n,'1'))],app('transport',lam([('v','Nat')],fact('v')),'1',n,sym(n,'1','n1'),'factorizationOne'))
+    yes=lam([('n1',eq(n,'1'))],app('transportData',lam([('v','Nat')],fact('v')),'1',n,sym(n,'1','n1'),'factorizationOne'))
     gt=app('leNeLt','1',n,'positive',lam([('one_n',eq('1',n))],app('ne_one',sym('1',n,'one_n'))))
     hp=app('fst',app('snd','pd')); dn=app('snd',app('snd','pd'))
     product_e=app('snd',dn)
@@ -1217,10 +1217,10 @@ def uniqueness_library():
     allp=lambda length,f:app('AllPrime',length,f)
     a,p='a','p'; picked=choose(a,p,'1',a); result=nd(p,picked)
     eqcase=lam([('ap',eq(a,p))],lam([('div',dv(p,picked))],
-      app('primeNotDividesOne',p,'hp',app('transport',lam([('w','Nat')],dv(p,'w')),picked,'1',
+      app('primeNotDividesOne',p,'hp',app('transportData',lam([('w','Nat')],dv(p,'w')),picked,'1',
         app('chooseEqual',a,p,'1',a,'ap'),'div'))))
     necase=lam([('ap_ne',app('Not',eq(a,p)))],lam([('div',dv(p,picked))],
-      app('differentPrimesNotDivides',p,a,'hp','ha','ap_ne',app('transport',lam([('w','Nat')],dv(p,'w')),picked,a,
+      app('differentPrimesNotDivides',p,a,'hp','ha','ap_ne',app('transportData',lam([('w','Nat')],dv(p,'w')),picked,a,
         app('chooseUnequal',a,p,'1',a,'ap_ne'),'div'))))
     emit('residualFactorNotDivisible',[(p,'Nat'),(a,'Nat'),('hp',prime(p)),('ha',prime(a))],result,
       app('sumRec',lam([('_case',app('Or',eq(a,p),app('Not',eq(a,p))))],result),eqcase,necase,app('eqDec',a,p)),
@@ -1251,14 +1251,14 @@ def uniqueness_library():
           app('dividesMul',p,p,pow(p,exponent),app('dividesRefl',p)))
     # c=0, d=j+1 forces p|r, contradicting the residual condition.
     rhs=mul(pow(p,succ(j)),s)
-    pr=app('transport',lam([('w','Nat')],dv(p,'w')),rhs,r,
+    pr=app('transportData',lam([('w','Nat')],dv(p,'w')),rhs,r,
       trans(rhs,mul('1',r),r,sym(mul('1',r),rhs,'e'),app('mulOneLeft',r)),p_div_power_succ_product(j,s))
     base_inner=lam(arguments('zero','zero'),refl('zero'))
     base_step=lam(arguments('zero',succ(j)),app('emptyRec',eq('zero',succ(j)),app('hr',pr)))
     base=lam([(d,'Nat')],induction(d,'w',lambda D:target('zero',D),base_inner,j,base_step))
     # c=ci+1, d=0 forces p|s.
     lhs=mul(pow(p,succ(ci)),r)
-    ps=app('transport',lam([('w','Nat')],dv(p,'w')),lhs,s,
+    ps=app('transportData',lam([('w','Nat')],dv(p,'w')),lhs,s,
       trans(lhs,mul('1',s),s,'e',app('mulOneLeft',s)),p_div_power_succ_product(ci,r))
     zero_d=lam(arguments(succ(ci),'zero'),app('emptyRec',eq(succ(ci),'zero'),app('hs',ps)))
     # Both exponents are positive: reassociate, cancel p, invoke the hypothesis.
@@ -1293,7 +1293,7 @@ def fundamental_theorem():
     out=['; The complete fundamental theorem of arithmetic in this kernel.\n'
          '; Existence supplies prime factors; uniqueness means equal multiplicities\n'
          '; for every prime, allowing factor order to differ. No axioms.\n\n']
-    out.append('''(def UniqueFactorization (pi (n : Nat) Prop)
+    out.append('''(def UniqueFactorization (pi (n : Nat) (Type 0))
   (lam (n : Nat)
     (Sigma (len : Nat) (Sigma (f : Sequence)
       (And (AllPrime len f)
@@ -1407,7 +1407,7 @@ def prime_certificate(value,name):
         elif bound==1: at_equal=app('inl',result,'divisor_eq')
         else:
             not_div=app('notDividesCheckSound',m,n,refl('zero'))
-            div=app('transport',lam([('w','Nat')],dv('w',n)),d,m,'divisor_eq',dn)
+            div=app('transportData',lam([('w','Nat')],dv('w',n)),d,m,'divisor_eq',dn)
             at_equal=app('emptyRec',result,app(not_div,div))
         current_bound='bound'+m
         smaller='bound'+str(bound-1)
@@ -1438,6 +1438,34 @@ def format_expression(node,indent=0,width=96):
     return '\n'.join(parts)
 
 
+def lower_connectives(node):
+    """Expand fully applied logical helpers at their actual universe levels.
+
+    The kernel has no universe polymorphism. Emitting the core constructors
+    lets it infer each combination of Prop and Type without lowering data
+    witnesses into Prop. These are syntax macros, not trusted typing rules.
+    """
+    if isinstance(node, str):
+        return node
+    node = [lower_connectives(part) for part in node]
+    if len(node) == 3 and node[0] == 'Or':
+        return ['Sum', node[1], node[2]]
+    if ((len(node) == 3 and node[0] == 'And') or
+            (len(node) == 2 and node[0] == 'Not')):
+        def atoms(term):
+            if isinstance(term, str):
+                return {term}
+            return set().union(*(atoms(part) for part in term))
+        used = atoms(node)
+        name = '_proof'
+        while name in used:
+            name += '_'
+        if node[0] == 'And':
+            return ['Sigma', [name, ':', node[1]], node[2]]
+        return ['pi', [name, ':', node[1]], 'Empty']
+    return node
+
+
 def format_source(source):
     parts=[]; pending=[]; depth=0
     for line in source.splitlines():
@@ -1448,7 +1476,7 @@ def format_source(source):
         pending.append(code)
         depth+=code.count('(')-code.count(')')
         if depth==0:
-            parts.append(format_expression(sexp(' '.join(pending))))
+            parts.append(format_expression(lower_connectives(sexp(' '.join(pending)))))
             pending=[]
         elif depth<0: raise ValueError('Unbalanced generated proof')
     if pending: raise ValueError('Unclosed generated proof')

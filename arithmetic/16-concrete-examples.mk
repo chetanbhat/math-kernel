@@ -5,33 +5,37 @@
   (lam (d : Nat)
     (lam (n : Nat)
       (sumRec
-        (lam (_ : (Or (Divides d n) (Not (Divides d n)))) Nat)
+        (lam (_ : (Sum (Divides d n) (pi (_proof : (Divides d n)) Empty))) Nat)
         (lam (yes : (Divides d n)) 1)
-        (lam (no : (Not (Divides d n))) zero)
+        (lam (no : (pi (_proof : (Divides d n)) Empty)) zero)
         (dividesDec d n)))))
 
 ; A computed zero from DividesCheck yields a full proof that d does not divide n.
 (def notDividesCheckSound
-  (pi (d : Nat) (pi (n : Nat) (pi (h : (Eq Nat (DividesCheck d n) zero)) (Not (Divides d n)))))
+  (pi (d : Nat)
+    (pi (n : Nat)
+      (pi (h : (Eq Nat (DividesCheck d n) zero)) (pi (_proof : (Divides d n)) Empty))))
   (lam (d : Nat)
     (lam (n : Nat)
       (sumRec
-        (lam (choice : (Or (Divides d n) (Not (Divides d n))))
+        (lam (choice : (Sum (Divides d n) (pi (_proof : (Divides d n)) Empty)))
           (pi
             (h
               :
               (Eq
                 Nat
                 (sumRec
-                  (lam (_case : (Or (Divides d n) (Not (Divides d n)))) Nat)
+                  (lam (_case : (Sum (Divides d n) (pi (_proof : (Divides d n)) Empty))) Nat)
                   (lam (yes : (Divides d n)) 1)
-                  (lam (no : (Not (Divides d n))) zero)
+                  (lam (no : (pi (_proof : (Divides d n)) Empty)) zero)
                   choice)
                 zero))
-            (Not (Divides d n))))
+            (pi (_proof : (Divides d n)) Empty)))
         (lam (dn : (Divides d n))
-          (lam (h : (Eq Nat 1 zero)) (emptyRec (Not (Divides d n)) (succNotZero zero h))))
-        (lam (not_dn : (Not (Divides d n))) (lam (h : (Eq Nat zero zero)) not_dn))
+          (lam (h : (Eq Nat 1 zero))
+            (emptyRec (pi (_proof : (Divides d n)) Empty) (succNotZero zero h))))
+        (lam (not_dn : (pi (_proof : (Divides d n)) Empty))
+          (lam (h : (Eq Nat zero zero)) not_dn))
         (dividesDec d n)))))
 
 ; A computed one from DividesCheck yields a full divisibility witness.
@@ -40,21 +44,21 @@
   (lam (d : Nat)
     (lam (n : Nat)
       (sumRec
-        (lam (choice : (Or (Divides d n) (Not (Divides d n))))
+        (lam (choice : (Sum (Divides d n) (pi (_proof : (Divides d n)) Empty)))
           (pi
             (h
               :
               (Eq
                 Nat
                 (sumRec
-                  (lam (_case : (Or (Divides d n) (Not (Divides d n)))) Nat)
+                  (lam (_case : (Sum (Divides d n) (pi (_proof : (Divides d n)) Empty))) Nat)
                   (lam (yes : (Divides d n)) 1)
-                  (lam (no : (Not (Divides d n))) zero)
+                  (lam (no : (pi (_proof : (Divides d n)) Empty)) zero)
                   choice)
                 1))
             (Divides d n)))
         (lam (dn : (Divides d n)) (lam (h : (Eq Nat 1 1)) dn))
-        (lam (not_dn : (Not (Divides d n)))
+        (lam (not_dn : (pi (_proof : (Divides d n)) Empty))
           (lam (h : (Eq Nat zero 1)) (emptyRec (Divides d n) (zeroNotSucc zero h))))
         (dividesDec d n)))))
 
@@ -73,15 +77,15 @@
             :=
             (divisorBound divisor 2 (pair (Le 1 2) 1 (refl Nat 2)) division_witness))
           (sumRec
-            (lam (_case : (Or (Le divisor 1) (Eq Nat divisor 2)))
-              (Or (Eq Nat divisor 1) (Eq Nat divisor 2)))
+            (lam (_case : (Sum (Le divisor 1) (Eq Nat divisor 2)))
+              (Sum (Eq Nat divisor 1) (Eq Nat divisor 2)))
             (lam (bound1 : (Le divisor 1))
               (sumRec
-                (lam (_case : (Or (Le divisor 0) (Eq Nat divisor 1)))
-                  (Or (Eq Nat divisor 1) (Eq Nat divisor 2)))
+                (lam (_case : (Sum (Le divisor 0) (Eq Nat divisor 1)))
+                  (Sum (Eq Nat divisor 1) (Eq Nat divisor 2)))
                 (lam (bound0 : (Le divisor 0))
                   (emptyRec
-                    (Or (Eq Nat divisor 1) (Eq Nat divisor 2))
+                    (Sum (Eq Nat divisor 1) (Eq Nat divisor 2))
                     (positiveNeZero
                       divisor
                       (divisorPositive
@@ -91,10 +95,10 @@
                         division_witness)
                       (leZeroEq divisor bound0))))
                 (lam (divisor_eq : (Eq Nat divisor 1))
-                  (inl (Or (Eq Nat divisor 1) (Eq Nat divisor 2)) divisor_eq))
+                  (inl (Sum (Eq Nat divisor 1) (Eq Nat divisor 2)) divisor_eq))
                 (leSuccCases divisor 0 bound1)))
             (lam (divisor_eq : (Eq Nat divisor 2))
-              (inr (Or (Eq Nat divisor 1) (Eq Nat divisor 2)) divisor_eq))
+              (inr (Sum (Eq Nat divisor 1) (Eq Nat divisor 2)) divisor_eq))
             (leSuccCases divisor 1 bound2)))))))
 
 ; Primality of 3 proved by bounded divisor cases; proper divisors are rejected by checked division.
@@ -112,19 +116,19 @@
             :=
             (divisorBound divisor 3 (pair (Le 1 3) 2 (refl Nat 3)) division_witness))
           (sumRec
-            (lam (_case : (Or (Le divisor 2) (Eq Nat divisor 3)))
-              (Or (Eq Nat divisor 1) (Eq Nat divisor 3)))
+            (lam (_case : (Sum (Le divisor 2) (Eq Nat divisor 3)))
+              (Sum (Eq Nat divisor 1) (Eq Nat divisor 3)))
             (lam (bound2 : (Le divisor 2))
               (sumRec
-                (lam (_case : (Or (Le divisor 1) (Eq Nat divisor 2)))
-                  (Or (Eq Nat divisor 1) (Eq Nat divisor 3)))
+                (lam (_case : (Sum (Le divisor 1) (Eq Nat divisor 2)))
+                  (Sum (Eq Nat divisor 1) (Eq Nat divisor 3)))
                 (lam (bound1 : (Le divisor 1))
                   (sumRec
-                    (lam (_case : (Or (Le divisor 0) (Eq Nat divisor 1)))
-                      (Or (Eq Nat divisor 1) (Eq Nat divisor 3)))
+                    (lam (_case : (Sum (Le divisor 0) (Eq Nat divisor 1)))
+                      (Sum (Eq Nat divisor 1) (Eq Nat divisor 3)))
                     (lam (bound0 : (Le divisor 0))
                       (emptyRec
-                        (Or (Eq Nat divisor 1) (Eq Nat divisor 3))
+                        (Sum (Eq Nat divisor 1) (Eq Nat divisor 3))
                         (positiveNeZero
                           divisor
                           (divisorPositive
@@ -134,13 +138,13 @@
                             division_witness)
                           (leZeroEq divisor bound0))))
                     (lam (divisor_eq : (Eq Nat divisor 1))
-                      (inl (Or (Eq Nat divisor 1) (Eq Nat divisor 3)) divisor_eq))
+                      (inl (Sum (Eq Nat divisor 1) (Eq Nat divisor 3)) divisor_eq))
                     (leSuccCases divisor 0 bound1)))
                 (lam (divisor_eq : (Eq Nat divisor 2))
                   (emptyRec
-                    (Or (Eq Nat divisor 1) (Eq Nat divisor 3))
+                    (Sum (Eq Nat divisor 1) (Eq Nat divisor 3))
                     ((notDividesCheckSound 2 3 (refl Nat zero))
-                      (transport
+                      (transportData
                         (lam (w : Nat) (Divides w 3))
                         divisor
                         2
@@ -148,7 +152,7 @@
                         division_witness))))
                 (leSuccCases divisor 1 bound2)))
             (lam (divisor_eq : (Eq Nat divisor 3))
-              (inr (Or (Eq Nat divisor 1) (Eq Nat divisor 3)) divisor_eq))
+              (inr (Sum (Eq Nat divisor 1) (Eq Nat divisor 3)) divisor_eq))
             (leSuccCases divisor 2 bound3)))))))
 
 ; Primality of 5 proved by bounded divisor cases; proper divisors are rejected by checked division.
@@ -166,27 +170,27 @@
             :=
             (divisorBound divisor 5 (pair (Le 1 5) 4 (refl Nat 5)) division_witness))
           (sumRec
-            (lam (_case : (Or (Le divisor 4) (Eq Nat divisor 5)))
-              (Or (Eq Nat divisor 1) (Eq Nat divisor 5)))
+            (lam (_case : (Sum (Le divisor 4) (Eq Nat divisor 5)))
+              (Sum (Eq Nat divisor 1) (Eq Nat divisor 5)))
             (lam (bound4 : (Le divisor 4))
               (sumRec
-                (lam (_case : (Or (Le divisor 3) (Eq Nat divisor 4)))
-                  (Or (Eq Nat divisor 1) (Eq Nat divisor 5)))
+                (lam (_case : (Sum (Le divisor 3) (Eq Nat divisor 4)))
+                  (Sum (Eq Nat divisor 1) (Eq Nat divisor 5)))
                 (lam (bound3 : (Le divisor 3))
                   (sumRec
-                    (lam (_case : (Or (Le divisor 2) (Eq Nat divisor 3)))
-                      (Or (Eq Nat divisor 1) (Eq Nat divisor 5)))
+                    (lam (_case : (Sum (Le divisor 2) (Eq Nat divisor 3)))
+                      (Sum (Eq Nat divisor 1) (Eq Nat divisor 5)))
                     (lam (bound2 : (Le divisor 2))
                       (sumRec
-                        (lam (_case : (Or (Le divisor 1) (Eq Nat divisor 2)))
-                          (Or (Eq Nat divisor 1) (Eq Nat divisor 5)))
+                        (lam (_case : (Sum (Le divisor 1) (Eq Nat divisor 2)))
+                          (Sum (Eq Nat divisor 1) (Eq Nat divisor 5)))
                         (lam (bound1 : (Le divisor 1))
                           (sumRec
-                            (lam (_case : (Or (Le divisor 0) (Eq Nat divisor 1)))
-                              (Or (Eq Nat divisor 1) (Eq Nat divisor 5)))
+                            (lam (_case : (Sum (Le divisor 0) (Eq Nat divisor 1)))
+                              (Sum (Eq Nat divisor 1) (Eq Nat divisor 5)))
                             (lam (bound0 : (Le divisor 0))
                               (emptyRec
-                                (Or (Eq Nat divisor 1) (Eq Nat divisor 5))
+                                (Sum (Eq Nat divisor 1) (Eq Nat divisor 5))
                                 (positiveNeZero
                                   divisor
                                   (divisorPositive
@@ -196,13 +200,13 @@
                                     division_witness)
                                   (leZeroEq divisor bound0))))
                             (lam (divisor_eq : (Eq Nat divisor 1))
-                              (inl (Or (Eq Nat divisor 1) (Eq Nat divisor 5)) divisor_eq))
+                              (inl (Sum (Eq Nat divisor 1) (Eq Nat divisor 5)) divisor_eq))
                             (leSuccCases divisor 0 bound1)))
                         (lam (divisor_eq : (Eq Nat divisor 2))
                           (emptyRec
-                            (Or (Eq Nat divisor 1) (Eq Nat divisor 5))
+                            (Sum (Eq Nat divisor 1) (Eq Nat divisor 5))
                             ((notDividesCheckSound 2 5 (refl Nat zero))
-                              (transport
+                              (transportData
                                 (lam (w : Nat) (Divides w 5))
                                 divisor
                                 2
@@ -211,9 +215,9 @@
                         (leSuccCases divisor 1 bound2)))
                     (lam (divisor_eq : (Eq Nat divisor 3))
                       (emptyRec
-                        (Or (Eq Nat divisor 1) (Eq Nat divisor 5))
+                        (Sum (Eq Nat divisor 1) (Eq Nat divisor 5))
                         ((notDividesCheckSound 3 5 (refl Nat zero))
-                          (transport
+                          (transportData
                             (lam (w : Nat) (Divides w 5))
                             divisor
                             3
@@ -222,9 +226,9 @@
                     (leSuccCases divisor 2 bound3)))
                 (lam (divisor_eq : (Eq Nat divisor 4))
                   (emptyRec
-                    (Or (Eq Nat divisor 1) (Eq Nat divisor 5))
+                    (Sum (Eq Nat divisor 1) (Eq Nat divisor 5))
                     ((notDividesCheckSound 4 5 (refl Nat zero))
-                      (transport
+                      (transportData
                         (lam (w : Nat) (Divides w 5))
                         divisor
                         4
@@ -232,7 +236,7 @@
                         division_witness))))
                 (leSuccCases divisor 3 bound4)))
             (lam (divisor_eq : (Eq Nat divisor 5))
-              (inr (Or (Eq Nat divisor 1) (Eq Nat divisor 5)) divisor_eq))
+              (inr (Sum (Eq Nat divisor 1) (Eq Nat divisor 5)) divisor_eq))
             (leSuccCases divisor 4 bound5)))))))
 
 ; 12 = 2 * 2 * 3.

@@ -2,14 +2,15 @@
 
 ; A non-strict comparison of unequal naturals is strict.
 (def leNeLt
-  (pi (a : Nat) (pi (b : Nat) (pi (h : (Le a b)) (pi (ne : (Not (Eq Nat a b))) (Lt a b)))))
+  (pi (a : Nat)
+    (pi (b : Nat) (pi (h : (Le a b)) (pi (ne : (pi (_proof : (Eq Nat a b)) Empty)) (Lt a b)))))
   (lam (a : Nat)
     (lam (b : Nat)
       (lam (h : (Le a b))
-        (lam (ne : (Not (Eq Nat a b)))
+        (lam (ne : (pi (_proof : (Eq Nat a b)) Empty))
           (sumRec
             (lam
-              (_case : (Or (Eq Nat (fst h) zero) (Sigma (w : Nat) (Eq Nat (fst h) (succ w)))))
+              (_case : (Sum (Eq Nat (fst h) zero) (Sigma (w : Nat) (Eq Nat (fst h) (succ w)))))
               (Lt a b))
             (lam (d0 : (Eq Nat (fst h) zero))
               (emptyRec
@@ -144,7 +145,8 @@
 ; Decide divisibility by a positive divisor, with evidence in both branches.
 (def positiveDividesDec
   (pi (d : Nat)
-    (pi (positive : (Le 1 d)) (pi (n : Nat) (Or (Divides d n) (Not (Divides d n))))))
+    (pi (positive : (Le 1 d))
+      (pi (n : Nat) (Sum (Divides d n) (pi (_proof : (Divides d n)) Empty)))))
   (lam (d : Nat)
     (lam (positive : (Le 1 d))
       (lam (n : Nat)
@@ -152,11 +154,11 @@
           (let (q : Nat := (fst dm))
             (let (r : Nat := (fst (snd dm)))
               (sumRec
-                (lam (_case : (Or (Eq Nat r zero) (Not (Eq Nat r zero))))
-                  (Or (Divides d n) (Not (Divides d n))))
+                (lam (_case : (Sum (Eq Nat r zero) (pi (_proof : (Eq Nat r zero)) Empty)))
+                  (Sum (Divides d n) (pi (_proof : (Divides d n)) Empty)))
                 (lam (r0 : (Eq Nat r zero))
                   (inl
-                    (Or (Divides d n) (Not (Divides d n)))
+                    (Sum (Divides d n) (pi (_proof : (Divides d n)) Empty))
                     (pair
                       (Divides d n)
                       q
@@ -171,9 +173,9 @@
                           (mul d q)
                           (addCongRight r zero (mul d q) r0))
                         (fst (snd (snd dm)))))))
-                (lam (r_nonzero : (Not (Eq Nat r zero)))
+                (lam (r_nonzero : (pi (_proof : (Eq Nat r zero)) Empty))
                   (inr
-                    (Or (Divides d n) (Not (Divides d n)))
+                    (Sum (Divides d n) (pi (_proof : (Divides d n)) Empty))
                     (lam (dn : (Divides d n))
                       (notLtLe
                         r
@@ -189,7 +191,7 @@
                             (mul d q)
                             r
                             (dividesMul d d q (dividesRefl d))
-                            (transport
+                            (transportData
                               (lam (w : Nat) (Divides d w))
                               n
                               (add (mul d q) r)
@@ -199,21 +201,21 @@
 
 ; Zero divides exactly zero.
 (def zeroDividesDec
-  (pi (n : Nat) (Or (Divides zero n) (Not (Divides zero n))))
+  (pi (n : Nat) (Sum (Divides zero n) (pi (_proof : (Divides zero n)) Empty)))
   (lam (n : Nat)
     (sumRec
-      (lam (_case : (Or (Eq Nat n zero) (Not (Eq Nat n zero))))
-        (Or (Divides zero n) (Not (Divides zero n))))
+      (lam (_case : (Sum (Eq Nat n zero) (pi (_proof : (Eq Nat n zero)) Empty)))
+        (Sum (Divides zero n) (pi (_proof : (Divides zero n)) Empty)))
       (lam (n0 : (Eq Nat n zero))
         (inl
-          (Or (Divides zero n) (Not (Divides zero n)))
+          (Sum (Divides zero n) (pi (_proof : (Divides zero n)) Empty))
           (pair
             (Divides zero n)
             zero
             (eqTrans Nat zero n n (eqSymm Nat n zero n0) (refl Nat n)))))
-      (lam (ne : (Not (Eq Nat n zero)))
+      (lam (ne : (pi (_proof : (Eq Nat n zero)) Empty))
         (inr
-          (Or (Divides zero n) (Not (Divides zero n)))
+          (Sum (Divides zero n) (pi (_proof : (Divides zero n)) Empty))
           (lam (zn : (Divides zero n))
             (ne
               (eqTrans
@@ -227,84 +229,87 @@
 
 ; Decide divisibility for every divisor, including zero.
 (def dividesDec
-  (pi (d : Nat) (pi (n : Nat) (Or (Divides d n) (Not (Divides d n)))))
+  (pi (d : Nat) (pi (n : Nat) (Sum (Divides d n) (pi (_proof : (Divides d n)) Empty))))
   (lam (d : Nat)
     (lam (n : Nat)
       (natRec
-        (lam (w : Nat) (Or (Divides w n) (Not (Divides w n))))
+        (lam (w : Nat) (Sum (Divides w n) (pi (_proof : (Divides w n)) Empty)))
         (zeroDividesDec n)
         (lam (p : Nat)
-          (lam (unused : (Or (Divides p n) (Not (Divides p n))))
+          (lam (unused : (Sum (Divides p n) (pi (_proof : (Divides p n)) Empty)))
             (positiveDividesDec (succ p) (leSucc zero p (zeroLe p)) n)))
         d))))
 
 ; Combine finitely many witnessed alternatives into a bounded universal or a counterexample.
 (def boundedAlternatives
   (pi (P : (pi (i : Nat) Prop))
-    (pi (Q : (pi (i : Nat) Prop))
-      (pi (decide : (pi (i : Nat) (Or (P i) (Q i))))
-        (pi (n : Nat) (Or (pi (i : Nat) (pi (bound : (Le i n)) (P i))) (Sigma (w : Nat) (Q w)))))))
+    (pi (Q : (pi (i : Nat) (Type 0)))
+      (pi (decide : (pi (i : Nat) (Sum (P i) (Q i))))
+        (pi (n : Nat)
+          (Sum (pi (i : Nat) (pi (bound : (Le i n)) (P i))) (Sigma (w : Nat) (Q w)))))))
   (lam (P : (pi (i : Nat) Prop))
-    (lam (Q : (pi (i : Nat) Prop))
-      (lam (decide : (pi (i : Nat) (Or (P i) (Q i))))
+    (lam (Q : (pi (i : Nat) (Type 0)))
+      (lam (decide : (pi (i : Nat) (Sum (P i) (Q i))))
         (lam (n : Nat)
           (natRec
             (lam (v : Nat)
-              (Or (pi (i : Nat) (pi (bound : (Le i v)) (P i))) (Sigma (w : Nat) (Q w))))
+              (Sum (pi (i : Nat) (pi (bound : (Le i v)) (P i))) (Sigma (w : Nat) (Q w))))
             (sumRec
-              (lam (_case : (Or (P zero) (Q zero)))
-                (Or (pi (i : Nat) (pi (bound : (Le i zero)) (P i))) (Sigma (w : Nat) (Q w))))
+              (lam (_case : (Sum (P zero) (Q zero)))
+                (Sum (pi (i : Nat) (pi (bound : (Le i zero)) (P i))) (Sigma (w : Nat) (Q w))))
               (lam (p0 : (P zero))
                 (inl
-                  (Or (pi (i : Nat) (pi (bound : (Le i zero)) (P i))) (Sigma (w : Nat) (Q w)))
+                  (Sum (pi (i : Nat) (pi (bound : (Le i zero)) (P i))) (Sigma (w : Nat) (Q w)))
                   (lam (i : Nat)
                     (lam (bound : (Le i zero))
                       (transport P zero i (eqSymm Nat i zero (leZeroEq i bound)) p0)))))
               (lam (q0 : (Q zero))
                 (inr
-                  (Or (pi (i : Nat) (pi (bound : (Le i zero)) (P i))) (Sigma (w : Nat) (Q w)))
+                  (Sum (pi (i : Nat) (pi (bound : (Le i zero)) (P i))) (Sigma (w : Nat) (Q w)))
                   (pair (Sigma (w : Nat) (Q w)) zero q0)))
               (decide zero))
             (lam (p : Nat)
               (lam
-                (ih : (Or (pi (i : Nat) (pi (bound : (Le i p)) (P i))) (Sigma (w : Nat) (Q w))))
+                (ih
+                  :
+                  (Sum (pi (i : Nat) (pi (bound : (Le i p)) (P i))) (Sigma (w : Nat) (Q w))))
                 (sumRec
                   (lam
                     (_case
                       :
-                      (Or (pi (i : Nat) (pi (bound : (Le i p)) (P i))) (Sigma (w : Nat) (Q w))))
-                    (Or
+                      (Sum (pi (i : Nat) (pi (bound : (Le i p)) (P i))) (Sigma (w : Nat) (Q w))))
+                    (Sum
                       (pi (i : Nat) (pi (bound : (Le i (succ p))) (P i)))
                       (Sigma (w : Nat) (Q w))))
                   (lam (previous : (pi (i : Nat) (pi (bound : (Le i p)) (P i))))
                     (sumRec
-                      (lam (_case : (Or (P (succ p)) (Q (succ p))))
-                        (Or
+                      (lam (_case : (Sum (P (succ p)) (Q (succ p))))
+                        (Sum
                           (pi (i : Nat) (pi (bound : (Le i (succ p))) (P i)))
                           (Sigma (w : Nat) (Q w))))
                       (lam (ps : (P (succ p)))
                         (inl
-                          (Or
+                          (Sum
                             (pi (i : Nat) (pi (bound : (Le i (succ p))) (P i)))
                             (Sigma (w : Nat) (Q w)))
                           (lam (i : Nat)
                             (lam (bound : (Le i (succ p)))
                               (sumRec
-                                (lam (_case : (Or (Le i p) (Eq Nat i (succ p)))) (P i))
+                                (lam (_case : (Sum (Le i p) (Eq Nat i (succ p)))) (P i))
                                 (lam (ip : (Le i p)) (previous i ip))
                                 (lam (is : (Eq Nat i (succ p)))
                                   (transport P (succ p) i (eqSymm Nat i (succ p) is) ps))
                                 (leSuccCases i p bound))))))
                       (lam (qs : (Q (succ p)))
                         (inr
-                          (Or
+                          (Sum
                             (pi (i : Nat) (pi (bound : (Le i (succ p))) (P i)))
                             (Sigma (w : Nat) (Q w)))
                           (pair (Sigma (w : Nat) (Q w)) (succ p) qs)))
                       (decide (succ p))))
                   (lam (witness : (Sigma (w : Nat) (Q w)))
                     (inr
-                      (Or
+                      (Sum
                         (pi (i : Nat) (pi (bound : (Le i (succ p))) (P i)))
                         (Sigma (w : Nat) (Q w)))
                       witness))

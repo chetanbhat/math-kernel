@@ -20,12 +20,10 @@
 (check (lam (p : Prop) (lam (h : Empty) (emptyRec p h)))
        (pi (p : Prop) (pi (h : Empty) p)))
 
-; Universe levels matter even for connectives. (Sigma (a : Prop) a) still
-; lives in Prop: Sigma is impredicative when its codomain is, exactly like Pi.
-; (Sum Prop Prop) instead lives one level up in (Type 0): each payload is
-; a proposition itself, not evidence for a fixed proposition. Sum of two
-; particular propositions stays in Prop. Change either claim and watch it fail.
-(check (Sigma (a : Prop) a) Prop)
+; Sigma uses the maximum component level because fst exposes its witness.
+; A pair containing a proposition itself therefore lives in Type 0.
+; A pair of proofs of fixed propositions can still live in Prop.
+(check (Sigma (a : Prop) a) (Type 0))
 (check (Sum Prop Prop) (Type 0))
 
 ; First projection, stated for conjunctions of propositions.

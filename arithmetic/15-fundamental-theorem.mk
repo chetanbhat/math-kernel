@@ -3,14 +3,12 @@
 ; for every prime, allowing factor order to differ. No axioms.
 
 (def UniqueFactorization
-  (pi (n : Nat) Prop)
+  (pi (n : Nat) (Type 0))
   (lam (n : Nat)
     (Sigma (len : Nat)
       (Sigma (f : Sequence)
-        (And
-          (AllPrime len f)
-          (And
-            (Eq Nat (Prod len f) n)
+        (Sigma (_proof_ : (AllPrime len f))
+          (Sigma (_proof : (Eq Nat (Prod len f) n))
             (pi (otherLen : Nat)
               (pi (other : Sequence)
                 (pi (otherPrime : (AllPrime otherLen other))
@@ -31,10 +29,8 @@
               L
               (pair
                 (Sigma (sf : Sequence)
-                  (And
-                    (AllPrime L sf)
-                    (And
-                      (Eq Nat (Prod L sf) n)
+                  (Sigma (_proof_ : (AllPrime L sf))
+                    (Sigma (_proof : (Eq Nat (Prod L sf) n))
                       (pi (M : Nat)
                         (pi (G : Sequence)
                           (pi (allG : (AllPrime M G))
@@ -43,10 +39,8 @@
                                 (pi (hp : (Prime p)) (Eq Nat (Count L sf p) (Count M G p)))))))))))
                 F
                 (pair
-                  (And
-                    (AllPrime L F)
-                    (And
-                      (Eq Nat (Prod L F) n)
+                  (Sigma (_proof_ : (AllPrime L F))
+                    (Sigma (_proof : (Eq Nat (Prod L F) n))
                       (pi (M : Nat)
                         (pi (G : Sequence)
                           (pi (allG : (AllPrime M G))
@@ -55,8 +49,7 @@
                                 (pi (hp : (Prime p)) (Eq Nat (Count L F p) (Count M G p))))))))))
                   (fst (snd (snd factorization)))
                   (pair
-                    (And
-                      (Eq Nat (Prod L F) n)
+                    (Sigma (_proof : (Eq Nat (Prod L F) n))
                       (pi (M : Nat)
                         (pi (G : Sequence)
                           (pi (allG : (AllPrime M G))

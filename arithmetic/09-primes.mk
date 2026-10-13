@@ -1,9 +1,10 @@
 ; Standard primality and Euclid's lemma, proved using Bezout. No axioms.
 
 (def Prime
-  (pi (p : Nat) Prop)
+  (pi (p : Nat) (Type 0))
   (lam (p : Nat)
-    (And (Lt 1 p) (pi (d : Nat) (pi (dp : (Divides d p)) (Or (Eq Nat d 1) (Eq Nat d p)))))))
+    (Sigma (_proof : (Lt 1 p))
+      (pi (d : Nat) (pi (dp : (Divides d p)) (Sum (Eq Nat d 1) (Eq Nat d p)))))))
 
 ; Every prime is positive.
 (def primePositive
@@ -12,10 +13,11 @@
 
 ; One is not prime.
 (def primeNotOne
-  (pi (p : Nat) (pi (hp : (Prime p)) (Not (Eq Nat p 1))))
+  (pi (p : Nat) (pi (hp : (Prime p)) (pi (_proof : (Eq Nat p 1)) Empty)))
   (lam (p : Nat)
     (lam (hp : (Prime p))
-      (lam (e : (Eq Nat p 1)) (ltIrrefl 1 (transport (lam (v : Nat) (Lt 1 v)) p 1 e (fst hp)))))))
+      (lam (e : (Eq Nat p 1))
+        (ltIrrefl 1 (transportData (lam (v : Nat) (Lt 1 v)) p 1 e (fst hp)))))))
 
 ; Euclid: a prime dividing a*b divides a or b, for all natural a,b.
 (def euclidLemma
@@ -23,7 +25,7 @@
     (pi (a : Nat)
       (pi (b : Nat)
         (pi (hp : (Prime p))
-          (pi (pab : (Divides p (mul a b))) (Or (Divides p a) (Divides p b)))))))
+          (pi (pab : (Divides p (mul a b))) (Sum (Divides p a) (Divides p b)))))))
   (lam (p : Nat)
     (lam (a : Nat)
       (lam (b : Nat)
@@ -46,11 +48,11 @@
                               :=
                               (snd (snd (snd (snd be)))))
                             (sumRec
-                              (lam (_case : (Or (Eq Nat g 1) (Eq Nat g p)))
-                                (Or (Divides p a) (Divides p b)))
+                              (lam (_case : (Sum (Eq Nat g 1) (Eq Nat g p)))
+                                (Sum (Divides p a) (Divides p b)))
                               (lam (g1 : (Eq Nat g 1))
                                 (inr
-                                  (Or (Divides p a) (Divides p b))
+                                  (Sum (Divides p a) (Divides p b))
                                   (dividesDifference
                                     p
                                     (primePositive p hp)
@@ -62,7 +64,7 @@
                                       (mul (mul a b) v)
                                       (dividesMul p p (mul u b) (dividesRefl p))
                                       (dividesMul p (mul a b) v pab))
-                                    (transport
+                                    (transportData
                                       (lam (w : Nat) (Divides p w))
                                       (add (mul p (mul x b)) (mul (mul a b) y))
                                       (add (add (mul p (mul u b)) (mul (mul a b) v)) b)
@@ -1022,8 +1024,8 @@
                                         (dividesMul p (mul a b) y pab))))))
                               (lam (gp : (Eq Nat g p))
                                 (inl
-                                  (Or (Divides p a) (Divides p b))
-                                  (transport
+                                  (Sum (Divides p a) (Divides p b))
+                                  (transportData
                                     (lam (w : Nat) (Divides w a))
                                     g
                                     p
@@ -1042,7 +1044,7 @@
         (lam (hq : (Prime q))
           (lam (pq : (Divides p q))
             (sumRec
-              (lam (_case : (Or (Eq Nat p 1) (Eq Nat p q))) (Eq Nat p q))
+              (lam (_case : (Sum (Eq Nat p 1) (Eq Nat p q))) (Eq Nat p q))
               (lam (p1 : (Eq Nat p 1)) (emptyRec (Eq Nat p q) (primeNotOne p hp p1)))
               (lam (peqq : (Eq Nat p q)) peqq)
               ((snd hq) p pq))))))))

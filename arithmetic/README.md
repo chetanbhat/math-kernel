@@ -25,7 +25,7 @@ cargo test
 ~/.dotnet/dotnet run --project csharp -- selftest
 ```
 
-The standalone example checks 162 declarations, including the general theorem,
+The standalone example checks 163 declarations, including the general theorem,
 primality of 2, 3 and 5, products `12 = 2 * 2 * 3` and `60 = 2 * 2 * 3 * 5`,
 reordering the factors of 12, and their multiplicities. Output is identical in
 Rust and C#.
@@ -56,6 +56,13 @@ Rust and C#.
 A finite sequence is a length and a function `Nat -> Nat`; positions outside
 that length have no role in its product or multiplicities. This represents
 finite lists without adding a new inductive type to the kernel.
+
+Witness-bearing types (`Le`, `Divides`, `Prime`, `Factorization`, and
+`UniqueFactorization`) live in `Type 0`. `Sigma` takes the maximum of its
+component universe levels; it cannot put a natural-number or type witness
+inside `Prop`. The generator expands logical connective helpers into core
+constructors at each use and uses `transportData` for families in `Type 0`.
+Pure equality propositions and implication into `Empty` still live in `Prop`.
 
 ## Maintain it
 

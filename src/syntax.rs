@@ -61,7 +61,7 @@
 //! and a real elaborator's unification is exactly the machinery this file
 //! refuses to build.
 
-use crate::kernel::{check, level_successor, sort_of, Ctx, Env, Term};
+use crate::kernel::{check, level_successor, Ctx, Env, Term};
 
 #[derive(Clone, Debug)]
 pub enum RawTerm {
@@ -94,7 +94,7 @@ pub fn tokenize(src: &str) -> Result<Vec<String>, String> {
         } else {
             let mut atom = String::new();
             while let Some(&d) = chars.peek() {
-                if d.is_whitespace() || d == '(' || d == ')' {
+                if d.is_whitespace() || d == '(' || d == ')' || d == ';' {
                     break;
                 }
                 atom.push(d);
@@ -218,7 +218,7 @@ fn resolve(name: &str, scope: &[String]) -> Option<Term> {
         .iter()
         .rev()
         .position(|n| n == name)
-        .map(|i| Term::Bound(i))
+        .map(Term::Bound)
 }
 
 /// Elaborate one binder block: `(X : T)` or `(X : T := V)`.
@@ -275,6 +275,9 @@ fn elab_list(items: &[RawTerm], scope: &mut Vec<String>) -> Result<Term, String>
     if let RawTerm::Atom(head) = &items[0] {
         let args = &items[1..];
         let unary = |i: usize| {
+            if args.len() != 1 {
+                return Err(format!("`{head}` expects exactly one argument"));
+            }
             args.get(i)
                 .cloned()
                 .ok_or_else(|| format!("`{head}` needs more arguments"))
@@ -532,20 +535,12 @@ pub fn elaborate_source(src: &str) -> Result<(Env, Vec<String>), String> {
         match d {
             RawDecl::Axiom { name, ty } => {
                 let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
-                let mut fuel = 100_000u64;
-                sort_of(&env, &Ctx::default(), &ty, &mut fuel)
-                    .map_err(|e| ctx_err(tag, e))?;
                 env.push_axiom(name.clone(), ty).map_err(|e| ctx_err(tag, e))?;
                 log.push(format!("{tag}: ok axiom {name}"));
             }
             RawDecl::Def { name, ty, body } => {
                 let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
                 let body = elab_term(body, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
-                let mut fuel = 100_000u64;
-                sort_of(&env, &Ctx::default(), &ty, &mut fuel)
-                    .map_err(|e| ctx_err(tag, e))?;
-                check(&env, &Ctx::default(), &body, &ty, &mut fuel)
-                    .map_err(|e| ctx_err(tag, e))?;
                 env.push_def(name.clone(), ty, body).map_err(|e| ctx_err(tag, e))?;
                 log.push(format!("{tag}: ok def {name}"));
             }
@@ -570,6 +565,22 @@ fn ctx_err(tag: usize, e: String) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn adversarial_soundness_corpus() {
+        elaborate_source(include_str!("../tests/soundness/accept.mk")).unwrap();
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/soundness/reject");
+        let mut count = 0;
+        for entry in std::fs::read_dir(root).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().and_then(|x| x.to_str()) != Some("mk") { continue; }
+            let source = std::fs::read_to_string(&path).unwrap();
+            assert!(elaborate_source(&source).is_err(), "accepted {}", path.display());
+            count += 1;
+        }
+        assert!(count >= 28, "missing soundness fixtures");
+    }
 
     #[test]
     fn examples_pass() {
@@ -623,8 +634,8 @@ mod tests {
             let error = elaborate_source(src).expect_err("universe arithmetic must not overflow");
             assert_eq!(error, "declaration 1: universe level overflow");
         }
-        elaborate_source("(check (Sort 18446744073709551614) (Sort 18446744073709551615))")
-            .expect("a representable universe successor must remain valid");
+        elaborate_source("(check (Sort 18446744073709551613) (Sort 18446744073709551614))")
+            .expect("the term and its claimed type both have representable successors");
     }
 
     #[test]

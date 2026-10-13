@@ -56,6 +56,20 @@ wrapped to `Prop` in C\#. Both implementations now report universe
 overflow as an error, including when expanding surface `Type` notation.
 Boundary regressions check that representable successors still work.
 
+The next audit corrected the universe rule for `Sigma`. Giving a pair
+the impredicative rule for functions allowed a higher-universe witness
+to be packed into `Prop` and then recovered by `fst`. Pairs now take the
+maximum component level. The arithmetic certificates were updated to
+place computational witnesses in `Type 0`, and the full theorem still checks.
+
+The public checker also validates the claimed type before conversion.
+Otherwise, `(check zero (let (x : Nat := star) Nat))` would pass because
+reduction erased the invalid let value. Environment insertion now performs
+its own validation, and malformed unary syntax cannot discard arguments.
+The shared fixtures in `tests/soundness` challenge these boundaries and
+the premises of each eliminator. `scripts/check_ports.py` compares both
+CLIs on those fixtures and on generated true and false computation claims.
+
 These examples distinguish a growing test suite from a proof of the
 checker's soundness. Valid proofs exercise many paths; deliberately
 invalid inputs are needed to challenge the rejection paths too.

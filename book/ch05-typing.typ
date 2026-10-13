@@ -15,9 +15,11 @@ and shifts the stored type. For a global constant, it retrieves the
 declared type from the environment.
 
 These rules illustrate *synthesis*: infer the type from the term.
-`check` adds a claimed type and asks whether the inferred type agrees
-with it by `defeq`. Checking therefore accepts types that have different
-spellings but compute to the same thing.
+`check` first validates the claimed type, then asks whether the inferred
+type agrees with it by `defeq`. Checking therefore accepts types that have
+different spellings but compute to the same thing. Validating the claim
+before reduction prevents an unused, ill-typed subterm from being erased
+and escaping the checker.
 
 There is also a question to ask of every annotation: is it actually
 *a type*? `sort_of` infers the annotation's type and requires that it

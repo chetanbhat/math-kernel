@@ -1019,7 +1019,7 @@
         (lam (positive : (Le 1 c))
           (lam (h : (Le (mul c a) (mul c b)))
             (sumRec
-              (lam (_case : (Or (Le a b) (Lt b a))) (Le a b))
+              (lam (_case : (Sum (Le a b) (Lt b a))) (Le a b))
               (lam (ab : (Le a b)) ab)
               (lam (ba : (Lt b a))
                 (emptyRec
@@ -1046,7 +1046,7 @@
                 b
                 c
                 positive
-                (transport
+                (transportData
                   (lam (v : Nat) (Le (mul c a) v))
                   (mul c a)
                   (mul c b)
@@ -1057,7 +1057,7 @@
                 a
                 c
                 positive
-                (transport
+                (transportData
                   (lam (v : Nat) (Le (mul c b) v))
                   (mul c b)
                   (mul c a)

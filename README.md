@@ -73,7 +73,9 @@ The code implements three classic type-theory judgments:
 
 `Env` is the global environment (axioms + defs, append-only, unique names,
 no forward references). Reusing a global name is rejected so earlier
-proofs keep the meaning they had when checked. `Ctx` is the local context
+proofs keep the meaning they had when checked. Environment insertion itself
+validates each declaration, and public checking validates the claimed type
+before conversion. `Ctx` is the local context
 (types, plus values for `let`).
 Bound variables are nameless de Bruijn indices (`Bound(0)` = innermost
 binder); the names in the source are resolved to indices once, at
@@ -120,7 +122,7 @@ compare — with different redexes.
 ## Deliberate omissions
 
 Universe polymorphism, general (user-declared) inductives, quotient
-types, eta conversion, coercions, and all elaboration (unification,
+types, proof irrelevance, eta conversion, coercions, and all elaboration (unification,
 implicits). Builtins are fully applied; there is no partial application
 of recursors. Each omission is fenced in code comments where it would
 otherwise be a silent hole — notably the missing eta in `defeq`.
@@ -144,3 +146,19 @@ and return an error when universe arithmetic would overflow. Regressions
 cover mixed axiom/definition collisions, preservation of the original
 declaration, valid local shadowing, and universe boundaries in both the
 kernel and the surface syntax.
+
+A subsequent review corrected `Sigma`'s universe rule: pairs use the maximum
+component level, since `fst` can expose the witness. Witness-bearing arithmetic
+certificates now live in `Type 0`; the full theorem still checks in both ports.
+It also closed unchecked declaration insertion and malformed claimed types,
+rejected discarded unary arguments, and hardened variable-index bounds.
+See [the audit notes](AUDIT.md) for reproductions, scope, and verification.
+
+The shared adversarial corpus and generated computation checks can be compared
+across both CLIs with:
+
+```sh
+cargo build --release
+~/.dotnet/dotnet build csharp -c Release
+python3 scripts/check_ports.py
+```

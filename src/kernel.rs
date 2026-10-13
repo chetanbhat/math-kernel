@@ -153,6 +153,13 @@ impl Env {
         if self.lookup(&name).is_some() {
             return Err(format!("duplicate declaration `{name}`"));
         }
+        // Validate before mutation, against the old environment: this also
+        // rejects self references, forward references, and open declarations.
+        let mut fuel = 100_000;
+        match &decl {
+            Decl::Axiom { ty } => { sort_of(self, &Ctx::default(), ty, &mut fuel)?; }
+            Decl::Def { ty, value } => check(self, &Ctx::default(), value, ty, &mut fuel)?,
+        }
         self.decls.push((name, decl));
         Ok(())
     }
@@ -178,7 +185,8 @@ pub struct Ctx {
 }
 
 impl Ctx {
-    pub fn extended(&self, ty: Term, val: Option<Term>) -> Ctx {
+    // Only typing rules may append entries, after validating their premises.
+    fn extended(&self, ty: Term, val: Option<Term>) -> Ctx {
         let mut entries = self.entries.clone();
         entries.push(CtxEntry { ty, val });
         Ctx { entries }
@@ -198,7 +206,9 @@ impl Ctx {
     /// Returns `None` when `i` is out of range, which `infer` reports as an
     /// "unbound variable" error (a closed term must never mention one).
     fn bound_entry(&self, i: usize) -> Option<&CtxEntry> {
-        self.entries.len().checked_sub(i + 1).and_then(|j| self.entries.get(j))
+        i.checked_add(1)
+            .and_then(|offset| self.entries.len().checked_sub(offset))
+            .and_then(|j| self.entries.get(j))
     }
 }
 
@@ -754,7 +764,7 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
             let fty = whnf(env, ctx, &infer(env, ctx, f, fuel)?, fuel)?;
             match fty {
                 Term::Pi(_, dom, cod) => {
-                    check(env, ctx, a, &dom, fuel)?;
+                    check_known_type(env, ctx, a, &dom, fuel)?;
                     Ok(subst_top(a, &cod))
                 }
                 _ => Err(format!("application head is not a Pi type: {}", pp(&fty))),
@@ -762,7 +772,7 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
         }
         Term::Let(_, ty, v, b) => {
             sort_of(env, ctx, ty, fuel)?;
-            check(env, ctx, v, ty, fuel)?;
+            check_known_type(env, ctx, v, ty, fuel)?;
             let ctx1 = ctx.extended((**ty).clone(), Some((**v).clone()));
             let bty = infer(env, &ctx1, b, fuel)?;
             Ok(subst_top(v, &bty))
@@ -770,7 +780,7 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
         Term::NatTy => Ok(Term::Sort(1)),
         Term::Zero => Ok(Term::NatTy),
         Term::Succ(n) => {
-            check(env, ctx, n, &Term::NatTy, fuel)?;
+            check_known_type(env, ctx, n, &Term::NatTy, fuel)?;
             Ok(Term::NatTy)
         }
         // Primitive recursion on naturals. `motive : Nat -> Sort _` says what
@@ -780,10 +790,10 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
         // has type `motive n` for the target `n`. This one eliminator gives
         // both induction (motive into `Prop`) and recursion (into `Type`).
         Term::NatRec(m, z, s, n) => {
-            check(env, ctx, n, &Term::NatTy, fuel)?;
+            check_known_type(env, ctx, n, &Term::NatTy, fuel)?;
             check_motive_pi(env, ctx, m, &Term::NatTy, "natRec", fuel)?;
             let mz = Term::App(m.clone(), Box::new(Term::Zero));
-            check(env, ctx, z, &mz, fuel)?;
+            check_known_type(env, ctx, z, &mz, fuel)?;
             // The expected step type, built by hand:
             // `(n : Nat) -> motive n -> motive (succ n)`. Index audit (the
             // part most likely to be wrong in any kernel): inside the inner
@@ -808,18 +818,18 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
                     )),
                 )),
             );
-            check(env, ctx, s, &s_ty, fuel)?;
+            check_known_type(env, ctx, s, &s_ty, fuel)?;
             Ok(Term::App(m.clone(), n.clone()))
         }
         Term::Eq(a, x, y) => {
             sort_of(env, ctx, a, fuel)?;
-            check(env, ctx, x, a, fuel)?;
-            check(env, ctx, y, a, fuel)?;
+            check_known_type(env, ctx, x, a, fuel)?;
+            check_known_type(env, ctx, y, a, fuel)?;
             Ok(Term::Sort(PROP))
         }
         Term::Refl(a, x) => {
             sort_of(env, ctx, a, fuel)?;
-            check(env, ctx, x, a, fuel)?;
+            check_known_type(env, ctx, x, a, fuel)?;
             Ok(Term::Eq(a.clone(), x.clone(), x.clone()))
         }
         // Path induction (the J rule): to prove `motive x e` for any `x` and
@@ -833,7 +843,7 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
         // `examples/logic.mk` exercises this rule end to end.
         Term::EqRec(a, lhs, m, h, x, e) => {
             sort_of(env, ctx, a, fuel)?;
-            check(env, ctx, lhs, a, fuel)?;
+            check_known_type(env, ctx, lhs, a, fuel)?;
             let mty = whnf(env, ctx, &infer(env, ctx, m, fuel)?, fuel)?;
             match mty {
                 Term::Pi(_, dom1, cod1) => {
@@ -875,10 +885,10 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
                 Box::new(Term::App(m.clone(), lhs.clone())),
                 Box::new(Term::Refl(a.clone(), lhs.clone())),
             );
-            check(env, ctx, h, &h_ty, fuel)?;
-            check(env, ctx, x, a, fuel)?;
+            check_known_type(env, ctx, h, &h_ty, fuel)?;
+            check_known_type(env, ctx, x, a, fuel)?;
             let e_ty = Term::Eq(a.clone(), lhs.clone(), x.clone());
-            check(env, ctx, e, &e_ty, fuel)?;
+            check_known_type(env, ctx, e, &e_ty, fuel)?;
             Ok(Term::App(
                 Box::new(Term::App(m.clone(), x.clone())),
                 e.clone(),
@@ -887,7 +897,7 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
         Term::Empty => Ok(Term::Sort(PROP)),
         Term::EmptyRec(m, h) => {
             sort_of(env, ctx, m, fuel)?;
-            check(env, ctx, h, &Term::Empty, fuel)?;
+            check_known_type(env, ctx, h, &Term::Empty, fuel)?;
             Ok((**m).clone())
         }
         Term::Unit => Ok(Term::Sort(1)),
@@ -895,24 +905,26 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
         Term::UnitRec(m, h, u) => {
             check_motive_pi(env, ctx, m, &Term::Unit, "unitRec", fuel)?;
             let hz = Term::App(m.clone(), Box::new(Term::Star));
-            check(env, ctx, h, &hz, fuel)?;
-            check(env, ctx, u, &Term::Unit, fuel)?;
+            check_known_type(env, ctx, h, &hz, fuel)?;
+            check_known_type(env, ctx, u, &Term::Unit, fuel)?;
             Ok(Term::App(m.clone(), u.clone()))
         }
         Term::Sigma(a, b) => {
             let i = sort_of(env, ctx, a, fuel)?;
             let ctx1 = ctx.extended((**a).clone(), None);
             let j = sort_of(env, &ctx1, b, fuel)?;
-            Ok(Term::Sort(if j == PROP { PROP } else { i.max(j) }))
+            // Strong pairs expose their witness via fst. Unlike Pi, they
+            // cannot hide a higher-universe domain in impredicative Prop.
+            Ok(Term::Sort(i.max(j)))
         }
         Term::Pair(s, a, b) => {
             sort_of(env, ctx, s, fuel)?;
             let sw = whnf(env, ctx, s, fuel)?;
             match sw {
                 Term::Sigma(dom, cod) => {
-                    check(env, ctx, a, &dom, fuel)?;
+                    check_known_type(env, ctx, a, &dom, fuel)?;
                     let bty = subst_top(a, &cod);
-                    check(env, ctx, b, &bty, fuel)?;
+                    check_known_type(env, ctx, b, &bty, fuel)?;
                     Ok((**s).clone())
                 }
                 _ => Err("pair annotation is not a Sigma type".to_string()),
@@ -946,7 +958,7 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
             let sw = whnf(env, ctx, s, fuel)?;
             match sw {
                 Term::Sum(dom, _) => {
-                    check(env, ctx, a, &dom, fuel)?;
+                    check_known_type(env, ctx, a, &dom, fuel)?;
                     Ok((**s).clone())
                 }
                 _ => Err("inl annotation is not a Sum type".to_string()),
@@ -957,7 +969,7 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
             let sw = whnf(env, ctx, s, fuel)?;
             match sw {
                 Term::Sum(_, cod) => {
-                    check(env, ctx, b, &cod, fuel)?;
+                    check_known_type(env, ctx, b, &cod, fuel)?;
                     Ok((**s).clone())
                 }
                 _ => Err("inr annotation is not a Sum type".to_string()),
@@ -990,7 +1002,7 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
                     Box::new(Term::Inl(Box::new(dom1.clone()), Box::new(Term::Bound(0)))),
                 )),
             );
-            check(env, ctx, l, &l_ty, fuel)?;
+            check_known_type(env, ctx, l, &l_ty, fuel)?;
             let r_ty = Term::Pi(
                 "b".to_string(),
                 Box::new(rb),
@@ -999,8 +1011,8 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
                     Box::new(Term::Inr(Box::new(dom1), Box::new(Term::Bound(0)))),
                 )),
             );
-            check(env, ctx, r, &r_ty, fuel)?;
-            check(env, ctx, s, &dom, fuel)?;
+            check_known_type(env, ctx, r, &r_ty, fuel)?;
+            check_known_type(env, ctx, s, &dom, fuel)?;
             Ok(Term::App(m.clone(), s.clone()))
         }
     }
@@ -1016,6 +1028,15 @@ pub fn infer(env: &Env, ctx: &Ctx, t: &Term, fuel: &mut u64) -> Result<Term, Str
 /// failed proof tells you exactly what the checker computed versus what you
 /// claimed.
 pub fn check(env: &Env, ctx: &Ctx, t: &Term, expected: &Term, fuel: &mut u64) -> Result<(), String> {
+    // Reduction may erase ill-typed arguments or let values. Conversion alone
+    // cannot establish that a caller-supplied claim is a well-formed type.
+    sort_of(env, ctx, expected, fuel)?;
+    check_known_type(env, ctx, t, expected, fuel)
+}
+
+// Internal conversion check. Its expected type has already been validated
+// or constructed by a typing rule from checked premises.
+fn check_known_type(env: &Env, ctx: &Ctx, t: &Term, expected: &Term, fuel: &mut u64) -> Result<(), String> {
     let got = infer(env, ctx, t, fuel)?;
     if defeq(env, ctx, &got, expected, fuel)? {
         Ok(())
@@ -1197,6 +1218,50 @@ mod tests {
         let env = Env::new();
         let mut f = fuel();
         assert!(infer(&env, &Ctx::default(), &Term::Bound(0), &mut f).is_err());
+    }
+
+    #[test]
+    fn environment_rejects_invalid_declarations_atomically() {
+        let mut env = Env::new();
+        for ty in [Term::Zero, Term::Bound(0), Term::Const("bad".into())] {
+            assert!(env.push_axiom("bad".into(), ty).is_err());
+            assert!(env.lookup("bad").is_none());
+        }
+        for value in [Term::Zero, Term::Bound(0), Term::Const("bad".into())] {
+            assert!(env.push_def("bad".into(), Term::Empty, value).is_err());
+            assert!(env.lookup("bad").is_none());
+        }
+        env.push_def("bad".into(), Term::NatTy, Term::Zero).unwrap();
+        check_closed(&env, &Term::Const("bad".into()), &Term::NatTy).unwrap();
+    }
+
+    #[test]
+    fn check_validates_claim_before_conversion() {
+        let erased_bad_claim = Term::Let(
+            "unused".into(), Box::new(Term::NatTy), Box::new(Term::Star),
+            Box::new(Term::NatTy),
+        );
+        assert!(check_closed(&Env::new(), &Term::Zero, &erased_bad_claim).is_err());
+    }
+
+    #[test]
+    fn extreme_bound_indices_are_errors() {
+        let env = Env::new();
+        for ctx in [Ctx::default(), Ctx::default().extended(Term::NatTy, None)] {
+            for i in [1, usize::MAX - 1, usize::MAX] {
+                assert_eq!(infer(&env, &ctx, &Term::Bound(i), &mut fuel()).unwrap_err(),
+                    format!("unbound variable ${i}"));
+            }
+        }
+    }
+
+    #[test]
+    fn exhausted_conversion_fails_closed() {
+        let env = Env::new();
+        let ctx = Ctx::default();
+        assert!(whnf(&env, &ctx, &Term::Zero, &mut 0).is_err());
+        assert!(defeq(&env, &ctx, &Term::NatTy, &Term::Unit, &mut 0).is_err());
+        assert!(check(&env, &ctx, &Term::Zero, &Term::NatTy, &mut 0).is_err());
     }
 
     #[test]

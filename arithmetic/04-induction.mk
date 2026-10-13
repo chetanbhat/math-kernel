@@ -2,16 +2,16 @@
 
 ; a <= b+1 implies a <= b or a = b+1, by inspecting the difference.
 (def leSuccCases
-  (pi (a : Nat) (pi (b : Nat) (pi (h : (Le a (succ b))) (Or (Le a b) (Eq Nat a (succ b))))))
+  (pi (a : Nat) (pi (b : Nat) (pi (h : (Le a (succ b))) (Sum (Le a b) (Eq Nat a (succ b))))))
   (lam (a : Nat)
     (lam (b : Nat)
       (lam (h : (Le a (succ b)))
         (sumRec
-          (lam (_case : (Or (Eq Nat (fst h) zero) (Sigma (w : Nat) (Eq Nat (fst h) (succ w)))))
-            (Or (Le a b) (Eq Nat a (succ b))))
+          (lam (_case : (Sum (Eq Nat (fst h) zero) (Sigma (w : Nat) (Eq Nat (fst h) (succ w)))))
+            (Sum (Le a b) (Eq Nat a (succ b))))
           (lam (d0 : (Eq Nat (fst h) zero))
             (inr
-              (Or (Le a b) (Eq Nat a (succ b)))
+              (Sum (Le a b) (Eq Nat a (succ b)))
               (eqTrans
                 Nat
                 a
@@ -21,7 +21,7 @@
                 (snd h))))
           (lam (ds : (Sigma (w : Nat) (Eq Nat (fst h) (succ w))))
             (inl
-              (Or (Le a b) (Eq Nat a (succ b)))
+              (Sum (Le a b) (Eq Nat a (succ b)))
               (pair
                 (Le a b)
                 (fst ds)
@@ -43,40 +43,40 @@
 
 ; Strong induction: assume P at every smaller number, then establish P at n.
 (def strongInduction
-  (pi (P : (pi (n : Nat) Prop))
+  (pi (P : (pi (n : Nat) (Type 0)))
     (pi (step : (pi (n : Nat) (pi (smaller : (pi (j : Nat) (pi (hj : (Lt j n)) (P j)))) (P n))))
       (pi (n : Nat) (P n))))
-  (lam (P : (pi (n : Nat) Prop))
+  (lam (P : (pi (n : Nat) (Type 0)))
     (lam
       (step : (pi (n : Nat) (pi (smaller : (pi (j : Nat) (pi (hj : (Lt j n)) (P j)))) (P n))))
       (lam (n : Nat)
-        ((natRec (lam (v : Nat) (pi (k : Nat) (pi (hk : (Le k v)) (P k)))) (lam (k : Nat) (lam (hk : (Le k zero)) (transport P zero k (eqSymm Nat k zero (leZeroEq k hk)) (step zero (lam (j : Nat) (lam (hj : (Lt j zero)) (emptyRec (P j) (notSuccLeZero j hj)))))))) (lam (p : Nat) (lam (ih : (pi (k : Nat) (pi (hk : (Le k p)) (P k)))) (lam (k : Nat) (lam (hk : (Le k (succ p))) (sumRec (lam (_case : (Or (Le k p) (Eq Nat k (succ p)))) (P k)) (lam (kp : (Le k p)) (ih k kp)) (lam (ks : (Eq Nat k (succ p))) (transport P (succ p) k (eqSymm Nat k (succ p) ks) (step (succ p) (lam (j : Nat) (lam (hj : (Lt j (succ p))) (ih j (lePred j p hj))))))) (leSuccCases k p hk)))))) n)
+        ((natRec (lam (v : Nat) (pi (k : Nat) (pi (hk : (Le k v)) (P k)))) (lam (k : Nat) (lam (hk : (Le k zero)) (transportData P zero k (eqSymm Nat k zero (leZeroEq k hk)) (step zero (lam (j : Nat) (lam (hj : (Lt j zero)) (emptyRec (P j) (notSuccLeZero j hj)))))))) (lam (p : Nat) (lam (ih : (pi (k : Nat) (pi (hk : (Le k p)) (P k)))) (lam (k : Nat) (lam (hk : (Le k (succ p))) (sumRec (lam (_case : (Sum (Le k p) (Eq Nat k (succ p)))) (P k)) (lam (kp : (Le k p)) (ih k kp)) (lam (ks : (Eq Nat k (succ p))) (transportData P (succ p) k (eqSymm Nat k (succ p) ks) (step (succ p) (lam (j : Nat) (lam (hj : (Lt j (succ p))) (ih j (lePred j p hj))))))) (leSuccCases k p hk)))))) n)
           n
           (leRefl n))))))
 
 ; Decidable total order: a <= b or b < a.
 (def leOrGt
-  (pi (a : Nat) (pi (b : Nat) (Or (Le a b) (Lt b a))))
+  (pi (a : Nat) (pi (b : Nat) (Sum (Le a b) (Lt b a))))
   (lam (a : Nat)
     (natRec
-      (lam (v : Nat) (pi (b : Nat) (Or (Le v b) (Lt b v))))
-      (lam (b : Nat) (inl (Or (Le zero b) (Lt b zero)) (zeroLe b)))
+      (lam (v : Nat) (pi (b : Nat) (Sum (Le v b) (Lt b v))))
+      (lam (b : Nat) (inl (Sum (Le zero b) (Lt b zero)) (zeroLe b)))
       (lam (p : Nat)
-        (lam (ih : (pi (b : Nat) (Or (Le p b) (Lt b p))))
+        (lam (ih : (pi (b : Nat) (Sum (Le p b) (Lt b p))))
           (lam (b : Nat)
             (natRec
-              (lam (w : Nat) (Or (Le (succ p) w) (Lt w (succ p))))
-              (inr (Or (Le (succ p) zero) (Lt zero (succ p))) (leSucc zero p (zeroLe p)))
+              (lam (w : Nat) (Sum (Le (succ p) w) (Lt w (succ p))))
+              (inr (Sum (Le (succ p) zero) (Lt zero (succ p))) (leSucc zero p (zeroLe p)))
               (lam (q : Nat)
-                (lam (unused : (Or (Le (succ p) q) (Lt q (succ p))))
+                (lam (unused : (Sum (Le (succ p) q) (Lt q (succ p))))
                   (sumRec
-                    (lam (_case : (Or (Le p q) (Lt q p)))
-                      (Or (Le (succ p) (succ q)) (Lt (succ q) (succ p))))
+                    (lam (_case : (Sum (Le p q) (Lt q p)))
+                      (Sum (Le (succ p) (succ q)) (Lt (succ q) (succ p))))
                     (lam (pq : (Le p q))
-                      (inl (Or (Le (succ p) (succ q)) (Lt (succ q) (succ p))) (leSucc p q pq)))
+                      (inl (Sum (Le (succ p) (succ q)) (Lt (succ q) (succ p))) (leSucc p q pq)))
                     (lam (qp : (Lt q p))
                       (inr
-                        (Or (Le (succ p) (succ q)) (Lt (succ q) (succ p)))
+                        (Sum (Le (succ p) (succ q)) (Lt (succ q) (succ p)))
                         (leSucc (succ q) p qp)))
                     (ih q))))
               b))))
@@ -84,36 +84,50 @@
 
 ; Every two natural numbers are provably equal or provably unequal.
 (def eqDec
-  (pi (a : Nat) (pi (b : Nat) (Or (Eq Nat a b) (Not (Eq Nat a b)))))
+  (pi (a : Nat) (pi (b : Nat) (Sum (Eq Nat a b) (pi (_proof : (Eq Nat a b)) Empty))))
   (lam (a : Nat)
     (natRec
-      (lam (v : Nat) (pi (b : Nat) (Or (Eq Nat v b) (Not (Eq Nat v b)))))
+      (lam (v : Nat) (pi (b : Nat) (Sum (Eq Nat v b) (pi (_proof : (Eq Nat v b)) Empty))))
       (lam (b : Nat)
         (natRec
-          (lam (w : Nat) (Or (Eq Nat zero w) (Not (Eq Nat zero w))))
-          (inl (Or (Eq Nat zero zero) (Not (Eq Nat zero zero))) (refl Nat zero))
+          (lam (w : Nat) (Sum (Eq Nat zero w) (pi (_proof : (Eq Nat zero w)) Empty)))
+          (inl
+            (Sum (Eq Nat zero zero) (pi (_proof : (Eq Nat zero zero)) Empty))
+            (refl Nat zero))
           (lam (q : Nat)
-            (lam (unused : (Or (Eq Nat zero q) (Not (Eq Nat zero q))))
-              (inr (Or (Eq Nat zero (succ q)) (Not (Eq Nat zero (succ q)))) (zeroNotSucc q))))
+            (lam (unused : (Sum (Eq Nat zero q) (pi (_proof : (Eq Nat zero q)) Empty)))
+              (inr
+                (Sum (Eq Nat zero (succ q)) (pi (_proof : (Eq Nat zero (succ q))) Empty))
+                (zeroNotSucc q))))
           b))
       (lam (p : Nat)
-        (lam (ih : (pi (b : Nat) (Or (Eq Nat p b) (Not (Eq Nat p b)))))
+        (lam (ih : (pi (b : Nat) (Sum (Eq Nat p b) (pi (_proof : (Eq Nat p b)) Empty))))
           (lam (b : Nat)
             (natRec
-              (lam (w : Nat) (Or (Eq Nat (succ p) w) (Not (Eq Nat (succ p) w))))
-              (inr (Or (Eq Nat (succ p) zero) (Not (Eq Nat (succ p) zero))) (succNotZero p))
+              (lam (w : Nat)
+                (Sum (Eq Nat (succ p) w) (pi (_proof : (Eq Nat (succ p) w)) Empty)))
+              (inr
+                (Sum (Eq Nat (succ p) zero) (pi (_proof : (Eq Nat (succ p) zero)) Empty))
+                (succNotZero p))
               (lam (q : Nat)
-                (lam (unused : (Or (Eq Nat (succ p) q) (Not (Eq Nat (succ p) q))))
+                (lam
+                  (unused : (Sum (Eq Nat (succ p) q) (pi (_proof : (Eq Nat (succ p) q)) Empty)))
                   (sumRec
-                    (lam (_case : (Or (Eq Nat p q) (Not (Eq Nat p q))))
-                      (Or (Eq Nat (succ p) (succ q)) (Not (Eq Nat (succ p) (succ q)))))
+                    (lam (_case : (Sum (Eq Nat p q) (pi (_proof : (Eq Nat p q)) Empty)))
+                      (Sum
+                        (Eq Nat (succ p) (succ q))
+                        (pi (_proof : (Eq Nat (succ p) (succ q))) Empty)))
                     (lam (pq : (Eq Nat p q))
                       (inl
-                        (Or (Eq Nat (succ p) (succ q)) (Not (Eq Nat (succ p) (succ q))))
+                        (Sum
+                          (Eq Nat (succ p) (succ q))
+                          (pi (_proof : (Eq Nat (succ p) (succ q))) Empty))
                         (succCong p q pq)))
-                    (lam (pq : (Not (Eq Nat p q)))
+                    (lam (pq : (pi (_proof : (Eq Nat p q)) Empty))
                       (inr
-                        (Or (Eq Nat (succ p) (succ q)) (Not (Eq Nat (succ p) (succ q))))
+                        (Sum
+                          (Eq Nat (succ p) (succ q))
+                          (pi (_proof : (Eq Nat (succ p) (succ q))) Empty))
                         (lam (e : (Eq Nat (succ p) (succ q))) (pq (succInjective p q e)))))
                     (ih q))))
               b))))

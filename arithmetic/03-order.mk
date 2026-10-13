@@ -69,23 +69,23 @@
 
 ; Every natural number is zero or a successor, with evidence.
 (def natCases
-  (pi (a : Nat) (Or (Eq Nat a zero) (Sigma (w : Nat) (Eq Nat a (succ w)))))
+  (pi (a : Nat) (Sum (Eq Nat a zero) (Sigma (w : Nat) (Eq Nat a (succ w)))))
   (lam (a : Nat)
     (natRec
-      (lam (k : Nat) (Or (Eq Nat k zero) (Sigma (w : Nat) (Eq Nat k (succ w)))))
-      (inl (Or (Eq Nat zero zero) (Sigma (w : Nat) (Eq Nat zero (succ w)))) (refl Nat zero))
+      (lam (k : Nat) (Sum (Eq Nat k zero) (Sigma (w : Nat) (Eq Nat k (succ w)))))
+      (inl (Sum (Eq Nat zero zero) (Sigma (w : Nat) (Eq Nat zero (succ w)))) (refl Nat zero))
       (lam (p : Nat)
-        (lam (ih : (Or (Eq Nat p zero) (Sigma (w : Nat) (Eq Nat p (succ w)))))
+        (lam (ih : (Sum (Eq Nat p zero) (Sigma (w : Nat) (Eq Nat p (succ w)))))
           (inr
-            (Or (Eq Nat (succ p) zero) (Sigma (j : Nat) (Eq Nat (succ p) (succ j))))
+            (Sum (Eq Nat (succ p) zero) (Sigma (j : Nat) (Eq Nat (succ p) (succ j))))
             (pair (Sigma (j : Nat) (Eq Nat (succ p) (succ j))) p (refl Nat (succ p))))))
       a)))
 
 ; a <= b means there is a natural difference k with a + k = b.
 (def Le
-  (pi (a : Nat) (pi (b : Nat) Prop))
+  (pi (a : Nat) (pi (b : Nat) (Type 0)))
   (lam (a : Nat) (lam (b : Nat) (Sigma (k : Nat) (Eq Nat (add a k) b)))))
-(def Lt (pi (a : Nat) (pi (b : Nat) Prop)) (lam (a : Nat) (lam (b : Nat) (Le (succ a) b))))
+(def Lt (pi (a : Nat) (pi (b : Nat) (Type 0))) (lam (a : Nat) (lam (b : Nat) (Le (succ a) b))))
 
 ; a <= a.
 (def leRefl (pi (a : Nat) (Le a a)) (lam (a : Nat) (pair (Le a a) zero (refl Nat a))))

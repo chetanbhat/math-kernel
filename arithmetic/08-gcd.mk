@@ -4,7 +4,7 @@
 ; g + a*u + b*v = a*x + b*y is a signed Bezout identity encoded
 ; using four natural coefficients: g = a*(x-u) + b*(y-v).
 (def Bezout
-  (pi (a : Nat) (pi (b : Nat) (pi (g : Nat) Prop)))
+  (pi (a : Nat) (pi (b : Nat) (pi (g : Nat) (Type 0))))
   (lam (a : Nat)
     (lam (b : Nat)
       (lam (g : Nat)
@@ -14,9 +14,11 @@
               (Sigma (y : Nat)
                 (Eq Nat (add g (add (mul a u) (mul b v))) (add (mul a x) (mul b y)))))))))))
 (def GcdCertificate
-  (pi (a : Nat) (pi (b : Nat) Prop))
+  (pi (a : Nat) (pi (b : Nat) (Type 0)))
   (lam (a : Nat)
-    (lam (b : Nat) (Sigma (g : Nat) (And (Divides g a) (And (Divides g b) (Bezout a b g)))))))
+    (lam (b : Nat)
+      (Sigma (g : Nat)
+        (Sigma (_proof_ : (Divides g a)) (Sigma (_proof : (Divides g b)) (Bezout a b g)))))))
 
 ; gcd(0,b)=b with an explicit Bezout certificate.
 (def gcdZero
@@ -26,10 +28,10 @@
       (GcdCertificate zero b)
       b
       (pair
-        (And (Divides b zero) (And (Divides b b) (Bezout zero b b)))
+        (Sigma (_proof_ : (Divides b zero)) (Sigma (_proof : (Divides b b)) (Bezout zero b b)))
         (dividesZero b)
         (pair
-          (And (Divides b b) (Bezout zero b b))
+          (Sigma (_proof : (Divides b b)) (Bezout zero b b))
           (dividesRefl b)
           (pair
             (Bezout zero b b)
@@ -207,11 +209,12 @@
                                   (GcdCertificate a b)
                                   g
                                   (pair
-                                    (And (Divides g a) (And (Divides g b) (Bezout a b g)))
+                                    (Sigma (_proof_ : (Divides g a))
+                                      (Sigma (_proof : (Divides g b)) (Bezout a b g)))
                                     (fst (snd (snd old)))
                                     (pair
-                                      (And (Divides g b) (Bezout a b g))
-                                      (transport
+                                      (Sigma (_proof : (Divides g b)) (Bezout a b g))
+                                      (transportData
                                         (lam (w : Nat) (Divides g w))
                                         (add (mul a q) r)
                                         b
@@ -3360,10 +3363,10 @@
         (lam
           (rec : (pi (k : Nat) (pi (smaller : (Lt k a)) (pi (b : Nat) (GcdCertificate k b)))))
           (sumRec
-            (lam (_case : (Or (Eq Nat a zero) (Sigma (w : Nat) (Eq Nat a (succ w)))))
+            (lam (_case : (Sum (Eq Nat a zero) (Sigma (w : Nat) (Eq Nat a (succ w)))))
               (pi (b : Nat) (GcdCertificate a b)))
             (lam (a0 : (Eq Nat a zero))
-              (transport
+              (transportData
                 (lam (w : Nat) (pi (b : Nat) (GcdCertificate w b)))
                 zero
                 a
@@ -3373,7 +3376,7 @@
               (lam (b : Nat)
                 (gcdPositiveStep
                   a
-                  (transport
+                  (transportData
                     (lam (w : Nat) (Le 1 w))
                     (succ (fst as))
                     a

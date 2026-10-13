@@ -34,6 +34,14 @@ arithmetic with matching Rust error messages. The selftest covers both
 guards, preservation of an existing declaration after a collision, and
 valid local shadowing and representable universe boundaries.
 
+Environment insertion validates declarations before mutation, and public
+`Check` validates the claimed type before conversion. `Sigma` uses the maximum
+component universe level; projected data witnesses stay in `Type`, while
+`Pi` into `Prop` remains impredicative. The shared adversarial fixtures in
+`../tests/soundness` run in the selftest and the Rust suite. See
+[the audit notes](../AUDIT.md) and `python3 scripts/check_ports.py` for the
+cross-port verification procedure.
+
 ## How to read the two implementations together
 
 Start with the [root README](../README.md) (theory, judgments, worked

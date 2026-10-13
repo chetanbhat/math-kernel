@@ -54,7 +54,7 @@ public static class Syntax
             else
             {
                 int j = i;
-                while (j < src.Length && !char.IsWhiteSpace(src[j]) && src[j] != '(' && src[j] != ')')
+                while (j < src.Length && !char.IsWhiteSpace(src[j]) && src[j] != '(' && src[j] != ')' && src[j] != ';')
                 {
                     j++;
                 }
@@ -143,6 +143,20 @@ public static class Syntax
         return decls;
     }
 
+    // Match Rust's unsigned decimal syntax exactly, independently of culture.
+    // ulong.TryParse alone also accepts "-0", unlike Rust's u64 parser.
+    private static bool TryNatural(string text, out ulong value)
+    {
+        value = 0;
+        ReadOnlySpan<char> digits = text.AsSpan();
+        if (!digits.IsEmpty && digits[0] == '+') digits = digits[1..];
+        if (digits.IsEmpty) return false;
+        foreach (char digit in digits)
+            if (digit < '0' || digit > '9') return false;
+        return ulong.TryParse(text, System.Globalization.NumberStyles.AllowLeadingSign,
+            System.Globalization.CultureInfo.InvariantCulture, out value);
+    }
+
     private static Term NatLiteral(ulong n)
     {
         Term t = new Term.Zero();
@@ -208,11 +222,11 @@ public static class Syntax
             Term Elab(int i) => ElabTerm(Arg(i), scope);
             switch (head)
             {
-                case "Type" when args.Length == 1 && args[0] is RawTerm.Atom(var tn) && ulong.TryParse(tn, out ulong tk):
+                case "Type" when args.Length == 1 && args[0] is RawTerm.Atom(var tn) && TryNatural(tn, out ulong tk):
                     return new Term.Sort(Kernel.LevelSuccessor(tk));
                 case "Type":
                     throw new KernelException("usage: (Type N)");
-                case "Sort" when args.Length == 1 && args[0] is RawTerm.Atom(var sn) && ulong.TryParse(sn, out ulong sk):
+                case "Sort" when args.Length == 1 && args[0] is RawTerm.Atom(var sn) && TryNatural(sn, out ulong sk):
                     return new Term.Sort(sk);
                 case "Sort":
                     throw new KernelException("usage: (Sort N)");
@@ -257,6 +271,8 @@ public static class Syntax
                     throw new KernelException("usage: (let (X : T := V) BODY)");
                 case "succ" when args.Length == 1:
                     return new Term.Succ(Elab(0));
+                case "succ":
+                    throw new KernelException("`succ` expects exactly one argument");
                 case "natRec" when args.Length == 4:
                     return new Term.NatRec(Elab(0), Elab(1), Elab(2), Elab(3));
                 case "natRec":
@@ -301,11 +317,11 @@ public static class Syntax
                 case "fst" when args.Length == 1:
                     return new Term.Fst(Elab(0));
                 case "fst":
-                    throw new KernelException("usage: (fst P)");
+                    throw new KernelException("`fst` expects exactly one argument");
                 case "snd" when args.Length == 1:
                     return new Term.Snd(Elab(0));
                 case "snd":
-                    throw new KernelException("usage: (snd P)");
+                    throw new KernelException("`snd` expects exactly one argument");
                 case "Sum" when args.Length == 2:
                     return new Term.Sum(Elab(0), Elab(1));
                 case "Sum":
@@ -349,7 +365,7 @@ public static class Syntax
             {
                 return b;
             }
-            if (ulong.TryParse(n, out ulong k))
+            if (TryNatural(n, out ulong k))
             {
                 return NatLiteral(k);
             }
@@ -388,7 +404,6 @@ public static class Syntax
                     case RawDecl.Axiom(var name, var tyRaw):
                     {
                         Term ty = ElabTerm(tyRaw, new List<string>());
-                        Typer.SortOf(env, Ctx.Empty, ty, Fuel.Fresh());
                         env.PushAxiom(name, ty);
                         log.Add($"{tag}: ok axiom {name}");
                         break;
@@ -397,8 +412,6 @@ public static class Syntax
                     {
                         Term ty = ElabTerm(tyRaw, new List<string>());
                         Term body = ElabTerm(bodyRaw, new List<string>());
-                        Typer.SortOf(env, Ctx.Empty, ty, Fuel.Fresh());
-                        Typer.Check(env, Ctx.Empty, body, ty, Fuel.Fresh());
                         env.PushDef(name, ty, body);
                         log.Add($"{tag}: ok def {name}");
                         break;

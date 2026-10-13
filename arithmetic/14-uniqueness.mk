@@ -4,26 +4,27 @@
 (def residualFactorNotDivisible
   (pi (p : Nat)
     (pi (a : Nat)
-      (pi (hp : (Prime p)) (pi (ha : (Prime a)) (Not (Divides p (ChooseEq a p 1 a)))))))
+      (pi (hp : (Prime p))
+        (pi (ha : (Prime a)) (pi (_proof : (Divides p (ChooseEq a p 1 a))) Empty)))))
   (lam (p : Nat)
     (lam (a : Nat)
       (lam (hp : (Prime p))
         (lam (ha : (Prime a))
           (sumRec
-            (lam (_case : (Or (Eq Nat a p) (Not (Eq Nat a p))))
-              (Not (Divides p (ChooseEq a p 1 a))))
+            (lam (_case : (Sum (Eq Nat a p) (pi (_proof : (Eq Nat a p)) Empty)))
+              (pi (_proof : (Divides p (ChooseEq a p 1 a))) Empty))
             (lam (ap : (Eq Nat a p))
               (lam (div : (Divides p (ChooseEq a p 1 a)))
                 (primeNotDividesOne
                   p
                   hp
-                  (transport
+                  (transportData
                     (lam (w : Nat) (Divides p w))
                     (ChooseEq a p 1 a)
                     1
                     (chooseEqual a p 1 a ap)
                     div))))
-            (lam (ap_ne : (Not (Eq Nat a p)))
+            (lam (ap_ne : (pi (_proof : (Eq Nat a p)) Empty))
               (lam (div : (Divides p (ChooseEq a p 1 a)))
                 (differentPrimesNotDivides
                   p
@@ -31,7 +32,7 @@
                   hp
                   ha
                   ap_ne
-                  (transport
+                  (transportData
                     (lam (w : Nat) (Divides p w))
                     (ChooseEq a p 1 a)
                     a
@@ -56,23 +57,28 @@
   (pi (len : Nat)
     (pi (f : Sequence)
       (pi (p : Nat)
-        (pi (hp : (Prime p)) (pi (all : (AllPrime len f)) (Not (Divides p (Residual len f p))))))))
+        (pi (hp : (Prime p))
+          (pi (all : (AllPrime len f)) (pi (_proof : (Divides p (Residual len f p))) Empty))))))
   (lam (len : Nat)
     (lam (f : Sequence)
       (lam (p : Nat)
         (lam (hp : (Prime p))
           (natRec
-            (lam (v : Nat) (pi (all : (AllPrime v f)) (Not (Divides p (Residual v f p)))))
+            (lam (v : Nat)
+              (pi (all : (AllPrime v f)) (pi (_proof : (Divides p (Residual v f p))) Empty)))
             (lam (all : (AllPrime zero f)) (primeNotDividesOne p hp))
             (lam (i : Nat)
-              (lam (ih : (pi (all : (AllPrime i f)) (Not (Divides p (Residual i f p)))))
+              (lam
+                (ih
+                  :
+                  (pi (all : (AllPrime i f)) (pi (_proof : (Divides p (Residual i f p))) Empty)))
                 (lam (all : (AllPrime (succ i) f))
                   (lam (div : (Divides p (mul (Residual i f p) (ChooseEq (f i) p 1 (f i)))))
                     (sumRec
                       (lam
                         (_case
                           :
-                          (Or
+                          (Sum
                             (Divides p (Residual i f p))
                             (Divides p (ChooseEq (f i) p 1 (f i)))))
                         Empty)
@@ -93,8 +99,8 @@
         (pi (d : Nat)
           (pi (r : Nat)
             (pi (s : Nat)
-              (pi (hr : (Not (Divides p r)))
-                (pi (hs : (Not (Divides p s)))
+              (pi (hr : (pi (_proof : (Divides p r)) Empty))
+                (pi (hs : (pi (_proof : (Divides p s)) Empty))
                   (pi (e : (Eq Nat (mul (Pow p c) r) (mul (Pow p d) s))) (Eq Nat c d))))))))))
   (lam (p : Nat)
     (lam (hp : (Prime p))
@@ -104,22 +110,22 @@
             (pi (d : Nat)
               (pi (r : Nat)
                 (pi (s : Nat)
-                  (pi (hr : (Not (Divides p r)))
-                    (pi (hs : (Not (Divides p s)))
+                  (pi (hr : (pi (_proof : (Divides p r)) Empty))
+                    (pi (hs : (pi (_proof : (Divides p s)) Empty))
                       (pi (e : (Eq Nat (mul (Pow p v) r) (mul (Pow p d) s))) (Eq Nat v d))))))))
           (lam (d : Nat)
             (natRec
               (lam (w : Nat)
                 (pi (r : Nat)
                   (pi (s : Nat)
-                    (pi (hr : (Not (Divides p r)))
-                      (pi (hs : (Not (Divides p s)))
+                    (pi (hr : (pi (_proof : (Divides p r)) Empty))
+                      (pi (hs : (pi (_proof : (Divides p s)) Empty))
                         (pi (e : (Eq Nat (mul (Pow p zero) r) (mul (Pow p w) s)))
                           (Eq Nat zero w)))))))
               (lam (r : Nat)
                 (lam (s : Nat)
-                  (lam (hr : (Not (Divides p r)))
-                    (lam (hs : (Not (Divides p s)))
+                  (lam (hr : (pi (_proof : (Divides p r)) Empty))
+                    (lam (hs : (pi (_proof : (Divides p s)) Empty))
                       (lam (e : (Eq Nat (mul (Pow p zero) r) (mul (Pow p zero) s)))
                         (refl Nat zero))))))
               (lam (j : Nat)
@@ -128,19 +134,19 @@
                     :
                     (pi (r : Nat)
                       (pi (s : Nat)
-                        (pi (hr : (Not (Divides p r)))
-                          (pi (hs : (Not (Divides p s)))
+                        (pi (hr : (pi (_proof : (Divides p r)) Empty))
+                          (pi (hs : (pi (_proof : (Divides p s)) Empty))
                             (pi (e : (Eq Nat (mul (Pow p zero) r) (mul (Pow p j) s)))
                               (Eq Nat zero j)))))))
                   (lam (r : Nat)
                     (lam (s : Nat)
-                      (lam (hr : (Not (Divides p r)))
-                        (lam (hs : (Not (Divides p s)))
+                      (lam (hr : (pi (_proof : (Divides p r)) Empty))
+                        (lam (hs : (pi (_proof : (Divides p s)) Empty))
                           (lam (e : (Eq Nat (mul (Pow p zero) r) (mul (Pow p (succ j)) s)))
                             (emptyRec
                               (Eq Nat zero (succ j))
                               (hr
-                                (transport
+                                (transportData
                                   (lam (w : Nat) (Divides p w))
                                   (mul (Pow p (succ j)) s)
                                   r
@@ -164,27 +170,27 @@
                 (pi (d : Nat)
                   (pi (r : Nat)
                     (pi (s : Nat)
-                      (pi (hr : (Not (Divides p r)))
-                        (pi (hs : (Not (Divides p s)))
+                      (pi (hr : (pi (_proof : (Divides p r)) Empty))
+                        (pi (hs : (pi (_proof : (Divides p s)) Empty))
                           (pi (e : (Eq Nat (mul (Pow p ci) r) (mul (Pow p d) s))) (Eq Nat ci d))))))))
               (lam (d : Nat)
                 (natRec
                   (lam (w : Nat)
                     (pi (r : Nat)
                       (pi (s : Nat)
-                        (pi (hr : (Not (Divides p r)))
-                          (pi (hs : (Not (Divides p s)))
+                        (pi (hr : (pi (_proof : (Divides p r)) Empty))
+                          (pi (hs : (pi (_proof : (Divides p s)) Empty))
                             (pi (e : (Eq Nat (mul (Pow p (succ ci)) r) (mul (Pow p w) s)))
                               (Eq Nat (succ ci) w)))))))
                   (lam (r : Nat)
                     (lam (s : Nat)
-                      (lam (hr : (Not (Divides p r)))
-                        (lam (hs : (Not (Divides p s)))
+                      (lam (hr : (pi (_proof : (Divides p r)) Empty))
+                        (lam (hs : (pi (_proof : (Divides p s)) Empty))
                           (lam (e : (Eq Nat (mul (Pow p (succ ci)) r) (mul (Pow p zero) s)))
                             (emptyRec
                               (Eq Nat (succ ci) zero)
                               (hs
-                                (transport
+                                (transportData
                                   (lam (w : Nat) (Divides p w))
                                   (mul (Pow p (succ ci)) r)
                                   s
@@ -206,14 +212,14 @@
                         :
                         (pi (r : Nat)
                           (pi (s : Nat)
-                            (pi (hr : (Not (Divides p r)))
-                              (pi (hs : (Not (Divides p s)))
+                            (pi (hr : (pi (_proof : (Divides p r)) Empty))
+                              (pi (hs : (pi (_proof : (Divides p s)) Empty))
                                 (pi (e : (Eq Nat (mul (Pow p (succ ci)) r) (mul (Pow p j) s)))
                                   (Eq Nat (succ ci) j)))))))
                       (lam (r : Nat)
                         (lam (s : Nat)
-                          (lam (hr : (Not (Divides p r)))
-                            (lam (hs : (Not (Divides p s)))
+                          (lam (hr : (pi (_proof : (Divides p r)) Empty))
+                            (lam (hs : (pi (_proof : (Divides p s)) Empty))
                               (lam
                                 (e
                                   :

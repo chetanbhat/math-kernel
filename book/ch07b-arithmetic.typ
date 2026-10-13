@@ -54,14 +54,18 @@ required equation. In a general proof, the equality evidence may itself
 come from induction or transport. The definition works uniformly for
 concrete and symbolic numbers.
 
+Because its quotient can be projected, `Divides d n` lives in `Type 0`.
+The same applies to `Le`, primality certificates, and factorizations:
+these types contain computational witnesses as well as equality proofs.
+
 A prime is then defined in the usual way:
 
 ```lisp
-(def Prime (pi (p : Nat) Prop)
+(def Prime (pi (p : Nat) (Type 0))
   (lam (p : Nat)
-    (And (Lt 1 p)
+    (Sigma (positive : (Lt 1 p))
       (pi (d : Nat) (pi (dp : (Divides d p))
-        (Or (Eq Nat d 1) (Eq Nat d p)))))))
+        (Sum (Eq Nat d 1) (Eq Nat d p)))))))
 ```
 
 Read the pair of requirements separately. The number must exceed one.
@@ -210,7 +214,7 @@ From the repository root:
 cargo run -- examples/prime-factorization.mk
 ```
 
-The standalone file checks 162 declarations. Near its end, the named
+The standalone file checks 163 declarations. Near its end, the named
 sequences and their primality evidence make concrete checks readable:
 
 ```lisp

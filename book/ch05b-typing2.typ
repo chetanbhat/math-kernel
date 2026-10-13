@@ -72,7 +72,7 @@ A dependent pair lets the second component's type mention the first.
 `Sigma` describes this shape:
 
 ```lisp
-(def Witness Prop (Sigma (n : Nat) (Eq Nat n n)))
+(def Witness (Type 0) (Sigma (n : Nat) (Eq Nat n n)))
 (def witness Witness (pair Witness 2 (refl Nat 2)))
 (check (fst witness) Nat)
 (check (snd witness) (Eq Nat 2 2))
@@ -83,11 +83,11 @@ number. To check `(pair S a b)`, expose `S` as a `Sigma`, check `a`
 against its domain, then substitute `a` into the second component's
 type and check `b` against that specialized type.
 
-Notice that `Witness` is declared in `Prop`. This implementation gives
-`Sigma` the same universe rule as `Pi`: when the second component is a
-proposition, the whole `Sigma` lives in `Prop`, regardless of its domain.
-Keep this concrete rule in mind rather than importing expectations from
-another system.
+Notice that `Witness` is declared in `Type 0`. A `Sigma` uses the maximum
+of its two component universe levels. Its first projection exposes the
+witness, so a data-bearing pair cannot be hidden in impredicative `Prop`.
+Only pairs whose two components are propositions stay in `Prop`.
+The impredicative rule for `Pi` does not apply to `Sigma`.
 
 The pair carries its type `S` explicitly. Looking at `2` and its
 reflexivity proof is not enough to recover the intended family of

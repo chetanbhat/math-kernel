@@ -41,6 +41,16 @@
         h b e)))))))
 
 ; A proposition with a closed proof, and the usual logical connectives.
+; Transport for families carrying computational witnesses in Type 0.
+(def transportData
+  (pi (P : (pi (n : Nat) (Type 0))) (pi (a : Nat) (pi (b : Nat)
+    (pi (e : (Eq Nat a b)) (pi (h : (P a)) (P b))))))
+  (lam (P : (pi (n : Nat) (Type 0))) (lam (a : Nat) (lam (b : Nat)
+    (lam (e : (Eq Nat a b)) (lam (h : (P a))
+      (eqRec Nat a (lam (n : Nat) (lam (q : (Eq Nat a n)) (P n)))
+        h b e)))))))
+
+; A proposition with a closed proof, and the usual logical connectives.
 (def True Prop (Eq Nat zero zero))
 (def true True (refl Nat zero))
 (def And (pi (P : Prop) (pi (Q : Prop) Prop))

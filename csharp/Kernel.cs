@@ -48,6 +48,17 @@ public sealed class Env
         {
             throw new KernelException($"duplicate declaration `{name}`");
         }
+        // Validate against the old environment before making anything visible.
+        var fuel = Fuel.Fresh();
+        switch (decl)
+        {
+            case Decl.Axiom(var ty):
+                Typer.SortOf(this, Ctx.Empty, ty, fuel);
+                break;
+            case Decl.Def(var ty, var value):
+                Typer.Check(this, Ctx.Empty, value, ty, fuel);
+                break;
+        }
         _decls.Add((name, decl));
     }
 
@@ -67,7 +78,8 @@ public sealed class Ctx
 
     public static Ctx Empty { get; } = new Ctx();
 
-    public Ctx Extended(Term ty, Term? val)
+    // Only trusted typing/conversion rules append already validated entries.
+    internal Ctx Extended(Term ty, Term? val)
     {
         var next = new Ctx();
         next._entries.AddRange(_entries);
@@ -86,8 +98,7 @@ public sealed class Ctx
     /// </summary>
     public CtxEntry? BoundEntry(int i)
     {
-        int j = Count - 1 - i;
-        return j >= 0 ? _entries[j] : null;
+        return i >= 0 && i < Count ? _entries[Count - 1 - i] : null;
     }
 }
 

@@ -15,8 +15,8 @@ public static class Typer
 {
     public static ulong SortOf(Env env, Ctx ctx, Term t, Fuel fuel)
     {
-        Term ty = Infer(env, ctx, t, fuel);
-        if (Kernel.Whnf(env, ctx, ty, fuel) is Term.Sort(var k))
+        Term ty = Kernel.Whnf(env, ctx, Infer(env, ctx, t, fuel), fuel);
+        if (ty is Term.Sort(var k))
         {
             return k;
         }
@@ -89,7 +89,7 @@ public static class Typer
         Term fty = Kernel.Whnf(env, ctx, Infer(env, ctx, f, fuel), fuel);
         if (fty is Term.Pi(_, var dom, var cod))
         {
-            Check(env, ctx, a, dom, fuel);
+            CheckKnownType(env, ctx, a, dom, fuel);
             return Kernel.SubstTop(a, cod);
         }
         throw new KernelException($"application head is not a Pi type: {Pp(fty)}");
@@ -98,22 +98,22 @@ public static class Typer
     private static Term InferLet(Env env, Ctx ctx, Term ty, Term v, Term b, Fuel fuel)
     {
         SortOf(env, ctx, ty, fuel);
-        Check(env, ctx, v, ty, fuel);
+        CheckKnownType(env, ctx, v, ty, fuel);
         Term bty = Infer(env, ctx.Extended(ty, v), b, fuel);
         return Kernel.SubstTop(v, bty);
     }
 
     private static Term InferSucc(Env env, Ctx ctx, Term n, Fuel fuel)
     {
-        Check(env, ctx, n, new Term.NatTy(), fuel);
+        CheckKnownType(env, ctx, n, new Term.NatTy(), fuel);
         return new Term.NatTy();
     }
 
     private static Term InferNatRec(Env env, Ctx ctx, Term m, Term z, Term s, Term n, Fuel fuel)
     {
-        Check(env, ctx, n, new Term.NatTy(), fuel);
+        CheckKnownType(env, ctx, n, new Term.NatTy(), fuel);
         CheckMotivePi(env, ctx, m, new Term.NatTy(), "natRec", fuel);
-        Check(env, ctx, z, new Term.App(m, new Term.Zero()), fuel);
+        CheckKnownType(env, ctx, z, new Term.App(m, new Term.Zero()), fuel);
         // Expected step type, built by hand: `(n : Nat) -> motive n ->
         // motive (succ n)`. Index audit: inside the inner Pi, Bound(0) is
         // the hypothesis `ih` and Bound(1) is `n`, so `motive n` is
@@ -125,22 +125,22 @@ public static class Typer
                 new Term.App(Kernel.Shift(m, 0, 1), new Term.Bound(0)),
                 new Term.App(Kernel.Shift(m, 0, 2),
                     new Term.Succ(new Term.Bound(1)))));
-        Check(env, ctx, s, stepTy, fuel);
+        CheckKnownType(env, ctx, s, stepTy, fuel);
         return new Term.App(m, n);
     }
 
     private static Term InferEq(Env env, Ctx ctx, Term a, Term x, Term y, Fuel fuel)
     {
         SortOf(env, ctx, a, fuel);
-        Check(env, ctx, x, a, fuel);
-        Check(env, ctx, y, a, fuel);
+        CheckKnownType(env, ctx, x, a, fuel);
+        CheckKnownType(env, ctx, y, a, fuel);
         return new Term.Sort(Kernel.Prop);
     }
 
     private static Term InferRefl(Env env, Ctx ctx, Term a, Term x, Fuel fuel)
     {
         SortOf(env, ctx, a, fuel);
-        Check(env, ctx, x, a, fuel);
+        CheckKnownType(env, ctx, x, a, fuel);
         return new Term.Eq(a, x, x);
     }
 
@@ -154,7 +154,7 @@ public static class Typer
         Env env, Ctx ctx, Term a, Term lhs, Term m, Term h, Term x, Term e, Fuel fuel)
     {
         SortOf(env, ctx, a, fuel);
-        Check(env, ctx, lhs, a, fuel);
+        CheckKnownType(env, ctx, lhs, a, fuel);
         Term mty = Kernel.Whnf(env, ctx, Infer(env, ctx, m, fuel), fuel);
         if (mty is Term.Pi(_, var dom1, var cod1))
         {
@@ -186,9 +186,9 @@ public static class Typer
         {
             throw new KernelException("eqRec motive must be a Pi type");
         }
-        Check(env, ctx, h, new Term.App(new Term.App(m, lhs), new Term.Refl(a, lhs)), fuel);
-        Check(env, ctx, x, a, fuel);
-        Check(env, ctx, e, new Term.Eq(a, lhs, x), fuel);
+        CheckKnownType(env, ctx, h, new Term.App(new Term.App(m, lhs), new Term.Refl(a, lhs)), fuel);
+        CheckKnownType(env, ctx, x, a, fuel);
+        CheckKnownType(env, ctx, e, new Term.Eq(a, lhs, x), fuel);
         return new Term.App(new Term.App(m, x), e);
     }
 
@@ -213,15 +213,15 @@ public static class Typer
     private static Term InferEmptyRec(Env env, Ctx ctx, Term m, Term h, Fuel fuel)
     {
         SortOf(env, ctx, m, fuel);
-        Check(env, ctx, h, new Term.Empty(), fuel);
+        CheckKnownType(env, ctx, h, new Term.Empty(), fuel);
         return m;
     }
 
     private static Term InferUnitRec(Env env, Ctx ctx, Term m, Term h, Term u, Fuel fuel)
     {
         CheckMotivePi(env, ctx, m, new Term.Unit(), "unitRec", fuel);
-        Check(env, ctx, h, new Term.App(m, new Term.Star()), fuel);
-        Check(env, ctx, u, new Term.Unit(), fuel);
+        CheckKnownType(env, ctx, h, new Term.App(m, new Term.Star()), fuel);
+        CheckKnownType(env, ctx, u, new Term.Unit(), fuel);
         return new Term.App(m, u);
     }
 
@@ -229,7 +229,8 @@ public static class Typer
     {
         ulong i = SortOf(env, ctx, a, fuel);
         ulong j = SortOf(env, ctx.Extended(a, null), b, fuel);
-        return new Term.Sort(j == Kernel.Prop ? Kernel.Prop : Math.Max(i, j));
+        // A projected witness cannot be hidden in impredicative Prop.
+        return new Term.Sort(Math.Max(i, j));
     }
 
     private static Term InferPair(Env env, Ctx ctx, Term s, Term a, Term b, Fuel fuel)
@@ -238,8 +239,8 @@ public static class Typer
         Term sw = Kernel.Whnf(env, ctx, s, fuel);
         if (sw is Term.Sigma(var dom, var cod))
         {
-            Check(env, ctx, a, dom, fuel);
-            Check(env, ctx, b, Kernel.SubstTop(a, cod), fuel);
+            CheckKnownType(env, ctx, a, dom, fuel);
+            CheckKnownType(env, ctx, b, Kernel.SubstTop(a, cod), fuel);
             return s;
         }
         throw new KernelException("pair annotation is not a Sigma type");
@@ -278,7 +279,7 @@ public static class Typer
         Term sw = Kernel.Whnf(env, ctx, s, fuel);
         if (sw is Term.Sum(var dom, _))
         {
-            Check(env, ctx, a, dom, fuel);
+            CheckKnownType(env, ctx, a, dom, fuel);
             return s;
         }
         throw new KernelException("inl annotation is not a Sum type");
@@ -290,7 +291,7 @@ public static class Typer
         Term sw = Kernel.Whnf(env, ctx, s, fuel);
         if (sw is Term.Sum(_, var cod))
         {
-            Check(env, ctx, b, cod, fuel);
+            CheckKnownType(env, ctx, b, cod, fuel);
             return s;
         }
         throw new KernelException("inr annotation is not a Sum type");
@@ -325,17 +326,24 @@ public static class Typer
         Term dom1 = Kernel.Shift(dom, 0, 1);
         var leftTy = new Term.Pi("a", la,
             new Term.App(m1, new Term.Inl(dom1, new Term.Bound(0))));
-        Check(env, ctx, l, leftTy, fuel);
+        CheckKnownType(env, ctx, l, leftTy, fuel);
         var rightTy = new Term.Pi("b", rb,
             new Term.App(m1, new Term.Inr(dom1, new Term.Bound(0))));
-        Check(env, ctx, r, rightTy, fuel);
-        Check(env, ctx, s, dom, fuel);
+        CheckKnownType(env, ctx, r, rightTy, fuel);
+        CheckKnownType(env, ctx, s, dom, fuel);
         return new Term.App(m, s);
     }
 
     /// Check <paramref name="t"/> against <paramref name="expected"/> up to
     /// definitional equality, else throw.
     public static void Check(Env env, Ctx ctx, Term t, Term expected, Fuel fuel)
+    {
+        SortOf(env, ctx, expected, fuel);
+        CheckKnownType(env, ctx, t, expected, fuel);
+    }
+
+    // Expected is validated or built by a typing rule from checked premises.
+    private static void CheckKnownType(Env env, Ctx ctx, Term t, Term expected, Fuel fuel)
     {
         Term got = Infer(env, ctx, t, fuel);
         if (!Kernel.Defeq(env, ctx, got, expected, fuel))
@@ -357,7 +365,7 @@ public static class Typer
     {
         Term.Sort(0UL) => "Prop",
         Term.Sort(var n) => $"(Sort {n})",
-        Term.Bound(var i) => i < names.Count ? names[names.Count - 1 - i] : $"${i}",
+        Term.Bound(var i) => i >= 0 && i < names.Count ? names[names.Count - 1 - i] : $"${i}",
         Term.Const(var n) => n,
         Term.App(var f, var a) => $"(app {PpRec(f, names)} {PpRec(a, names)})",
         Term.Lam(var x, var d, var b) => PpBinder("lam", x, d, b, names),

@@ -149,6 +149,47 @@ public static class SelfTest
         ExpectFail("rejects_open_term_as_closed", () =>
             Typer.Infer(env, Ctx.Empty, new Term.Bound(0), Fuel.Fresh()));
 
+        ExpectOk("environment_rejects_invalid_declarations_atomically", () =>
+        {
+            var declarations = new Env();
+            void Rejected(Action insert)
+            {
+                bool rejected = false;
+                try { insert(); }
+                catch (KernelException) { rejected = true; }
+                if (!rejected || declarations.Lookup("bad") is not null)
+                    throw new KernelException("invalid declaration changed the environment");
+            }
+            foreach (Term ty in new Term[] { new Term.Zero(), new Term.Bound(0), new Term.Const("bad") })
+                Rejected(() => declarations.PushAxiom("bad", ty));
+            foreach (Term value in new Term[] { new Term.Zero(), new Term.Bound(0), new Term.Const("bad") })
+                Rejected(() => declarations.PushDef("bad", new Term.Empty(), value));
+            declarations.PushDef("bad", new Term.NatTy(), new Term.Zero());
+            Typer.CheckClosed(declarations, new Term.Const("bad"), new Term.NatTy());
+        });
+
+        ExpectFail("check_validates_claim_before_conversion", () =>
+            Typer.CheckClosed(env, new Term.Zero(),
+                new Term.Let("unused", new Term.NatTy(), new Term.Star(), new Term.NatTy())));
+
+        ExpectOk("extreme_bound_indices_are_errors", () =>
+        {
+            foreach (Ctx ctx in new[] { Ctx.Empty, Ctx.Empty.Extended(new Term.NatTy(), null) })
+                foreach (int i in new[] { -1, int.MinValue, 1, int.MaxValue - 1, int.MaxValue })
+                    RequireKernelError($"unbound variable ${i}", () =>
+                        Typer.Infer(env, ctx, new Term.Bound(i), Fuel.Fresh()));
+        });
+
+        ExpectOk("exhausted_conversion_fails_closed", () =>
+        {
+            RequireKernelError("reduction fuel exhausted", () =>
+                Kernel.Whnf(env, Ctx.Empty, new Term.Zero(), new Fuel(0)));
+            RequireKernelError("definitional-equality fuel exhausted", () =>
+                Kernel.Defeq(env, Ctx.Empty, new Term.NatTy(), new Term.Unit(), new Fuel(0)));
+            RequireKernelError("reduction fuel exhausted", () =>
+                Typer.Check(env, Ctx.Empty, new Term.Zero(), new Term.NatTy(), new Fuel(0)));
+        });
+
         ExpectOk("succ_of_zero_is_nat_by_refl", () =>
             Typer.CheckClosed(env,
                 new Term.Refl(new Term.NatTy(), One()),
@@ -276,7 +317,7 @@ public static class SelfTest
                 RequireKernelError("declaration 1: universe level overflow", () =>
                     Syntax.ElaborateSource(source));
             }
-            Syntax.ElaborateSource("(check (Sort 18446744073709551614) (Sort 18446744073709551615))");
+            Syntax.ElaborateSource("(check (Sort 18446744073709551613) (Sort 18446744073709551614))");
         });
 
         string? examples = FindExamplesDir();
@@ -286,6 +327,14 @@ public static class SelfTest
         }
         else
         {
+            string soundness = Path.Combine(examples, "..", "tests", "soundness");
+            ExpectOk("soundness_accept", () =>
+                Syntax.ElaborateSource(File.ReadAllText(Path.Combine(soundness, "accept.mk"))));
+            string[] rejected = Directory.GetFiles(Path.Combine(soundness, "reject"), "*.mk");
+            if (rejected.Length < 28) Fail("soundness_fixtures", "missing rejection fixtures");
+            foreach (string path in rejected.OrderBy(path => path))
+                ExpectFail("soundness_" + Path.GetFileNameWithoutExtension(path), () =>
+                    Syntax.ElaborateSource(File.ReadAllText(path)));
             foreach (string file in new[] { "logic.mk", "nat.mk", "prime-factorization.mk" })
             {
                 string path = Path.Combine(examples, file);

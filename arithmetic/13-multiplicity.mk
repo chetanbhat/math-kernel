@@ -7,9 +7,9 @@
       (lam (x : Nat)
         (lam (y : Nat)
           (sumRec
-            (lam (_ : (Or (Eq Nat a b) (Not (Eq Nat a b)))) Nat)
+            (lam (_ : (Sum (Eq Nat a b) (pi (_proof : (Eq Nat a b)) Empty))) Nat)
             (lam (h : (Eq Nat a b)) x)
-            (lam (h : (Not (Eq Nat a b))) y)
+            (lam (h : (pi (_proof : (Eq Nat a b)) Empty)) y)
             (eqDec a b)))))))
 (def Pow
   (pi (p : Nat) (pi (k : Nat) Nat))
@@ -47,41 +47,43 @@
         (lam (y : Nat)
           (lam (h : (Eq Nat a b))
             (sumRec
-              (lam (choice : (Or (Eq Nat a b) (Not (Eq Nat a b))))
+              (lam (choice : (Sum (Eq Nat a b) (pi (_proof : (Eq Nat a b)) Empty)))
                 (Eq
                   Nat
                   (sumRec
-                    (lam (_case : (Or (Eq Nat a b) (Not (Eq Nat a b)))) Nat)
+                    (lam (_case : (Sum (Eq Nat a b) (pi (_proof : (Eq Nat a b)) Empty))) Nat)
                     (lam (eq_proof : (Eq Nat a b)) x)
-                    (lam (ne_proof : (Not (Eq Nat a b))) y)
+                    (lam (ne_proof : (pi (_proof : (Eq Nat a b)) Empty)) y)
                     choice)
                   x))
               (lam (e : (Eq Nat a b)) (refl Nat x))
-              (lam (ne : (Not (Eq Nat a b))) (emptyRec (Eq Nat y x) (ne h)))
+              (lam (ne : (pi (_proof : (Eq Nat a b)) Empty)) (emptyRec (Eq Nat y x) (ne h)))
               (eqDec a b))))))))
 
 ; An inequality witness certifies the other branch of ChooseEq.
 (def chooseUnequal
   (pi (a : Nat)
     (pi (b : Nat)
-      (pi (x : Nat) (pi (y : Nat) (pi (h : (Not (Eq Nat a b))) (Eq Nat (ChooseEq a b x y) y))))))
+      (pi (x : Nat)
+        (pi (y : Nat)
+          (pi (h : (pi (_proof : (Eq Nat a b)) Empty)) (Eq Nat (ChooseEq a b x y) y))))))
   (lam (a : Nat)
     (lam (b : Nat)
       (lam (x : Nat)
         (lam (y : Nat)
-          (lam (h : (Not (Eq Nat a b)))
+          (lam (h : (pi (_proof : (Eq Nat a b)) Empty))
             (sumRec
-              (lam (choice : (Or (Eq Nat a b) (Not (Eq Nat a b))))
+              (lam (choice : (Sum (Eq Nat a b) (pi (_proof : (Eq Nat a b)) Empty)))
                 (Eq
                   Nat
                   (sumRec
-                    (lam (_case : (Or (Eq Nat a b) (Not (Eq Nat a b)))) Nat)
+                    (lam (_case : (Sum (Eq Nat a b) (pi (_proof : (Eq Nat a b)) Empty))) Nat)
                     (lam (eq_proof : (Eq Nat a b)) x)
-                    (lam (ne_proof : (Not (Eq Nat a b))) y)
+                    (lam (ne_proof : (pi (_proof : (Eq Nat a b)) Empty)) y)
                     choice)
                   y))
               (lam (e : (Eq Nat a b)) (emptyRec (Eq Nat x y) (h e)))
-              (lam (ne : (Not (Eq Nat a b))) (refl Nat y))
+              (lam (ne : (pi (_proof : (Eq Nat a b)) Empty)) (refl Nat y))
               (eqDec a b))))))))
 
 ; Every finite product equals p^Count times the product with all copies of p removed.
@@ -98,7 +100,7 @@
           (lam (i : Nat)
             (lam (ih : (Eq Nat (Prod i f) (mul (Pow p (Count i f p)) (Residual i f p))))
               (sumRec
-                (lam (_case : (Or (Eq Nat (f i) p) (Not (Eq Nat (f i) p))))
+                (lam (_case : (Sum (Eq Nat (f i) p) (pi (_proof : (Eq Nat (f i) p)) Empty)))
                   (Eq
                     Nat
                     (Prod (succ i) f)
@@ -291,7 +293,7 @@
                                 (ChooseEq (f i) p 1 (f i))
                                 1
                                 (chooseEqual (f i) p 1 (f i) eq_fp)))))))))
-                (lam (ne_fp : (Not (Eq Nat (f i) p)))
+                (lam (ne_fp : (pi (_proof : (Eq Nat (f i) p)) Empty))
                   (eqTrans
                     Nat
                     (Prod (succ i) f)
@@ -342,7 +344,7 @@
 
 ; A prime does not divide the empty product one.
 (def primeNotDividesOne
-  (pi (p : Nat) (pi (hp : (Prime p)) (Not (Divides p 1))))
+  (pi (p : Nat) (pi (hp : (Prime p)) (pi (_proof : (Divides p 1)) Empty)))
   (lam (p : Nat)
     (lam (hp : (Prime p))
       (lam (p1 : (Divides p 1)) (notLtLe 1 p (fst hp) (divisorBound p 1 (leRefl 1) p1))))))
@@ -352,11 +354,12 @@
   (pi (p : Nat)
     (pi (q : Nat)
       (pi (hp : (Prime p))
-        (pi (hq : (Prime q)) (pi (ne : (Not (Eq Nat q p))) (Not (Divides p q)))))))
+        (pi (hq : (Prime q))
+          (pi (ne : (pi (_proof : (Eq Nat q p)) Empty)) (pi (_proof : (Divides p q)) Empty))))))
   (lam (p : Nat)
     (lam (q : Nat)
       (lam (hp : (Prime p))
         (lam (hq : (Prime q))
-          (lam (ne : (Not (Eq Nat q p)))
+          (lam (ne : (pi (_proof : (Eq Nat q p)) Empty))
             (lam (pq : (Divides p q)) (ne (eqSymm Nat p q (primeDividesPrime p q hp hq pq))))))))))
 

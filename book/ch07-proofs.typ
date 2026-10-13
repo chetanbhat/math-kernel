@@ -210,10 +210,10 @@ a rule we already have:
 - `Unit` has one constructor; `unitRec` follows its only case.
 
 The universe checks in that file concern *types of types*. In
-`Sigma (a : Prop). a`, the second component is evidence for the
-chosen proposition, so the implemented `Sigma` rule places it in
-`Prop`. In `Sum Prop Prop`, the payload itself is a proposition,
-so the sum lives in `Type 0`. Writing `Prop` as a component is not
+`Sigma (a : Prop). a`, the first component is a proposition itself,
+so the pair lives in `Type 0`, even though its second component is
+evidence for that proposition. In `Sum Prop Prop`, the payload itself
+is also a proposition, so the sum lives in `Type 0`. Writing `Prop` as a component is not
 the same as writing a particular proposition of type `Prop`.
 
 #checkpoint[

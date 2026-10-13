@@ -14,12 +14,13 @@
     (lam (f : Sequence)
       (natRec (lam (_ : Nat) Nat) 1 (lam (i : Nat) (lam (r : Nat) (mul r (f i)))) len))))
 (def AllPrime
-  (pi (len : Nat) (pi (f : Sequence) Prop))
+  (pi (len : Nat) (pi (f : Sequence) (Type 0)))
   (lam (len : Nat) (lam (f : Sequence) (pi (i : Nat) (pi (bound : (Lt i len)) (Prime (f i)))))))
 (def Factorization
-  (pi (n : Nat) Prop)
+  (pi (n : Nat) (Type 0))
   (lam (n : Nat)
-    (Sigma (len : Nat) (Sigma (f : Sequence) (And (AllPrime len f) (Eq Nat (Prod len f) n))))))
+    (Sigma (len : Nat)
+      (Sigma (f : Sequence) (Sigma (_proof : (AllPrime len f)) (Eq Nat (Prod len f) n))))))
 
 ; The empty sequence has no non-prime entries.
 (def allPrimeEmpty
@@ -34,10 +35,11 @@
     (Factorization 1)
     zero
     (pair
-      (Sigma (sf : Sequence) (And (AllPrime zero sf) (Eq Nat (Prod zero sf) 1)))
+      (Sigma (sf : Sequence) (Sigma (_proof : (AllPrime zero sf)) (Eq Nat (Prod zero sf) 1)))
       (lam (i : Nat) zero)
       (pair
-        (And (AllPrime zero (lam (i : Nat) zero)) (Eq Nat (Prod zero (lam (i : Nat) zero)) 1))
+        (Sigma (_proof : (AllPrime zero (lam (i : Nat) zero)))
+          (Eq Nat (Prod zero (lam (i : Nat) zero)) 1))
         (allPrimeEmpty (lam (i : Nat) zero))
         (refl Nat 1)))))
 
@@ -109,11 +111,10 @@
                     (succ L)
                     (pair
                       (Sigma (sf : Sequence)
-                        (And (AllPrime (succ L) sf) (Eq Nat (Prod (succ L) sf) n)))
+                        (Sigma (_proof : (AllPrime (succ L) sf)) (Eq Nat (Prod (succ L) sf) n)))
                       (Cons p F)
                       (pair
-                        (And
-                          (AllPrime (succ L) (Cons p F))
+                        (Sigma (_proof : (AllPrime (succ L) (Cons p F)))
                           (Eq Nat (Prod (succ L) (Cons p F)) n))
                         (allPrimeCons L p F hp (fst (snd (snd fk))))
                         (eqTrans
@@ -144,19 +145,20 @@
               (pi (smaller : (Lt j n)) (pi (positive : (Le 1 j)) (Factorization j)))))
           (lam (positive : (Le 1 n))
             (sumRec
-              (lam (_case : (Or (Eq Nat n 1) (Not (Eq Nat n 1)))) (Factorization n))
+              (lam (_case : (Sum (Eq Nat n 1) (pi (_proof : (Eq Nat n 1)) Empty)))
+                (Factorization n))
               (lam (n1 : (Eq Nat n 1))
-                (transport
+                (transportData
                   (lam (v : Nat) (Factorization v))
                   1
                   n
                   (eqSymm Nat n 1 n1)
                   factorizationOne))
-              (lam (ne_one : (Not (Eq Nat n 1)))
+              (lam (ne_one : (pi (_proof : (Eq Nat n 1)) Empty))
                 (let
                   (pd
                     :
-                    (Sigma (w : Nat) (And (Prime w) (Divides w n)))
+                    (Sigma (w : Nat) (Sigma (_proof : (Prime w)) (Divides w n)))
                     :=
                     (existsPrimeDivisor
                       n

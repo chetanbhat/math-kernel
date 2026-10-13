@@ -2,53 +2,62 @@
 
 (def DivisorOkay
   (pi (d : Nat) (pi (n : Nat) Prop))
-  (lam (d : Nat) (lam (n : Nat) (pi (dn : (Divides d n)) (Or (Eq Nat d 1) (Eq Nat d n))))))
+  (lam (d : Nat) (lam (n : Nat) (pi (dn : (Divides d n)) (Sum (Eq Nat d 1) (Eq Nat d n))))))
 (def BadDivisor
-  (pi (d : Nat) (pi (n : Nat) Prop))
+  (pi (d : Nat) (pi (n : Nat) (Type 0)))
   (lam (d : Nat)
-    (lam (n : Nat) (And (Divides d n) (And (Not (Eq Nat d 1)) (Not (Eq Nat d n)))))))
+    (lam (n : Nat)
+      (Sigma (_proof__ : (Divides d n))
+        (Sigma (_proof_ : (pi (_proof : (Eq Nat d 1)) Empty))
+          (pi (_proof : (Eq Nat d n)) Empty))))))
 (def Composite
-  (pi (n : Nat) Prop)
+  (pi (n : Nat) (Type 0))
   (lam (n : Nat)
-    (Sigma (d : Nat) (Sigma (k : Nat) (And (Lt 1 d) (And (Lt 1 k) (Eq Nat (mul d k) n)))))))
+    (Sigma (d : Nat)
+      (Sigma (k : Nat)
+        (Sigma (_proof_ : (Lt 1 d)) (Sigma (_proof : (Lt 1 k)) (Eq Nat (mul d k) n)))))))
 
 ; A divisor is harmless (one or n), or an explicit proper divisor is found.
 (def checkDivisor
-  (pi (d : Nat) (pi (n : Nat) (Or (DivisorOkay d n) (BadDivisor d n))))
+  (pi (d : Nat) (pi (n : Nat) (Sum (DivisorOkay d n) (BadDivisor d n))))
   (lam (d : Nat)
     (lam (n : Nat)
       (sumRec
-        (lam (_case : (Or (Divides d n) (Not (Divides d n))))
-          (Or (DivisorOkay d n) (BadDivisor d n)))
+        (lam (_case : (Sum (Divides d n) (pi (_proof : (Divides d n)) Empty)))
+          (Sum (DivisorOkay d n) (BadDivisor d n)))
         (lam (dn : (Divides d n))
           (sumRec
-            (lam (_case : (Or (Eq Nat d 1) (Not (Eq Nat d 1))))
-              (Or (DivisorOkay d n) (BadDivisor d n)))
+            (lam (_case : (Sum (Eq Nat d 1) (pi (_proof : (Eq Nat d 1)) Empty)))
+              (Sum (DivisorOkay d n) (BadDivisor d n)))
             (lam (d1 : (Eq Nat d 1))
               (inl
-                (Or (DivisorOkay d n) (BadDivisor d n))
-                (lam (unused : (Divides d n)) (inl (Or (Eq Nat d 1) (Eq Nat d n)) d1))))
-            (lam (d1_ne : (Not (Eq Nat d 1)))
+                (Sum (DivisorOkay d n) (BadDivisor d n))
+                (lam (unused : (Divides d n)) (inl (Sum (Eq Nat d 1) (Eq Nat d n)) d1))))
+            (lam (d1_ne : (pi (_proof : (Eq Nat d 1)) Empty))
               (sumRec
-                (lam (_case : (Or (Eq Nat d n) (Not (Eq Nat d n))))
-                  (Or (DivisorOkay d n) (BadDivisor d n)))
+                (lam (_case : (Sum (Eq Nat d n) (pi (_proof : (Eq Nat d n)) Empty)))
+                  (Sum (DivisorOkay d n) (BadDivisor d n)))
                 (lam (dn_eq : (Eq Nat d n))
                   (inl
-                    (Or (DivisorOkay d n) (BadDivisor d n))
-                    (lam (unused : (Divides d n)) (inr (Or (Eq Nat d 1) (Eq Nat d n)) dn_eq))))
-                (lam (dn_ne : (Not (Eq Nat d n)))
+                    (Sum (DivisorOkay d n) (BadDivisor d n))
+                    (lam (unused : (Divides d n)) (inr (Sum (Eq Nat d 1) (Eq Nat d n)) dn_eq))))
+                (lam (dn_ne : (pi (_proof : (Eq Nat d n)) Empty))
                   (inr
-                    (Or (DivisorOkay d n) (BadDivisor d n))
+                    (Sum (DivisorOkay d n) (BadDivisor d n))
                     (pair
                       (BadDivisor d n)
                       dn
-                      (pair (And (Not (Eq Nat d 1)) (Not (Eq Nat d n))) d1_ne dn_ne))))
+                      (pair
+                        (Sigma (_proof_ : (pi (_proof : (Eq Nat d 1)) Empty))
+                          (pi (_proof : (Eq Nat d n)) Empty))
+                        d1_ne
+                        dn_ne))))
                 (eqDec d n)))
             (eqDec d 1)))
-        (lam (no_div : (Not (Divides d n)))
+        (lam (no_div : (pi (_proof : (Divides d n)) Empty))
           (inl
-            (Or (DivisorOkay d n) (BadDivisor d n))
-            (lam (dn : (Divides d n)) (emptyRec (Or (Eq Nat d 1) (Eq Nat d n)) (no_div dn)))))
+            (Sum (DivisorOkay d n) (BadDivisor d n))
+            (lam (dn : (Divides d n)) (emptyRec (Sum (Eq Nat d 1) (Eq Nat d n)) (no_div dn)))))
         (dividesDec d n)))))
 
 ; A factor of a positive n is strictly smaller when its cofactor is not one.
@@ -57,13 +66,14 @@
     (pi (k : Nat)
       (pi (n : Nat)
         (pi (positive : (Le 1 n))
-          (pi (e : (Eq Nat (mul d k) n)) (pi (k_ne_one : (Not (Eq Nat k 1))) (Lt d n)))))))
+          (pi (e : (Eq Nat (mul d k) n))
+            (pi (k_ne_one : (pi (_proof : (Eq Nat k 1)) Empty)) (Lt d n)))))))
   (lam (d : Nat)
     (lam (k : Nat)
       (lam (n : Nat)
         (lam (positive : (Le 1 n))
           (lam (e : (Eq Nat (mul d k) n))
-            (lam (k_ne_one : (Not (Eq Nat k 1)))
+            (lam (k_ne_one : (pi (_proof : (Eq Nat k 1)) Empty))
               (leNeLt
                 d
                 n
@@ -91,20 +101,20 @@
 
 ; Every n>1 is prime or has a product decomposition into two factors greater than one.
 (def primeOrComposite
-  (pi (n : Nat) (pi (greater_one : (Lt 1 n)) (Or (Prime n) (Composite n))))
+  (pi (n : Nat) (pi (greater_one : (Lt 1 n)) (Sum (Prime n) (Composite n))))
   (lam (n : Nat)
     (lam (greater_one : (Lt 1 n))
       (sumRec
         (lam
           (_case
             :
-            (Or
+            (Sum
               (pi (d : Nat) (pi (bound : (Le d n)) (DivisorOkay d n)))
               (Sigma (d : Nat) (BadDivisor d n))))
-          (Or (Prime n) (Composite n)))
+          (Sum (Prime n) (Composite n)))
         (lam (all : (pi (d : Nat) (pi (bound : (Le d n)) (DivisorOkay d n))))
           (inl
-            (Or (Prime n) (Composite n))
+            (Sum (Prime n) (Composite n))
             (pair
               (Prime n)
               greater_one
@@ -116,22 +126,25 @@
             (let (bad : (BadDivisor d n) := (snd witness))
               (let (k : Nat := (fst (fst bad)))
                 (inr
-                  (Or (Prime n) (Composite n))
+                  (Sum (Prime n) (Composite n))
                   (pair
                     (Composite n)
                     d
                     (pair
-                      (Sigma (ck : Nat) (And (Lt 1 d) (And (Lt 1 ck) (Eq Nat (mul d ck) n))))
+                      (Sigma (ck : Nat)
+                        (Sigma (_proof_ : (Lt 1 d))
+                          (Sigma (_proof : (Lt 1 ck)) (Eq Nat (mul d ck) n))))
                       k
                       (pair
-                        (And (Lt 1 d) (And (Lt 1 k) (Eq Nat (mul d k) n)))
+                        (Sigma (_proof_ : (Lt 1 d))
+                          (Sigma (_proof : (Lt 1 k)) (Eq Nat (mul d k) n)))
                         (leNeLt
                           1
                           d
                           (divisorPositive d n (ltToLe 1 n greater_one) (fst bad))
                           (lam (one_d : (Eq Nat 1 d)) ((fst (snd bad)) (eqSymm Nat 1 d one_d))))
                         (pair
-                          (And (Lt 1 k) (Eq Nat (mul d k) n))
+                          (Sigma (_proof : (Lt 1 k)) (Eq Nat (mul d k) n))
                           (leNeLt
                             1
                             k
@@ -148,39 +161,44 @@
 
 ; Every natural n>1 has a prime divisor, with no assumed prime-existence axiom.
 (def existsPrimeDivisor
-  (pi (n : Nat) (pi (gt : (Lt 1 n)) (Sigma (p : Nat) (And (Prime p) (Divides p n)))))
+  (pi (n : Nat)
+    (pi (gt : (Lt 1 n)) (Sigma (p : Nat) (Sigma (_proof : (Prime p)) (Divides p n)))))
   (lam (n : Nat)
     (strongInduction
-      (lam (w : Nat) (pi (gt : (Lt 1 w)) (Sigma (p : Nat) (And (Prime p) (Divides p w)))))
+      (lam (w : Nat)
+        (pi (gt : (Lt 1 w)) (Sigma (p : Nat) (Sigma (_proof : (Prime p)) (Divides p w)))))
       (lam (n : Nat)
         (lam
           (rec
             :
             (pi (j : Nat)
               (pi (smaller : (Lt j n))
-                (pi (gt : (Lt 1 j)) (Sigma (p : Nat) (And (Prime p) (Divides p j)))))))
+                (pi (gt : (Lt 1 j))
+                  (Sigma (p : Nat) (Sigma (_proof : (Prime p)) (Divides p j)))))))
           (lam (gt : (Lt 1 n))
             (sumRec
-              (lam (_case : (Or (Prime n) (Composite n)))
-                (Sigma (p : Nat) (And (Prime p) (Divides p n))))
+              (lam (_case : (Sum (Prime n) (Composite n)))
+                (Sigma (p : Nat) (Sigma (_proof : (Prime p)) (Divides p n))))
               (lam (hn : (Prime n))
                 (pair
-                  (Sigma (p : Nat) (And (Prime p) (Divides p n)))
+                  (Sigma (p : Nat) (Sigma (_proof : (Prime p)) (Divides p n)))
                   n
-                  (pair (And (Prime n) (Divides n n)) hn (dividesRefl n))))
+                  (pair (Sigma (_proof : (Prime n)) (Divides n n)) hn (dividesRefl n))))
               (lam (cn : (Composite n))
                 (let (d : Nat := (fst cn))
                   (let
                     (composite
                       :
-                      (Sigma (k : Nat) (And (Lt 1 d) (And (Lt 1 k) (Eq Nat (mul d k) n))))
+                      (Sigma (k : Nat)
+                        (Sigma (_proof_ : (Lt 1 d))
+                          (Sigma (_proof : (Lt 1 k)) (Eq Nat (mul d k) n))))
                       :=
                       (snd cn))
                     (let (k : Nat := (fst composite))
                       (let
                         (smaller_prime
                           :
-                          (Sigma (p : Nat) (And (Prime p) (Divides p d)))
+                          (Sigma (p : Nat) (Sigma (_proof : (Prime p)) (Divides p d)))
                           :=
                           (rec
                             d
@@ -193,7 +211,7 @@
                               (lam (k1 : (Eq Nat k 1))
                                 (ltIrrefl
                                   1
-                                  (transport
+                                  (transportData
                                     (lam (w : Nat) (Lt 1 w))
                                     k
                                     1
@@ -201,10 +219,11 @@
                                     (fst (snd (snd composite)))))))
                             (fst (snd composite))))
                         (pair
-                          (Sigma (p : Nat) (And (Prime p) (Divides p n)))
+                          (Sigma (p : Nat) (Sigma (_proof : (Prime p)) (Divides p n)))
                           (fst smaller_prime)
                           (pair
-                            (And (Prime (fst smaller_prime)) (Divides (fst smaller_prime) n))
+                            (Sigma (_proof : (Prime (fst smaller_prime)))
+                              (Divides (fst smaller_prime) n))
                             (fst (snd smaller_prime))
                             (dividesTrans
                               (fst smaller_prime)

@@ -1,13 +1,14 @@
 ; Division with a bounded remainder and divisibility witnesses. No axioms.
 
 (def Divides
-  (pi (d : Nat) (pi (n : Nat) Prop))
+  (pi (d : Nat) (pi (n : Nat) (Type 0)))
   (lam (d : Nat) (lam (n : Nat) (Sigma (q : Nat) (Eq Nat (mul d q) n)))))
 (def DivMod
-  (pi (d : Nat) (pi (n : Nat) Prop))
+  (pi (d : Nat) (pi (n : Nat) (Type 0)))
   (lam (d : Nat)
     (lam (n : Nat)
-      (Sigma (q : Nat) (Sigma (r : Nat) (And (Eq Nat (add (mul d q) r) n) (Lt r d)))))))
+      (Sigma (q : Nat)
+        (Sigma (r : Nat) (Sigma (_proof : (Eq Nat (add (mul d q) r) n)) (Lt r d)))))))
 
 ; For d>0, construct q,r with n=d*q+r and 0<=r<d.
 (def division
@@ -20,7 +21,7 @@
           (lam (n : Nat)
             (lam (rec : (pi (k : Nat) (pi (smaller : (Lt k n)) (DivMod d k))))
               (sumRec
-                (lam (_case : (Or (Le d n) (Lt n d))) (DivMod d n))
+                (lam (_case : (Sum (Le d n) (Lt n d))) (DivMod d n))
                 (lam (dn : (Le d n))
                   (let (k : Nat := (fst dn))
                     (let
@@ -30,7 +31,7 @@
                         :=
                         (rec
                           k
-                          (transport
+                          (transportData
                             (lam (v : Nat) (Lt k v))
                             (add k d)
                             n
@@ -41,14 +42,17 @@
                         (succ (fst previous))
                         (pair
                           (Sigma (r : Nat)
-                            (And (Eq Nat (add (mul d (succ (fst previous))) r) n) (Lt r d)))
+                            (Sigma (_proof : (Eq Nat (add (mul d (succ (fst previous))) r) n))
+                              (Lt r d)))
                           (fst (snd previous))
                           (pair
-                            (And
-                              (Eq
-                                Nat
-                                (add (mul d (succ (fst previous))) (fst (snd previous)))
-                                n)
+                            (Sigma
+                              (_proof
+                                :
+                                (Eq
+                                  Nat
+                                  (add (mul d (succ (fst previous))) (fst (snd previous)))
+                                  n))
                               (Lt (fst (snd previous)) d))
                             (eqTrans
                               Nat
@@ -363,9 +367,13 @@
                     (DivMod d n)
                     zero
                     (pair
-                      (Sigma (r : Nat) (And (Eq Nat (add (mul d zero) r) n) (Lt r d)))
+                      (Sigma (r : Nat)
+                        (Sigma (_proof : (Eq Nat (add (mul d zero) r) n)) (Lt r d)))
                       n
-                      (pair (And (Eq Nat (add (mul d zero) n) n) (Lt n d)) (addZeroLeft n) nd))))
+                      (pair
+                        (Sigma (_proof : (Eq Nat (add (mul d zero) n) n)) (Lt n d))
+                        (addZeroLeft n)
+                        nd))))
                 (leOrGt d n))))
           n)))))
 
@@ -486,12 +494,12 @@
                     (fst ds)
                     d
                     positive
-                    (transport
+                    (transportData
                       (lam (v : Nat) (Le (mul d (fst da)) v))
                       (add a b)
                       (mul d (fst ds))
                       (eqSymm Nat (mul d (fst ds)) (add a b) (snd ds))
-                      (transport
+                      (transportData
                         (lam (v : Nat) (Le v (add a b)))
                         a
                         (mul d (fst da))
@@ -642,22 +650,22 @@
 
 ; A positive natural cannot be zero.
 (def positiveNeZero
-  (pi (n : Nat) (pi (positive : (Le 1 n)) (Not (Eq Nat n zero))))
+  (pi (n : Nat) (pi (positive : (Le 1 n)) (pi (_proof : (Eq Nat n zero)) Empty)))
   (lam (n : Nat)
     (lam (positive : (Le 1 n))
       (lam (e : (Eq Nat n zero))
-        (notSuccLeZero zero (transport (lam (v : Nat) (Le 1 v)) n zero e positive))))))
+        (notSuccLeZero zero (transportData (lam (v : Nat) (Le 1 v)) n zero e positive))))))
 
 ; A nonzero natural has a predecessor, hence is positive.
 (def nonzeroPositive
-  (pi (n : Nat) (pi (nonzero : (Not (Eq Nat n zero))) (Le 1 n)))
+  (pi (n : Nat) (pi (nonzero : (pi (_proof : (Eq Nat n zero)) Empty)) (Le 1 n)))
   (lam (n : Nat)
-    (lam (nonzero : (Not (Eq Nat n zero)))
+    (lam (nonzero : (pi (_proof : (Eq Nat n zero)) Empty))
       (sumRec
-        (lam (_case : (Or (Eq Nat n zero) (Sigma (w : Nat) (Eq Nat n (succ w))))) (Le 1 n))
+        (lam (_case : (Sum (Eq Nat n zero) (Sigma (w : Nat) (Eq Nat n (succ w))))) (Le 1 n))
         (lam (n0 : (Eq Nat n zero)) (emptyRec (Le 1 n) (nonzero n0)))
         (lam (ns : (Sigma (w : Nat) (Eq Nat n (succ w))))
-          (transport
+          (transportData
             (lam (v : Nat) (Le 1 v))
             (succ (fst ns))
             n
@@ -721,7 +729,7 @@
     (lam (n : Nat)
       (lam (positive : (Le 1 n))
         (lam (dn : (Divides d n))
-          (transport
+          (transportData
             (lam (v : Nat) (Le d v))
             (mul d (fst dn))
             n
