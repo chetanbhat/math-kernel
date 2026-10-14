@@ -3,55 +3,41 @@
 = Prime Factorization: A Complete Theorem
 
 #intuition[
-Let's factor the number 12 by hand at the kitchen table:
-- $12 = 2 * 6$ (peel off prime factor 2; 6 is left over).
-- $6 = 2 * 3$ (peel off prime factor 2; 3 is left over).
-- $3 = 3 * 1$ (peel off prime factor 3; 1 is left over).
-- At 1, we stop! The empty list has product 1.
+Consider factoring 12 into prime components:
+- $12 = 2 * 6$ (extract prime factor 2; remainder quotient 6).
+- $6 = 2 * 3$ (extract prime factor 2; remainder quotient 3).
+- $3 = 3 * 1$ (extract prime factor 3; remainder quotient 1).
+- At 1, the process terminates with the empty sequence (product 1).
 
-Reading our primes off the page gives: `[2, 2, 3]`.
-That is *existence*: as long as a number is greater than 1, you can find a prime
-divisor, divide it out, and recurse on the smaller quotient. Because numbers
-cannot decrease forever, this process is guaranteed to terminate.
+The resulting prime factors are `[2, 2, 3]`.
+*Existence* establishes that every natural number greater than 1 decomposes into
+such a sequence of primes.
+*Uniqueness* establishes that any two valid prime factorizations of the same number
+contain identical prime factors with identical multiplicities.
 
-Now comes *uniqueness*: could your friend Bob come along with a *different* list
-of primes—say, `[5, 7]`—and also multiply them to get 12?
-Of course not! If you count the 2s, there are two of them. If you count the 3s,
-there is one. Any valid prime factorization of 12 must have exactly two 2s,
-one 3, and zero of any other prime.
-
-The entire 163-declaration proof in this chapter is simply teaching our tiny
-kernel to carry out those two kitchen-table paragraphs with mathematical rigor!
+The 163-declaration formalization in this chapter formalizes both properties
+with full mechanical rigor.
 ]
 
 #recap[
-*Existence:* keep peeling off prime factors until you reach 1.
-*Uniqueness:* count how many times each prime appears, and show the counts must
-match on both sides.
-That is the entire Fundamental Theorem of Arithmetic.
+*Existence:* recursively factor out prime divisors until reaching 1.
+*Uniqueness:* compare multiplicities of each prime on both sides.
+Together, these establish the Fundamental Theorem of Arithmetic.
 ]
 
-When programmers first see a tiny proof kernel like ours, a healthy dose of
-skepticism is natural.
+A proof assistant must be capable of verifying non-trivial mathematics without
+ad-hoc extensions, heuristics, or unproven assumptions.
 
-"Sure," they say, "it's cute that you can verify $1 + 1 = 2$ and prove that an
-identity function works. But can this tiny machine handle *genuine mathematics*?
-Could it check a deep, historical theorem from number theory—without using any
-external libraries, without cheating, and without adding new axioms?"
-
-In this chapter, we answer with an emphatic, resounding: *Yes!*
-
-We are going to put our tiny kernel through its ultimate test: verifying the
-*Fundamental Theorem of Arithmetic*, first proved in Euclid's *Elements* over
-two thousand years ago:
+In this chapter, we test our kernel against a classical benchmark: the
+*Fundamental Theorem of Arithmetic*, first formulated in Euclid's *Elements*:
 
 *Every natural number greater than one can be written as a product of prime
 numbers, and this prime factorization is unique up to the order of the factors.*
 
 The complete proof lives in `examples/prime-factorization.mk`.
 It contains 163 definitions and theorems.
-It uses *zero axioms*. Every single property of arithmetic—from basic addition
-laws to Euclid's lemma—is proved completely from scratch inside the kernel!
+It uses *zero axioms*. Every mathematical property—from algebraic laws of
+semirings to Euclid's lemma—is verified from first principles.
 
 == Making the Claim Tangible
 
@@ -91,13 +77,13 @@ In our kernel, we express that statement using a dependent pair (`Sigma`):
 Divides d n = Sigma (q : Nat). Eq Nat (mul d q) n
 ```
 
-Look at that definition!
-To prove that 3 divides 12, you don't just wave your hands. You construct a pair:
+In this formulation, establishing that 3 divides 12 requires constructive evidence
+in the form of a pair:
 - The first element is the quotient: `4`.
-- The second element is evidence that `mul 3 4` equals `12`!
+- The second element is evidence that `mul 3 4` equals `12`.
 
-Because the pair actually stores the quotient $q$, `Divides d n` lives in `Type 0`.
-It is computational data, not just an abstract truth.
+Because the pair stores the quotient $q$, `Divides d n` lives in `Type 0` as data
+carrying a computational witness.
 
 Now we can define what it means for a number $p$ to be *prime*:
 
@@ -109,30 +95,26 @@ Now we can define what it means for a number $p$ to be *prime*:
         (Sum (Eq Nat d 1) (Eq Nat d p)))))))
 ```
 
-Let's read this signature together:
+Let's read this signature:
 1. $p$ must be strictly greater than 1 (`Lt 1 p`).
-2. For *every* possible divisor $d$, and for *any* proof `dp` that $d$ divides $p$,
-   the divisor $d$ must equal 1 *or* $d$ must equal $p$!
+2. For every possible divisor $d$ and evidence `dp` that $d$ divides $p$,
+   $d$ must equal 1 or $d$ must equal $p$.
 
 Notice that this is a universal claim: it quantifies over all potential divisors
-$d$. It is not a hardcoded list of numbers that we arbitrarily decided to call
-prime.
+$d$, rather than testing a hardcoded list of numbers.
 
 == Why All the Supporting Arithmetic?
 
 If you open `examples/prime-factorization.mk`, you will notice that the file is
 several thousand lines long. Why?
 
-In informal mathematics, a professor stands at a blackboard and says: "Now cancel
-the nonzero factor from both sides, and by Euclid's lemma we are done."
-The students nod, and the lecture continues.
+In informal mathematics, textbook proofs routinely leave algebraic manipulations,
+cancellation laws, and intermediate steps to the reader as obvious.
+In a proof kernel, however, every algebraic equality and lemma must be justified
+explicitly from first principles: associativity, commutativity, cancellation,
+and Euclid's lemma.
 
-Our kernel, however, has zero common sense! It doesn't know that multiplication
-is associative. It doesn't know that if $a * b = a * c$ with $a > 0$, then $b = c$.
-It doesn't know that a prime dividing a product must divide one of the factors.
-Every single one of those foundational facts must be built from the ground up!
-
-The library builds this intellectual pyramid in seven deliberate stages:
+The arithmetic formalization builds this foundation in seven sequential stages:
 
 #table(
   columns: (1fr, 1fr),
@@ -143,11 +125,10 @@ The library builds this intellectual pyramid in seven deliberate stages:
   [Bézout's identity (GCD)], [Express the greatest common divisor as a combination of inputs.],
   [Euclid's lemma], [Prove that if a prime $p$ divides $a * b$, it must divide $a$ or $b$.],
   [Prime decision procedure], [Given any $n > 1$, decide if $n$ is prime or find proper factors.],
-  [Finite prime products], [Assemble the final existence and uniqueness theorems!],
+  [Finite prime products], [Assemble the final existence and uniqueness theorems.],
 )
 
-Notice how each row stands firmly on the shoulders of the row before it.
-If any step feels tricky, the missing piece is always in the preceding row!
+Each stage builds directly upon the lemmas proved in the preceding stages.
 
 == The Existence Argument: Making Progress
 
@@ -209,23 +190,20 @@ p^c * r = p^d * s
 ```
 
 Now we compare the exponents $c$ and $d$:
-- If $c > d$, we can divide both sides by $p^d$, leaving $p^{c-d} * r = s$.
-  This implies that $p$ divides $s$!
-  *Contradiction!* We already proved that $p$ does not divide $s$!
-- If $d > c$, the same contradiction shows that $p$ divides $r$!
-- Therefore, $c$ must equal $d$!
+- If $c > d$, dividing both sides by $p^d$ leaves $p^{c-d} * r = s$, implying
+  that $p$ divides $s$. This contradicts the fact that $p$ does not divide $s$.
+- If $d > c$, symmetric reasoning implies that $p$ divides $r$, which is likewise
+  contradictory.
+- Therefore, $c = d$.
 
-The prime $p$ appears the exact same number of times in both factorizations!
-And since this argument applies to *every possible prime*, Alice and Bob's
-factorizations must have identical multiplicities everywhere!
+The prime $p$ appears with identical multiplicity in both factorizations.
+Because this holds for every prime $p$, the two factorizations are identical.
 
-== Representing Lists Without a List Datatype
+== Representing Lists Without a Built-in Datatype
 
-Here is a fun engineering puzzle: our kernel does not have a built-in `List`
-datatype! How can we represent a list of prime factors?
-
-We use a classic functional programming trick:
-*A list of length $L$ is just a function from indices to values!*
+Because our kernel does not include a built-in `List` inductive type, sequences
+are encoded functionally:
+*A finite sequence of length $L$ is represented as a function from index to value.*
 
 ```text
 length = 3
@@ -254,16 +232,17 @@ fundamentalTheoremArithmetic :
 It is a single, universal dependent function. For *any* natural number $n$,
 provided with evidence that $n > 1$, it hands back a unique prime factorization.
 
-== Running the Theorem Yourself
+== Verifying the Theorem
 
-Let's run the complete theorem! From your repository root:
+To verify the complete theorem, run:
 
 ```sh
 cargo run -- examples/prime-factorization.mk
 ```
 
-The terminal prints a continuous waterfall of 163 `ok` lines.
-Near the end of the file, you will find concrete certificates for 12 and 60:
+The terminal verifies all 163 declarations sequentially.
+Near the end of the file, concrete certificates verify factorizations for 12
+and 60:
 
 ```lisp
 (check (refl Nat (Prod 3 twelveFactors))
@@ -273,26 +252,25 @@ Near the end of the file, you will find concrete certificates for 12 and 60:
        (Eq Nat (Count 3 twelveFactors 2) 2))
 ```
 
-The first checks that the product of our factors is 12.
-The second checks that the prime 2 appears with multiplicity 2!
+The first checks that the product of the factors is 12.
+The second checks that the prime 2 appears with multiplicity 2.
 
-=== The Untrusted Script Generator
+=== Code Generation and Untrusted Proofs
 
-Where did all 163 proof terms come from?
-They were generated by a Python script: `scripts/generate_arithmetic.py`.
+The 163 proof terms were generated by `scripts/generate_arithmetic.py`, which
+automates the repetitive assembly of algebraic rewrites.
 
-The script handles the repetitive bookkeeping of algebraic rewrites (like
-expanding associative laws).
-Crucially, *the Python script is completely untrusted!*
-It does not add any new inference rules. The kernel doesn't care whether a human
-or a Python script wrote the proof; it checks every single term from scratch!
+Crucially, the generator script is completely outside the trusted computing base.
+It introduces no axioms and no new inference rules. The kernel checks every term
+and every typing premise from first principles regardless of how the term was
+constructed.
 
-To prove that the kernel isn't just a rubber stamp, our test suite includes
-deliberately invalid proofs:
-- `tests/fixtures/prime-four.mk` tries to claim that 4 is prime. The kernel
-  instantly catches the fraud and rejects it because $2 \mid 4$!
-- Another test claims that the factors of 12 multiply to 13. The kernel rejects
-  it on the spot!
+To verify that the kernel rejects invalid arguments, the test suite includes
+negative tests:
+- `tests/fixtures/prime-four.mk` attempts to certify that 4 is prime; the kernel
+  rejects the term because 4 has proper divisor 2.
+- An invalid certificate claiming that the factors of 12 multiply to 13 is rejected
+  by conversion mismatch.
 
 #checkpoint[
 If two factorizations both multiply to 12 and contain only prime numbers, why

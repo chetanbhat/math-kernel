@@ -30,40 +30,32 @@ Always in that exact order. A misspelled variable name fails at step 4 (elaborat
 long before the kernel type checker is even invoked!
 ]
 
-Up to this point in the book, we have lived deep inside the engine room.
-We have talked about syntax trees, de Bruijn indices, and recursive pattern matching.
-It is a wonderful, pristine world for a compiler.
+Up to this point, we have focused on internal kernel data structures: syntax
+trees with de Bruijn indices, substitution algorithms, and reduction rules.
+Writing raw syntax trees directly in host code would be cumbersome. Instead,
+users author definitions and proofs in a lightweight surface syntax.
 
-It is not, however, a world where human beings want to spend their afternoons.
+This chapter presents the front-end pipeline: the surface syntax, the parser,
+and the *elaborator* that converts human-readable identifiers into indexed core
+terms.
 
-Nobody wants to sit down and write Rust expressions like
-`Term::Lam("n".into(), Box::new(Term::NatTy), Box::new(Term::Bound(0)))`.
-You want to fire up your favorite text editor, write clean, readable code like
-`(lam (n : Nat) n)`, and let the computer do the grunt work.
+== Design of the Surface Syntax
 
-This chapter is where we build the front door to our system: the *surface language*
-and the *elaborator*.
-This is the bridge that takes human-friendly text and converts it into the precise,
-indexed data structures that the kernel requires.
+When designing a surface syntax for a proof assistant, it is tempting to introduce
+custom mathematical operators, Unicode symbols ($forall$, $exists$, $->$), and
+complex precedence rules.
 
-== Why S-Expressions?
+In our mini-kernel, we deliberately adopt *S-expressions* (symbolic expressions):
 
-When designing a surface syntax for a proof assistant, it is tempting to invent
-fancy mathematical notation with unicode arrows ($->$), quantifiers ($forall$, $exists$),
-and custom operator precedence.
+- *Unambiguous structure:* Fully parenthesized prefix expressions eliminate operator
+  precedence and associativity ambiguities.
+- *Prefix notation:* Operations precede their arguments uniformly: `(succ zero)`
+  applies `succ` to `zero`; `(Eq Nat zero zero)` supplies the carrier type and
+  endpoints to `Eq`.
+- *Auditable implementation:* The parser remains compact and transparent, keeping
+  the trusted base easy to inspect.
 
-In our mini-kernel, we deliberately take a simpler, wiser path: we use
-*S-expressions* (symbolic expressions), the time-tested notation of Lisp and Scheme.
-
-Why S-expressions?
-- *Zero operator precedence headaches:* Because every operation is enclosed in
-  parentheses, there is never any ambiguity about whether `+` binds tighter than `*`.
-- *Prefix notation:* The operation always comes first: `(succ zero)` calls `succ`
-  on `zero`. `(Eq Nat zero zero)` supplies the type and endpoints to `Eq`.
-- *Trivial parsing:* The parser can be written in an afternoon, leaving our
-  focus where it belongs—on the pedagogical beauty of the kernel!
-
-There are only three top-level declaration forms in the entire language:
+There are only three top-level declaration forms in the language:
 
 ```lisp
 (axiom NAME TYPE)
@@ -71,28 +63,25 @@ There are only three top-level declaration forms in the entire language:
 (check TERM TYPE)
 ```
 
-Let's look at each one:
-- `(axiom NAME TYPE)` introduces an assumed mathematical premise. It checks that
-  `TYPE` is a valid type, and then installs `NAME` into the global environment
-  without a body.
-- `(def NAME TYPE BODY)` is a definition. It validates `TYPE`, checks that `BODY`
-  has that type, and saves both the type and the body in the environment for later
-  delta unfolding.
-- `(check TERM TYPE)` is an anonymous test. It type-checks `TERM` against `TYPE`,
-  prints `ok`, and moves on without polluting the global environment.
+Each serves a distinct role:
+- `(axiom NAME TYPE)` introduces an assumed premise. It validates that `TYPE`
+  is a well-formed type, and adds `NAME` to the global environment without a body.
+- `(def NAME TYPE BODY)` defines a named constant. It validates `TYPE`, checks
+  that `BODY` has that type, and records both in the environment for delta reduction.
+- `(check TERM TYPE)` runs an anonymous test. It validates that `TYPE` is a type,
+  type-checks `TERM` against `TYPE`, prints `ok`, and leaves the environment
+  unmodified.
 
-Declarations are processed in strict sequential order. A definition can freely
-reference any name defined earlier in the file. However, you cannot refer to a
-definition inside its own body: all recursion must be performed explicitly through
-built-in recursors like `natRec`.
+Declarations are processed sequentially. A definition may reference previously
+declared identifiers, but mutual or direct syntactic recursion is disallowed:
+all recursion must be expressed through recursors like `natRec`.
 
-Global names must be unique. If you try to define two things with the same name,
-the elaborator halts with a duplicate-name error.
+Global identifiers must be unique: re-declaring an existing name halts elaboration
+with a duplicate-name error.
 
 == Hands On: A Complete File You Can Run
 
-Let's write a real `.mk` file from scratch and run it!
-Create a file called `book-scratch.mk` in your repository root with these lines:
+Create a file called `book-scratch.mk` in the repository root:
 
 ```lisp
 ; A function, a call, and evidence about the call.
@@ -104,13 +93,13 @@ Create a file called `book-scratch.mk` in your repository root with these lines:
 (check (refl Nat (idNat 2)) (Eq Nat (idNat 2) 2))
 ```
 
-Now open your terminal and run:
+Run the file from the command line:
 
 ```sh
 cargo run -- book-scratch.mk
 ```
 
-You will see:
+The output displays three confirmations:
 
 ```text
 ok
@@ -118,19 +107,19 @@ ok
 ok
 ```
 
-Look at what just happened across those three lines:
-1. The first declaration verifies that `(lam (n : Nat) n)` has type `(pi (n : Nat) Nat)`
-   and installs `idNat` into the global environment.
-2. The second declaration calls `(idNat 2)` and confirms that the call returns a `Nat`.
-3. The third declaration verifies a mathematical theorem! It checks that
-   `(refl Nat (idNat 2))` is valid evidence that `(idNat 2)` equals `2`.
-   The kernel used delta reduction to inline `idNat`, beta reduction to compute
-   the call, and verified that both sides evaluated to `2`!
+Let's trace each declaration:
+1. The first validates `(pi (n : Nat) Nat)`, checks that `(lam (n : Nat) n)` has
+   that type, and registers `idNat`.
+2. The second applies `idNat` to `2` and confirms the result has type `Nat`.
+3. The third checks that `(refl Nat (idNat 2))` proves `Eq Nat (idNat 2) 2`.
+   The kernel unrolls `idNat` by delta reduction, beta-reduces the application,
+   and confirms that both endpoints compute to `2`.
 
-Notice a few convenient surface shortcuts:
-- Natural number literals like `2` are automatically expanded into nested
-  constructors: `(succ (succ zero))`.
-- Semicolons (`;`) start comments that run to the end of the line.
+Additional surface syntax conventions include:
+- Semicolons (`;`) denote comments extending to the end of the line.
+- Decimal integer literals (such as `2`) elaborate to compact `NatLit` nodes
+  capped at `MAX_NAT_LITERAL = 10_000_000`, checking in $O(1)$ memory while
+  converting identically to explicit successor chains.
 
 == Currying and Multi-Argument Application
 
@@ -153,10 +142,9 @@ Built-in forms, by contrast, have fixed arities:
 - `inl` and `inr` take 2 arguments: the Sum type and the payload.
 - `refl` takes 2 arguments: the endpoint type and the term.
 
-Our surface language is deliberately explicit. It does not try to guess missing
-arguments with type-inference magic. That makes writing proofs slightly more
-verbose, but it gives you total, transparent control over every single piece of
-evidence.
+Our surface language is deliberately explicit. It does not synthesize missing type
+arguments through unification heuristics. While this requires explicit type annotations,
+it ensures that elaboration remains transparent and fully deterministic.
 
 == From Text to Indexed Terms: Elaboration
 
@@ -202,10 +190,10 @@ environment.
 A typo never silently invents a variable or an axiom. The separation between
 local distances and global constants keeps your programs completely safe.
 
-== Reading Diagnostics Without Panic
+== Diagnostics and Exit Codes
 
-What does it look like when something goes wrong?
-Let's deliberately introduce an error into our `book-scratch.mk` file:
+When an error occurs during checking, the CLI reports the location and nature
+of the mismatch. Consider introducing an intentional error:
 
 ```lisp
 (check (idNat star) Nat)

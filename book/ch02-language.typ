@@ -3,113 +3,104 @@
 = The Language of Proofs
 
 #intuition[
-Look at the expression `zero : Nat` as a simple label on a box. On the left,
-`zero` is the actual value inside the box. On the right, `Nat` is the label
-saying what kind of thing it is. Now take one step back: what labels `Nat`?
-`Nat : Type 0`! Here `Nat` is the item, and `Type 0` is the label for all
+Look at the expression `zero : Nat` as a classification. On the left,
+`zero` is the term. On the right, `Nat` is the type classifying what kind of
+value it is. Taking one step up: what classifies `Nat`?
+`Nat : Type 0`. Here `Nat` is the type, and `Type 0` is the universe classifying
 ordinary data types.
 
-Here is the grand secret of the whole book: proofs use the exact same boxes.
-When you write `(refl Nat zero) : Eq Nat zero zero`, the term `(refl Nat zero)`
-is an actual piece of evidence, and `Eq Nat zero zero` is the theorem it establishes.
-Whenever you see `a : B`, just ask: "is `a` the evidence and `B` the claim?"
-Yes, always.
+The central insight of type theory is that proofs use the exact same
+classification: when you write `(refl Nat zero) : Eq Nat zero zero`, the term
+`(refl Nat zero)` is an evidence term, and `Eq Nat zero zero` is the theorem it
+establishes.
+Whenever you see `a : B`, `a` is the evidence and `B` is the claim.
 ]
 
-In any programming language, the very first chapter of the manual teaches you
-the vocabulary. In C or Java, you learn about `int`, `String`, classes, and
-functions. In Python or JavaScript, you learn about numbers, dictionaries, and
-closures.
+In any programming language, the introductory chapter presents the core
+vocabulary. In C or Java, you work with primitives, classes, and methods.
+In Python or JavaScript, you work with numbers, objects, and closures.
 
-Our language is astonishingly small—far smaller than Python or C. But it has a
-superpower: the exact same building blocks that calculate numbers also express
-mathematical theorems and construct flawless proofs.
+Our language is intentionally compact. Its expressive power comes from
+uniformity: the exact same primitives that evaluate arithmetic also express
+mathematical propositions and construct verified proofs.
 
-To make that work without losing our minds, we will start with a gentle three-step
-ladder:
+We organize expressions into a three-level classification:
 
-1. A *value* is a piece of data, like `zero` or `(succ zero)`.
-2. A *type* classifies a value, like `Nat`.
-3. A *universe* classifies a type, like `Type 0`.
+1. A *value* is a piece of data or evidence, such as `zero` or `(succ zero)`.
+2. A *type* classifies values, such as `Nat`.
+3. A *universe* classifies types, such as `Type 0`.
 
-Keep that three-tier chain—`zero : Nat : Type 0`—tucked in your back pocket.
-Whenever the theory starts to feel abstract, pull that chain out and anchor
-yourself.
+This three-tier chain—`zero : Nat : Type 0`—anchors the entire system.
 
 == Propositions as Types, One Function at a Time
 
-Suppose someone hands you a proposition $P$. In high school geometry or formal
-logic, you might think of $P$ as a Boolean statement that is either `true` or
-`false`.
+Suppose someone presents a proposition $P$. In classical logic or ordinary
+programming, you might treat $P$ as a Boolean variable that evaluates to
+`true` or `false`.
 
-In our kernel, we take a completely different view: we treat $P$ as a *type*.
-Evidence for $P$ is an expression $h$ whose type is $P$. We write:
+In our kernel, we take a different approach: we treat $P$ as a *type*.
+Evidence for $P$ is an expression $h$ whose type is $P$:
 
 ```text
 h : P
 ```
 
-Think of $P$ as an unsolved quest or a specification, and think of $h$ as the
-completed artifact that satisfies it. If you can actually build an $h$ of type
-$P$, then congratulations—you have proved $P$! If the type $P$ is empty and has
-no possible terms, then $P$ has no proof.
+Think of $P$ as a specification, and think of $h$ as a term satisfying that
+specification. If you can construct an $h$ of type $P$, then $P$ is proved.
+If the type $P$ is uninhabited (has no valid terms), then $P$ has no proof.
 
-Now let's prove our very first theorem: "If $P$ is true, then $P$ is true."
-
-In everyday programming, how do you turn an input into an output of the same
-type? You write an identity function!
+Now consider proving our first theorem: "If $P$ is true, then $P$ is true."
+In ordinary programming, a function that returns its argument unchanged is the
+identity function:
 
 ```lisp
 (def idProp (pi (p : Prop) (pi (h : p) p))
   (lam (p : Prop) (lam (h : p) h)))
 ```
 
-Let's read this together, slow and steady.
+Let's examine each component:
 
-First, look at the type being claimed: `(pi (p : Prop) (pi (h : p) p))`.
-It says: "First, give me any proposition `p`. Next, give me evidence `h` that
-`p` holds. In return, I promise to give you back evidence that `p` holds."
+First, look at the type: `(pi (p : Prop) (pi (h : p) p))`.
+It states: "Given any proposition `p`, and given evidence `h` for `p`, return
+evidence for `p`."
 
-Now look at the body that keeps that promise: `(lam (p : Prop) (lam (h : p) h))`.
-It accepts the proposition `p`, accepts the evidence `h`, and immediately hands
-`h` back to the caller!
+Next, look at the body: `(lam (p : Prop) (lam (h : p) h))`.
+It binds proposition `p`, binds evidence `h`, and returns `h` directly.
 
-There was no mysterious logical deduction, no divine inspiration, and no hand-waving.
-Proving the implication was literally just writing the identity function.
-An implication $P -> Q$ is nothing more and nothing less than a function that
-transforms evidence for $P$ into evidence for $Q$.
+Proving the implication is simply implementing the identity function.
+Under the Curry-Howard correspondence, an implication $P -> Q$ is a function
+type that maps evidence for $P$ into evidence for $Q$.
 
-== The Promise vs The Delivery: Pi vs Lam
+== Function Types vs Function Bodies: Pi vs Lam
 
-Mixing up `pi` and `lam` is the single most common stumble for newcomers, so
-let's clear it up right now with a crystal-clear distinction:
+The distinction between `pi` and `lam` is fundamental:
 
-- `pi` is a *type*. It makes a promise about what a function takes and returns.
-- `lam` is a *term*. It is the actual code that delivers on that promise.
+- `pi` is a *type*, specifying what argument a function expects and what type
+  it returns.
+- `lam` is a *term*, specifying the actual function abstraction and body.
 
 #table(
   columns: (1fr, 1fr),
   [*Expression*], [*What it means*],
-  [`(pi (n : Nat) Nat)`], [The type: "A function that takes a number and returns a number."],
-  [`(lam (n : Nat) n)`], [The term: "Here is the code: return the argument `n`."],
+  [`(pi (n : Nat) Nat)`], [The type: "A function that takes a `Nat` and returns a `Nat`."],
+  [`(lam (n : Nat) n)`], [The term: "The function that returns its argument `n`."],
 )
 
-Think of `pi` like an interface or a function signature in TypeScript:
-`type IntToInt = (n: number) => number`. It doesn't run anything; it just
-describes a shape. Think of `lam` like an arrow function: `(n) => n`. It is the
-actual runtime code.
+Think of `pi` as a function signature or interface: it describes a type.
+Think of `lam` as the lambda expression or function implementation: it contains
+the executable body.
 
 Whenever you see `pi`, read: *"the type of a function that..."*
-Whenever you see `lam`, read: *"an actual function that..."*
+Whenever you see `lam`, read: *"a function that..."*
 
-== Functions with Superpowers: What Makes a Function "Dependent"?
+== Dependent Functions
 
-In ordinary programming languages, functions have fixed return types.
-A function might take an `int` and always return a `String`. No matter what
-integer you pass in, the compiler knows the output type is `String`.
+In standard programming languages, functions have fixed return types: a function
+from `int` to `String` always returns `String` regardless of which integer is
+supplied.
 
-A *dependent function* has a superpower: its return type can actually inspect
-and mention the specific value passed into it!
+In a *dependent function*, the return type can inspect and depend on the specific
+value passed to it:
 
 Consider this runnable example:
 
@@ -119,29 +110,29 @@ Consider this runnable example:
   (pi (n : Nat) (Eq Nat n n)))
 ```
 
-Look at the return type: `(Eq Nat n n)`. Notice that `n` appears inside the return
-type!
-- If you call this function with `0`, it returns a proof of `Eq Nat 0 0`.
-- If you call it with `1`, it returns a proof of `Eq Nat 1 1`.
-- If you call it with `42`, it returns a proof of `Eq Nat 42 42`.
+Look at the return type: `(Eq Nat n n)`. The parameter `n` appears directly
+inside the return type:
+- Called with `0`, it produces a proof of `Eq Nat 0 0`.
+- Called with `1`, it produces a proof of `Eq Nat 1 1`.
+- Called with `42`, it produces a proof of `Eq Nat 42 42`.
 
-The argument you pass *changes the type of the result*. That is why it is called
-a *dependent* function type.
+The argument supplied *determines the type of the result*. This is why it is
+called a *dependent* function type.
 
-And here is why that matters for mathematics: this is how we express
-*"for all"* statements! In logic, when you say "for every number $n$, $n$ equals
-itself", you are saying that there is a function which, for any $n$ you pick,
-hands you back evidence that $n = n$. The capital Greek letter $Pi$ (written `pi`
-in our syntax) is the standard name for this dependent function type.
+This mechanism formalizes universal quantification ("for all" statements) in
+mathematics. The claim "for every number $n$, $n$ equals itself" means there is
+a dependent function that, given any $n$, produces evidence that $n = n$.
+The product type $Pi$ (written `pi` in our syntax) represents this dependent
+function type.
 
-What about other logical connectives?
-- *And ($P and Q$):* A pair containing evidence for $P$ and evidence for $Q$
-  (a dependent pair, or `Sigma` type).
-- *Or ($P or Q$):* A tagged choice containing evidence for either the left
-  or the right side (a `Sum` type).
-- *Falsehood / Contradiction:* A type called `Empty` that has zero constructors.
-  If someone ever hands you an argument of type `Empty`, they have accomplished the
-  impossible, and you can prove anything from it!
+Other standard logical connectives follow similarly:
+- *Conjunction ($P and Q$):* A dependent pair (`Sigma`) containing evidence for
+  $P$ and evidence for $Q$.
+- *Disjunction ($P or Q$):* A tagged union (`Sum`) containing evidence for either
+  the left or the right side.
+- *Falsehood / Contradiction:* The `Empty` type, which has zero constructors.
+  From an assumption of type `Empty`, any proposition can be derived (*ex falso
+  quodlibet*).
 
 == Three Questions the Checker Asks
 
@@ -193,15 +184,16 @@ We know `Nat` is a type. So what is the type of `Nat`?
 We can say `Nat : Type`.
 
 That feels tidy. But now, what is the type of `Type`?
-If you say `Type : Type`, disaster strikes!
+Allowing `Type : Type` introduces Girard's paradox, rendering the underlying logic
+inconsistent.
 
-In 1901, Bertrand Russell showed that if you allow a set to contain itself, you
-can construct the famous paradox ("the set of all sets that do not contain
-themselves"). In type theory, Jean-Yves Girard showed that if `Type : Type`, you
-can write a program that loops infinitely and manufactures a proof of *any* false
-claim—including `0 = 1`.
+In 1901, Bertrand Russell showed that allowing a set to contain itself leads to
+contradiction ("the set of all sets that do not contain themselves"). In type theory,
+Jean-Yves Girard proved that `Type : Type` allows constructing non-terminating terms
+that inhabit any type, including `Empty` (and thus certifying false propositions like
+$0 = 1$).
 
-To keep our kernel sound, we use a *stratified hierarchy* of universes:
+To preserve logical consistency, the kernel uses a *stratified hierarchy* of universes:
 
 ```text
 zero    : Nat
@@ -211,30 +203,29 @@ Type 1  : Type 2
 ...
 ```
 
-Instead of allowing `Type` to classify itself, we take a step up an infinite ladder!
-`Type 0` classifies ordinary data types like `Nat`. `Type 1` classifies types that
-contain `Type 0`, and so on forever. Because you can never reach a universe that
-contains itself, Russell's and Girard's paradoxes are neatly prevented.
+Instead of allowing `Type` to classify itself, type theory introduces a stratified
+ladder of universe levels: `Type 0` classifies ordinary data types like `Nat`.
+`Type 1` classifies types that contain `Type 0`, and so on indefinitely. Because no
+universe contains itself, Girard's paradox cannot be derived.
 
-Logicians call this hierarchy *predicative*—a universe at level $n$ can only talk
-about types from levels below it.
+Logicians call this hierarchy *predicative*—a universe at level $n$ classifies only
+types from levels below it.
 
 === The Special Case: Prop and Impredicativity
 
 What about mathematical propositions, like `Eq Nat zero zero`?
 They live in their own dedicated universe called `Prop`.
 
-`Prop` has a special rule called *impredicativity*. Suppose you have a theorem
-that talks about all possible types, like:
+`Prop` obeys a special rule called *impredicativity*. Consider a universal proposition:
 "For any type $A$, if you have an $x : A$, then $x = x$."
 
-Even though the input $A$ can be chosen from any giant universe `Type 0`, `Type 1`,
-etc., the resulting statement is still just a humble proposition! Its type
-remains safely in `Prop`. This allows mathematicians to state sweeping, universal
-claims without having the universe level blow up.
+Even though the input $A$ can range over an arbitrary data universe (`Type 0`,
+`Type 1`, etc.), the resulting statement remains a proposition classified by `Prop`.
+This impredicative rule allows stating universally quantified claims without
+escalating the universe level.
 
-In our Rust implementation, we represent all these universes with a single,
-clean integer:
+In our Rust implementation, we represent all these universes with a single
+integer:
 
 #table(
   columns: (1fr, 1fr),
@@ -250,48 +241,40 @@ pub type Level = u64;
 pub const PROP: Level = 0;
 ```
 
-Notice that `Prop` is just universe level `0`, and `Type n` is universe level
-`n + 1`. The word `Sort` is the kernel's internal name for any universe.
+Notice that `Prop` is universe level `0`, and `Type n` is universe level `n + 1`.
+The word `Sort` is the kernel's internal representation for all universe levels.
 
 == Variables as Distances: De Bruijn Indices
 
-Now we arrive at one of the cleverest ideas in compiler engineering: how to
-represent local variables.
+In surface code, variables are named (`x`, `y`, `total`).
+However, variable names introduce syntactic complexity: `lam (x : Nat) x` and
+`lam (y : Nat) y` express the same function, yet a naive comparison sees distinct
+identifiers. Variable shadowing across nested scopes also introduces frequent
+compiler errors.
 
-When humans write code, we love giving variables names like `x`, `y`, and `total`.
-But names are slippery! If I write `lam (x : Nat) x` and you write `lam (y : Nat) y`,
-those two functions do the exact same thing. Yet a naive computer program might
-think they are completely different because `'x' != 'y'`.
+To eliminate alpha-renaming overhead and scope shadowing bugs, the Dutch mathematician
+Nicolaas Govert de Bruijn introduced *de Bruijn indices*: representing variables as
+nameless numerical distances.
 
-Even worse: what happens when variables shadow each other? What if an inner
-function reuses the name `x` from an outer function? Keeping track of which `x`
-is which is a notorious source of compiler bugs.
-
-To eliminate this headache, the Dutch mathematician Nicolaas Govert de Bruijn
-invented a brilliant scheme: *get rid of variable names entirely!*
-
-Instead of a name, every variable is represented as a number: a *de Bruijn index*.
-The index simply counts how many binders you have to hop over to reach the one
-that introduced your variable.
+Instead of a name, every bound variable is represented as an integer counting how
+many binders separate the variable occurrence from the binder that introduced it.
 
 #intuition[
-Do this with your finger right now!
-Take the expression `lam x. lam y. x`. Put your finger on the final `x`.
-Now walk backwards, stepping out through the surrounding binders one by one:
-1. You pass `lam y`: that is step 0.
-2. You pass `lam x`: that is step 1.
+Trace the expression `lam x. lam y. x` outward from the occurrence `x`:
+1. Stepping past `lam y` is distance 0.
+2. Stepping past `lam x` is distance 1.
 
-You found the binder for `x` at distance 1! So in the kernel, that variable is
-simply written `Bound(1)`.
+Because `x` was introduced by the binder at distance 1, it is represented in the
+kernel as `Bound(1)`.
 
-If the body had been `y`, you would stop at the very first binder (`lam y`) and
-write `Bound(0)`.
+If the body had been `y`, the variable would refer to the nearest enclosing binder
+(`lam y`) at distance 0, represented as `Bound(0)`.
 
-Try `lam x. lam y. lam z. x` in your head:
-- Passing `z` is step 0.
-- Passing `y` is step 1.
-- Passing `x` is step 2.
-So `x` becomes `Bound(2)`!
+Similarly, in `lam x. lam y. lam z. x`:
+- Stepping past `z` is distance 0.
+- Stepping past `y` is distance 1.
+- Stepping past `x` is distance 2.
+So `x` becomes `Bound(2)`.
 ]
 
 ```text
@@ -302,21 +285,21 @@ lam x. lam y. x                 Bound(1)
 lam x. lam y. lam z. x          Bound(2)
 ```
 
-Look at the beauty of this: `lam x. x` and `lam y. y` both turn into
-`Lam(Bound(0))`. They are byte-for-byte identical! We never have to worry about
-variable renaming again.
+Notice the key advantage: `lam (x : Nat) x` and `lam (y : Nat) y` both produce
+bodies with `Bound(0)`. They are syntactically and structurally identical,
+eliminating the need for alpha-renaming during equality checks.
 
-Of course, there is no free lunch in computer science. De Bruijn indices make
-comparing variables trivial, but they make moving terms around—like when you plug
-an argument into a function—require careful arithmetic.
+However, de Bruijn representation introduces a trade-off: comparing variables
+becomes trivial, but moving terms across binders—such as substituting an
+argument into a function body—requires index adjustment.
 
-That brings us to the topic of our very next chapter: *substitution*.
+That brings us to the next chapter: *substitution*.
 
 #checkpoint[
 In the expression `lam a. lam b. lam c. b`, what is the de Bruijn index of `b`?
 
-*Answer:* `Bound(1)`. Standing at `b`, the nearest binder is `lam c` (distance 0).
-The next binder is `lam b` (distance 1), which is where `b` was born!
+*Answer:* `Bound(1)`. From `b`, the nearest binder is `lam c` (distance 0).
+The next binder outward is `lam b` (distance 1), which is where `b` was bound.
 ]
 
 Sources: Check out `Term`, `infer`, and `defeq` in `src/kernel.rs`;

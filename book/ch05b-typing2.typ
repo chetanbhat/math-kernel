@@ -1,65 +1,48 @@
 #import "reading.typ": checkpoint, intuition, recap
 
-= Typing, Part II: Equality, Pairs, and Sums
+= Typing II: Equality, Pairs, and Sums
 
 #intuition[
-Let's look at one tiny pair to make the rhythm of this entire chapter instantly
-visible:
+Consider packing a value and a proof together in a pair:
 
 ```lisp
 (pair Witness 2 (refl Nat 2))
 ```
 
-This tiny box packs two things together: a number (`2`), and a proof about that
-number (`(refl Nat 2)`).
-To *build* the box, you use `pair`.
-To *use* the box, you have two keys: `fst` opens the box and hands back the number
-`2`; `snd` hands back the proof, now known to be about `2`!
+The first component is a number (`2`); the second is evidence about that
+specific number (`(refl Nat 2)`).
+To introduce the pair, use `pair`.
+To eliminate the pair, use projections: `fst` extracts the number `2`, and
+`snd` extracts the evidence, whose type depends on `2`.
 
-Every single section in this chapter repeats that exact same rhythm:
-- `refl` builds an equality; `eqRec` uses it.
-- `pair` builds a bundle; `fst` and `snd` use it.
-- `inl` and `inr` build a choice; `sumRec` uses it.
-
-Whenever a rule starts to look intimidating, just stop and ask:
-"Am I *building* the box, or am I *using* it?"
-That single question will keep you oriented every time.
+Every datatype in this chapter follows this pattern:
+- `refl` introduces an equality; `eqRec` eliminates it.
+- `pair` introduces a dependent pair; `fst` and `snd` eliminate it.
+- `inl` and `inr` introduce a sum; `sumRec` eliminates it.
+- `star` introduces the unit value; `unitRec` eliminates it.
 ]
 
 #recap[
-Build first, use second.
-Constructors (`refl`, `pair`, `inl`, `inr`, `star`) build data and evidence.
+Constructors (`refl`, `pair`, `inl`, `inr`, `star`) introduce data and evidence.
 Eliminators (`eqRec`, `fst`, `snd`, `sumRec`, `unitRec`, `emptyRec`) consume them.
 ]
 
-In the previous chapter, we built the machinery for functions and natural numbers.
-If this were an ordinary programming language, we might be tempted to stop here.
-After all, we have variables, loops (via recursion), and arithmetic!
+In the previous chapter, we built the typing rules for functions and natural
+numbers. While sufficient for arithmetic computation, a mathematical proof
+assistant requires additional logical connectives: stating that two terms are
+equal, packaging existential witnesses with certificates, branching on cases,
+and handling contradictions.
 
-Yet a mathematical proof assistant needs to do much more than compute numbers.
-It needs to state that two values are equal. It needs to bundle a witness together
-with a certificate showing the witness satisfies a theorem. It needs to handle
-"either/or" cases, and it needs to reason about impossible contradictions.
+Each type follows a consistent structure:
+1. *Constructors* specify how to introduce values or evidence of that type.
+2. *Eliminators* specify how to consume or eliminate that evidence.
 
-The wonderful news is that we don't need a dozen disparate concepts to pull this
-off. Every single type in this chapter obeys one shared, rhythmic pattern:
+== Equality and Reflexivity
 
-1. A *constructor* tells you how to build values or evidence of that type.
-2. An *eliminator* tells you how to consume or use that evidence.
+In our kernel, `Eq A x y` is the proposition asserting that two terms `x` and `y`
+(both of type `A`) are equal. It inhabits the universe `Prop`.
 
-Once you see this rhythm, all the intimidating names in type theory—Sigma types,
-path induction, sum eliminators—dissolve into familiar programming patterns.
-
-== Equality Begins with Reflexivity
-
-Let's start with the crown jewel of mathematical logic: *equality*.
-
-In our kernel, `Eq A x y` is the proposition that two values `x` and `y` (both
-of type `A`) are equal. It lives squarely in the universe of propositions:
-`Prop`.
-
-How do you *build* evidence that two things are equal?
-With the simplest constructor in the world: `refl` (reflexivity)!
+Evidence for equality is introduced with `refl` (reflexivity):
 
 ```lisp
 (check (refl Nat zero) (Eq Nat zero zero))
@@ -67,59 +50,43 @@ With the simplest constructor in the world: `refl` (reflexivity)!
        (Eq Nat zero zero))
 ```
 
-Look at that second line. The expression `((lam (n : Nat) n) zero)` computes to
-`zero`.
-`refl` always synthesizes evidence that a term equals *itself*:
-`Eq Nat x x`. But because the type checker uses `defeq`, it happily compares
-`Eq Nat ((lam ...) zero) ((lam ...) zero)` with `Eq Nat zero zero` and says,
-"Yep! They evaluate to the exact same endpoints. Proof accepted!"
+`refl A x` synthesizes evidence that `x` equals itself: `Eq A x x`.
+Because type checking uses definitional equality (`defeq`), it accepts any
+claimed endpoints that compute to the same value: in the second line,
+`((lam (n : Nat) n) zero)` reduces to `zero`, matching the claim.
 
-That handles the easy case where two expressions compute to identical values.
-But what happens when you have an assumed equality between variables, like
-`e : Eq A x y`?
-Because `x` and `y` are unknown variables, they cannot compute to each other.
-How do you *use* `e` to prove something new?
-You need an eliminator!
+When an assumed equality holds between arbitrary variables (such as `e : Eq A x y`),
+the terms cannot evaluate definitionally to each other. To reason about such
+hypotheses, we use an eliminator.
 
-== Path Induction: The Swiss Army Knife of Equality
+== Equality Elimination: Path Induction (`eqRec`)
 
-The equality eliminator is called `eqRec`, or as logicians affectionately call it,
-the *$J$ rule* (or *path induction*):
+The eliminator for equality is `eqRec`, implementing Martin-Löf's $J$ rule
+(path induction):
 
 ```text
 eqRec A a m h x e
 ```
 
-If you look at the six arguments of `eqRec` in a textbook, your head might spin.
-So let's walk through the intuition step by step:
+Path induction states that to establish a property `m` across an arbitrary endpoint
+`x` and equality `e : Eq A a x`, it suffices to prove the property for the reflexive
+case where `x` is `a` and `e` is `refl A a`:
 
 #intuition[
-Suppose you have an equality `e : Eq A x y`, and your goal is to prove symmetry:
+Suppose you have an equality hypothesis `e : Eq A x y` and wish to prove symmetry:
 `Eq A y x`.
 
-How does `eqRec` solve this for you?
-1. *State your wish (The Motive `m`):*
-   Write down what theorem you want to establish for an arbitrary endpoint `z`
-   and arbitrary evidence `q : Eq A x z`.
-   Here, your wish is: `m z q = Eq A z x`.
-2. *Prove the easy case (The Base Proof `h`):*
-   `eqRec` says: "Don't worry about proving it for `y` yet. Just prove it for the
-   trivial case where `z` is literally `x` and the proof is `refl`!"
-   In that easy case, your wish becomes `Eq A x x`. And what proves that?
-   `refl A x`! Done!
-3. *Collect your reward:*
-   You hand the wish `m`, the trivial proof `h`, and your real evidence `e` over
-   to `eqRec`.
-   `eqRec` magically transports your proof along the path `e`, handing you back
-   exactly `m y e`—which evaluates to `Eq A y x`!
+Using `eqRec`:
+1. *Specify the motive `m`:* State the family of theorems to prove for endpoint
+   `z` and proof `q : Eq A x z`. Here, `m z q = Eq A z x`.
+2. *Prove the reflexive base case `h`:* Specialize `z` to `x` and `q` to `refl A x`.
+   The goal simplifies to `Eq A x x`, which is proved by `refl A x`.
+3. *Apply `eqRec`:* Supplying `m`, base proof `h`, target endpoint `y`, and
+   evidence `e`, `eqRec` produces evidence for `m y e`—which evaluates to `Eq A y x`.
 ]
 
-Look at the genius of this: `eqRec` never asks you to prove the hard theorem for
-arbitrary `x` and `y`. It only asks you to prove it for the reflexive case where
-the two endpoints are identical!
-
-When the actual evidence `e` happens to compute to `refl`, `eqRec` reduces
-immediately to your base proof `h`. That is the iota reduction for equality.
+When the evidence argument `e` evaluates definitionally to `refl`, `eqRec` reduces
+to the base proof `h` via iota reduction.
 
 == Dependent Pairs: A Witness and Its Certificate
 
@@ -248,30 +215,37 @@ Notice how clean the symmetry is:
 - `Unit` has one constructor, so `unitRec` requires one case.
 - `Empty` has zero constructors, so `emptyRec` requires zero cases!
 
-== How Every Rule Meets at `check`
+== The Verification Boundary: `check`
 
-No matter what high-level mathematics you write—whether you are adding numbers,
-inverting an equality, or projecting from a pair—every single definition and
-theorem eventually funnels down to this exact six-line method in `src/kernel.rs`:
+Regardless of whether an expression constructs an equality proof, projects
+from a dependent pair, or computes by recursion, top-level verification relies
+on the bidirectional checking routine in `src/kernel.rs`:
 
 ```rust
-let got = infer(env, ctx, t, fuel)?;
-if defeq(env, ctx, &got, expected, fuel)? {
-    Ok(())
-} else {
-    Err(format!(
-        "type mismatch: inferred {} but expected {}",
-        pp(&got), pp(expected)
-    ))
+pub fn check(env: &Env, ctx: &Ctx, t: &Term, expected: &Term, fuel: &mut u64) -> Result<(), String> {
+    sort_of(env, ctx, expected, fuel)?;
+    check_known_type(env, ctx, t, expected, fuel)
+}
+
+fn check_known_type(env: &Env, ctx: &Ctx, t: &Term, expected: &Term, fuel: &mut u64) -> Result<(), String> {
+    let got = infer(env, ctx, t, fuel)?;
+    if defeq(env, ctx, &got, expected, fuel)? {
+        Ok(())
+    } else {
+        Err(format!(
+            "type mismatch: inferred {} but expected {}",
+            pp_short(&got), pp_short(expected)
+        ))
+    }
 }
 ```
 
-This is the beating heart of the entire trusted kernel.
-First, it infers the type that term `t` actually synthesizes.
-Then, it asks `defeq` whether that synthesized type matches what the user
-claimed.
-If `defeq` says yes, the theorem is proved! If not, it prints a clean error
-showing where the expectation and reality diverged.
+This represents the core verification boundary of the kernel:
+1. It validates that the claimed type `expected` is a well-formed type via `sort_of`.
+2. It infers the type `got` synthesized by evidence term `t`.
+3. It asks `defeq` whether `got` and `expected` are definitionally equal.
+If conversion succeeds, the judgment holds. Otherwise, it reports a type mismatch
+diagnostic.
 
 #checkpoint[
 Suppose someone has a dependent pair `p : Sigma (n : Nat). Eq Nat n n`.

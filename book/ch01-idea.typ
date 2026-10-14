@@ -1,108 +1,96 @@
 #import "reading.typ": checkpoint, intuition, recap
 
-= Preface: Welcome to the Machine
+= The Big Idea: A Tiny Trusted Core
 
 #intuition[
 Imagine you hand a program two things. First, a claim: "one plus one equals two."
 Second, an argument: your step-by-step evidence for why that claim is true.
 The program does exactly one job: it checks whether your evidence actually
-supports your claim. It won't find the proof for you, and it won't gloss over
-a missing step. If the evidence fits, it prints `ok`. If there's a flaw, it
-prints an error. That tiny, incorruptible referee is called a *trusted kernel*.
-Every chapter in this book builds one piece of that referee, so you never have
-to hold the whole machine in your head at once.
+supports your claim. It will not search for a proof, and it will not gloss over
+a missing step. If the evidence fits, it prints `ok`. If there is a flaw, it
+reports an error. That compact, impartial referee is called a *trusted kernel*.
+Every chapter in this book builds one piece of that referee, so you can examine
+each component in isolation.
 ]
 
 #recap[
-A claim is a type. Evidence is a term. Checking a proof is just asking:
-"does this term have this type?" That single punchline is the entire book.
+A claim is a type. Evidence is a term. Checking a proof is asking:
+"does this term have this type?" That single principle organizes the entire book.
 ]
 
-Welcome! If you have ever opened up a modern proof assistant like Lean, Coq, or
-Agda, you might have felt like you stumbled into an ancient cathedral where monks
-chant in Greek letters. Impredicative universes! Dependent Pi-types! Path
-induction! It is easy to assume that you need a PhD in mathematical logic just to
-open the front door.
+Modern proof assistants like Lean, Coq, and Agda can seem formidable from the
+outside. Terms like impredicative universes, dependent Pi-types, and path
+induction can suggest that understanding their inner workings requires years
+of study in mathematical logic.
 
-I have wonderful news: you don't.
-
-Underneath the intimidating academic vocabulary, a proof assistant is just a
-compiler. In fact, its heart is one of the cleanest, most elegant little
-interpreters you will ever build. If you know what a function is, how an `if`
-statement branches, and how to pass an argument into a method, you already have
-all the equipment you need to understand every single line of this codebase.
+In truth, the core of a proof assistant is a specialized compiler. Its heart is
+a compact, elegant interpreter for a typed lambda calculus. If you know what a
+function is, how conditional branches behave, and how to pass arguments into
+parameters, you already have the conceptual tools needed to understand every
+component in this codebase.
 
 This book is a step-by-step guide to building a *trusted kernel*—the tiny core
-at the bottom of a proof assistant that decides whether an argument holds water.
-We will build every concept from intuitive first principles, and then we will look
-at the exact code that runs it in Rust (`src/`) and C\# (`csharp/`).
+at the bottom of a proof assistant that determines whether an argument is valid.
+We will build every concept from first principles, and then examine the exact
+code that executes it in Rust (`src/`) and C\# (`csharp/`).
 
-You don't need any prior background in type theory. We will start with everyday
-ideas—integers, function calls, and variable lookup—and gently stretch them
-until they can check genuine mathematical proofs. Whenever a new concept
-arrives, we will play with a tiny example first. The example gives you the
-mental model; the code is just how we teach that model to the machine.
+We begin with familiar programming constructs—integers, function application,
+and variable lookup—and extend them until they can verify genuine mathematical
+proofs. Each chapter opens with an intuitive example before presenting the
+underlying theory and implementation.
 
-== Claims, Evidence, and a Picky Referee
+== Claims, Evidence, and a Mechanical Referee
 
-Suppose your friend Alice turns to you and says, "One plus one equals two."
-You don't need a supercomputer or a philosopher to believe her. You can count
-on your fingers, or pop open a Python shell and type `1 + 1 == 2`. The machine
-runs the arithmetic, sees `2 == 2`, and prints `True`.
+Suppose someone claims: "One plus one equals two."
+You do not need a proof assistant to verify this. A calculator or short script
+can compute $1 + 1$ and confirm that it equals $2$.
 
-Now suppose Alice looks you in the eye and makes a much bolder claim:
-"For *every* natural number $n$, adding zero on the right leaves $n$ completely
-unchanged."
+Now suppose they make a universal claim:
+"For *every* natural number $n$, adding zero on the left leaves $n$ unchanged:
+$0 + n = n$."
 
-Suddenly, your Python shell is helpless. You can test $0 + 0 = 0$. You can test
-$1 + 0 = 1$. You can write a loop that tests the first hundred million numbers.
-The loop will run, the fans on your laptop will spin up, and every test will pass.
-Yet you still haven't proved Alice's claim. Why? Because the natural numbers
-never end. Testing individual cases can find a bug, but it can never establish a
-universal truth.
+A calculator cannot verify this directly. You can test $0 + 0 = 0$. You can test
+$0 + 1 = 1$. You can write a loop that tests millions of values.
+The loop will run and every test will pass, but testing individual cases can
+never establish a universal statement over an infinite domain.
 
-To be truly convinced, you don't need a calculator that runs forever. You need
-an *argument*. You need a recipe that explains why the property holds for an
-arbitrary number $n$, sight unseen.
+To be certain, we need an *argument*: a finite recipe demonstrating why the
+property holds for an arbitrary number $n$.
 
-Our kernel reduces both problems—testing $1 + 1 = 2$ and proving facts about all
-numbers—into a single, uniform conversation:
+Our kernel frames both tasks—verifying concrete arithmetic and checking universal
+claims—as a single uniform interaction:
 
 ```text
 claim:     a TYPE describing what we want to establish
-evidence:  a TERM written in the kernel's tiny language
+evidence:  a TERM written in the kernel's language
 question:  does this term have this type?
 ```
 
-You might have heard logicians talk about the *Curry-Howard isomorphism*. Don't
-let the multi-syllable name intimidate you. It is simply a brilliant, practical
-pun:
+This connection is known as the *Curry-Howard correspondence*:
 
-*A theorem is just a type. A proof is just a program.*
+*A theorem is a type. A proof is a program.*
 
-In ordinary programming, you write a type like `String` or `int`, and the
-compiler makes sure you don't accidentally pass a string where an integer was
-expected. In our proof kernel, we do the exact same thing! A mathematical claim
-like "for all $n$, $n + 0 = n$" is written down as a type. A proof of that claim
-is an expression (which we call a *term*).
+In ordinary programming, types like `String` or `int` ensure you do not pass
+incompatible data to a function. In a proof kernel, we apply the same mechanism
+to mathematical reasoning. A claim such as "for all $n$, $0 + n = n$" is written
+as a type. Evidence for that claim is written as an expression (a *term*).
 
-Checking a proof is literally just running a type checker. If your term type-checks
-against the claimed type, your proof is valid. That's the whole magic trick.
-The rest of this book is just us rolling up our sleeves to build the type checker
-that pulls it off.
+Checking a proof is running a type checker. If the term type-checks against the
+claimed type, the proof is verified. The remainder of this book explains how
+to build the type checker that performs this verification.
 
 == Where the Kernel Sits
 
-If you use a full-featured proof assistant like Lean or Coq, you spend most of
-your time writing *tactics*—high-level instructions like "simplify this",
-"rewrite using lemma 3", or "solve this by induction."
+In full-featured proof assistants, users often spend most of their time using
+*tactics*—high-level instructions such as "simplify this", "rewrite using lemma 3",
+or "solve by induction."
 
-Tactics are wonderful conveniences, but they are also complicated, sprawling
-pieces of software. They have heuristics, search algorithms, and thousands of lines
-of helper code. If all of that complex code had to be 100% bug-free for a proof
-to be trusted, we would be in trouble.
+Tactics are convenient, but they involve large, complex codebases with search
+heuristics, unification algorithms, and solver backends. If all of that machinery
+had to be completely bug-free for a proof to be trustworthy, verification would
+be fragile.
 
-Instead, proof assistants use a clever architectural division of labor:
+Instead, proof assistants isolate trust through a clean division of responsibilities:
 
 ```text
 examples/nat.mk          human-readable definitions and proofs
@@ -114,60 +102,54 @@ src/syntax.rs           parse text; replace variable names with indices
 src/kernel.rs           check types; compute; compare
         |
         v
-ok or error             the final, uncompromised verdict
+ok or error             the final verdict
 ```
 
-Tactics live on the outside. Their only job is to assemble a proof term. Once
-the tactic finishes, it hands that term over to the *kernel*.
+Tactics operate outside the trusted perimeter. Their role is to generate a proof
+term. Once assembled, that term is handed to the *kernel*.
 
-The kernel is intentionally small, paranoid, and simple. It doesn't know about
-tactics. It doesn't guess, search, or fill in missing steps. It just looks at the
-term, looks at the claimed type, and mechanically checks each rule. Because the
-kernel is tiny—just a few hundred lines of code—you and I can inspect every single
-line and satisfy ourselves that it contains no sneaky backdoors.
+The kernel is intentionally small, conservative, and explicit. It does not use
+tactics, heuristics, or proof search. It simply inspects the term, inspects the
+claimed type, and mechanically checks each typing and reduction rule. Because
+the kernel is compact—just a few hundred lines of code—it can be audited line
+by line.
 
-In our repository, the pipeline is completely laid bare. There are no magic
-black boxes. When you write a definition (`def`), an assumed premise (`axiom`),
-or an anonymous test (`check`), the kernel checks it right in front of your eyes.
+In our repository, this pipeline is completely open. When you write a definition
+(`def`), an assumed premise (`axiom`), or an anonymous test (`check`), the kernel
+checks it directly.
 
-== How Not to Get Stuck
+== Reading This Book
 
-Learning type theory often feels like climbing a steep cliff because authors
-tend to dump all the formal syntax, typing rules, and operational semantics on
-page two. We won't do that.
-
-Here is my recommended recipe whenever a paragraph feels a bit dense:
-1. *Read the blue box first.* It gives you the concrete mental model with a
-   single toy example before any technical terminology appears.
-2. *Run the snippet.* Don't just read the code; run it using the CLI and watch
-   the output.
-3. *Pause at the checkpoints.* Each chapter ends with a "Pause and check" box.
-   If you can answer it in your own words, you are in great shape to move on.
-4. *Don't panic over code listings.* The Rust and C\# snippets show the engine
-   gears. If you get bogged down in syntax, focus on the prose and the traces
-   first, then return to the code once the idea clicks.
+To make the most of the material:
+1. *Start with the Intuition box.* Each chapter begins with a small worked
+   example that provides the mental model before formal rules appear.
+2. *Run the code.* Execute the example files with `cargo run` or `dotnet run`
+   to see the kernel in action.
+3. *Work through the checkpoints.* Each chapter concludes with a checkpoint
+   question to reinforce the central concept.
+4. *Follow the code references.* Rust and C\# snippets highlight the core logic.
+   Consult the referenced source files for the surrounding implementation details.
 
 == Two Ways Through the Book
 
-Depending on what brings you here, there are two great paths through these pages:
+Depending on your background and goals, there are two recommended paths:
 
-*The Conceptual Tour (The Gentle Ramp):*
-Start with Chapter 2 ("The language of proofs") to see how claims and evidence
-are written. Then skip straight to Chapter 6 ("Surface syntax and elaboration")
-and Chapter 7 ("Proofs, traced"). This lets you see real proofs in action, run
-concrete examples, and watch the kernel verify addition and symmetry before you
-worry about internal compiler plumbing. After that, explore Chapter 7b for the
-complete Fundamental Theorem of Arithmetic.
+*The Conceptual Tour:*
+Start with Chapter 2 ("The Language of Proofs") to see how claims and evidence
+are expressed. Then proceed to Chapter 7 ("Surface Syntax and Elaboration") and
+Chapter 8 ("Proofs and Propositions as Types") to see practical proofs verified by
+the kernel. Finally, read Chapter 9 ("Case Study: Mechanizing Arithmetic") to see
+the system verify a major theorem of elementary number theory.
 
-*The Systems Tour (Under the Hood):*
-If you love compiler architecture and want to build a kernel from scratch, read
-straight through in order. Chapter 2 introduces the abstract syntax. Chapter 3
-tackles variables and substitution (how function arguments actually get plugged
-in). Chapter 4 shows how terms compute and reduce. Chapters 5 and 5b build the
-typing rules. Chapter 8 tours the identical C\# twin, and Chapter 9 explores
-soundness bugs, verification audits, and exercises.
+*The Systems Tour:*
+Read the chapters sequentially to build the complete implementation from scratch:
+Chapter 2 introduces abstract syntax. Chapter 3 covers variable representation
+and substitution. Chapter 4 explains evaluation and definitional equality.
+Chapters 5 and 6 present the typing rules. Chapter 10 examines the equivalent
+C\# implementation, and Chapter 11 covers soundness audits, common bugs, and
+exercises.
 
-== The Notation We Will Use
+== Notation We Will Use
 
 Before we dive in, let's establish a few friendly ground rules for our notation:
 
