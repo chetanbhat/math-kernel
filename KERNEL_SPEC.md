@@ -869,6 +869,10 @@ substitution to prove that a recursively nested chain of root lets reduces
 compatibly to a term typed at the algorithm's inferred type, including after
 instantiation through a well-typed runtime context. The result composes
 directly with successful-global and recursive local-context certificates.
+The same fragment also proves that its unreduced source remains scoped in
+the typing context. This supplies the scope premise needed to compose
+let-chain reduction beneath application and other term constructors; it is
+not itself a theorem about executable inference.
 Lets nested beneath other term constructors and the connection to executable
 `infer` remain open.
 

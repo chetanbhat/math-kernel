@@ -6609,6 +6609,30 @@ theorem RustLetChainInferFragment.sound {maxLevel : Nat}
         .tail hroot hbodyStepsSub', ?_⟩
       simpa [MiniKernel.substTop, erase_substTop] using hbodySubstituted
 
+/-- The raw source of a root-let chain remains scoped in its typing context. -/
+theorem RustLetChainInferFragment.source_scoped {maxLevel : Nat}
+    {context : RustContext} {term inferred : RustTerm}
+    (hinfer : RustLetChainInferFragment maxLevel context term inferred)
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase)) :
+    MiniKernel.Scoped context.length (erase term) := by
+  induction hinfer with
+  | core hcore =>
+      simpa using (MiniKernel.DependentPi.HasTypeSum.scoped hcore.sound
+        hcontext.scoped).1
+  | @letE context name type value body inferred level htype hvalue hbody ih =>
+      have htypeScope : MiniKernel.Scoped context.length (erase type) := by
+        simpa using (MiniKernel.DependentPi.HasTypeSum.scoped
+          htype.sound hcontext.scoped).1
+      have hvalueScope : MiniKernel.Scoped context.length (erase value) := by
+        simpa using (MiniKernel.DependentPi.HasTypeSum.scoped
+          hvalue.sound hcontext.scoped).1
+      have hbodyContext := MiniKernel.DependentPi.ContextOKSum.extend
+        hcontext htype.sound
+      have hbodyScope := ih hbodyContext
+      change MiniKernel.Scoped context.length
+        (.letE (erase type) (erase value) (erase body))
+      exact ⟨htypeScope, hvalueScope, by simpa using hbodyScope⟩
+
 /-- The recursive root-let chain result transports through an arbitrary
 well-typed runtime context, instantiating both reduct and inferred type. -/
 theorem RustLetChainInferFragment.sound_runtimeContext {maxLevel : Nat}
