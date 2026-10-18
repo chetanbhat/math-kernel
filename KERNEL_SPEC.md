@@ -607,7 +607,11 @@ Mixed local/global trace preservation is now proved for a certified local
 context as well: each local type and optional value is checked in the older
 local prefix followed by the successful global environment, and those
 certificates derive the combined runtime-context invariant. Showing that the
-executable local checker produces these certificates remains open.
+executable local checker produces these certificates remains open. For
+empty-global assumption contexts, `RustAssumptionContextFragment` now maps
+algorithm-shaped sort checks for each binder domain into a local-context
+certificate; the fragment is still not proved equivalent to executable
+`infer` returns.
 
 The next metatheory extension must account for local definitions in the typing
 interface. The preferred route is to instantiate stored runtime definitions
@@ -835,8 +839,10 @@ WHNF evaluator contexts and composes finite mixed local/global runtime traces
 in the combined resolved context. Typed preservation now follows for mixed
 local/global traces when local entries carry recursive typing certificates;
 the combined resolved runtime-context invariant is derived from those
-certificates. Connecting executable local validation to these certificates
-and executable Rust/C# refinement remain open.
+certificates. In the empty-global assumption-only case, an algorithm-shaped
+context-formation fragment supplies those certificates. Connecting that
+fragment to executable `infer`, extending the result to local definitions and
+nonempty globals, and executable Rust/C# refinement remain open.
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself
 inhabits a sort. In an empty global environment, the two

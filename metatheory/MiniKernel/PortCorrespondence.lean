@@ -2354,6 +2354,10 @@ structure RustContextEntry where
 
 abbrev RustRuntimeContext := List RustContextEntry
 
+/-- Executable-shaped runtime context containing assumptions only. -/
+abbrev assumptionRuntimeContext (context : RustContext) : RustRuntimeContext :=
+  context.map (fun ty => ({ ty := ty, value := none } : RustContextEntry))
+
 def runtimeEntryOfDeclaration (declaration : RustDeclaration) : RustContextEntry :=
   ⟨declarationType declaration, declarationValue declaration⟩
 
@@ -2443,6 +2447,19 @@ theorem length_resolveLocalRuntimeContext (environment : RustEnvironment)
   induction context with
   | nil => rfl
   | cons entry older ih => simp [resolveLocalRuntimeContext, ih]
+
+theorem resolveLocalRuntimeContext_nil (context : RustRuntimeContext) :
+    resolveLocalRuntimeContext [] context = context := by
+  induction context with
+  | nil => rfl
+  | cons entry older ih =>
+      cases entry with
+      | mk ty value =>
+          cases value with
+          | none => simp [resolveLocalRuntimeContext,
+              resolveGlobalNames_nil, ih]
+          | some value =>
+              simp [resolveLocalRuntimeContext, resolveGlobalNames_nil, ih]
 
 /-- A successful value lookup is always within the local runtime prefix. -/
 theorem lookupRuntimeValue_some_lt_length
@@ -2932,6 +2949,13 @@ theorem erased_runtime_older_variable_typing (context : RustRuntimeContext)
 
 def eraseRuntimeContextTypes (context : RustRuntimeContext) : List MiniKernel.Term :=
   context.map fun item => erase item.ty
+
+theorem erase_resolvedAssumptionRuntimeContext (context : RustContext) :
+    eraseRuntimeContextTypes
+      (resolveLocalRuntimeContext [] (assumptionRuntimeContext context) ++
+        resolvedRuntimeContext []) = context.map erase := by
+  simp [resolveLocalRuntimeContext_nil, resolvedRuntimeContext,
+    assumptionRuntimeContext, eraseRuntimeContextTypes]
 
 /- A runtime let context has two views: erasure keeps every declaration as an
    assumption, while instantiation substitutes stored values and keeps only
@@ -6478,7 +6502,32 @@ theorem RustSumInferFragment.sound {maxLevel : Nat} {context : RustContext}
       exact erased_sumRec_rule context left right motive leftCase rightCase target
         leftLevel rightLevel motiveLevel ihleft ihright hmotive'
         hleftCase' hrightCase' ihtarget
+/-- Algorithm-shaped formation evidence for contexts created by assumption
+binders. Each domain must itself infer to a sort in the preceding context. -/
+inductive RustAssumptionContextFragment (maxLevel : Nat) :
+    RustContext → Prop where
+  | nil : RustAssumptionContextFragment maxLevel []
+  | extend {context : RustContext} {domain : RustTerm} {level : Nat} :
+      RustAssumptionContextFragment maxLevel context →
+      RustSumInferFragment maxLevel context domain (.sort level) →
+      RustAssumptionContextFragment maxLevel (domain :: context)
 
+/-- Successful algorithm-shaped assumption-context formation supplies the
+empty-global local certificate consumed by mixed-trace preservation. -/
+theorem RustAssumptionContextFragment.toCertifiedLocalRuntimeContext
+    {maxLevel : Nat} {context : RustContext}
+    (hcontext : RustAssumptionContextFragment maxLevel context) :
+    CertifiedLocalRuntimeContext [] (assumptionRuntimeContext context) := by
+  induction hcontext with
+  | nil => exact .nil .nil
+  | @extend context domain level hprior hdomain ih =>
+      refine CertifiedLocalRuntimeContext.extend (level := level) ih ?_ ?_
+      · have hcontextTypes := erase_resolvedAssumptionRuntimeContext context
+        rw [hcontextTypes]
+        simp only [resolveGlobalNames_nil]
+        exact hdomain.sound
+      · intro value hvalue
+        simp [assumptionRuntimeContext] at hvalue
 
 /-- Empty-environment algorithm-shaped sort inference supplies the public
 `sort_of` success contract, including raw source closure. -/
