@@ -131,6 +131,36 @@ public static class SelfTest
             }
         });
 
+        ExpectOk("sigma_universe_and_dependent_pair_rules", () =>
+        {
+            Term piNatEmpty = new Term.Pi("n", new Term.NatTy(), new Term.Empty());
+            Term sigmaNatEmpty = new Term.Sigma(new Term.NatTy(), new Term.Empty());
+            if (!Typer.Infer(env, Ctx.Empty, piNatEmpty, Fuel.Fresh()).Equals(new Term.Sort(0)) ||
+                !Typer.Infer(env, Ctx.Empty, sigmaNatEmpty, Fuel.Fresh()).Equals(new Term.Sort(1)))
+                throw new KernelException("Pi/Sigma Prop universe rules diverged");
+
+            Term sigmaEq = new Term.Sigma(new Term.NatTy(),
+                new Term.Eq(new Term.NatTy(), new Term.Bound(0), new Term.Bound(0)));
+            Term pair = new Term.Pair(sigmaEq, new Term.Zero(),
+                new Term.Refl(new Term.NatTy(), new Term.Zero()));
+            if (!Typer.Infer(env, Ctx.Empty, pair, Fuel.Fresh()).Equals(sigmaEq))
+                throw new KernelException("dependent pair synthesized the wrong type");
+            if (!Typer.Infer(env, Ctx.Empty, new Term.Fst(pair), Fuel.Fresh()).Equals(new Term.NatTy()))
+                throw new KernelException("first projection has the wrong type");
+            Term expectedSnd = new Term.Eq(new Term.NatTy(), new Term.Zero(), new Term.Zero());
+            Term sndType = Typer.Infer(env, Ctx.Empty, new Term.Snd(pair), Fuel.Fresh());
+            if (!Kernel.Defeq(env, Ctx.Empty, sndType, expectedSnd, Fuel.Fresh()))
+                throw new KernelException("second projection lost dependent substitution");
+
+            Term malformed = new Term.Pair(sigmaEq, new Term.Zero(), new Term.Star());
+            try
+            {
+                Typer.Infer(env, Ctx.Empty, malformed, Fuel.Fresh());
+                throw new KernelException("ill-typed dependent pair was accepted");
+            }
+            catch (KernelException e) when (e.Message != "ill-typed dependent pair was accepted") { }
+        });
+
         ExpectOk("beta_defeq", () =>
         {
             var applied = new Term.App(LamIdNat(), One());
@@ -138,6 +168,55 @@ public static class SelfTest
             {
                 throw new KernelException("not definitionally equal");
             }
+        });
+
+        ExpectOk("whnf_root_reduction_cases_match_the_model", () =>
+        {
+            Term Eval(Term term) => Kernel.Whnf(env, Ctx.Empty, term, Fuel.Fresh());
+            Term Opaque(string name) => new Term.Const(name);
+            void Equal(Term expected, Term actual)
+            {
+                if (!expected.Equals(actual))
+                    throw new KernelException($"expected {Typer.Pp(expected)}, got {Typer.Pp(actual)}");
+            }
+
+            // Function-head normalization and post-beta continuation share
+            // the budget: app, lambda head, then the resulting zero.
+            Equal(new Term.Zero(), Kernel.Whnf(env, Ctx.Empty,
+                new Term.App(LamIdNat(), new Term.Zero()), new Fuel(3)));
+            try
+            {
+                Kernel.Whnf(env, Ctx.Empty, new Term.App(LamIdNat(), new Term.Zero()), new Fuel(2));
+                throw new KernelException("insufficient shared reduction fuel was accepted");
+            }
+            catch (KernelException e) when (e.Message != "insufficient shared reduction fuel was accepted")
+            {
+                if (e.Message != "reduction fuel exhausted") throw;
+            }
+
+            Equal(new Term.Zero(), Eval(new Term.App(LamIdNat(), new Term.Zero())));
+            Equal(One(), Eval(new Term.Let("x", new Term.NatTy(), One(), new Term.Bound(0))));
+            Equal(new Term.NatLit(7), Eval(new Term.EqRec(new Term.NatTy(), new Term.Zero(), Opaque("m"),
+                new Term.NatLit(7), new Term.Zero(), new Term.Refl(new Term.NatTy(), new Term.Zero()))));
+            Equal(new Term.Zero(), Eval(new Term.Fst(new Term.Pair(Opaque("S"), new Term.Zero(), new Term.Star()))));
+            Equal(new Term.Star(), Eval(new Term.Snd(new Term.Pair(Opaque("S"), new Term.Zero(), new Term.Star()))));
+            Equal(new Term.App(Opaque("left"), new Term.Zero()), Eval(new Term.SumRec(Opaque("m"), Opaque("left"), Opaque("right"),
+                new Term.Inl(Opaque("Sum"), new Term.Zero()))));
+            Equal(new Term.App(Opaque("right"), new Term.Star()), Eval(new Term.SumRec(Opaque("m"), Opaque("left"), Opaque("right"),
+                new Term.Inr(Opaque("Sum"), new Term.Star()))));
+            Equal(new Term.NatLit(7), Eval(new Term.UnitRec(Opaque("m"), new Term.NatLit(7), new Term.Star())));
+
+            Term motive = Opaque("m"), baseCase = new Term.NatLit(9), step = Opaque("step");
+            Equal(baseCase, Eval(new Term.NatRec(motive, baseCase, step, new Term.Zero())));
+            Equal(baseCase, Eval(new Term.NatRec(motive, baseCase, step, new Term.NatLit(0))));
+            Term expectedSucc = new Term.App(new Term.App(step, new Term.Zero()),
+                new Term.NatRec(motive, baseCase, step, new Term.Zero()));
+            Equal(expectedSucc, Eval(new Term.NatRec(motive, baseCase, step, new Term.Succ(new Term.Zero()))));
+            Term expectedLiteralSucc = new Term.App(new Term.App(step, new Term.NatLit(0)),
+                new Term.NatRec(motive, baseCase, step, new Term.NatLit(0)));
+            Equal(expectedLiteralSucc, Eval(new Term.NatRec(motive, baseCase, step, new Term.NatLit(1))));
+            Equal(new Term.EmptyRec(Opaque("m"), Opaque("p")),
+                Eval(new Term.EmptyRec(Opaque("m"), Opaque("p"))));
         });
 
         ExpectFail("rejects_ill_typed_app", () =>
@@ -163,6 +242,26 @@ public static class SelfTest
                 Rejected(() => declarations.PushDef("bad", new Term.Empty(), value));
             declarations.PushDef("bad", new Term.NatTy(), new Term.Zero());
             Typer.CheckClosed(declarations, new Term.Const("bad"), new Term.NatTy());
+        });
+
+        ExpectOk("environment_rejects_local_indices_even_when_they_alias_globals", () =>
+        {
+            var declarations = new Env();
+            declarations.PushAxiom("T", new Term.Sort(1));
+            void Reject(Action insert)
+            {
+                bool rejected = false;
+                try { insert(); }
+                catch (KernelException) { rejected = true; }
+                if (!rejected)
+                    throw new KernelException("open declaration aliased a global variable");
+            }
+            Reject(() => declarations.PushAxiom("bad_axiom", new Term.Bound(0)));
+            if (declarations.Lookup("bad_axiom") is not null)
+                throw new KernelException("rejected axiom changed the environment");
+            Reject(() => declarations.PushDef("bad_def", new Term.Const("T"), new Term.Bound(0)));
+            if (declarations.Lookup("bad_def") is not null)
+                throw new KernelException("rejected definition changed the environment");
         });
 
         ExpectFail("check_validates_claim_before_conversion", () =>
@@ -415,8 +514,22 @@ public static class SelfTest
             var body = new Term.Lam("z", new Term.NatTy(), new Term.Bound(1));
             RequireKernelError("variable index overflow", () => Kernel.Shift(body, int.MaxValue, 1));
             RequireKernelError("variable index overflow", () => Kernel.SubstTop(new Term.Bound(int.MaxValue), body));
+            if (!Kernel.Shift(new Term.Bound(0), 0, int.MaxValue).Equals(new Term.Bound(int.MaxValue)))
+                throw new KernelException("maximum representable shifted index was rejected");
+            if (!Kernel.Shift(new Term.Bound(0), 1, int.MaxValue).Equals(new Term.Bound(0)))
+                throw new KernelException("maximum shift changed a protected local");
             if (!Kernel.Shift(new Term.Bound(0), 1, -1).Equals(new Term.Bound(0)))
                 throw new KernelException("shift changed a protected local");
+            var nestedOuter = new Term.Lam("x", new Term.NatTy(), new Term.Bound(2));
+            if (!Kernel.Shift(nestedOuter, 0, -1).Equals(
+                new Term.Lam("x", new Term.NatTy(), new Term.Bound(1))))
+                throw new KernelException("negative shift changed the wrong outer index");
+            RequireKernelError("variable index overflow", () => Kernel.Shift(
+                new Term.Lam("x", new Term.NatTy(), new Term.Bound(1)), 0, -1));
+            if (!Kernel.SubstTop(new Term.Zero(), new Term.Lam(
+                "x", new Term.NatTy(), new Term.Bound(1))).Equals(
+                    new Term.Lam("x", new Term.NatTy(), new Term.Zero())))
+                throw new KernelException("substitution did not lift into a nested binder");
         });
 
         ExpectOk("concurrent_insertion_preserves_environment", () =>
@@ -474,8 +587,16 @@ public static class SelfTest
                         $"(lam (y : __x) (let (w : __x := __x) (app {template} __a)))" })
                     {
                         Term term = Named(source, "__a", "__b", "__x");
-                        if (!Kernel.Shift(term, 0, 2).Equals(Named(source, "__a", "__b", "__x", "unused1", "unused2")))
-                            throw new KernelException($"shift disagrees with name resolution: {source}");
+                        string[] originalScope = ["__a", "__b", "__x"];
+                        for (int cutoff = 0; cutoff <= 2; cutoff++)
+                        for (int amount = 1; amount <= 2; amount++)
+                        {
+                            string[] shiftedScope = originalScope.Take(originalScope.Length - cutoff)
+                                .Concat(Enumerable.Range(0, amount).Select(i => $"unused{i}"))
+                                .Concat(originalScope.Skip(originalScope.Length - cutoff)).ToArray();
+                            if (!Kernel.Shift(term, cutoff, amount).Equals(Named(source, shiftedScope)))
+                                throw new KernelException($"shift by {amount} at cutoff {cutoff} disagrees with name resolution: {source}");
+                        }
                         foreach (string replacement in new[] { "zero", "__a", "(lam (k : __a) (app __b k))" })
                         {
                             Term arg = Named(replacement, "__a", "__b");

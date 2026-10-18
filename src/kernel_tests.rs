@@ -28,6 +28,64 @@ fn identity_types() {
 }
 
 #[test]
+fn sigma_universe_and_dependent_pair_rules() {
+    let env = Env::new();
+    let context = Ctx::default();
+
+    // Pi is impredicative over Prop, but Sigma remains predicative.
+    let pi_nat_empty = Term::Pi(
+        "n".into(),
+        Box::new(Term::NatTy),
+        Box::new(Term::Empty),
+    );
+    let sigma_nat_empty = Term::Sigma(
+        Box::new(Term::NatTy),
+        Box::new(Term::Empty),
+    );
+    let mut remaining = fuel();
+    assert_eq!(infer(&env, &context, &pi_nat_empty, &mut remaining).unwrap(), Term::Sort(0));
+    let mut remaining = fuel();
+    assert_eq!(infer(&env, &context, &sigma_nat_empty, &mut remaining).unwrap(), Term::Sort(1));
+
+    // The second component is checked at the first witness substituted into
+    // the dependent codomain, and projections retain that dependency.
+    let sigma_eq = Term::Sigma(
+        Box::new(Term::NatTy),
+        Box::new(Term::Eq(
+            Box::new(Term::NatTy),
+            Box::new(Term::Bound(0)),
+            Box::new(Term::Bound(0)),
+        )),
+    );
+    let pair = Term::Pair(
+        Box::new(sigma_eq.clone()),
+        Box::new(Term::Zero),
+        Box::new(Term::Refl(Box::new(Term::NatTy), Box::new(Term::Zero))),
+    );
+    let mut remaining = fuel();
+    assert_eq!(infer(&env, &context, &pair, &mut remaining).unwrap(), sigma_eq);
+    let mut remaining = fuel();
+    assert_eq!(infer(&env, &context, &Term::Fst(Box::new(pair.clone())), &mut remaining).unwrap(), Term::NatTy);
+    let projected_equality = Term::Eq(
+        Box::new(Term::NatTy),
+        Box::new(Term::Zero),
+        Box::new(Term::Zero),
+    );
+    let mut remaining = fuel();
+    let snd_ty = infer(&env, &context, &Term::Snd(Box::new(pair.clone())), &mut remaining).unwrap();
+    let mut remaining = fuel();
+    assert!(defeq(&env, &context, &snd_ty, &projected_equality, &mut remaining).unwrap());
+
+    let malformed = Term::Pair(
+        Box::new(sigma_eq),
+        Box::new(Term::Zero),
+        Box::new(Term::Star),
+    );
+    let mut remaining = fuel();
+    assert!(infer(&env, &context, &malformed, &mut remaining).is_err());
+}
+
+#[test]
 fn beta_defeq() {
     let env = Env::new();
     let mut f = fuel();
@@ -67,6 +125,21 @@ fn environment_rejects_invalid_declarations_atomically() {
     }
     env.push_def("bad".into(), Term::NatTy, Term::Zero).unwrap();
     check_closed(&env, &Term::Const("bad".into()), &Term::NatTy).unwrap();
+}
+
+#[test]
+fn environment_rejects_local_indices_even_when_they_alias_globals() {
+    let mut env = Env::new();
+    // In the resolved Lean context, Bound(0) would name T and appear to have
+    // type Type(0). Environment validation must still reject it: Rust checks
+    // declaration syntax with an empty local context before resolving names.
+    env.push_axiom("T".into(), Term::Sort(1)).unwrap();
+    assert!(env.push_axiom("bad_axiom".into(), Term::Bound(0)).is_err());
+    assert!(env.lookup("bad_axiom").is_none());
+    assert!(env
+        .push_def("bad_def".into(), Term::Const("T".into()), Term::Bound(0))
+        .is_err());
+    assert!(env.lookup("bad_def").is_none());
 }
 
 #[test]
@@ -224,7 +297,18 @@ fn variable_arithmetic_fails_closed() {
     // Unsigned indices above isize::MAX remain representable; no signed cast.
     assert_eq!(shift(&Term::Bound(isize::MAX as usize), 0, 1).unwrap(),
         Term::Bound(isize::MAX as usize + 1));
+    assert_eq!(lift(&Term::Bound(0), isize::MAX as usize).unwrap(),
+        Term::Bound(isize::MAX as usize));
+    assert_eq!(lift(&Term::Bound(0), isize::MAX as usize + 1).unwrap_err(),
+        "variable index overflow");
     assert_eq!(shift(&Term::Bound(0), 1, -1).unwrap(), Term::Bound(0));
+    let nested_outer = Term::Lam("x".into(), Box::new(Term::NatTy), Box::new(Term::Bound(2)));
+    assert_eq!(shift(&nested_outer, 0, -1).unwrap(),
+        Term::Lam("x".into(), Box::new(Term::NatTy), Box::new(Term::Bound(1))));
+    let capture = Term::Lam("x".into(), Box::new(Term::NatTy), Box::new(Term::Bound(1)));
+    assert_eq!(shift(&capture, 0, -1).unwrap_err(), "variable index overflow");
+    assert_eq!(subst_top(&Term::Zero, &capture).unwrap(),
+        Term::Lam("x".into(), Box::new(Term::NatTy), Box::new(Term::Zero)));
 }
 
 /// Run `f` on a large-stack thread: Rust test threads are 2 MiB, so any
@@ -291,6 +375,64 @@ fn natrec_computes_over_compact_literals() {
 }
 
 #[test]
+fn whnf_root_reduction_cases_match_the_model() {
+    let env = Env::new();
+    let context = Ctx::default();
+    let evaluate = |term: Term| {
+        let mut remaining = fuel();
+        whnf(&env, &context, &term, &mut remaining).unwrap()
+    };
+    let opaque = |name: &str| Term::Const(name.to_string());
+
+    // Function-head normalization and post-beta continuation share one
+    // counter: app, lambda head, then the resulting zero.
+    let applied = Term::App(Box::new(lam_id_nat()), Box::new(Term::Zero));
+    let mut exact_fuel = 3;
+    assert_eq!(whnf(&env, &context, &applied, &mut exact_fuel).unwrap(), Term::Zero);
+    assert_eq!(exact_fuel, 0);
+    let mut short_fuel = 2;
+    assert_eq!(whnf(&env, &context, &applied, &mut short_fuel).unwrap_err(), "reduction fuel exhausted");
+    assert_eq!(short_fuel, 0);
+
+    assert_eq!(evaluate(Term::App(Box::new(lam_id_nat()), Box::new(Term::Zero))), Term::Zero);
+    assert_eq!(evaluate(Term::Let(
+        "x".into(), Box::new(Term::NatTy), Box::new(Term::Succ(Box::new(Term::Zero))),
+        Box::new(Term::Bound(0)))), Term::Succ(Box::new(Term::Zero)));
+    assert_eq!(evaluate(Term::EqRec(
+        Box::new(Term::NatTy), Box::new(Term::Zero), Box::new(opaque("m")),
+        Box::new(Term::NatLit(7)), Box::new(Term::Zero),
+        Box::new(Term::Refl(Box::new(Term::NatTy), Box::new(Term::Zero))))), Term::NatLit(7));
+    assert_eq!(evaluate(Term::Fst(Box::new(Term::Pair(
+        Box::new(opaque("S")), Box::new(Term::Zero), Box::new(Term::Star))))), Term::Zero);
+    assert_eq!(evaluate(Term::Snd(Box::new(Term::Pair(
+        Box::new(opaque("S")), Box::new(Term::Zero), Box::new(Term::Star))))), Term::Star);
+    assert_eq!(evaluate(Term::SumRec(
+        Box::new(opaque("m")), Box::new(opaque("left")), Box::new(opaque("right")),
+        Box::new(Term::Inl(Box::new(opaque("Sum")), Box::new(Term::Zero))))),
+        Term::App(Box::new(opaque("left")), Box::new(Term::Zero)));
+    assert_eq!(evaluate(Term::SumRec(
+        Box::new(opaque("m")), Box::new(opaque("left")), Box::new(opaque("right")),
+        Box::new(Term::Inr(Box::new(opaque("Sum")), Box::new(Term::Star))))),
+        Term::App(Box::new(opaque("right")), Box::new(Term::Star)));
+    assert_eq!(evaluate(Term::UnitRec(
+        Box::new(opaque("m")), Box::new(Term::NatLit(7)), Box::new(Term::Star))), Term::NatLit(7));
+
+    let motive = Box::new(opaque("m"));
+    let base = Box::new(Term::NatLit(9));
+    let step = Box::new(opaque("step"));
+    assert_eq!(evaluate(Term::NatRec(motive.clone(), base.clone(), step.clone(), Box::new(Term::Zero))), Term::NatLit(9));
+    assert_eq!(evaluate(Term::NatRec(motive.clone(), base.clone(), step.clone(), Box::new(Term::NatLit(0)))), Term::NatLit(9));
+    let expected_succ = Term::App(Box::new(Term::App(step.clone(), Box::new(Term::Zero))),
+        Box::new(Term::NatRec(motive.clone(), base.clone(), step.clone(), Box::new(Term::Zero))));
+    assert_eq!(evaluate(Term::NatRec(motive.clone(), base.clone(), step.clone(), Box::new(Term::Succ(Box::new(Term::Zero))))), expected_succ);
+    let expected_literal_succ = Term::App(Box::new(Term::App(step.clone(), Box::new(Term::NatLit(0)))),
+        Box::new(Term::NatRec(motive.clone(), base.clone(), step.clone(), Box::new(Term::NatLit(0)))));
+    assert_eq!(evaluate(Term::NatRec(motive.clone(), base.clone(), step.clone(), Box::new(Term::NatLit(1)))), expected_literal_succ);
+    assert_eq!(evaluate(Term::EmptyRec(Box::new(opaque("m")), Box::new(opaque("p")))),
+        Term::EmptyRec(Box::new(opaque("m")), Box::new(opaque("p"))));
+}
+
+#[test]
 fn false_claims_over_big_literals_report_mismatch() {
     // A wrong equation between million-scale numerals is a type mismatch,
     // not a fuel error: conversion compares numerals by value.
@@ -340,8 +482,20 @@ fn variable_operations_agree_with_name_resolution() {
             "(lam (y : __x) (let (w : __x := __x) (app {template} __a)))")]
         {
             let term = named(&source, &["__a", "__b", "__x"]);
-            assert_eq!(shift(&term, 0, 2).unwrap(),
-                named(&source, &["__a", "__b", "__x", "unused1", "unused2"]));
+            let original_scope = ["__a", "__b", "__x"];
+            for cutoff in 0..=2 {
+                for amount in 1..=2 {
+                    let mut shifted_scope: Vec<String> = original_scope[..original_scope.len() - cutoff]
+                        .iter().map(|s| (*s).to_string()).collect();
+                    shifted_scope.extend((0..amount).map(|i| format!("unused{i}")));
+                    shifted_scope.extend(original_scope[original_scope.len() - cutoff..]
+                        .iter().map(|s| (*s).to_string()));
+                    let shifted_scope: Vec<&str> = shifted_scope.iter().map(String::as_str).collect();
+                    assert_eq!(shift(&term, cutoff, amount as isize).unwrap(),
+                        named(&source, &shifted_scope),
+                        "shift by {amount} at cutoff {cutoff} in {source}");
+                }
+            }
             for replacement in ["zero", "__a", "(lam (k : __a) (app __b k))"] {
                 let arg = named(replacement, &["__a", "__b"]);
                 let expected = named(&source.replace("__x", replacement), &["__a", "__b"]);

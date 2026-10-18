@@ -1,0 +1,1676 @@
+import MiniKernel.PortCorrespondence
+
+/-!
+A total, fuel-threading Lean model of the executable weak-head evaluator.
+The function is introduced separately from the correspondence model so its
+termination argument and exact fuel accounting can be audited independently.
+-/
+
+namespace MiniKernel.PortCorrespondence
+
+structure WhnfFuelResult (fuel : Nat) where
+  term : RustTerm
+  remaining : Fin (fuel + 1)
+
+namespace WhnfFuelResult
+
+def mapTerm {fuel : Nat} (result : WhnfFuelResult fuel)
+    (transform : RustTerm → RustTerm) : WhnfFuelResult fuel :=
+  ⟨transform result.term, result.remaining⟩
+
+def weakenTo (fuel targetFuel : Nat) (result : WhnfFuelResult fuel)
+    (hbound : fuel ≤ targetFuel) : WhnfFuelResult targetFuel :=
+  ⟨result.term, ⟨result.remaining.val, by omega⟩⟩
+
+end WhnfFuelResult
+
+/-- Terms that WHNF returns unchanged without a runtime lookup or demanded
+recursive call. `Succ` and constructors intentionally leave their fields
+untouched, matching the executable evaluator's weak-head behavior. -/
+inductive RustWhnfValue : RustTerm → Prop where
+  | sort (level : Nat) : RustWhnfValue (.sort level)
+  | lam (name : String) (domain body : RustTerm) :
+      RustWhnfValue (.lam name domain body)
+  | pi (name : String) (domain codomain : RustTerm) :
+      RustWhnfValue (.pi name domain codomain)
+  | natTy : RustWhnfValue .natTy
+  | zero : RustWhnfValue .zero
+  | succ (predecessor : RustTerm) : RustWhnfValue (.succ predecessor)
+  | natLit (number : Nat) : RustWhnfValue (.natLit number)
+  | eq (type left right : RustTerm) : RustWhnfValue (.eq type left right)
+  | refl (type value : RustTerm) : RustWhnfValue (.refl type value)
+  | empty : RustWhnfValue .empty
+  | unit : RustWhnfValue .unit
+  | star : RustWhnfValue .star
+  | sigma (first second : RustTerm) : RustWhnfValue (.sigma first second)
+  | pair (type first second : RustTerm) :
+      RustWhnfValue (.pair type first second)
+  | sum (left right : RustTerm) : RustWhnfValue (.sum left right)
+  | inl (right value : RustTerm) : RustWhnfValue (.inl right value)
+  | inr (left value : RustTerm) : RustWhnfValue (.inr left value)
+
+/-- Lean terms returned as WHNF by the same evaluator fragment. -/
+inductive LeanWhnfValue : MiniKernel.Term → Prop where
+  | sort (level : Nat) : LeanWhnfValue (.sort level)
+  | lam (domain body : MiniKernel.Term) : LeanWhnfValue (.lam domain body)
+  | pi (domain codomain : MiniKernel.Term) : LeanWhnfValue (.pi domain codomain)
+  | natTy : LeanWhnfValue .natTy
+  | zero : LeanWhnfValue .zero
+  | succ (predecessor : MiniKernel.Term) : LeanWhnfValue (.succ predecessor)
+  | natLit (number : Nat) : LeanWhnfValue (.natLit number)
+  | eq (type left right : MiniKernel.Term) : LeanWhnfValue (.eq type left right)
+  | refl (type value : MiniKernel.Term) : LeanWhnfValue (.refl type value)
+  | empty : LeanWhnfValue .empty
+  | unit : LeanWhnfValue .unit
+  | star : LeanWhnfValue .star
+  | sigma (first second : MiniKernel.Term) : LeanWhnfValue (.sigma first second)
+  | pair (type first second : MiniKernel.Term) :
+      LeanWhnfValue (.pair type first second)
+  | sum (left right : MiniKernel.Term) : LeanWhnfValue (.sum left right)
+  | inl (right value : MiniKernel.Term) : LeanWhnfValue (.inl right value)
+  | inr (left value : MiniKernel.Term) : LeanWhnfValue (.inr left value)
+
+theorem LeanWhnfValue.substAt {term : MiniKernel.Term} (hvalue : LeanWhnfValue term)
+    (replacement : MiniKernel.Term) (cutoff : Nat) :
+    LeanWhnfValue (MiniKernel.substAt replacement cutoff term) := by
+  cases hvalue <;> simp only [MiniKernel.substAt] <;> constructor
+
+/-- Runtime-shaped Lean values are terminal in the evaluator-faithful
+runtime relation, including successors whose predecessor is not a value. -/
+theorem LeanWhnfValue.noRuntimeWhnfEvalStep {environment : LeanEnvironment}
+    {term target : MiniKernel.Term} (hvalue : LeanWhnfValue term) :
+    ¬ LeanRuntimeWhnfEvalStep environment term target := by
+  intro hstep
+  cases hstep with
+  | environment henv =>
+      cases henv with
+      | root hroot =>
+          cases hroot with
+          | core hcore => cases hvalue <;> cases hcore
+          | delta _ _ _ => cases hvalue
+      | appFunction _ => cases hvalue
+      | natRecTarget _ => cases hvalue
+      | eqRecTarget _ => cases hvalue
+      | fstTarget _ => cases hvalue
+      | sndTarget _ => cases hvalue
+      | sumRecTarget _ => cases hvalue
+      | unitRecTarget _ => cases hvalue
+      | emptyRecProof _ => cases hvalue
+  | contextValue hcontext => cases hvalue <;> cases hcontext
+  | appFunction _ => cases hvalue
+  | natRecTarget _ => cases hvalue
+  | eqRecTarget _ => cases hvalue
+  | fstTarget _ => cases hvalue
+  | sndTarget _ => cases hvalue
+  | sumRecTarget _ => cases hvalue
+  | unitRecTarget _ => cases hvalue
+  | emptyRecProof _ => cases hvalue
+
+/-- Forgetting the lookup index embeds the exact evaluator relation into the
+older context-free relation used by existing closed-value theorems. -/
+theorem LeanRuntimeWhnfEvalStepIn.toRuntimeWhnfEvalStep
+    {context : RustRuntimeContext} {environment : LeanEnvironment}
+    {source target : MiniKernel.Term}
+    (h : LeanRuntimeWhnfEvalStepIn context environment source target) :
+    LeanRuntimeWhnfEvalStep environment source target := by
+  induction h with
+  | environment henv => exact .environment henv
+  | contextValue hcontext =>
+      cases hcontext with
+      | value index stored _ => exact .contextValue (.value index (erase stored))
+  | appFunction _ ih => exact .appFunction ih
+  | natRecTarget _ ih => exact .natRecTarget ih
+  | eqRecTarget _ ih => exact .eqRecTarget ih
+  | fstTarget _ ih => exact .fstTarget ih
+  | sndTarget _ ih => exact .sndTarget ih
+  | sumRecTarget _ ih => exact .sumRecTarget ih
+  | unitRecTarget _ ih => exact .unitRecTarget ih
+  | emptyRecProof _ ih => exact .emptyRecProof ih
+
+/-- Lean WHNF values are also terminal in the exact context-indexed
+evaluator relation. -/
+theorem LeanWhnfValue.noRuntimeWhnfEvalStepIn
+    {context : RustRuntimeContext} {environment : LeanEnvironment}
+    {term target : MiniKernel.Term} (hvalue : LeanWhnfValue term) :
+    ¬ LeanRuntimeWhnfEvalStepIn context environment term target := by
+  intro hstep
+  exact hvalue.noRuntimeWhnfEvalStep hstep.toRuntimeWhnfEvalStep
+
+theorem instantiateRuntimeTermAux_preserves_LeanWhnfValue
+    (context : RustRuntimeContext) (cutoff : Nat) {term : MiniKernel.Term}
+    (hvalue : LeanWhnfValue term) :
+    LeanWhnfValue (instantiateRuntimeTermAux context cutoff term) := by
+  induction context generalizing cutoff term with
+  | nil => simpa [instantiateRuntimeTermAux] using hvalue
+  | cons entry older ih =>
+      cases hentry : entry.value with
+      | none =>
+          simpa [instantiateRuntimeTermAux, hentry] using ih (cutoff + 1) hvalue
+      | some value =>
+          simpa [instantiateRuntimeTermAux, hentry] using
+            ih cutoff (hvalue.substAt (erase value) cutoff)
+
+theorem RustWhnfValue.erase_isLeanWhnfValue {term : RustTerm}
+    (hvalue : RustWhnfValue term) : LeanWhnfValue (erase term) := by
+  cases hvalue <;> simp only [erase] <;> constructor
+
+theorem RustWhnfValue.instantiation_isLeanWhnfValue
+    {context : RustRuntimeContext} {term : RustTerm}
+    (hvalue : RustWhnfValue term) :
+    LeanWhnfValue (instantiateRuntimeTerm context (erase term)) := by
+  simpa [instantiateRuntimeTerm] using
+    instantiateRuntimeTermAux_preserves_LeanWhnfValue context 0 hvalue.erase_isLeanWhnfValue
+
+/-- An instantiated Rust WHNF value is terminal under every recursive
+environment/runtime evaluation position in the narrow Lean relation. -/
+theorem RustWhnfValue.instantiation_isLeanEvalTerminal
+    (context : RustRuntimeContext) {environment : LeanEnvironment}
+    {term : RustTerm} (hvalue : RustWhnfValue term) :
+    LeanWhnfValue (instantiateRuntimeTerm context (erase term)) ∧
+      ∀ target, ¬ LeanRuntimeWhnfEvalStep
+        environment
+        (instantiateRuntimeTerm context (erase term)) target := by
+  have hlean := hvalue.instantiation_isLeanWhnfValue (context := context)
+  refine ⟨hlean, ?_⟩
+  intro target hstep
+  exact hlean.noRuntimeWhnfEvalStep hstep
+
+/-- A Rust WHNF value erased without local instantiation is terminal in the
+exact context-indexed Lean relation for every runtime context. -/
+theorem RustWhnfValue.erase_isExactEvalTerminal
+    {context : RustRuntimeContext} {environment : LeanEnvironment}
+    {term : RustTerm} (hvalue : RustWhnfValue term) :
+    ∀ target, ¬ LeanRuntimeWhnfEvalStepIn context environment (erase term) target := by
+  intro target hstep
+  exact hvalue.erase_isLeanWhnfValue.noRuntimeWhnfEvalStepIn hstep
+
+/-- Constructors returned immediately by the evaluator have no runtime root
+transition. This states the terminal part of the evaluator contract for its
+non-recursive value cases. -/
+theorem RustWhnfValue.noRuntimeRootStep {context : RustRuntimeContext}
+    {environment : RustEnvironment} {term : RustTerm}
+    (hvalue : RustWhnfValue term) :
+    ∀ next, ¬ RustRuntimeRootStep context environment term next := by
+  intro next hstep
+  have hcontract := RustRuntimeRootStep.iff_rustRuntimeRootContract.mp hstep
+  cases hvalue <;>
+    simp [rustRuntimeRootContract, rustRootContract, liftedRuntimeValue] at hcontract
+
+/-- The current imported Lean runtime relation is broader than evaluator WHNF
+at `succ`: `HeadStep` permits reducing inside its predecessor. Keep this
+counterexample explicit so terminality is not claimed for the broad relation. -/
+theorem leanRuntimeWhnfStep_succField_counterexample :
+    LeanRuntimeWhnfStep []
+      (.succ (.app (.lam .natTy (.var 0)) .zero)) (.succ .zero) := by
+  exact .environment (.root (.core
+    (MiniKernel.DependentPi.HeadStep.succ
+      (MiniKernel.DependentPi.HeadStep.beta .natTy (.var 0) .zero))))
+
+/-- Exact control-flow model of `whnf` with one shared fuel budget. Every
+recursive call receives and returns the remainder, and each call consumes one
+unit before inspecting its input. The operation-equivalence proof follows. -/
+def rustWhnfFuel (context : RustRuntimeContext) (environment : RustEnvironment) :
+    (fuel : Nat) → RustTerm → Option (WhnfFuelResult fuel)
+  | 0, _ => none
+  | fuel + 1, term =>
+      match term with
+      | .app fn argument =>
+          match rustWhnfFuel context environment fuel fn with
+          | none => none
+          | some functionResult =>
+              match functionResult.term with
+              | .lam _ _ body =>
+                  match rustWhnfFuel context environment functionResult.remaining.val
+                      (substTop argument body) with
+                  | none => none
+                  | some bodyResult =>
+                      some (WhnfFuelResult.weakenTo functionResult.remaining.val (fuel + 1) bodyResult (by
+                        have h := functionResult.remaining.isLt
+                        omega))
+              | functionHead =>
+                  some (WhnfFuelResult.weakenTo fuel (fuel + 1)
+                    (functionResult.mapTerm fun head => .app head argument) (by omega))
+      | .const name =>
+          match deltaValue environment name with
+          | none => some ⟨.const name, ⟨fuel, by omega⟩⟩
+          | some value =>
+              match rustWhnfFuel context environment fuel value with
+              | none => none
+              | some result => some (WhnfFuelResult.weakenTo fuel (fuel + 1) result (by omega))
+      | .bound index =>
+          match liftedRuntimeValue context index with
+          | none => some ⟨.bound index, ⟨fuel, by omega⟩⟩
+          | some value =>
+              match rustWhnfFuel context environment fuel value with
+              | none => none
+              | some result => some (WhnfFuelResult.weakenTo fuel (fuel + 1) result (by omega))
+      | .letE _ _ value body =>
+          match rustWhnfFuel context environment fuel (substTop value body) with
+          | none => none
+          | some result => some (WhnfFuelResult.weakenTo fuel (fuel + 1) result (by omega))
+      | .natRec motive base step target =>
+          match rustWhnfFuel context environment fuel target with
+          | none => none
+          | some targetResult =>
+              let n := targetResult.remaining.val
+              match targetResult.term with
+              | .zero =>
+                  match rustWhnfFuel context environment n base with
+                  | none => none
+                  | some result => some (WhnfFuelResult.weakenTo n (fuel + 1) result (by
+                      have ht := targetResult.remaining.isLt
+                      omega))
+              | .succ predecessor =>
+                  let continuation := .app (.app step predecessor)
+                    (.natRec motive base step predecessor)
+                  match rustWhnfFuel context environment n continuation with
+                  | none => none
+                  | some result => some (WhnfFuelResult.weakenTo n (fuel + 1) result (by
+                      have ht := targetResult.remaining.isLt
+                      omega))
+              | .natLit k =>
+                  if k = 0 then
+                    match rustWhnfFuel context environment n base with
+                    | none => none
+                    | some result => some (WhnfFuelResult.weakenTo n (fuel + 1) result (by
+                        have ht := targetResult.remaining.isLt
+                        omega))
+                  else
+                    let predecessor := .natLit (k - 1)
+                    let continuation := .app (.app step predecessor)
+                      (.natRec motive base step predecessor)
+                    match rustWhnfFuel context environment n continuation with
+                    | none => none
+                    | some result => some (WhnfFuelResult.weakenTo n (fuel + 1) result (by
+                        have ht := targetResult.remaining.isLt
+                        omega))
+              | normalizedTarget =>
+                  some (WhnfFuelResult.weakenTo fuel (fuel + 1)
+                    (targetResult.mapTerm fun t => .natRec motive base step t) (by
+                      have ht := targetResult.remaining.isLt
+                      omega))
+      | .eqRec type left motive proof value equation =>
+          match rustWhnfFuel context environment fuel equation with
+          | none => none
+          | some equationResult =>
+              let n := equationResult.remaining.val
+              match equationResult.term with
+              | .refl _ _ =>
+                  match rustWhnfFuel context environment n proof with
+                  | none => none
+                  | some result => some (WhnfFuelResult.weakenTo n (fuel + 1) result (by
+                      have ht := equationResult.remaining.isLt
+                      omega))
+              | normalizedEquation =>
+                  some (WhnfFuelResult.weakenTo fuel (fuel + 1)
+                    (equationResult.mapTerm fun e => .eqRec type left motive proof value e) (by
+                      have ht := equationResult.remaining.isLt
+                      omega))
+      | .fst pair =>
+          match rustWhnfFuel context environment fuel pair with
+          | none => none
+          | some pairResult =>
+              let n := pairResult.remaining.val
+              match pairResult.term with
+              | .pair _ first _ =>
+                  match rustWhnfFuel context environment n first with
+                  | none => none
+                  | some result => some (WhnfFuelResult.weakenTo n (fuel + 1) result (by
+                      have ht := pairResult.remaining.isLt
+                      omega))
+              | _ =>
+                  some (WhnfFuelResult.weakenTo fuel (fuel + 1)
+                    (pairResult.mapTerm RustTerm.fst) (by
+                      have ht := pairResult.remaining.isLt
+                      omega))
+      | .snd pair =>
+          match rustWhnfFuel context environment fuel pair with
+          | none => none
+          | some pairResult =>
+              let n := pairResult.remaining.val
+              match pairResult.term with
+              | .pair _ _ second =>
+                  match rustWhnfFuel context environment n second with
+                  | none => none
+                  | some result => some (WhnfFuelResult.weakenTo n (fuel + 1) result (by
+                      have ht := pairResult.remaining.isLt
+                      omega))
+              | _ =>
+                  some (WhnfFuelResult.weakenTo fuel (fuel + 1)
+                    (pairResult.mapTerm RustTerm.snd) (by
+                      have ht := pairResult.remaining.isLt
+                      omega))
+      | .sumRec motive left right target =>
+          match rustWhnfFuel context environment fuel target with
+          | none => none
+          | some targetResult =>
+              let n := targetResult.remaining.val
+              match targetResult.term with
+              | .inl _ value =>
+                  match rustWhnfFuel context environment n (.app left value) with
+                  | none => none
+                  | some result => some (WhnfFuelResult.weakenTo n (fuel + 1) result (by
+                      have ht := targetResult.remaining.isLt
+                      omega))
+              | .inr _ value =>
+                  match rustWhnfFuel context environment n (.app right value) with
+                  | none => none
+                  | some result => some (WhnfFuelResult.weakenTo n (fuel + 1) result (by
+                      have ht := targetResult.remaining.isLt
+                      omega))
+              | _ =>
+                  some (WhnfFuelResult.weakenTo fuel (fuel + 1)
+                    (targetResult.mapTerm fun t => .sumRec motive left right t) (by
+                      have ht := targetResult.remaining.isLt
+                      omega))
+      | .unitRec motive proof target =>
+          match rustWhnfFuel context environment fuel target with
+          | none => none
+          | some targetResult =>
+              let n := targetResult.remaining.val
+              match targetResult.term with
+              | .star =>
+                  match rustWhnfFuel context environment n proof with
+                  | none => none
+                  | some result => some (WhnfFuelResult.weakenTo n (fuel + 1) result (by
+                      have ht := targetResult.remaining.isLt
+                      omega))
+              | _ =>
+                  some (WhnfFuelResult.weakenTo fuel (fuel + 1)
+                    (targetResult.mapTerm fun t => .unitRec motive proof t) (by
+                      have ht := targetResult.remaining.isLt
+                      omega))
+      | .emptyRec motive proof =>
+          match rustWhnfFuel context environment fuel proof with
+          | none => none
+          | some proofResult =>
+              some (WhnfFuelResult.weakenTo fuel (fuel + 1)
+                (proofResult.mapTerm fun p => .emptyRec motive p) (by omega))
+      | other => some ⟨other, ⟨fuel, by omega⟩⟩
+termination_by fuel term => fuel
+decreasing_by
+  all_goals
+    simp_wf
+
+/-- The beta identity example consumes three shared fuel units: the outer
+application, normalization of its lambda head, and normalization of the
+substituted zero. This is the exact-fuel fixture mirrored by both ports. -/
+theorem rustWhnfFuel_beta_identity_three_steps :
+    (rustWhnfFuel [] [] 3
+      (.app (.lam "x" .natTy (.bound 0)) .zero)).map
+        (fun result => result.term) = some .zero := by
+  simp [rustWhnfFuel, WhnfFuelResult.weakenTo, substTop, substAt, mapVars, lift]
+
+theorem rustWhnfFuel_beta_identity_three_steps_remaining :
+    (rustWhnfFuel [] [] 3
+      (.app (.lam "x" .natTy (.bound 0)) .zero)).map
+        (fun result => result.remaining.val) = some 0 := by
+  simp [rustWhnfFuel, WhnfFuelResult.weakenTo, substTop, substAt, mapVars, lift]
+
+/-- Two units are insufficient for the same beta example because the
+post-beta continuation still has to inspect the resulting term. -/
+theorem rustWhnfFuel_beta_identity_two_steps_exhausts :
+    rustWhnfFuel [] [] 2
+      (.app (.lam "x" .natTy (.bound 0)) .zero) = none := by
+  simp [rustWhnfFuel, WhnfFuelResult.weakenTo, substTop, substAt, mapVars, lift]
+
+/-- The fuel model is sound on the neutral sort constructor: any successful
+evaluation returns the same term, which is a reflexive runtime trace. This is
+the base case of the general `rustWhnfFuel_sound` theorem below. -/
+theorem rustWhnfFuel_sort_sound (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel level : Nat)
+    {result : WhnfFuelResult (fuel + 1)}
+    (heval : rustWhnfFuel context environment (fuel + 1) (.sort level) =
+      some result) :
+    RustRuntimeWhnfMultiStep context environment (.sort level) result.term := by
+  simp [rustWhnfFuel] at heval
+  cases heval
+  exact .refl _
+
+/-- A successful call on a value constructor returns that same constructor,
+and its result is terminal with respect to runtime root steps. -/
+theorem rustWhnfFuel_value_is_terminal (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat) {term : RustTerm}
+    (hvalue : RustWhnfValue term) {result : WhnfFuelResult (fuel + 1)}
+    (heval : rustWhnfFuel context environment (fuel + 1) term = some result) :
+    result.term = term ∧
+      ∀ next, ¬ RustRuntimeRootStep context environment result.term next := by
+  have hsame : result.term = term := by
+    cases hvalue <;>
+      simp [rustWhnfFuel] at heval <;>
+      cases heval <;> rfl
+  refine ⟨hsame, ?_⟩
+  intro next hstep
+  rw [hsame] at hstep
+  exact hvalue.noRuntimeRootStep (context := context)
+    (environment := environment) next hstep
+
+/-- Every successful fuelled evaluation of a value constructor is reflexive:
+the evaluator does not normalize beneath those constructors. -/
+theorem rustWhnfFuel_value_sound (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat) {term : RustTerm}
+    (hvalue : RustWhnfValue term) {result : WhnfFuelResult (fuel + 1)}
+    (heval : rustWhnfFuel context environment (fuel + 1) term = some result) :
+    RustRuntimeWhnfMultiStep context environment term result.term := by
+  cases hvalue <;> simp [rustWhnfFuel] at heval <;> cases heval <;> exact .refl _
+
+/-- The lambda application clause of the fuel model composes the function
+trace, beta contraction, and body trace. The explicit evaluator equations tie
+the result to the shared remaining-fuel values. -/
+theorem rustWhnfFuel_appLambdaBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat) {fn arg : RustTerm}
+    {functionResult : WhnfFuelResult fuel} {name : String}
+    {domain body : RustTerm}
+    {bodyResult : WhnfFuelResult functionResult.remaining.val}
+    (hfnEval : rustWhnfFuel context environment fuel fn = some functionResult)
+    (hhead : functionResult.term = .lam name domain body)
+    (hbodyEval : rustWhnfFuel context environment functionResult.remaining.val
+      (substTop arg body) = some bodyResult)
+    (hfnTrace : RustRuntimeWhnfMultiStep context environment fn
+      (.lam name domain body))
+    (hbodyTrace : RustRuntimeWhnfMultiStep context environment
+      (substTop arg body) bodyResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.app fn arg) =
+        some (WhnfFuelResult.weakenTo functionResult.remaining.val (fuel + 1)
+          bodyResult (by omega)) ∧
+      RustRuntimeWhnfMultiStep context environment (.app fn arg)
+        (WhnfFuelResult.weakenTo functionResult.remaining.val (fuel + 1)
+          bodyResult (by omega)).term := by
+  constructor
+  · simp [rustWhnfFuel, hfnEval, hhead, hbodyEval]
+  · simpa [WhnfFuelResult.weakenTo] using
+      (RustRuntimeWhnfMultiStep.appLambdaBranch name domain body hfnTrace hbodyTrace)
+
+/-- A successfully normalized non-lambda function head is returned in place;
+the argument is left untouched, exactly as in the fuel evaluator. -/
+theorem rustWhnfFuel_appStuckBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat) {fn arg : RustTerm}
+    {functionResult : WhnfFuelResult fuel}
+    (hfnEval : rustWhnfFuel context environment fuel fn = some functionResult)
+    (hhead : ∀ name domain body,
+      functionResult.term ≠ .lam name domain body)
+    (hfnTrace : RustRuntimeWhnfMultiStep context environment fn
+      functionResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.app fn arg) =
+        some (WhnfFuelResult.weakenTo fuel (fuel + 1)
+          (functionResult.mapTerm fun head => .app head arg) (by omega)) ∧
+      (RustRuntimeWhnfMultiStep context environment (.app fn arg)
+          (WhnfFuelResult.weakenTo fuel (fuel + 1)
+            (functionResult.mapTerm fun head => .app head arg) (by omega)).term ∧
+        ∀ next, ¬ RustRuntimeRootStep context environment
+          (WhnfFuelResult.weakenTo fuel (fuel + 1)
+            (functionResult.mapTerm fun head => .app head arg) (by omega)).term next) := by
+  constructor
+  · simp [rustWhnfFuel, hfnEval, hhead]
+  · have hresult := RustRuntimeWhnfMultiStep.appStuckResult (arg := arg) hhead hfnTrace
+    simpa [WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm] using hresult
+
+/-- Successful global definition unfolding has an exact fuel equation and
+composes the modeled delta step with its recursive evaluation trace. -/
+theorem rustWhnfFuel_definitionBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat) {name : String}
+    {value : RustTerm} {childResult : WhnfFuelResult fuel}
+    (hdelta : deltaValue environment name = some value)
+    (hchildEval : rustWhnfFuel context environment fuel value = some childResult)
+    (hchildTrace : RustRuntimeWhnfMultiStep context environment value
+      childResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.const name) =
+        some (WhnfFuelResult.weakenTo fuel (fuel + 1) childResult (by omega)) ∧
+      RustRuntimeWhnfMultiStep context environment (.const name)
+        (WhnfFuelResult.weakenTo fuel (fuel + 1) childResult (by omega)).term := by
+  constructor
+  · simp [rustWhnfFuel, hdelta, hchildEval]
+  · simpa [WhnfFuelResult.weakenTo] using
+      (RustRuntimeWhnfMultiStep.definitionBranch hdelta hchildTrace)
+
+/-- Let substitution uses the same fuel and trace composition pattern as the
+executable implementation. -/
+theorem rustWhnfFuel_letBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat) {name : String}
+    {type value body : RustTerm} {childResult : WhnfFuelResult fuel}
+    (hchildEval : rustWhnfFuel context environment fuel
+      (substTop value body) = some childResult)
+    (hchildTrace : RustRuntimeWhnfMultiStep context environment
+      (substTop value body) childResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.letE name type value body) =
+        some (WhnfFuelResult.weakenTo fuel (fuel + 1) childResult (by omega)) ∧
+      RustRuntimeWhnfMultiStep context environment
+        (.letE name type value body)
+        (WhnfFuelResult.weakenTo fuel (fuel + 1) childResult (by omega)).term := by
+  constructor
+  · simp [rustWhnfFuel, hchildEval]
+  · simpa [WhnfFuelResult.weakenTo] using
+      (RustRuntimeWhnfMultiStep.letBranch hchildTrace)
+
+/-- A runtime Bound lookup unfolds the already lifted stored value; the fuel
+equation and sequence theorem agree on the same lookup result. -/
+theorem rustWhnfFuel_contextValueBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel index : Nat) {value : RustTerm}
+    {childResult : WhnfFuelResult fuel}
+    (hlookup : liftedRuntimeValue context index = some value)
+    (hchildEval : rustWhnfFuel context environment fuel value = some childResult)
+    (hchildTrace : RustRuntimeWhnfMultiStep context environment value
+      childResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.bound index) =
+        some (WhnfFuelResult.weakenTo fuel (fuel + 1) childResult (by omega)) ∧
+      RustRuntimeWhnfMultiStep context environment (.bound index)
+        (WhnfFuelResult.weakenTo fuel (fuel + 1) childResult (by omega)).term := by
+  constructor
+  · simp [rustWhnfFuel, hlookup, hchildEval]
+  · cases hstored : lookupRuntimeValue context index with
+    | none => simp [liftedRuntimeValue, hstored] at hlookup
+    | some stored =>
+        simp [liftedRuntimeValue, hstored] at hlookup
+        rw [← hlookup] at hchildEval hchildTrace
+        simpa [WhnfFuelResult.weakenTo] using
+          (RustRuntimeWhnfMultiStep.contextValueBranch hstored hchildTrace)
+
+/-- EmptyRec normalizes only its proof and returns the stuck eliminator. -/
+theorem rustWhnfFuel_emptyRecBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat) {motive proof : RustTerm}
+    {proofResult : WhnfFuelResult fuel}
+    (hproofEval : rustWhnfFuel context environment fuel proof = some proofResult)
+    (hproofTrace : RustRuntimeWhnfMultiStep context environment proof
+      proofResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.emptyRec motive proof) =
+        some (WhnfFuelResult.weakenTo fuel (fuel + 1)
+          (proofResult.mapTerm fun p => .emptyRec motive p) (by omega)) ∧
+      RustRuntimeWhnfMultiStep context environment (.emptyRec motive proof)
+        (WhnfFuelResult.weakenTo fuel (fuel + 1)
+          (proofResult.mapTerm fun p => .emptyRec motive p) (by omega)).term := by
+  constructor
+  · simp [rustWhnfFuel, hproofEval]
+  · simpa [WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm] using
+      (RustRuntimeWhnfMultiStep.emptyRecProofBranch hproofTrace)
+
+/-- NatRec's zero branch threads the target's residual budget into the base
+evaluation, then composes the target trace with zero contraction and the base
+trace. -/
+theorem rustWhnfFuel_natRecZeroBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat)
+    {motive base step target : RustTerm}
+    {targetResult : WhnfFuelResult fuel}
+    {baseResult : WhnfFuelResult targetResult.remaining.val}
+    (htargetEval : rustWhnfFuel context environment fuel target = some targetResult)
+    (htargetZero : targetResult.term = .zero)
+    (hbaseEval : rustWhnfFuel context environment targetResult.remaining.val base =
+      some baseResult)
+    (htargetTrace : RustRuntimeWhnfMultiStep context environment target .zero)
+    (hbaseTrace : RustRuntimeWhnfMultiStep context environment base
+      baseResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.natRec motive base step target) =
+        some (WhnfFuelResult.weakenTo targetResult.remaining.val (fuel + 1)
+          baseResult (by omega)) ∧
+      RustRuntimeWhnfMultiStep context environment
+        (.natRec motive base step target)
+        (WhnfFuelResult.weakenTo targetResult.remaining.val (fuel + 1)
+          baseResult (by omega)).term := by
+  constructor
+  · simp [rustWhnfFuel, htargetEval, htargetZero, hbaseEval]
+  · simpa [WhnfFuelResult.weakenTo] using
+      (RustRuntimeWhnfMultiStep.natRecZeroBranch htargetTrace hbaseTrace)
+
+/-- Compact NatLit zero takes the same shared-fuel continuation as the unary
+zero constructor. -/
+theorem rustWhnfFuel_natRecNumeralZeroBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat)
+    {motive base step target : RustTerm}
+    {targetResult : WhnfFuelResult fuel}
+    {baseResult : WhnfFuelResult targetResult.remaining.val}
+    (htargetEval : rustWhnfFuel context environment fuel target = some targetResult)
+    (htargetZero : targetResult.term = .natLit 0)
+    (hbaseEval : rustWhnfFuel context environment targetResult.remaining.val base =
+      some baseResult)
+    (htargetTrace : RustRuntimeWhnfMultiStep context environment target (.natLit 0))
+    (hbaseTrace : RustRuntimeWhnfMultiStep context environment base
+      baseResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.natRec motive base step target) =
+        some (WhnfFuelResult.weakenTo targetResult.remaining.val (fuel + 1)
+          baseResult (by omega)) ∧
+      RustRuntimeWhnfMultiStep context environment
+        (.natRec motive base step target)
+        (WhnfFuelResult.weakenTo targetResult.remaining.val (fuel + 1)
+          baseResult (by omega)).term := by
+  constructor
+  · simp [rustWhnfFuel, htargetEval, htargetZero, hbaseEval]
+  · simpa [WhnfFuelResult.weakenTo] using
+      (RustRuntimeWhnfMultiStep.natRecNumeralZeroBranch htargetTrace hbaseTrace)
+
+/-- Unary-successor NatRec threads the target remainder into the generated
+step application and composes that continuation after the iota contraction. -/
+theorem rustWhnfFuel_natRecSuccBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat)
+    {motive base step target predecessor : RustTerm}
+    {targetResult : WhnfFuelResult fuel}
+    {continuationResult : WhnfFuelResult targetResult.remaining.val}
+    (htargetEval : rustWhnfFuel context environment fuel target = some targetResult)
+    (htargetSucc : targetResult.term = .succ predecessor)
+    (hcontinuationEval : rustWhnfFuel context environment
+      targetResult.remaining.val
+      (.app (.app step predecessor) (.natRec motive base step predecessor)) =
+        some continuationResult)
+    (htargetTrace : RustRuntimeWhnfMultiStep context environment target
+      (.succ predecessor))
+    (hcontinuationTrace : RustRuntimeWhnfMultiStep context environment
+      (.app (.app step predecessor) (.natRec motive base step predecessor))
+      continuationResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.natRec motive base step target) =
+        some (WhnfFuelResult.weakenTo targetResult.remaining.val (fuel + 1)
+          continuationResult (by omega)) ∧
+      RustRuntimeWhnfMultiStep context environment
+        (.natRec motive base step target)
+        (WhnfFuelResult.weakenTo targetResult.remaining.val (fuel + 1)
+          continuationResult (by omega)).term := by
+  constructor
+  · simp [rustWhnfFuel, htargetEval, htargetSucc, hcontinuationEval]
+  · simpa [WhnfFuelResult.weakenTo] using
+      (RustRuntimeWhnfMultiStep.natRecSuccBranch htargetTrace hcontinuationTrace)
+
+/-- Compact positive numerals use the predecessor literal in both the
+generated step application and recursive NatRec call. -/
+theorem rustWhnfFuel_natRecNumeralSuccBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel number : Nat)
+    {motive base step target : RustTerm}
+    {targetResult : WhnfFuelResult fuel}
+    {continuationResult : WhnfFuelResult targetResult.remaining.val}
+    (htargetEval : rustWhnfFuel context environment fuel target = some targetResult)
+    (htargetSucc : targetResult.term = .natLit (number + 1))
+    (hcontinuationEval : rustWhnfFuel context environment
+      targetResult.remaining.val
+      (.app (.app step (.natLit number))
+        (.natRec motive base step (.natLit number))) = some continuationResult)
+    (htargetTrace : RustRuntimeWhnfMultiStep context environment target
+      (.natLit (number + 1)))
+    (hcontinuationTrace : RustRuntimeWhnfMultiStep context environment
+      (.app (.app step (.natLit number))
+        (.natRec motive base step (.natLit number))) continuationResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.natRec motive base step target) =
+        some (WhnfFuelResult.weakenTo targetResult.remaining.val (fuel + 1)
+          continuationResult (by omega)) ∧
+      RustRuntimeWhnfMultiStep context environment
+        (.natRec motive base step target)
+        (WhnfFuelResult.weakenTo targetResult.remaining.val (fuel + 1)
+          continuationResult (by omega)).term := by
+  constructor
+  · simp [rustWhnfFuel, htargetEval, htargetSucc, hcontinuationEval]
+  · simpa [WhnfFuelResult.weakenTo] using
+      (RustRuntimeWhnfMultiStep.natRecNumeralSuccBranch number
+        htargetTrace hcontinuationTrace)
+
+/-- EqRec on refl evaluates its demanded equation and then continues through
+the proof term with the remaining shared budget. -/
+theorem rustWhnfFuel_eqRecReflBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat)
+    {type left motive proof value equation reflType reflValue : RustTerm}
+    {equationResult : WhnfFuelResult fuel}
+    {proofResult : WhnfFuelResult equationResult.remaining.val}
+    (hequationEval : rustWhnfFuel context environment fuel equation =
+      some equationResult)
+    (hequationRefl : equationResult.term = .refl reflType reflValue)
+    (hproofEval : rustWhnfFuel context environment equationResult.remaining.val proof =
+      some proofResult)
+    (hequationTrace : RustRuntimeWhnfMultiStep context environment equation
+      (.refl reflType reflValue))
+    (hproofTrace : RustRuntimeWhnfMultiStep context environment proof proofResult.term) :
+    rustWhnfFuel context environment (fuel + 1)
+      (.eqRec type left motive proof value equation) =
+        some (WhnfFuelResult.weakenTo equationResult.remaining.val (fuel + 1)
+          proofResult (by omega)) ∧
+      RustRuntimeWhnfMultiStep context environment
+        (.eqRec type left motive proof value equation)
+        (WhnfFuelResult.weakenTo equationResult.remaining.val (fuel + 1)
+          proofResult (by omega)).term := by
+  constructor
+  · simp [rustWhnfFuel, hequationEval, hequationRefl, hproofEval]
+  · exact RustRuntimeWhnfMultiStep.eqRecReflBranch hequationTrace hproofTrace
+
+/-- Fst evaluates the pair expression, contracts a pair head, and continues
+on the first field using its residual budget. -/
+theorem rustWhnfFuel_fstPairBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat) {pair sigmaType first second : RustTerm}
+    {pairResult : WhnfFuelResult fuel}
+    {firstResult : WhnfFuelResult pairResult.remaining.val}
+    (hpairEval : rustWhnfFuel context environment fuel pair = some pairResult)
+    (hpairHead : pairResult.term = .pair sigmaType first second)
+    (hfirstEval : rustWhnfFuel context environment pairResult.remaining.val first =
+      some firstResult)
+    (hpairTrace : RustRuntimeWhnfMultiStep context environment pair
+      (.pair sigmaType first second))
+    (hfirstTrace : RustRuntimeWhnfMultiStep context environment first firstResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.fst pair) =
+        some (WhnfFuelResult.weakenTo pairResult.remaining.val (fuel + 1)
+          firstResult (by omega)) ∧
+      RustRuntimeWhnfMultiStep context environment (.fst pair)
+        (WhnfFuelResult.weakenTo pairResult.remaining.val (fuel + 1)
+          firstResult (by omega)).term := by
+  constructor
+  · simp [rustWhnfFuel, hpairEval, hpairHead, hfirstEval]
+  · simpa [WhnfFuelResult.weakenTo] using
+      (RustRuntimeWhnfMultiStep.fstPairBranch hpairTrace hfirstTrace)
+
+/-- Snd mirrors Fst while continuing on the second dependent-pair field. -/
+theorem rustWhnfFuel_sndPairBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat) {pair sigmaType first second : RustTerm}
+    {pairResult : WhnfFuelResult fuel}
+    {secondResult : WhnfFuelResult pairResult.remaining.val}
+    (hpairEval : rustWhnfFuel context environment fuel pair = some pairResult)
+    (hpairHead : pairResult.term = .pair sigmaType first second)
+    (hsecondEval : rustWhnfFuel context environment pairResult.remaining.val second =
+      some secondResult)
+    (hpairTrace : RustRuntimeWhnfMultiStep context environment pair
+      (.pair sigmaType first second))
+    (hsecondTrace : RustRuntimeWhnfMultiStep context environment second secondResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.snd pair) =
+        some (WhnfFuelResult.weakenTo pairResult.remaining.val (fuel + 1)
+          secondResult (by omega)) ∧
+      RustRuntimeWhnfMultiStep context environment (.snd pair)
+        (WhnfFuelResult.weakenTo pairResult.remaining.val (fuel + 1)
+          secondResult (by omega)).term := by
+  constructor
+  · simp [rustWhnfFuel, hpairEval, hpairHead, hsecondEval]
+  · simpa [WhnfFuelResult.weakenTo] using
+      (RustRuntimeWhnfMultiStep.sndPairBranch hpairTrace hsecondTrace)
+
+/-- SumRec's left injection contracts to the left handler application. -/
+theorem rustWhnfFuel_sumRecInlBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat)
+    {motive left right target sumType value : RustTerm}
+    {targetResult : WhnfFuelResult fuel}
+    {handlerResult : WhnfFuelResult targetResult.remaining.val}
+    (htargetEval : rustWhnfFuel context environment fuel target = some targetResult)
+    (htargetInl : targetResult.term = .inl sumType value)
+    (hhandlerEval : rustWhnfFuel context environment targetResult.remaining.val
+      (.app left value) = some handlerResult)
+    (htargetTrace : RustRuntimeWhnfMultiStep context environment target
+      (.inl sumType value))
+    (hhandlerTrace : RustRuntimeWhnfMultiStep context environment (.app left value)
+      handlerResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.sumRec motive left right target) =
+        some (WhnfFuelResult.weakenTo targetResult.remaining.val (fuel + 1)
+          handlerResult (by omega)) ∧
+      RustRuntimeWhnfMultiStep context environment (.sumRec motive left right target)
+        (WhnfFuelResult.weakenTo targetResult.remaining.val (fuel + 1)
+          handlerResult (by omega)).term := by
+  constructor
+  · simp [rustWhnfFuel, htargetEval, htargetInl, hhandlerEval]
+  · simpa [WhnfFuelResult.weakenTo] using
+      (RustRuntimeWhnfMultiStep.sumRecInlBranch htargetTrace hhandlerTrace)
+
+/-- SumRec's right injection contracts to the right handler application. -/
+theorem rustWhnfFuel_sumRecInrBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat)
+    {motive left right target sumType value : RustTerm}
+    {targetResult : WhnfFuelResult fuel}
+    {handlerResult : WhnfFuelResult targetResult.remaining.val}
+    (htargetEval : rustWhnfFuel context environment fuel target = some targetResult)
+    (htargetInr : targetResult.term = .inr sumType value)
+    (hhandlerEval : rustWhnfFuel context environment targetResult.remaining.val
+      (.app right value) = some handlerResult)
+    (htargetTrace : RustRuntimeWhnfMultiStep context environment target
+      (.inr sumType value))
+    (hhandlerTrace : RustRuntimeWhnfMultiStep context environment (.app right value)
+      handlerResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.sumRec motive left right target) =
+        some (WhnfFuelResult.weakenTo targetResult.remaining.val (fuel + 1)
+          handlerResult (by omega)) ∧
+      RustRuntimeWhnfMultiStep context environment (.sumRec motive left right target)
+        (WhnfFuelResult.weakenTo targetResult.remaining.val (fuel + 1)
+          handlerResult (by omega)).term := by
+  constructor
+  · simp [rustWhnfFuel, htargetEval, htargetInr, hhandlerEval]
+  · simpa [WhnfFuelResult.weakenTo] using
+      (RustRuntimeWhnfMultiStep.sumRecInrBranch htargetTrace hhandlerTrace)
+
+/-- UnitRec on star returns and evaluates its proof using the shared
+remaining budget. -/
+theorem rustWhnfFuel_unitRecStarBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat)
+    {motive proof target : RustTerm} {targetResult : WhnfFuelResult fuel}
+    {proofResult : WhnfFuelResult targetResult.remaining.val}
+    (htargetEval : rustWhnfFuel context environment fuel target = some targetResult)
+    (htargetStar : targetResult.term = .star)
+    (hproofEval : rustWhnfFuel context environment targetResult.remaining.val proof =
+      some proofResult)
+    (htargetTrace : RustRuntimeWhnfMultiStep context environment target .star)
+    (hproofTrace : RustRuntimeWhnfMultiStep context environment proof proofResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.unitRec motive proof target) =
+        some (WhnfFuelResult.weakenTo targetResult.remaining.val (fuel + 1)
+          proofResult (by omega)) ∧
+      RustRuntimeWhnfMultiStep context environment (.unitRec motive proof target)
+        (WhnfFuelResult.weakenTo targetResult.remaining.val (fuel + 1)
+          proofResult (by omega)).term := by
+  constructor
+  · simp [rustWhnfFuel, htargetEval, htargetStar, hproofEval]
+  · simpa [WhnfFuelResult.weakenTo] using
+      (RustRuntimeWhnfMultiStep.unitRecStarBranch htargetTrace hproofTrace)
+
+/-- A neutral NatRec target returns the recursor with its normalized target;
+the root-stuck premise selects exactly the evaluator's fallback match arm. -/
+theorem rustWhnfFuel_natRecStuckBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat)
+    {motive base step target : RustTerm} {targetResult : WhnfFuelResult fuel}
+    (htargetEval : rustWhnfFuel context environment fuel target = some targetResult)
+    (hstop : rustRuntimeRootContract context environment
+      (.natRec motive base step targetResult.term) = none)
+    (htargetTrace : RustRuntimeWhnfMultiStep context environment target targetResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.natRec motive base step target) =
+        some (WhnfFuelResult.weakenTo fuel (fuel + 1)
+          (targetResult.mapTerm fun t => .natRec motive base step t) (by omega)) ∧
+      (RustRuntimeWhnfMultiStep context environment (.natRec motive base step target)
+          (WhnfFuelResult.weakenTo fuel (fuel + 1)
+            (targetResult.mapTerm fun t => .natRec motive base step t) (by omega)).term ∧
+        ∀ next, ¬ RustRuntimeRootStep context environment
+          (WhnfFuelResult.weakenTo fuel (fuel + 1)
+            (targetResult.mapTerm fun t => .natRec motive base step t) (by omega)).term next) := by
+  have hstopOriginal := hstop
+  cases hterm : targetResult.term
+  case natLit number =>
+    cases number <;> simp [rustRuntimeRootContract, rustRootContract, hterm] at hstop
+  all_goals
+    simp [rustRuntimeRootContract, rustRootContract, hterm] at hstop
+  all_goals
+    constructor
+    · simp [rustWhnfFuel, htargetEval, hterm]
+    · have hstop' : rustRuntimeRootContract context environment
+          (.natRec motive base step targetResult.term) = none := by
+        simpa [hterm] using hstopOriginal
+      simpa [WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm] using
+        (RustRuntimeWhnfMultiStep.natRecStuckBranch htargetTrace hstop')
+
+/-- Neutral Fst heads return the normalized projection without contracting. -/
+theorem rustWhnfFuel_fstStuckBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat) {pair : RustTerm}
+    {pairResult : WhnfFuelResult fuel}
+    (hpairEval : rustWhnfFuel context environment fuel pair = some pairResult)
+    (hstop : rustRuntimeRootContract context environment (.fst pairResult.term) = none)
+    (hpairTrace : RustRuntimeWhnfMultiStep context environment pair pairResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.fst pair) =
+        some (WhnfFuelResult.weakenTo fuel (fuel + 1)
+          (pairResult.mapTerm RustTerm.fst) (by omega)) ∧
+      (RustRuntimeWhnfMultiStep context environment (.fst pair)
+          (WhnfFuelResult.weakenTo fuel (fuel + 1)
+            (pairResult.mapTerm RustTerm.fst) (by omega)).term ∧
+        ∀ next, ¬ RustRuntimeRootStep context environment
+          (WhnfFuelResult.weakenTo fuel (fuel + 1)
+            (pairResult.mapTerm RustTerm.fst) (by omega)).term next) := by
+  have hstopOriginal := hstop
+  cases hterm : pairResult.term <;>
+    simp [rustRuntimeRootContract, rustRootContract, hterm] at hstop
+  all_goals
+    constructor
+    · simp [rustWhnfFuel, hpairEval, hterm]
+    · have hstop' : rustRuntimeRootContract context environment
+          (.fst pairResult.term) = none := by
+        simpa [hterm] using hstopOriginal
+      simpa [WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm] using
+        (RustRuntimeWhnfMultiStep.fstStuckBranch hpairTrace hstop')
+
+/-- Snd returns a neutral pair expression unchanged below the projection. -/
+theorem rustWhnfFuel_sndStuckBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat) {pair : RustTerm}
+    {pairResult : WhnfFuelResult fuel}
+    (hpairEval : rustWhnfFuel context environment fuel pair = some pairResult)
+    (hstop : rustRuntimeRootContract context environment (.snd pairResult.term) = none)
+    (hpairTrace : RustRuntimeWhnfMultiStep context environment pair pairResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.snd pair) =
+        some (WhnfFuelResult.weakenTo fuel (fuel + 1)
+          (pairResult.mapTerm RustTerm.snd) (by omega)) ∧
+      (RustRuntimeWhnfMultiStep context environment (.snd pair)
+          (WhnfFuelResult.weakenTo fuel (fuel + 1)
+            (pairResult.mapTerm RustTerm.snd) (by omega)).term ∧
+        ∀ next, ¬ RustRuntimeRootStep context environment
+          (WhnfFuelResult.weakenTo fuel (fuel + 1)
+            (pairResult.mapTerm RustTerm.snd) (by omega)).term next) := by
+  have hstopOriginal := hstop
+  cases hterm : pairResult.term <;>
+    simp [rustRuntimeRootContract, rustRootContract, hterm] at hstop
+  all_goals
+    constructor
+    · simp [rustWhnfFuel, hpairEval, hterm]
+    · have hstop' : rustRuntimeRootContract context environment
+          (.snd pairResult.term) = none := by
+        simpa [hterm] using hstopOriginal
+      simpa [WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm] using
+        (RustRuntimeWhnfMultiStep.sndStuckBranch hpairTrace hstop')
+
+/-- EqRec with a neutral equation returns the cast around that normalized
+equation, preserving all non-demanded fields. -/
+theorem rustWhnfFuel_eqRecStuckBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat)
+    {type left motive proof value equation : RustTerm}
+    {equationResult : WhnfFuelResult fuel}
+    (hequationEval : rustWhnfFuel context environment fuel equation =
+      some equationResult)
+    (hstop : rustRuntimeRootContract context environment
+      (.eqRec type left motive proof value equationResult.term) = none)
+    (hequationTrace : RustRuntimeWhnfMultiStep context environment equation
+      equationResult.term) :
+    rustWhnfFuel context environment (fuel + 1)
+      (.eqRec type left motive proof value equation) =
+        some (WhnfFuelResult.weakenTo fuel (fuel + 1)
+          (equationResult.mapTerm fun e => .eqRec type left motive proof value e) (by omega)) ∧
+      (RustRuntimeWhnfMultiStep context environment
+          (.eqRec type left motive proof value equation)
+          (WhnfFuelResult.weakenTo fuel (fuel + 1)
+            (equationResult.mapTerm fun e => .eqRec type left motive proof value e) (by omega)).term ∧
+        ∀ next, ¬ RustRuntimeRootStep context environment
+          (WhnfFuelResult.weakenTo fuel (fuel + 1)
+            (equationResult.mapTerm fun e => .eqRec type left motive proof value e) (by omega)).term next) := by
+  have hstopOriginal := hstop
+  cases hterm : equationResult.term <;>
+    simp [rustRuntimeRootContract, rustRootContract, hterm] at hstop
+  all_goals
+    constructor
+    · simp [rustWhnfFuel, hequationEval, hterm]
+    · have hstop' : rustRuntimeRootContract context environment
+          (.eqRec type left motive proof value equationResult.term) = none := by
+        simpa [hterm] using hstopOriginal
+      simpa [WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm] using
+        (RustRuntimeWhnfMultiStep.eqRecStuckBranch hequationTrace hstop')
+
+/-- A SumRec target that is neither injection returns with its normalized
+target and no root contraction. -/
+theorem rustWhnfFuel_sumRecStuckBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat)
+    {motive left right target : RustTerm} {targetResult : WhnfFuelResult fuel}
+    (htargetEval : rustWhnfFuel context environment fuel target = some targetResult)
+    (hstop : rustRuntimeRootContract context environment
+      (.sumRec motive left right targetResult.term) = none)
+    (htargetTrace : RustRuntimeWhnfMultiStep context environment target targetResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.sumRec motive left right target) =
+        some (WhnfFuelResult.weakenTo fuel (fuel + 1)
+          (targetResult.mapTerm fun t => .sumRec motive left right t) (by omega)) ∧
+      (RustRuntimeWhnfMultiStep context environment (.sumRec motive left right target)
+          (WhnfFuelResult.weakenTo fuel (fuel + 1)
+            (targetResult.mapTerm fun t => .sumRec motive left right t) (by omega)).term ∧
+        ∀ next, ¬ RustRuntimeRootStep context environment
+          (WhnfFuelResult.weakenTo fuel (fuel + 1)
+            (targetResult.mapTerm fun t => .sumRec motive left right t) (by omega)).term next) := by
+  have hstopOriginal := hstop
+  cases hterm : targetResult.term <;>
+    simp [rustRuntimeRootContract, rustRootContract, hterm] at hstop
+  all_goals
+    constructor
+    · simp [rustWhnfFuel, htargetEval, hterm]
+    · have hstop' : rustRuntimeRootContract context environment
+          (.sumRec motive left right targetResult.term) = none := by
+        simpa [hterm] using hstopOriginal
+      simpa [WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm] using
+        (RustRuntimeWhnfMultiStep.sumRecStuckBranch htargetTrace hstop')
+
+/-- UnitRec with a neutral target returns the eliminator around that
+normalized target without evaluating the proof. -/
+theorem rustWhnfFuel_unitRecStuckBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat)
+    {motive proof target : RustTerm} {targetResult : WhnfFuelResult fuel}
+    (htargetEval : rustWhnfFuel context environment fuel target = some targetResult)
+    (hstop : rustRuntimeRootContract context environment
+      (.unitRec motive proof targetResult.term) = none)
+    (htargetTrace : RustRuntimeWhnfMultiStep context environment target targetResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.unitRec motive proof target) =
+        some (WhnfFuelResult.weakenTo fuel (fuel + 1)
+          (targetResult.mapTerm fun t => .unitRec motive proof t) (by omega)) ∧
+      (RustRuntimeWhnfMultiStep context environment (.unitRec motive proof target)
+          (WhnfFuelResult.weakenTo fuel (fuel + 1)
+            (targetResult.mapTerm fun t => .unitRec motive proof t) (by omega)).term ∧
+        ∀ next, ¬ RustRuntimeRootStep context environment
+          (WhnfFuelResult.weakenTo fuel (fuel + 1)
+            (targetResult.mapTerm fun t => .unitRec motive proof t) (by omega)).term next) := by
+  have hstopOriginal := hstop
+  cases hterm : targetResult.term <;>
+    simp [rustRuntimeRootContract, rustRootContract, hterm] at hstop
+  all_goals
+    constructor
+    · simp [rustWhnfFuel, htargetEval, hterm]
+    · have hstop' : rustRuntimeRootContract context environment
+          (.unitRec motive proof targetResult.term) = none := by
+        simpa [hterm] using hstopOriginal
+      simpa [WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm] using
+        (RustRuntimeWhnfMultiStep.unitRecStuckBranch htargetTrace hstop')
+
+/-- An undefined or axiomatic constant remains unchanged and consumes only
+the outer WHNF iteration. -/
+theorem rustWhnfFuel_constStuckBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat) (name : String)
+    (hdelta : deltaValue environment name = none) :
+    rustWhnfFuel context environment (fuel + 1) (.const name) =
+        some ⟨.const name, ⟨fuel, by omega⟩⟩ ∧
+      (RustRuntimeWhnfMultiStep context environment (.const name) (.const name) ∧
+        ∀ next, ¬ RustRuntimeRootStep context environment (.const name) next) := by
+  constructor
+  · simp [rustWhnfFuel, hdelta]
+  · apply RustRuntimeWhnfMultiStep.endsAtStuckRoot (.refl _)
+    simp [rustRuntimeRootContract, hdelta]
+
+/-- A Bound without a stored runtime value is a stuck head and returns
+unchanged. -/
+theorem rustWhnfFuel_boundStuckBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel index : Nat)
+    (hlookup : lookupRuntimeValue context index = none) :
+    rustWhnfFuel context environment (fuel + 1) (.bound index) =
+        some ⟨.bound index, ⟨fuel, by omega⟩⟩ ∧
+      (RustRuntimeWhnfMultiStep context environment (.bound index) (.bound index) ∧
+        ∀ next, ¬ RustRuntimeRootStep context environment (.bound index) next) := by
+  constructor
+  · simp [rustWhnfFuel, liftedRuntimeValue, hlookup]
+  · exact RustRuntimeWhnfMultiStep.boundStuckBranch hlookup
+
+/-- EmptyRec's proof-normalization path returns a root-stuck eliminator; it
+does not attempt to reduce an impossible case. -/
+theorem rustWhnfFuel_emptyRecStuckBranch (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat) {motive proof : RustTerm}
+    {proofResult : WhnfFuelResult fuel}
+    (hproofEval : rustWhnfFuel context environment fuel proof = some proofResult)
+    (hproofTrace : RustRuntimeWhnfMultiStep context environment proof
+      proofResult.term) :
+    rustWhnfFuel context environment (fuel + 1) (.emptyRec motive proof) =
+        some (WhnfFuelResult.weakenTo fuel (fuel + 1)
+          (proofResult.mapTerm fun p => .emptyRec motive p) (by omega)) ∧
+      (RustRuntimeWhnfMultiStep context environment (.emptyRec motive proof)
+          (.emptyRec motive proofResult.term) ∧
+        ∀ next, ¬ RustRuntimeRootStep context environment
+          (.emptyRec motive proofResult.term) next) := by
+  constructor
+  · simp [rustWhnfFuel, hproofEval]
+  · simpa [WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm] using
+      (RustRuntimeWhnfMultiStep.emptyRecStuckBranch hproofTrace)
+
+/-- Every successful result of the fuelled evaluator is represented by a
+finite runtime WHNF sequence. The induction follows the shared fuel budget:
+each recursive call receives a strictly smaller remainder. -/
+theorem rustWhnfFuel_sound_terminal (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat) (source : RustTerm)
+    {result : WhnfFuelResult fuel}
+    (heval : rustWhnfFuel context environment fuel source = some result) :
+    RustRuntimeWhnfMultiStep context environment source result.term ∧
+      ∀ next, ¬ RustRuntimeRootStep context environment result.term next := by
+  induction fuel using Nat.strongRecOn generalizing source with
+  | ind fuel ih =>
+      cases fuel with
+      | zero => simp [rustWhnfFuel] at heval
+      | succ fuel =>
+          have recursePair {n : Nat} (hn : n < fuel + 1) {term : RustTerm}
+              {childResult : WhnfFuelResult n}
+              (hcall : rustWhnfFuel context environment n term = some childResult) :
+              RustRuntimeWhnfMultiStep context environment term childResult.term ∧
+                ∀ next, ¬ RustRuntimeRootStep context environment childResult.term next :=
+            ih n hn term hcall
+          have recurse {n : Nat} (hn : n < fuel + 1) {term : RustTerm}
+              {childResult : WhnfFuelResult n}
+              (hcall : rustWhnfFuel context environment n term = some childResult) :
+              RustRuntimeWhnfMultiStep context environment term childResult.term :=
+            (recursePair hn hcall).1
+          have recurseTerminal {n : Nat} (hn : n < fuel + 1) {term : RustTerm}
+              {childResult : WhnfFuelResult n}
+              (hcall : rustWhnfFuel context environment n term = some childResult) :
+              ∀ next, ¬ RustRuntimeRootStep context environment childResult.term next :=
+            (recursePair hn hcall).2
+          have valueOutcome {term : RustTerm} (hvalue : RustWhnfValue term)
+              {valueResult : WhnfFuelResult (fuel + 1)}
+              (hvalueEval : rustWhnfFuel context environment (fuel + 1) term =
+                some valueResult) :
+              RustRuntimeWhnfMultiStep context environment term valueResult.term ∧
+                ∀ next, ¬ RustRuntimeRootStep context environment valueResult.term next := by
+            exact ⟨rustWhnfFuel_value_sound context environment fuel hvalue hvalueEval,
+              (rustWhnfFuel_value_is_terminal context environment fuel hvalue hvalueEval).2⟩
+          cases source with
+          | sort level =>
+              exact valueOutcome (RustWhnfValue.sort level) heval
+          | bound index =>
+              cases hlookup : lookupRuntimeValue context index with
+              | none =>
+                  simp [rustWhnfFuel, liftedRuntimeValue, hlookup] at heval
+                  cases heval
+                  have hbranch := rustWhnfFuel_boundStuckBranch
+                    context environment fuel index hlookup
+                  exact hbranch.2
+              | some stored =>
+                  let value := lift stored 0 (index + 1)
+                  cases hchild : rustWhnfFuel context environment fuel value with
+                  | none => simp [rustWhnfFuel, liftedRuntimeValue, hlookup, value, hchild]
+                      at heval
+                  | some childResult =>
+                      simp [rustWhnfFuel, liftedRuntimeValue, hlookup, value, hchild]
+                        at heval
+                      cases heval
+                      have htrace := recurse (by omega) hchild
+                      have hlifted : liftedRuntimeValue context index = some value := by
+                        simp [liftedRuntimeValue, hlookup, value]
+                      have hbranch := rustWhnfFuel_contextValueBranch context environment fuel
+                        index hlifted hchild htrace
+                      exact ⟨hbranch.2, recurseTerminal (n := fuel) (by omega) hchild⟩
+          | const name =>
+              cases hdelta : deltaValue environment name with
+              | none =>
+                  simp [rustWhnfFuel, hdelta] at heval
+                  cases heval
+                  have hbranch := rustWhnfFuel_constStuckBranch
+                    context environment fuel name hdelta
+                  exact hbranch.2
+              | some value =>
+                  cases hchild : rustWhnfFuel context environment fuel value with
+                  | none => simp [rustWhnfFuel, hdelta, hchild] at heval
+                  | some childResult =>
+                      simp [rustWhnfFuel, hdelta, hchild] at heval
+                      cases heval
+                      have hbranch := rustWhnfFuel_definitionBranch context environment fuel
+                        hdelta hchild (recurse (by omega) hchild)
+                      exact ⟨hbranch.2, recurseTerminal (n := fuel) (by omega) hchild⟩
+          | app fn argument =>
+              cases hfn : rustWhnfFuel context environment fuel fn with
+              | none => simp [rustWhnfFuel, hfn] at heval
+              | some functionResult =>
+                  have hfnTrace := recurse (by omega) hfn
+                  by_cases hLam : ∃ name domain body,
+                      functionResult.term = .lam name domain body
+                  · obtain ⟨name, domain, body, hhead⟩ := hLam
+                    cases hbody : rustWhnfFuel context environment
+                        functionResult.remaining.val (substTop argument body) with
+                    | none => simp [rustWhnfFuel, hfn, hhead, hbody] at heval
+                    | some bodyResult =>
+                        simp [rustWhnfFuel, hfn, hhead, hbody] at heval
+                        cases heval
+                        have hbodyTrace := recurse
+                          functionResult.remaining.isLt hbody
+                        have hfnTrace' : RustRuntimeWhnfMultiStep context environment fn
+                            (.lam name domain body) := by
+                          simpa [hhead] using hfnTrace
+                        have hbranch := rustWhnfFuel_appLambdaBranch context environment fuel
+                          hfn hhead hbody hfnTrace' hbodyTrace
+                        exact ⟨hbranch.2,
+                          recurseTerminal functionResult.remaining.isLt hbody⟩
+                  · have hnotLam : ∀ name domain body,
+                        functionResult.term ≠ .lam name domain body := by
+                      intro name domain body heq
+                      exact hLam ⟨name, domain, body, heq⟩
+                    simp [rustWhnfFuel, hfn, hnotLam] at heval
+                    cases heval
+                    exact (rustWhnfFuel_appStuckBranch context environment fuel
+                      hfn hnotLam hfnTrace).2
+          | lam name domain body =>
+              exact valueOutcome (RustWhnfValue.lam name domain body) heval
+          | pi name domain codomain =>
+              exact valueOutcome (RustWhnfValue.pi name domain codomain) heval
+          | letE name type value body =>
+              cases hchild : rustWhnfFuel context environment fuel
+                  (substTop value body) with
+              | none => simp [rustWhnfFuel, hchild] at heval
+              | some childResult =>
+                  simp [rustWhnfFuel, hchild] at heval
+                  cases heval
+                  have hbranch := rustWhnfFuel_letBranch context environment fuel
+                    (name := name) (type := type) hchild (recurse (by omega) hchild)
+                  exact ⟨hbranch.2, recurseTerminal (n := fuel) (by omega) hchild⟩
+          | natTy =>
+              exact valueOutcome RustWhnfValue.natTy heval
+          | zero =>
+              exact valueOutcome RustWhnfValue.zero heval
+          | succ predecessor =>
+              exact valueOutcome (RustWhnfValue.succ predecessor) heval
+          | natLit number =>
+              exact valueOutcome (RustWhnfValue.natLit number) heval
+          | natRec motive base step target =>
+              cases htarget : rustWhnfFuel context environment fuel target with
+              | none => simp [rustWhnfFuel, htarget] at heval
+              | some targetResult =>
+                  have htargetTrace := recurse (by omega) htarget
+                  cases hterm : targetResult.term
+                  case zero =>
+                      cases hbase : rustWhnfFuel context environment
+                          targetResult.remaining.val base with
+                      | none => simp [rustWhnfFuel, htarget, hterm, hbase] at heval
+                      | some baseResult =>
+                          simp [rustWhnfFuel, htarget, hterm, hbase] at heval
+                          cases heval
+                          have hbaseTrace := recurse
+                            targetResult.remaining.isLt hbase
+                          have htargetTrace' : RustRuntimeWhnfMultiStep context environment
+                              target .zero := by simpa [hterm] using htargetTrace
+                          have hbranch := rustWhnfFuel_natRecZeroBranch context environment fuel
+                            (motive := motive) (base := base) (step := step) (target := target)
+                            htarget hterm hbase htargetTrace' hbaseTrace
+                          exact ⟨hbranch.2,
+                            recurseTerminal targetResult.remaining.isLt hbase⟩
+                  case succ predecessor =>
+                      let continuation : RustTerm := .app (.app step predecessor)
+                        (.natRec motive base step predecessor)
+                      cases hcontinue : rustWhnfFuel context environment
+                          targetResult.remaining.val continuation with
+                      | none => simp [rustWhnfFuel, htarget, hterm, continuation, hcontinue]
+                          at heval
+                      | some continuationResult =>
+                          simp [rustWhnfFuel, htarget, hterm, continuation, hcontinue]
+                            at heval
+                          cases heval
+                          have hcontinueTrace := recurse
+                            targetResult.remaining.isLt hcontinue
+                          have htargetTrace' : RustRuntimeWhnfMultiStep context environment
+                              target (.succ predecessor) := by simpa [hterm] using htargetTrace
+                          have hbranch := rustWhnfFuel_natRecSuccBranch context environment fuel
+                            (motive := motive) (base := base) (step := step) (target := target)
+                            htarget hterm hcontinue htargetTrace' hcontinueTrace
+                          exact ⟨hbranch.2,
+                            recurseTerminal targetResult.remaining.isLt hcontinue⟩
+                  case natLit number =>
+                      cases number with
+                      | zero =>
+                          cases hbase : rustWhnfFuel context environment
+                              targetResult.remaining.val base with
+                          | none => simp [rustWhnfFuel, htarget, hterm, hbase] at heval
+                          | some baseResult =>
+                              simp [rustWhnfFuel, htarget, hterm, hbase] at heval
+                              cases heval
+                              have hbaseTrace := recurse
+                                targetResult.remaining.isLt hbase
+                              have htargetTrace' : RustRuntimeWhnfMultiStep context environment
+                                  target (.natLit 0) := by simpa [hterm] using htargetTrace
+                              have hbranch := rustWhnfFuel_natRecNumeralZeroBranch context environment fuel
+                                (motive := motive) (base := base) (step := step) (target := target)
+                                htarget hterm hbase htargetTrace' hbaseTrace
+                              exact ⟨hbranch.2,
+                                recurseTerminal targetResult.remaining.isLt hbase⟩
+                      | succ number =>
+                          let predecessor : RustTerm := .natLit number
+                          let continuation : RustTerm := .app (.app step predecessor)
+                            (.natRec motive base step predecessor)
+                          cases hcontinue : rustWhnfFuel context environment
+                              targetResult.remaining.val continuation with
+                          | none => simp [rustWhnfFuel, htarget, hterm,
+                              predecessor, continuation, hcontinue] at heval
+                          | some continuationResult =>
+                              simp [rustWhnfFuel, htarget, hterm,
+                                predecessor, continuation, hcontinue] at heval
+                              cases heval
+                              have hcontinueTrace := recurse
+                                targetResult.remaining.isLt hcontinue
+                              have htargetTrace' : RustRuntimeWhnfMultiStep context environment
+                                  target (.natLit (number + 1)) := by
+                                simpa [hterm] using htargetTrace
+                              have hbranch := rustWhnfFuel_natRecNumeralSuccBranch context environment
+                                fuel number (motive := motive) (base := base) (step := step)
+                                (target := target) htarget hterm hcontinue
+                                htargetTrace' hcontinueTrace
+                              exact ⟨hbranch.2,
+                                recurseTerminal targetResult.remaining.isLt hcontinue⟩
+                  all_goals
+                    have hstop : rustRuntimeRootContract context environment
+                        (.natRec motive base step targetResult.term) = none := by
+                      simp [rustRuntimeRootContract, rustRootContract, hterm]
+                    simp [rustWhnfFuel, htarget, hterm] at heval
+                    cases heval
+                    exact (rustWhnfFuel_natRecStuckBranch context environment fuel
+                      htarget hstop htargetTrace).2
+          | eq type left right =>
+              exact valueOutcome (RustWhnfValue.eq type left right) heval
+          | refl type value =>
+              exact valueOutcome (RustWhnfValue.refl type value) heval
+          | eqRec type left motive proof value equation =>
+              cases hequation : rustWhnfFuel context environment fuel equation with
+              | none => simp [rustWhnfFuel, hequation] at heval
+              | some equationResult =>
+                  have hequationTrace := recurse (by omega) hequation
+                  cases hterm : equationResult.term
+                  case refl reflType reflValue =>
+                      cases hproof : rustWhnfFuel context environment
+                          equationResult.remaining.val proof with
+                      | none => simp [rustWhnfFuel, hequation, hterm, hproof] at heval
+                      | some proofResult =>
+                          simp [rustWhnfFuel, hequation, hterm, hproof] at heval
+                          cases heval
+                          have hproofTrace := recurse
+                            equationResult.remaining.isLt hproof
+                          have hequationTrace' : RustRuntimeWhnfMultiStep context environment
+                              equation (.refl reflType reflValue) := by
+                            simpa [hterm] using hequationTrace
+                          have hbranch := rustWhnfFuel_eqRecReflBranch context environment fuel
+                            (type := type) (left := left) (motive := motive)
+                            (proof := proof) (value := value) (equation := equation)
+                            hequation hterm hproof hequationTrace' hproofTrace
+                          exact ⟨hbranch.2,
+                            recurseTerminal equationResult.remaining.isLt hproof⟩
+                  all_goals
+                    have hstop : rustRuntimeRootContract context environment
+                        (.eqRec type left motive proof value equationResult.term) = none := by
+                      simp [rustRuntimeRootContract, rustRootContract, hterm]
+                    simp [rustWhnfFuel, hequation, hterm] at heval
+                    cases heval
+                    exact (rustWhnfFuel_eqRecStuckBranch context environment fuel
+                      hequation hstop hequationTrace).2
+          | empty =>
+              exact valueOutcome RustWhnfValue.empty heval
+          | emptyRec motive proof =>
+              cases hproof : rustWhnfFuel context environment fuel proof with
+              | none => simp [rustWhnfFuel, hproof] at heval
+              | some proofResult =>
+                  simp [rustWhnfFuel, hproof] at heval
+                  cases heval
+                  have hproofTrace := recurse (by omega) hproof
+                  exact (rustWhnfFuel_emptyRecStuckBranch context environment fuel
+                    hproof hproofTrace).2
+          | unit =>
+              exact valueOutcome RustWhnfValue.unit heval
+          | star =>
+              exact valueOutcome RustWhnfValue.star heval
+          | unitRec motive proof target =>
+              cases htarget : rustWhnfFuel context environment fuel target with
+              | none => simp [rustWhnfFuel, htarget] at heval
+              | some targetResult =>
+                  have htargetTrace := recurse (by omega) htarget
+                  cases hterm : targetResult.term
+                  case star =>
+                      cases hproof : rustWhnfFuel context environment
+                          targetResult.remaining.val proof with
+                      | none => simp [rustWhnfFuel, htarget, hterm, hproof] at heval
+                      | some proofResult =>
+                          simp [rustWhnfFuel, htarget, hterm, hproof] at heval
+                          cases heval
+                          have hproofTrace := recurse
+                            targetResult.remaining.isLt hproof
+                          have htargetTrace' : RustRuntimeWhnfMultiStep context environment
+                              target .star := by simpa [hterm] using htargetTrace
+                          have hbranch := rustWhnfFuel_unitRecStarBranch context environment fuel
+                            (motive := motive) (proof := proof) (target := target)
+                            htarget hterm hproof htargetTrace' hproofTrace
+                          exact ⟨hbranch.2,
+                            recurseTerminal targetResult.remaining.isLt hproof⟩
+                  all_goals
+                    have hstop : rustRuntimeRootContract context environment
+                        (.unitRec motive proof targetResult.term) = none := by
+                      simp [rustRuntimeRootContract, rustRootContract, hterm]
+                    simp [rustWhnfFuel, htarget, hterm] at heval
+                    cases heval
+                    exact (rustWhnfFuel_unitRecStuckBranch context environment fuel
+                      htarget hstop htargetTrace).2
+          | sigma first second =>
+              exact valueOutcome (RustWhnfValue.sigma first second) heval
+          | pair sigmaType first second =>
+              exact valueOutcome (RustWhnfValue.pair sigmaType first second) heval
+          | fst pair =>
+              cases hpair : rustWhnfFuel context environment fuel pair with
+              | none => simp [rustWhnfFuel, hpair] at heval
+              | some pairResult =>
+                  have hpairTrace := recurse (by omega) hpair
+                  cases hterm : pairResult.term
+                  case pair sigmaType first second =>
+                      cases hfirst : rustWhnfFuel context environment
+                          pairResult.remaining.val first with
+                      | none => simp [rustWhnfFuel, hpair, hterm, hfirst] at heval
+                      | some firstResult =>
+                          simp [rustWhnfFuel, hpair, hterm, hfirst] at heval
+                          cases heval
+                          have hfirstTrace := recurse
+                            pairResult.remaining.isLt hfirst
+                          have hpairTrace' : RustRuntimeWhnfMultiStep context environment pair
+                              (.pair sigmaType first second) := by
+                            simpa [hterm] using hpairTrace
+                          have hbranch := rustWhnfFuel_fstPairBranch context environment fuel
+                            hpair hterm hfirst hpairTrace' hfirstTrace
+                          exact ⟨hbranch.2,
+                            recurseTerminal pairResult.remaining.isLt hfirst⟩
+                  all_goals
+                    have hstop : rustRuntimeRootContract context environment
+                        (.fst pairResult.term) = none := by
+                      simp [rustRuntimeRootContract, rustRootContract, hterm]
+                    simp [rustWhnfFuel, hpair, hterm] at heval
+                    cases heval
+                    exact (rustWhnfFuel_fstStuckBranch context environment fuel
+                      hpair hstop hpairTrace).2
+          | snd pair =>
+              cases hpair : rustWhnfFuel context environment fuel pair with
+              | none => simp [rustWhnfFuel, hpair] at heval
+              | some pairResult =>
+                  have hpairTrace := recurse (by omega) hpair
+                  cases hterm : pairResult.term
+                  case pair sigmaType first second =>
+                      cases hsecond : rustWhnfFuel context environment
+                          pairResult.remaining.val second with
+                      | none => simp [rustWhnfFuel, hpair, hterm, hsecond] at heval
+                      | some secondResult =>
+                          simp [rustWhnfFuel, hpair, hterm, hsecond] at heval
+                          cases heval
+                          have hsecondTrace := recurse
+                            pairResult.remaining.isLt hsecond
+                          have hpairTrace' : RustRuntimeWhnfMultiStep context environment pair
+                              (.pair sigmaType first second) := by
+                            simpa [hterm] using hpairTrace
+                          have hbranch := rustWhnfFuel_sndPairBranch context environment fuel
+                            hpair hterm hsecond hpairTrace' hsecondTrace
+                          exact ⟨hbranch.2,
+                            recurseTerminal pairResult.remaining.isLt hsecond⟩
+                  all_goals
+                    have hstop : rustRuntimeRootContract context environment
+                        (.snd pairResult.term) = none := by
+                      simp [rustRuntimeRootContract, rustRootContract, hterm]
+                    simp [rustWhnfFuel, hpair, hterm] at heval
+                    cases heval
+                    exact (rustWhnfFuel_sndStuckBranch context environment fuel
+                      hpair hstop hpairTrace).2
+          | sum left right =>
+              exact valueOutcome (RustWhnfValue.sum left right) heval
+          | inl right value =>
+              exact valueOutcome (RustWhnfValue.inl right value) heval
+          | inr left value =>
+              exact valueOutcome (RustWhnfValue.inr left value) heval
+          | sumRec motive left right target =>
+              cases htarget : rustWhnfFuel context environment fuel target with
+              | none => simp [rustWhnfFuel, htarget] at heval
+              | some targetResult =>
+                  have htargetTrace := recurse (by omega) htarget
+                  cases hterm : targetResult.term
+                  case inl sumType value =>
+                      cases hhandler : rustWhnfFuel context environment
+                          targetResult.remaining.val (.app left value) with
+                      | none => simp [rustWhnfFuel, htarget, hterm, hhandler] at heval
+                      | some handlerResult =>
+                          simp [rustWhnfFuel, htarget, hterm, hhandler] at heval
+                          cases heval
+                          have hhandlerTrace := recurse
+                            targetResult.remaining.isLt hhandler
+                          have htargetTrace' : RustRuntimeWhnfMultiStep context environment
+                              target (.inl sumType value) := by
+                            simpa [hterm] using htargetTrace
+                          have hbranch := rustWhnfFuel_sumRecInlBranch context environment fuel
+                            (motive := motive) (left := left) (right := right)
+                            (target := target) htarget hterm hhandler
+                            htargetTrace' hhandlerTrace
+                          exact ⟨hbranch.2,
+                            recurseTerminal targetResult.remaining.isLt hhandler⟩
+                  case inr sumType value =>
+                      cases hhandler : rustWhnfFuel context environment
+                          targetResult.remaining.val (.app right value) with
+                      | none => simp [rustWhnfFuel, htarget, hterm, hhandler] at heval
+                      | some handlerResult =>
+                          simp [rustWhnfFuel, htarget, hterm, hhandler] at heval
+                          cases heval
+                          have hhandlerTrace := recurse
+                            targetResult.remaining.isLt hhandler
+                          have htargetTrace' : RustRuntimeWhnfMultiStep context environment
+                              target (.inr sumType value) := by
+                            simpa [hterm] using htargetTrace
+                          have hbranch := rustWhnfFuel_sumRecInrBranch context environment fuel
+                            (motive := motive) (left := left) (right := right)
+                            (target := target) htarget hterm hhandler
+                            htargetTrace' hhandlerTrace
+                          exact ⟨hbranch.2,
+                            recurseTerminal targetResult.remaining.isLt hhandler⟩
+                  all_goals
+                    have hstop : rustRuntimeRootContract context environment
+                        (.sumRec motive left right targetResult.term) = none := by
+                      simp [rustRuntimeRootContract, rustRootContract, hterm]
+                    simp [rustWhnfFuel, htarget, hterm] at heval
+                    cases heval
+                    exact (rustWhnfFuel_sumRecStuckBranch context environment fuel
+                      htarget hstop htargetTrace).2
+
+/-- Backwards-compatible trace projection of the stronger soundness theorem. -/
+theorem rustWhnfFuel_sound (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat) (source : RustTerm)
+    {result : WhnfFuelResult fuel}
+    (heval : rustWhnfFuel context environment fuel source = some result) :
+    RustRuntimeWhnfMultiStep context environment source result.term :=
+  (rustWhnfFuel_sound_terminal context environment fuel source heval).1
+
+/-- A successful fuelled WHNF evaluation in a successfully validated global
+environment yields a finite Lean runtime reduction after local instantiation.
+Local-value unfolding contributes stuttering steps, while global declarations
+remain in the original erased environment. -/
+theorem rustWhnfFuel_instantiated_trace
+    (context : RustRuntimeContext) (environment : RustEnvironment)
+    (hvalidated : SuccessfulValidationTrace environment)
+    (fuel : Nat) (source : RustTerm) {result : WhnfFuelResult fuel}
+    (heval : rustWhnfFuel context environment fuel source = some result) :
+    MiniKernel.DependentPi.MultiStep
+      (LeanRuntimeWhnfStep (eraseEnvironment environment))
+      (instantiateRuntimeTerm context (erase source))
+      (instantiateRuntimeTerm context (erase result.term)) := by
+  have htrace := RustRuntimeWhnfMultiStep.instantiate_toLeanMultiStep
+    (rustWhnfFuel_sound context environment fuel source heval)
+  rw [hvalidated.instantiate_erasedEnvironment_eq context] at htrace
+  exact htrace
+
+/-- The same fuelled evaluator simulation using the evaluator-faithful Lean
+relation with root-only reductions and explicit local-value stuttering. -/
+theorem rustWhnfFuel_instantiated_eval_trace
+    (context : RustRuntimeContext) (environment : RustEnvironment)
+    (hvalidated : SuccessfulValidationTrace environment)
+    (fuel : Nat) (source : RustTerm) {result : WhnfFuelResult fuel}
+    (heval : rustWhnfFuel context environment fuel source = some result) :
+    MiniKernel.DependentPi.MultiStep
+      (LeanRuntimeWhnfEvalStep (eraseEnvironment environment))
+      (instantiateRuntimeTerm context (erase source))
+      (instantiateRuntimeTerm context (erase result.term)) := by
+  have htrace := RustRuntimeWhnfMultiStep.instantiate_toLeanEvalMultiStep
+    (rustWhnfFuel_sound context environment fuel source heval)
+  rw [hvalidated.instantiate_erasedEnvironment_eq context] at htrace
+  exact htrace
+
+/-- Every successful fuelled evaluation has a finite Lean trace whose local
+unfolding rules are indexed by the same concrete runtime context used by the
+executable model. This avoids the deliberately broader context-free rule and
+does not rely on validation or environment-instantiation side conditions. -/
+theorem rustWhnfFuel_exact_context_trace
+    (context : RustRuntimeContext) (environment : RustEnvironment)
+    (fuel : Nat) (source : RustTerm) {result : WhnfFuelResult fuel}
+    (heval : rustWhnfFuel context environment fuel source = some result) :
+    MiniKernel.DependentPi.MultiStep
+      (LeanRuntimeWhnfEvalStepIn context (eraseEnvironment environment))
+      (erase source) (erase result.term) :=
+  RustRuntimeWhnfMultiStep.erase_toLeanEvalMultiStepIn
+    (rustWhnfFuel_sound context environment fuel source heval)
+
+/-- With no runtime let context, runtime WHNF steps are ordinary
+environment-aware WHNF steps. The impossible context-value case is ruled out
+by the empty lookup. -/
+theorem RustRuntimeWhnfStep.emptyContext_toEnv {environment : RustEnvironment}
+    {source target : RustTerm}
+    (h : RustRuntimeWhnfStep [] environment source target) :
+    RustEnvWhnfStep environment source target := by
+  induction h with
+  | environment hstep => exact hstep
+  | contextValue hstep =>
+      cases hstep with
+      | value index value hlookup => simp [lookupRuntimeValue] at hlookup
+  | appFunction _ ih => exact .appFunction ih
+  | natRecTarget _ ih => exact .natRecTarget ih
+  | eqRecTarget _ ih => exact .eqRecTarget ih
+  | fstTarget _ ih => exact .fstTarget ih
+  | sndTarget _ ih => exact .sndTarget ih
+  | sumRecTarget _ ih => exact .sumRecTarget ih
+  | unitRecTarget _ ih => exact .unitRecTarget ih
+  | emptyRecProof _ ih => exact .emptyRecProof ih
+
+/-- A runtime context with no stored values cannot contribute a local
+unfolding step, so its runtime WHNF relation still reduces to environment
+WHNF. -/
+theorem RustRuntimeWhnfStep.noValues_toEnv {context : RustRuntimeContext}
+    (hvalues : ∀ index, lookupRuntimeValue context index = none)
+    {environment : RustEnvironment} {source target : RustTerm}
+    (h : RustRuntimeWhnfStep context environment source target) :
+    RustEnvWhnfStep environment source target := by
+  induction h with
+  | environment hstep => exact hstep
+  | contextValue hstep =>
+      cases hstep with
+      | value index value hlookup => rw [hvalues index] at hlookup; cases hlookup
+  | appFunction _ ih => exact .appFunction ih
+  | natRecTarget _ ih => exact .natRecTarget ih
+  | eqRecTarget _ ih => exact .eqRecTarget ih
+  | fstTarget _ ih => exact .fstTarget ih
+  | sndTarget _ ih => exact .sndTarget ih
+  | sumRecTarget _ ih => exact .sumRecTarget ih
+  | unitRecTarget _ ih => exact .unitRecTarget ih
+  | emptyRecProof _ ih => exact .emptyRecProof ih
+
+/-- The same empty-context reduction holds for finite evaluator traces. -/
+theorem RustRuntimeWhnfMultiStep.emptyContext_toEnv {environment : RustEnvironment}
+    {source target : RustTerm}
+    (h : RustRuntimeWhnfMultiStep [] environment source target) :
+    RustEnvWhnfMultiStep environment source target := by
+  induction h with
+  | refl term => exact .refl term
+  | tail hstep _ ih => exact .tail hstep.emptyContext_toEnv ih
+
+/-- Finite runtime WHNF traces under an all-variable context similarly
+translate to global-environment WHNF traces. -/
+theorem RustRuntimeWhnfMultiStep.noValues_toEnv {context : RustRuntimeContext}
+    (hvalues : ∀ index, lookupRuntimeValue context index = none)
+    {environment : RustEnvironment} {source target : RustTerm}
+    (h : RustRuntimeWhnfMultiStep context environment source target) :
+    RustEnvWhnfMultiStep environment source target := by
+  induction h with
+  | refl term => exact .refl term
+  | tail hstep _ ih => exact .tail (hstep.noValues_toEnv hvalues) ih
+
+/-- In an empty global and runtime context, a successful fuelled WHNF call
+preserves conversion-closed typing. This composes the evaluator's trace
+theorem with compatible-reduction preservation in the independent model. -/
+theorem rustWhnfFuel_empty_preserves_typing (fuel : Nat) (source : RustTerm)
+    {result : WhnfFuelResult fuel} {ty : MiniKernel.Term}
+    (htyping : MiniKernel.DependentPi.HasTypeConv [] (erase source) ty)
+    (heval : rustWhnfFuel [] [] fuel source = some result) :
+    MiniKernel.DependentPi.HasTypeConv [] (erase result.term) ty := by
+  have htrace := rustWhnfFuel_sound [] [] fuel source heval
+  exact RustEnvWhnfMultiStep.empty_preserves_typing
+    (context := []) (source := source) (target := result.term) (ty := ty)
+    (MiniKernel.DependentPi.ContextOKConv.nil) htyping htrace.emptyContext_toEnv
+
+/-- In an empty global environment, successful fuelled normalization also
+preserves Sum-extended typing in any well-formed runtime context whose entries
+are variables rather than let values. -/
+theorem rustWhnfFuel_emptyGlobals_preserves_typing_sum
+    (context : RustRuntimeContext) (fuel : Nat) (source : RustTerm)
+    {result : WhnfFuelResult fuel} {ty : MiniKernel.Term}
+    (hcontext : RustRuntimeContextOK context)
+    (hvalues : ∀ index, lookupRuntimeValue context index = none)
+    (htyping : MiniKernel.DependentPi.HasTypeSum (eraseRuntimeContextTypes context)
+      (erase source) ty)
+    (heval : rustWhnfFuel context [] fuel source = some result) :
+    MiniKernel.DependentPi.HasTypeSum (eraseRuntimeContextTypes context)
+      (erase result.term) ty := by
+  have htrace := rustWhnfFuel_sound context [] fuel source heval
+  have henvTrace := htrace.noValues_toEnv hvalues
+  have hctx := hcontext.toContextOKSum
+  have hctx' : MiniKernel.DependentPi.ContextOKSum
+      ((contextTypes context).map erase) := by
+    simpa [contextTypes, eraseRuntimeContextTypes, Function.comp_def] using hctx
+  have htyping' : MiniKernel.DependentPi.HasTypeSum
+      ((contextTypes context).map erase) (erase source) ty := by
+    simpa [contextTypes, eraseRuntimeContextTypes, Function.comp_def] using htyping
+  have hpres := RustEnvWhnfMultiStep.empty_preserves_typing_sum
+    (context := contextTypes context) (source := source) (target := result.term)
+    (ty := ty) hctx' htyping' henvTrace
+  simpa [contextTypes, eraseRuntimeContextTypes, Function.comp_def] using
+    hpres
+
+/-- Successful fuelled WHNF results erase to finite Lean runtime reductions,
+including global and local value unfolding. -/
+theorem rustWhnfFuel_erases_to_lean (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat) (source : RustTerm)
+    {result : WhnfFuelResult fuel}
+    (heval : rustWhnfFuel context environment fuel source = some result) :
+    MiniKernel.DependentPi.MultiStep
+      (LeanRuntimeWhnfStep (eraseEnvironment environment))
+      (erase source) (erase result.term) :=
+  erase_runtimeWhnfMultiStep (rustWhnfFuel_sound context environment fuel source heval)
+
+end MiniKernel.PortCorrespondence

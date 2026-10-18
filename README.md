@@ -170,3 +170,11 @@ cargo build --release
 ~/.dotnet/dotnet build csharp -c Release
 python3 scripts/check_ports.py
 ```
+
+The implementation rules and current trust boundary are recorded in
+[`KERNEL_SPEC.md`](KERNEL_SPEC.md). An independent Lean 4 metatheory project
+starts in [`metatheory`](metatheory/README.md), with the remaining formal
+obligations called out explicitly.
+
+
+Independent Lean metatheory: [`metatheory/README.md`](metatheory/README.md) and [`KERNEL_SPEC.md`](KERNEL_SPEC.md) describe the current trust boundary and roadmap.

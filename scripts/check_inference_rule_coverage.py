@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Guard inference-rule coverage across Rust, C#, and the Lean bridge.
+
+This checks constructor coverage and named rule bridges only. It is not a
+proof that the executable branches satisfy those bridges.
+"""
+
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+rust = (ROOT / "src/kernel.rs").read_text()
+csharp = (ROOT / "csharp/Typer.cs").read_text()
+lean = (ROOT / "metatheory/MiniKernel/PortCorrespondence.lean").read_text()
+rust_infer = rust.split("pub fn infer(", 1)[1].split("pub fn check(", 1)[0]
+rust_terms = rust.split("pub enum Term {", 1)[1].split("\n}", 1)[0]
+rust_variants = set(re.findall(r"^\s{4}([A-Z][A-Za-z0-9]*)\s*(?:\(|,)", rust_terms, re.M))
+
+
+def without_comments(source):
+    source = re.sub(r"/\*.*?\*/", "", source, flags=re.S)
+    return re.sub(r"//[^\n]*", "", source)
+
+
+rust_infer = without_comments(rust_infer)
+csharp = without_comments(csharp)
+
+rules = {
+    "Sort": "erased_sort_rule_sum",
+    "Bound": "erased_variable_typing_sum",
+    "Const": "CertifiedGlobalEnvironment.resolvedGlobalConstant_typing",
+    "App": "erased_application_rule_sum",
+    "Lam": "erased_lambda_rule_sum",
+    "Pi": "erased_pi_rule_sum",
+    "Let": "erased_resolved_let_result_typing",
+    "NatTy": "erased_nat_type_rule",
+    "Zero": "erased_nat_zero_rule",
+    "Succ": "erased_nat_successor_rule",
+    "NatLit": "erased_nat_literal_rule",
+    "NatRec": "erased_natRec_rule",
+    "Eq": "erased_identity_rule",
+    "Refl": "erased_reflexivity_rule",
+    "EqRec": "erased_eqRec_rule",
+    "Empty": "erased_empty_rule",
+    "EmptyRec": "erased_emptyRec_rule",
+    "Unit": "erased_unit_rule",
+    "Star": "erased_star_rule",
+    "UnitRec": "erased_unitRec_rule",
+    "Sigma": "erased_sigma_rule_sum",
+    "Pair": "erased_pair_rule",
+    "Fst": "erased_fst_rule",
+    "Snd": "erased_snd_rule",
+    "Sum": "erased_sum_rule",
+    "Inl": "erased_inl_rule",
+    "Inr": "erased_inr_rule",
+    "SumRec": "erased_sumRec_rule",
+}
+
+errors = []
+if rust_variants != set(rules):
+    errors.append(
+        "rule map does not exactly cover the Rust AST: "
+        f"unmapped={sorted(rust_variants - set(rules))}, "
+        f"stale={sorted(set(rules) - rust_variants)}"
+    )
+for variant, theorem in rules.items():
+    if f"Term::{variant}" not in rust_infer:
+        errors.append(f"Rust infer has no {variant} branch")
+    if f"Term.{variant}" not in csharp:
+        errors.append(f"C# Typer has no {variant} branch")
+    if f"theorem {theorem}" not in lean:
+        errors.append(f"Lean bridge theorem missing for {variant}: {theorem}")
+# The algorithm-shaped fragment has its own soundness proof. Guard the
+# dependent Sigma cases specifically so theorem coverage cannot be inferred
+# from unrelated constructor bridges elsewhere in the file.
+fragment = lean.split("inductive RustInferFragment", 1)[1].split(
+    "/-- Every inference-fragment result", 1
+)[0]
+sound = lean.split("theorem RustInferFragment.sound ", 1)[1].split(
+    "/-- The current inference fragment", 1
+)[0]
+sound_conv = lean.split("theorem RustInferFragment.soundConv ", 1)[1].split(
+    "/-- The unary natural recursor rule", 1
+)[0]
+sum_fragment = lean.split("inductive RustSumInferFragment", 1)[1].split(
+    "theorem RustSumInferFragment.sound", 1
+)[0]
+for constructor, region_name, region in (
+    ("sigma", "RustInferFragment", fragment),
+    ("pair", "RustInferFragment", fragment),
+    ("fst", "RustInferFragment", fragment),
+    ("snd", "RustInferFragment", fragment),
+    ("sigma", "sound", sound),
+    ("pair", "sound", sound),
+    ("fst", "sound", sound),
+    ("snd", "sound", sound),
+    ("sigma", "soundConv", sound_conv),
+    ("pair", "soundConv", sound_conv),
+    ("fst", "soundConv", sound_conv),
+    ("snd", "soundConv", sound_conv),
+):
+    if f"| {constructor} " not in region:
+        errors.append(
+            f"Lean {region_name} has no explicit {constructor} branch"
+        )
+# Sigma projection branches model inferred type shape through scoped conversion,
+# then preserve the dependent second projection type through substitution.
+for marker in (
+    "ScopedConv context.length (erase pairType)",
+    "HasTypeSum.fst hpairType",
+    "HasTypeSum.snd hpairType",
+    "HasTypeConv.fst hpairType",
+    "HasTypeConv.snd hpairType",
+    "erase_substTop",
+):
+    if marker not in lean:
+        errors.append(f"Lean Sigma projection correspondence missing: {marker}")
+for constructor in ("core", "sum", "inl", "inr", "sumRec"):
+    if f"| {constructor} " not in sum_fragment:
+        errors.append(f"Lean RustSumInferFragment has no {constructor} branch")
+if "theorem RustSumInferFragment.sound" not in lean:
+    errors.append("Lean Sum-extended inference soundness theorem is missing")
+if "theorem RustSumAppInfer.sound" not in lean:
+    errors.append("Lean Sum-extended application soundness theorem is missing")
+# The Sigma rules have an important semantic distinction from Pi and a
+# dependent substitution obligation in the pair branch. Guard both executable
+# ports' actual formulas and tests, in addition to Lean's soundness cases.
+rust_sigma = rust_infer.split("Term::Sigma(", 1)[1].split("Term::Pair(", 1)[0]
+rust_pair = rust_infer.split("Term::Pair(", 1)[1].split("Term::Fst(", 1)[0]
+csharp_sigma = csharp.split("private static Term InferSigma(", 1)[1].split(
+    "private static Term InferPair(", 1
+)[0]
+csharp_pair = csharp.split("private static Term InferPair(", 1)[1].split(
+    "private static Term InferFst(", 1
+)[0]
+for port, region, marker in (
+    ("Rust Sigma", rust_sigma, "Term::Sort(i.max(j))"),
+    ("Rust pair", rust_pair, "subst_top(a, &cod)"),
+    ("Rust pair", rust_pair, "check_known_type(env, ctx, b, &bty, fuel)"),
+    ("C# Sigma", csharp_sigma, "new Term.Sort(Math.Max(i, j))"),
+    ("C# pair", csharp_pair, "Kernel.SubstTop(a, cod)"),
+    ("C# pair", csharp_pair, "CheckKnownType(env, ctx, b, Kernel.SubstTop(a, cod), fuel)"),
+):
+    if marker not in region:
+        errors.append(f"{port} rule is missing required semantic operation: {marker}")
+for path in (ROOT / "src/kernel_tests.rs", ROOT / "csharp/SelfTest.cs"):
+    if "sigma_universe_and_dependent_pair_rules" not in path.read_text():
+        errors.append(f"Sigma universe/dependent-pair regression missing from {path.relative_to(ROOT)}")
+
+if errors:
+    print("Inference rule coverage check failed:", file=sys.stderr)
+    print("\n".join(f"- {error}" for error in errors), file=sys.stderr)
+    sys.exit(1)
+
+print(f"Inference rule coverage present for {len(rules)} Rust/C#/Lean constructors.")
+print("Coverage is a source guard, not an executable soundness proof.")

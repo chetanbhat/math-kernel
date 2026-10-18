@@ -1,0 +1,562 @@
+# Independent metatheory track
+
+This is a Lean 4 project intended to model the mini-kernel calculus
+independently of the Rust and C# implementations. It is deliberately a
+separate checker: Lean compiles the proofs, and neither kernel consumes Lean
+artifacts.
+
+## Status
+
+**Current worktree status (2026-10-18): `lake build` succeeds.** The exact and
+conversion-closed typing judgments cover dependent Pi, Nat and its recursor,
+Empty, Unit and its recursor, identity and its recursor, and dependent Sigma
+formation, pairs, and projections. Sigma has conversion-aware inversion,
+canonical forms, closed progress, and preservation for one step and finite
+compatible reduction. The separate `HasTypeSigma` judgment is retained as a
+small, auditable Sigma slice. The next stage has started in `MiniKernel.Sum`:
+its `HasTypeSum` layer includes Sum formation, injections, and dependent
+`sumRec`, plus explicit dependent Sigma, pair, projection, successor, `NatRec`,
+Empty, `emptyRec`, Unit, `star`, `unitRec`, Eq, `refl`, and `eqRec` rules.
+`NatRec` progress covers zero, successors, and compact numerals; `emptyRec`,
+`unitRec`, and `eqRec` use the corresponding closed canonical forms. These
+rules are covered by the Sum judgment's scope, canonical-form, progress,
+weakening, and base-replacement substitution proofs. Unified compatible-step
+preservation is proved for every `HasTypeSum` derivation, including dependent
+pairs, injections, and `sumRec`.
+The Sum stage also has conversion-shape separation, canonical forms, closed
+progress, injection inversion, and a checked eliminator example.
+Insertion weakening is proved when source and target contexts are well formed.
+Substitution is now proved for full `HasTypeSum` derivations with arbitrary
+`HasTypeSum` replacements. The proof replays exact core `HasType` derivations,
+conversion-closed `HasTypeConv` derivations, explicit Sum rules, and weakens
+replacements through dependent binders. The compatible-step gate is complete. Sum conversion
+decomposes componentwise, and the typing judgment exposes typed inversion for
+injected terms and `sumRec`. Root iota
+steps and compatible changes to each `sumRec` field now have local
+preservation lemmas; a structural dispatcher assembles arbitrary compatible
+`sumRec` steps, routing root computations to the typed injection cases. Motive
+changes transport both handler types by scoped conversion. Sum formation has
+local preservation cases for reductions in
+either component, and a structural dispatcher assembles arbitrary compatible
+steps in a Sum formation from recursive component preservation. Both
+injections now have structural dispatchers for arbitrary compatible steps,
+including payload and annotation reductions; these use recursive preservation
+of the affected payload or summand. The local cases also cover
+reductions in either component of an injection annotation; the latter
+transport payload typing across the component conversion and restore the
+original declared Sum type. For the inherited Nat fragment, successor
+inversion now works through explicit Sum typing and conversion, and a local
+successor preservation case reuses the transported predecessor typing.
+`unitRec` inversion likewise works through explicit Sum typing and conversion;
+its motive, proof, and target reductions now have local preservation cases.
+Its structural dispatcher now assembles arbitrary compatible steps and
+handles the `star` computation root.
+`emptyRec` has matching conversion-aware inversion, with local preservation
+for its motive and proof fields; a structural dispatcher now assembles both
+compatible cases. Identity formation now has local preservation
+for carrier and endpoint reductions, and `refl` carrier/value reductions
+transport their inputs and generated equality types. `eqRec` now has
+conversion-aware inversion and local preservation for proof, equation, value,
+motive, left-endpoint, and carrier reductions. The carrier case transports
+the carrier, indexed motive, proof, value, and equation premises. Eq and
+`refl` inversion and their local cases also accept conversion-wrapped
+`HasTypeSum` derivations. Structural dispatchers assemble arbitrary compatible
+reductions in both `Eq` formation and `refl` from recursive preservation of
+the carrier and endpoints. Application inversion is now conversion-aware, and
+function/argument compatible reductions preserve the dependent application
+result type, including substitution transport when the argument changes. A
+structural dispatcher handles arbitrary application steps, including beta
+contraction for Sum-typed lambda bodies via the full substitution theorem.
+Lambda inversion and body-step preservation also work through converted
+Sum typings; a structural dispatcher now assembles arbitrary compatible
+lambda domain/body steps, transporting body typing across domain changes.
+Context conversion is now proved for exact core typings,
+conversion-closed core typings, and explicit Sum derivations; lambda-domain
+and Pi-domain reduction use it to transport derivations under changed binders.
+Pi inversion is conversion-aware, and local preservation covers reductions in
+both the domain and codomain of a dependent function type; a structural
+dispatcher now assembles arbitrary compatible Pi steps. Sigma inversion is
+likewise conversion-aware, and local preservation covers reductions in both
+components of dependent pair type formation; its structural dispatcher also
+handles domain-context conversion.
+Dependent pair inversion now exposes both component typings through converted
+derivations, and local pair preservation covers either component, including
+transport of the second component's dependent type after a first-component
+step.
+Compatible changes to a pair's Sigma annotation also preserve pair typing;
+the proof transports the first component and the substituted dependent type of
+the second component. A structural dispatcher now assembles arbitrary
+compatible pair steps, including changes to the annotation and dependent
+binder transport.
+Projection inversion is conversion-aware as well, and compatible reductions
+inside either projection's pair preserve typing. The `snd` case explicitly
+converts the substituted result type through the changed first projection.
+Both literal-pair projection contractions now also preserve typing, with the
+`snd` root case using the first-projection equation inside the dependent
+codomain.
+`natRec`
+inversion works through Sum typing and conversions, and all four field
+reductions have local preservation cases. A motive reduction
+transports the base type and the doubly lifted inductive-step type.
+Successor terms also have a structural dispatcher for arbitrary compatible
+predecessor reductions.
+Lean's metatheory is independent of and not
+yet proved to correspond to the Rust and C# implementations; AST parity and
+differential tests do not establish that correspondence.
+
+The specification is in `../KERNEL_SPEC.md`. The Lean model now covers the
+full term language and the explicit typing rules described above. The current
+roadmap's next major obligation is a formal correspondence between Lean and
+the Rust and C# checkers. The AST and binder scripts are structural guards;
+they do not establish typing-rule or executable-operation correctness.
+Run `../scripts/verify_all.sh` for the combined Rust tests, C# self-tests, Lean
+build and axiom audit, and cross-language structural guards.
+
+## Current roadmap status
+
+The metatheory proves scope, context formation, weakening, substitution,
+canonical forms, closed progress, and compatible-step preservation across the
+conversion-closed typing judgments, including the Sum extension. The complete
+set of audited theorem dependencies is limited to Lean's standard
+`propext`, `Quot.sound`, and `Classical.choice`; the repository verifier now
+fails on project `axiom` declarations, `sorryAx`, or any other audited axiom
+dependency.
+
+Formal correspondence to Rust and C# remains open. AST parity and differential
+tests do not prove that either executable checker implements the Lean typing
+rules. Resource and termination behavior for arbitrary API-constructed terms
+also remains a separate system-level obligation.
+
+The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
+term model retains binder-name hints, and Lean proves that erasure commutes
+with positive lifting and substitution at arbitrary binder depth. The static
+traversal check also compares ordered recursive fields and binder-depth
+changes across both executable ports and the model. A scalar bounded-index
+model now proves the lift result and its overflow boundary, including Rust's
+depth-to-`isize` conversion bound as a parameter. `checkedLift` applies this
+policy to an entire term and separately bounds `cutoff + maximum binder depth`
+for recursive depth increments. A Lean theorem proves that every successful
+result erases to mathematical lifting. This is a whole-term specification, not
+yet a proof that executable recursive `map_vars` error behavior refines it.
+The scalar operation model now also covers signed shifts used by general
+substitution: it preserves locals, enforces the capture cutoff and machine
+index upper bound, and proves every successful result equals the mathematical
+signed index result. The Rust/C# source guard checks their corresponding
+checked-add and capture-bound branches. Four Lean lemmas show the binder
+depth summary leaves headroom for each recursive binder visit in lambda, Pi,
+let, and Sigma. A further theorem identifies every positive signed shift with
+the existing bounded-lift model. A recursive visit-depth predicate now has a
+proved equivalence to the maximum-binder summary and to the absolute depth
+guard used by whole-term lifting. Whole-term checked lifting now states its
+success condition directly using this recursive safety predicate, together
+with representable shift amount and bounded output indices. A second
+constructor-wise predicate characterizes every variable callback's shifted
+index bound, and whole-term success is now stated in terms of both recursive
+predicates. A recursive index-check pass calls the scalar bounded-shift rule
+at each variable occurrence; its success is proved equivalent to the callback
+safety predicate. The combined option-returning shift model uses this check
+and the depth-checked recursive traversal. Lean proves every successful
+`checkedLift` validation runs this model to the same lifted term.
+The recursive signed-shift model now has the same callback-safety pass and
+depth-checked traversal. Its soundness theorem establishes that, when each
+variable occurrence satisfies the signed bounds, the model returns the
+mathematical recursive shift. Lean examples and both port test suites cover a
+negative shift under a binder that decrements an outer index and rejects the
+neighboring case that would capture the local variable.
+The bounded `substTop` model collects the binder depths where a matching
+variable triggers `lift`, checks those replacement lifts through the signed
+shift model, and checks representable source indices plus body traversal
+depth. Its soundness theorem proves that successful modeled substitution
+returns `substTop`; Lean examples and both port suites cover nested beta and
+replacement-lift overflow. This proves the formal model's behavior, while
+proof that the executable recursive traversal implements the model remains
+open.
+The collector is itself proved exact: `substLiftDepths_eq_callbackLiftDepths`
+equates its ordered list with the recursive traversal's bound-variable
+callbacks filtered to the replacement-lift branch. Successful bounded
+substitution also erases to Lean's `MiniKernel.substTop` operation.
+The depth-checked traversal has an iff theorem: it succeeds exactly when the
+recursive binder-depth predicate holds. This composes into an iff for bounded
+substitution, characterizing successful results by representable source
+indices, a safe body depth, and successful checks for every required lift.
+The structural traversal guard compares its field order, binder increments,
+and substitution callback cases with both executable ports. Both ports run the
+shared all-constructor substitution corpus. These source checks and tests are
+regression evidence, not a proof that either executable implementation
+refines this model; that proof remains open.
+The Lean bridge also proves that the ordered callback trace visits exactly the
+bound indices, that callback outputs contribute exactly the output indices,
+and that callback-wise machine bounds imply a representable traversal result.
+This gives a reusable output-bound lemma for the remaining substitution
+refinement proof.
+It is now applied to prove that successful bounded substitution returns a term
+whose bound indices fit the configured machine limit; replacement-lift bounds
+are derived from the corresponding signed-shift checks. A success-only
+corollary exposes this bound directly from `isSome`.
+The maximum-index guard is formally equivalent to checking every bound-variable
+occurrence, matching the callback-level success condition. C# integer-bound
+correspondence at the recursive implementation level, weak-head reduction,
+conversion, and typing correspondence remain unproved. The verification gate
+also checks the relevant Rust/C# shift and lift source conditions; boundary
+regressions are exercised by the Rust unit tests and C# self-tests.
+
+The context bridge models Rust's innermost-first entries, including both the
+stored type and optional let value. Erasure commutes with home lookup and
+lifted type lookup after projecting entry types, and a successful runtime
+context lookup transports to Lean's declarative variable typing rule. The
+selected optional value is also proved to erase to the same lift Rust applies
+before reducing a bound variable. Older-variable typing under a pushed runtime
+entry transports using the Lean weakening theorem. For let, a
+conversion-closed typing theorem transports a typed stored value and body
+typing under the extended context to the substituted result type. Iterated
+weak-head reduction of the value, environment entries, and the non-variable
+typing rules still need explicit relations and transport proofs. Pi, lambda,
+Sigma, and application have erased rule theorems; beta application composes
+substitution erasure with Lean's proved conversion-closed beta-preservation
+result. The bounded substitution model also has a direct typing-preservation
+theorem for every successful run, using `ContextSubstitution`. A resolved beta
+theorem now composes the full name-resolution /
+substitution correspondence with that same preservation result, covering
+references to globals from within the lambda body. A resolved let theorem
+uses conversion-closed context substitution to preserve both the contracted
+body and its inferred type. Fixed-width universe
+successor is also modeled with a parameterized bound, and successful increments
+transport to Lean's Sort typing rule. Erased rule bridges now also cover Nat
+type, zero, literals, successor, and the dependent NatRec step type; identity
+formation, reflexivity, EqRec path induction, Sum formation, and both injections
+translate to matching `HasTypeSum` derivations. Sigma pairs and projections,
+Empty and Unit elimination, and dependent SumRec also have direct rule bridges.
+Universe, variable, Pi, lambda, Sigma, and application also have direct
+constructors in the same `HasTypeSum` erasure layer, alongside their existing
+conversion-closed bridges.
+Global
+environments now have an insertion-ordered declaration model: lookup commutes
+with erasure. The name index resolves to a newest-first Lean-context position,
+and lookup at that position returns the declaration-time type lifted across
+newer declarations. This is a structural context-indexing result; it does not
+yet establish that the global context is well-typed. Fresh insertion/duplicate
+rejection are specified. A transactional commit model proves that failed validation and duplicate names do
+not append, while successful validation appends exactly once. Source checks
+confirm Rust and C# validate both declaration forms against the old environment
+before append; both ports retain atomic-rejection regression tests. This covers
+the commit boundary, not soundness of the executable validation judgment. Appending a fresh global shifts every older name index and its looked-up type by one binder. One-step delta lookup is proved to commute with erasure, and axioms
+are proved not to unfold; source checks cover both executable WHNF constant
+branches. Rust-shaped beta and let root steps also erase to Lean `HeadStep`,
+and the combined environment-aware root-step relation erases to Lean head
+reduction plus delta. The root-step cases include EqRec-on-refl, projections,
+Sum and Unit recursors, and unary/compact-Nat recursors. Soundness of
+declaration validation and source-level Rust/C# recursive WHNF correspondence remain open. The Lean evaluator model has a proved shared-fuel soundness theorem. Recursive contexts for function positions and eliminator
+targets now erase step-for-step to the corresponding Lean environment-aware
+relation, and this simulation is closed under finite sequences. Source checks
+confirm Rust and C# WHNF recurse through those same positions. Application
+control flow is also modeled: normalize the function, beta-contract and then
+normalize the substituted body for a lambda, or return the application with
+the normalized non-lambda head. Source checks verify the Rust/C# branch shapes.
+Let substitution and global definition unfolding now have sequence-level
+branch theorems: each contracts or unfolds once, then composes with the
+continuation sequence. EqRec-on-refl, both projections, both SumRec injections,
+and UnitRec-on-star now have matching target-normalize/contract/continue
+theorems. Axiom constants are proved stuck. NatRec sequence-level
+simulations cover the zero and unary-successor branches plus both
+compact-numeral branches. They normalize the target first,
+contract to the base or generated step application, and accept the remaining
+normalization sequence as a premise. Context-dependent let-value unfolding uses the same unified recursive WHNF
+relation as global and syntax-driven steps. The erasure theorem covers both
+single steps and finite sequences, and the value step preserves lifting by
+`index + 1`. `rustContextValueContract` now gives the Bound lookup/lift branch
+an option-valued formal contract equivalent to `RustContextValueStep`, and
+successful results erase to `LeanContextValueStep`. `rustRuntimeRootContract`
+combines that case with global delta and syntax contractions; it is equivalent
+to `RustRuntimeRootStep`, and successful results erase to Lean global/local
+runtime root steps. The combined root relation is deterministic, and a `none`
+result is equivalent to having no runtime root step. This
+still does not prove the source evaluator's shared-fuel recursion. Runtime
+sequence lemmas now compose root steps with continuation for local `Bound`
+unfolding and for application's lambda/non-lambda branches, including when
+the function trace itself uses context values. Runtime sequence lemmas now
+also cover all NatRec equations, let and global definition unfolding,
+EqRec-on-refl, projections, SumRec injections, UnitRec-on-star, and
+EmptyRec's proof-only normalization. Each branch normalizes its demanded
+target, performs its contraction when available, and continues with the
+resulting term. Neutral NatRec, EqRec, projections, SumRec, and UnitRec
+branches prove the returned term has no modeled runtime root step. The same is
+proved for stuck applications, Bound variables with no stored value, axiom
+constants, and EmptyRec after proof normalization.
+`MiniKernel.WhnfEvaluator.rustWhnfFuel` now models the evaluator's shared-fuel
+control flow across applications, constants, runtime Bound variables, lets,
+NatRec, EqRec, projections, SumRec, UnitRec, and EmptyRec, with unchanged
+fallback terms. Lean checks its termination and its definition is included in
+the axiom audit. The source guard checks these recursive branches are present.
+`rustWhnfFuel_sound_terminal` now proves that every successful result of the
+total Lean model produces a `RustRuntimeWhnfMultiStep` trace and has no further
+runtime root step, by strong induction on the shared fuel budget. Its
+trace-only projection remains available as `rustWhnfFuel_sound`, and the
+erasure corollary gives a Lean runtime sequence from each successful input to
+its output. In empty global and runtime contexts,
+`rustWhnfFuel_empty_preserves_typing` composes that sequence with compatible
+reduction preservation to show that successful normalization preserves
+conversion-closed typing. Proving that Rust/C# execution matches this model,
+including fixed-width arithmetic and error outcomes, remains open.
+The preservation theorem also covers a well-formed, nonempty runtime context
+when every entry has no stored value; these contexts represent ordinary local
+assumptions. Context-value unfolding remains a separate preservation case,
+already proved for individual steps but not yet composed through arbitrary
+recursive WHNF positions.
+An exact beta identity fixture is proved separately: the model returns zero
+with no fuel remaining at budget three and fails at budget two. Rust runtime
+tests exercise both bounds, the C# self-test mirrors them, and the source guard
+requires the fixture definitions. This aligns one concrete boundary across
+the model and ports; it does not establish general source refinement.
+Exact fuel-aware branch theorems now connect successful model equations
+for lambda/non-lambda applications, definition and context-value unfolding,
+let substitution, EmptyRec proof normalization, all four unary/compact NatRec
+equations, EqRec on refl, both projections on pairs, both SumRec injections,
+and UnitRec on star to their runtime sequence lemmas. Complementary fuel-aware
+stopping theorems cover neutral NatRec/EqRec/projections/SumRec/UnitRec targets,
+stuck applications/constants, unbound runtime Bound variables, and EmptyRec
+after proof normalization; these also return a no-root-step proof. The
+value-constructor case is proved reflexive. These compositional cases provide
+used by `rustWhnfFuel_sound`, which discharges the simulation for arbitrary
+recursively evaluated subterms in the Lean evaluator model.
+Separately, context-closed core WHNF sequences erase to Lean
+`HeadStep` sequences and preserve the full `HasTypeSum` judgment. A separate
+`RustRuntimeContextOK` invariant checks stored values in their home scopes and
+proves that context-value unfolding preserves the variable type after weakening.
+That result composes through an application head when the bound value has a Pi
+type, preserving the dependent result type. The newer
+`contextValue_step_preserves_typing` theorem handles conversion-wrapped
+variable typings, and `appFunction_contextValue_preserves_typing_general`
+uses application inversion to preserve a dependent application even when the
+function's Pi type is available through conversion. As a first foundation for
+let-aware typing, `instantiateRuntimeTerm` now substitutes stored local values
+from newest to oldest; `substAt` lifts each replacement across retained
+assumptions, and `instantiatedRuntimeContext` retains assumptions while
+instantiating their types in their home suffixes. A regression example checks
+that a value referring to an older assumption is shifted exactly once across a
+retained assumption. Proved no-value equations recover the ordinary
+erased term and context; checked examples cover replacing the newest let and
+shifting an older assumption, including an assumption type that refers to an
+older let. `ContextSubstitution.of_substContextAt` proves the context-list
+operation yields the independent metatheory's substitution relation at an
+arbitrary retained-binder prefix. `newestLet_instantiation_preserves_typing`
+proves that removing one newest well-typed let substitutes through both the
+subject and its type, using the existing context-substitution metatheorem.
+`substContextAt_preserves_contextOKSum` additionally proves that a let can be
+substituted beneath a well-formed retained prefix: the resulting context stays
+well formed, and the replacement remains typed after being lifted across that
+prefix. This establishes the context-side infrastructure for mixed contexts;
+`substContextAt_preserves_typing_sum` uses that result and the general
+substitution theorem to preserve both a term and its type when one let is
+removed beneath the prefix. `instantiateRuntimeTermAux_preserves_typing`
+iterates this argument across arbitrary well-formed runtime contexts with any
+mix of assumptions and definitions, and `instantiation_preserves_typing`
+packages the result at the public instantiation functions. The proof and its
+dependencies are in the axiom audit. `RustCoreWhnfStep.instantiate_preserves_HeadStep`
+and its sequence theorem show syntax-directed evaluator reductions commute
+with instantiation as Lean head steps. This covers beta and eliminator
+contractions and recursive head positions. `RustEnvRootStep.instantiate_preserves_LeanEnvHeadStep`
+also transports global root steps when declaration types and bodies in the Lean
+environment are mapped through the same instantiation. Connecting this mapped
+environment to the evaluator's unchanged global environment still requires a
+closedness/lookup argument. Local context-value lookup likewise needs its
+instantiation lemma before the full runtime WHNF evaluator can be related;
+`newestRuntimeValueStep_instantiation_eq` establishes the equality case for a
+definition at index zero. Extending that result to arbitrary indices and
+composing it with recursive evaluator traces remain open.
+`letOnly_instantiation_preserves_typing` iterates this result through a context
+of dependent definitions, provided every entry stores a value. These
+operation and preservation results build and are in the axiom audit. The global
+environment is
+now viewed as a newest-first runtime context: indexed
+name lookup selects the stored definition value, and under `RustRuntimeContextOK`
+the lifted value is proved to have the declaration type. A `CertifiedGlobalEnvironment` inductive now records each axiom type and
+definition value as a typing derivation under its resolved prefix, and induction
+proves those certificates establish `RustRuntimeContextOK`.
+`CertifiedGlobalEnvironment.globalDelta_endpoints_typed` packages a modeled
+delta step with typings for its resolved constant source and lifted,
+declaration-prefix-resolved body target at one shared declared type. It proves
+the endpoints of the modeled operation. The companion
+`globalDelta_endpoints_typed_under_locals` lifts this result through any
+well-formed local prefix and accounts for the corresponding de Bruijn index
+shifts. Executable resolver/WHNF simulation
+to those endpoints remains open. Showing the Rust/C# validators produce the
+certificates remains open. Source checks confirm Rust and C#
+use the modeled branch and lookup patterns. `rustRootContract` mirrors the
+syntax-only root contractions as an option-valued function, and Lean proves
+it is equivalent to `RustRootStep`; root contractions are also proved
+deterministic. This relates the formal branch model to its inductive
+specification, but does not yet prove branch coverage in the Rust/C# source.
+The remaining evaluator gap is source-level correspondence: proving that the
+Rust/C# fuel-driven functions implement this model, including bounded
+arithmetic, fallible substitution, and error outcomes. `SuccessfulSortOf` and `SuccessfulCheck` specify the typing
+evidence required by the public checker operations, including validation of
+the expected type. They also require source terms to be scoped at depth zero,
+matching validation in the empty local context before name resolution.
+`SuccessfulDeclarationValidation` packages these results for the declaration branches, and
+`SuccessfulValidationTrace.certifiedEnvironment` proves that a sequence of
+such checks followed by fresh appends produces `CertifiedGlobalEnvironment`.
+The contract has explicit theorems rejecting a source `Bound(0)` for both
+operations, preventing accidental aliasing with a global after resolution.
+`SuccessfulValidationTrace.allDeclarationsClosed` lifts this property to each
+type and definition body in an entire accepted environment.
+Lean proves that declarative typing derivations contain no constant nodes,
+and that successful `sort_of`/`check` evidence therefore requires every
+constant throughout the resolved term and expected type to be declared in the
+old environment. The declaration-validation contract lifts this property to
+the complete declared type and definition body. Establishing that executable
+Rust/C# checker returns produce these typing derivations remains open.
+As an algorithm-correspondence starting point, `RustInferFragment` gives
+constructor-indexed successful-result rules for `Sort`, local `Bound`,
+`NatTy`, `Zero`, `NatLit`, `Succ`, Pi, lambda, NatRec, EmptyRec, UnitRec,
+Sigma formation, annotated dependent pairs, identity formation, reflexivity, and exact-shape EqRec inference. Its `sound`
+theorem translates every such result into `HasTypeSum`; the variable case
+uses modeled context lookup, binder bodies use the extended context, and the
+universe case explicitly requires the fixed-width successor check to succeed. Sigma pairs preserve their dependent second-component type through the proved Rust-to-Lean substitution erasure theorem.
+The NatRec branch checks the dependent motive, base, doubly lifted step type,
+and target premises; EmptyRec and UnitRec now have conversion-closed soundness
+bridges as well, including the Pi-shaped UnitRec motive.
+`fst` and dependent `snd` cases are now included in the inference fragment with
+exact and conversion-closed soundness proofs. Each records the recursively
+inferred pair type plus a scoped-conversion premise exposing its Sigma shape;
+the inferred `snd` type is transported through the Rust-to-Lean
+top-substitution theorem. Executable WHNF correspondence for that premise
+remains open.
+`RustAppInfer` proves application soundness when the synthesized function type
+is scoped-convertible to a Pi and the argument type converts to its domain,
+including dependent substitution after erasure. These relations still do not
+simulate Rust/C# execution, fuel accounting, or errors. `RustLetInfer`
+records value checking when the inferred value type is related to the
+annotation by an explicit scoped conversion, then proves the contracted body
+has the substituted inferred type under a conversion-well-formed context.
+The executable let term itself has no constructor in the current `HasTypeSum`
+judgment, so this theorem deliberately states the post-contraction contract.
+In an empty global environment, `RustInferFragment.successfulSortOf_empty`
+and `RustInferFragment.successfulCheck_empty` lift fragment soundness into the
+public `SuccessfulSortOf` and `SuccessfulCheck` contracts. The latter requires
+a separate expected-type sort derivation and a scoped conversion premise. This
+links the algorithm-shaped fragment to the API specification, while still
+assuming the recursive inference and conversion evidence rather than deriving
+it from Rust/C# execution.
+The semantic conversion premises are present, but correspondence of the
+executable WHNF and definitional-equality procedures, global resolution during
+checking, conversion-driven EqRec motive shapes, Sigma pair inference with
+non-syntactic annotations, and executable correspondence for the Sum branches
+remain open. `RustSumInferFragment` composes the core fragment with Sum
+formation, both injections, and dependent `sumRec`, including the dependent
+branch types and a scoped-conversion premise for the motive shape.
+`RustSumAppInfer` carries these results through dependent application. Their
+soundness theorems target the Sum-extended judgment and are included in the
+axiom audit.
+For the function-type conversion specifically, a finite `RustEnvWhnfMultiStep`
+sequence in an empty global environment now yields a Lean `ScopedConv`, given
+scope proofs for its endpoints. Scope preservation is proved along that path,
+and `RustAppInfer.ofEmptyWhnf` composes it with function inference, argument
+inference, and the application rule. `RustEnvWhnfMultiStep.empty_toCompatibleMulti`
+now translates these WHNF traces to typed compatible-reduction paths, and
+`empty_preserves_typing` composes that simulation with the Lean preservation
+theorem. The matching Sum-judgment preservation theorem is also proved, and
+`RustSumAppInfer.ofEmptyWhnf` composes Sum-fragment inference with the same
+finite function-type trace. Delta unfolding and let-bound runtime values still
+need the environment/context-aware conversion bridge. The certified-global
+delta endpoint theorem now also preserves arbitrary conversion-wrapped
+constant typings under a well-formed local prefix, using the actual variable
+lookup type to align with the declaration-time type. This is a typed step
+result; full WHNF evaluator simulation across mixed global and local unfolding
+sequences remains open. Separately, every evaluator success on a value
+constructor is proved to return that exact constructor with no runtime root
+step. The general fuel soundness theorem now returns both a finite runtime
+reduction trace and proof that the result has no further runtime root step.
+The Lean runtime relation includes global delta and local let-value steps, so
+this terminality statement covers those environment-dependent cases too.
+The environment source guard checks the Rust/C# `sort_of`, public `check`,
+`check_known_type`, and out-of-range bound lookup branches against this API
+shape; these checks remain structural evidence, not semantic correspondence.
+This gives executable soundness a precise semantic target without assuming
+the current Rust/C# validators establish it. The certificate also proves
+global declaration names are unique, and every successful indexed lookup is
+proved in bounds for the global context. Resolved runtime-context length is
+proved to match environment length; successful validation evidence in a
+certified prefix therefore yields scoped resolved declaration types and
+definition bodies. The trace theorem composes with indexed-definition origin
+and runtime-value typing to prove global delta preservation for every
+definition selected from a successful trace. For a definition newly validated against a certified prefix, a
+further theorem now shows that the exact resolved value stored at index zero
+has its declared type lifted into the post-insertion context, matching the
+runtime unfolding operation. Induction over a certified environment also
+proves that any indexed definition remains represented by a runtime value
+after later fresh declarations shift the index, and that the selected value
+is exactly the body resolved against the prefix where its declaration was
+checked. The selected value is also proved well typed at its context lookup
+type. Name resolution has a binder-depth lifting law: raising a term before
+resolution agrees with lifting resolved global indices afterward. This is a
+scope-translation lemma for the remaining checker correspondence proof. An
+all-constructor theorem additionally proves scoped source terms remain scoped
+after resolution into the combined local and global context, using the
+in-bounds lookup theorem for every resolved global.
+Substitution now commutes with global-name resolution for every term
+constructor: the substituted term is resolved one binder deeper, so global
+indices remain above the removed binder and return to their correct positions
+after substitution. Unknown constants remain unchanged. For certified
+environments, an indexed declaration's type lookup is now tied to its
+declaration-time resolved type, and a resolved global constant receives a
+variable-rule derivation in that certified context under any local prefix.
+This is separate from the older structural theorem over raw declaration
+types. Rust/C# validator soundness remains open.
+
+## Run
+
+```sh
+cd metatheory
+lake build
+cd ..
+python3 scripts/check_metatheory_terms.py
+cd metatheory
+$HOME/.elan/bin/lake env lean AxiomAudit.lean
+```
+
+The project has no external Lean dependencies. The Lean toolchain is pinned
+in `lean-toolchain` so proof checking is reproducible. The AST comparison
+script guards constructor coverage across the Rust kernel, C# port, and Lean
+model; it checks correspondence, not rule correctness.
+`scripts/check_scope_binders.py` checks ordered recursive-field traversal and
+binder-depth changes for all constructors across Rust, C#, and the Lean port
+model. It is a structural guard, not a proof of the executable operations'
+semantic correspondence.
+`scripts/check_inference_rule_coverage.py` also requires every term
+constructor to appear in the Rust and C# inference implementations and to have
+a named Lean typing bridge. It also guards the Rust and C# Sigma universe
+maximum and dependent pair substitution/checking branches against the explicit
+regression cases. This catches source drift but does not prove that successful
+executable branches produce the corresponding Lean derivations; that
+validator-soundness theorem remains open.
+`scripts/check_whnf_source.py` checks the root contractions, recursive WHNF
+positions, and shared-fuel call markers across Rust, C#, and the Lean root
+model. This catches obvious source drift but is not a proof of evaluator
+simulation or fuel accounting.
+`AxiomAudit.lean` prints dependencies on Lean's standard `propext`,
+`Quot.sound`, and, for scope preservation, `Classical.choice` axioms introduced
+through core automation. The metatheory project declares no axioms of its own.
+
+## Cross-implementation verification record
+
+The latest `./scripts/verify_all.sh` run on 2026-10-18 passed the Rust suite
+(35 tests), C# self-test (72 checks), Lean build and axiom-hole audit, and all
+structural source guards, including 28-constructor AST and binder parity.
+These checks are regression evidence; the source guards do not prove that the
+implementations satisfy the calculus specification, and this gate does not
+establish Rust/C# semantic correspondence.
+
+A separate earlier cross-port run on 2026-10-18 passed
+`python3 scripts/check_ports.py`, matching exit status, stdout, and stderr for
+174 cases (46 fixtures/examples across the two ports), when the Rust suite
+had 33 tests and the C# self-test had 70 checks. Keep this historical count
+separate from the latest gate. Re-run the relevant checks after rule or syntax
+changes.
+
+The current source includes dependent NatRec, identity, Sigma, and Sum typing,
+with conversion-aware preservation and progress for the covered fragment.
+Canonical forms discharge the `EqRec`, `EmptyRec`, Sigma projection, and
+`sumRec` progress cases. `AxiomAudit.lean` lists the main theorem
+dependencies. Remaining system-level work includes formal correspondence to
+Rust and C# and a termination/resource argument for arbitrary API-constructed
+terms.

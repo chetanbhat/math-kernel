@@ -1,0 +1,876 @@
+# Mini-kernel core specification
+
+This document records the rules implemented by `src/kernel.rs` and
+`csharp/Kernel.cs`, `Typer.cs`. It is a review specification, not a proof that
+either implementation satisfies the rules. The accompanying
+[`metatheory/`](metatheory/README.md) work is intended to close that gap in
+small, explicit steps.
+
+## Terms and scopes
+
+Variables are de Bruijn indices, with index 0 denoting the innermost binder.
+The scope-changing constructors are the body of `Lam`, `Pi`, and `Let`, and
+the codomain of `Sigma`. All other children stay in the same scope. A context
+entry stores its type in the prefix where it was introduced; lookup at index
+`i` lifts that type by `i + 1`.
+
+The term constructors are `Sort(l)`, variables, constants, application,
+lambda, product, let, natural numbers and recursion, identity and path
+induction, empty, unit, dependent pairs and projections, and sums and case
+analysis. `NatLit(k)` is an implementation-level compact representation of
+`succ^k zero`, not an additional mathematical constructor.
+
+## Universe rules
+
+`Sort(l) : Sort(l+1)`. `Prop` abbreviates `Sort(0)` and `Type(i)` abbreviates
+`Sort(i+1)`. For `A : Sort(i)` and `B : Sort(j)` in the context extended by
+`x : A`:
+
+```text
+Pi (x : A), B : Sort(0)       if j = 0
+Pi (x : A), B : Sort(max i j) if j > 0
+Sigma (x : A), B : Sort(max i j)
+Sum A B : Sort(max i j)
+```
+
+Thus `Pi` is impredicative when its codomain is a proposition; `Sigma` and
+`Sum` remain predicative. There is no cumulativity or universe polymorphism.
+
+## Function, variable, and declaration rules
+
+The following rules describe `infer`/`check`; equality of types is conversion
+(`≡`) below.
+
+```text
+x : A in Γ                         Γ ⊢ #i : lift(A, i+1)
+Γ ⊢ A : Sort(i)  Γ,x:A ⊢ b : B     Γ ⊢ λx:A.b : Pi x:A.B
+Γ ⊢ f : Pi x:A.B  Γ ⊢ a : A        Γ ⊢ f a : B[a/x]
+Γ ⊢ A : Sort(i)  Γ ⊢ v : A  Γ,x:A ⊢ b : B
+                                    Γ ⊢ let x:A := v; b : B[v/x]
+Γ ⊢ t : T  Γ ⊢ T' : Sort(i)  T ≡ T'  Γ ⊢ t : T'
+```
+
+Global declarations are closed and checked against the preceding environment
+before insertion. Names are unique; axioms add an explicitly trusted
+assumption. Definitions are non-recursive and unfold by delta reduction.
+
+## Built-in type rules
+
+`Nat : Type(0)`, with `zero : Nat`, `succ n : Nat`, and natural recursion:
+
+```text
+M : Pi n:Nat, Sort(i)   z : M zero
+s : Pi n:Nat, Pi ih:M n, M (succ n)   n : Nat
+natRec M z s n : M n
+```
+
+For identity elimination, if `A : Sort(i)`, `lhs : A`, and
+`M : Pi (x : A), Pi (e : Eq A lhs x), Sort(j)`, then
+`h : M lhs (refl A lhs)` and `e : Eq A lhs x` imply
+`eqRec A lhs M h x e : M x e`. Thus equality eliminates into any sort.
+
+`Empty : Prop` eliminates into any sort: if `C : Sort(i)` and `h : Empty`,
+then `emptyRec C h : C`. `Unit : Type(0)` has `star : Unit`; with
+`M : Pi (_ : Unit), Sort(i)`, `h : M star`, and `u : Unit`,
+`unitRec M h u : M u`.
+
+For `A : Sort(i)` and `B : Sort(j)`, `Sum A B : Sort(max(i,j))` has
+`inl : A -> Sum A B` and `inr : B -> Sum A B`. Its dependent eliminator has
+the rule:
+
+```text
+M : Pi (s : Sum A B), Sort(k)
+l : Pi (a : A), M (inl a)
+r : Pi (b : B), M (inr b)
+s : Sum A B
+sumRec M l r s : M s
+```
+
+For `A : Sort(i)` and `B : Pi (_ : A), Sort(j)`, `Sigma x:A, B x` has
+universe `Sort(max(i,j))`. A pair has type `Sigma x:A, B x` when its first
+component has type `A` and its second has type `B` applied to that first
+component. For `p : Sigma x:A, B x`, `fst p : A` and
+`snd p : B (fst p)`.
+
+`Prop` is proof-relevant. There is no proof irrelevance rule. In particular,
+`Sum` elimination into data is allowed. There are no user-declared
+inductives, quotients, coercions, eta, or implicit arguments.
+
+## Conversion
+
+Conversion is alpha-insensitive structural comparison after weak-head
+normalization. Weak-head reduction includes:
+
+- beta: `(lambda x. b) a → b[a/x]`;
+- delta: unfold a definition;
+- zeta: substitute a let value, including let-valued context variables;
+- iota: compute `natRec` on naturals, `eqRec` on reflexivity, projections on
+  pairs, `sumRec` on injections, and `unitRec` on `star`.
+
+Reduction does not proceed under binders or into arguments unless a head
+rule needs the argument. Stuck eliminators remain neutral and compare
+structurally. Conversion has no eta, proof irrelevance, or cumulativity. Fuel
+exhaustion is an error, not evidence of inequality.
+
+## Trust boundary and known proof obligations
+
+The trusted executable boundary is declaration insertion plus public checking:
+the declared type must itself be a type, and a definition body must check at
+that type before it enters the append-only environment. Conversion and
+weak-head reduction are internal operations on terms already justified by
+typing premises; they are not standalone proof-verification APIs. The source
+parser/elaborator, arithmetic generator, and any future tactics are
+untrusted producers of terms.
+
+The following remain obligations, not established facts. The independent
+metatheory proves substitution, closed progress, and head-step preservation for
+dependent products/functions plus basic natural-number forms, and proves
+progress and preservation for a separate simply-typed fragment with
+constant-motive natural recursion. It also defines full-syntax convertibility
+as the equivalence and constructor-congruence closure of modeled head
+computation and proves convertibility stable under substitution and lifting,
+while compatible computation preserves scope. A conversion-closed dependent
+typing judgment is proved stable under weakening, insertion, and substitution
+with conversion-typed replacements, including beneath Pi and lambda binders.
+Application syntax can be inverted through the conversion closure, recovering
+a typed function Pi and argument plus conversion of the inferred result type.
+Compatible reduction from a Pi term is also shown to
+preserve its outer constructor over any finite forward reduction sequence, with
+the resulting domain and codomain reached by corresponding reductions.
+Confluence of compatible reduction is now shown sufficient:
+if two Pi terms convert, then confluence lets them reach a common reduct, and
+their corresponding domains and codomains are convertible. The general
+lambda-application beta case is proved by
+`beta_application_preserves_typing_conv`. Conversion-closed NatRec inversion
+and preservation for zero, compact-zero, unary-successor, and
+compact-successor computation are also proved. `HasTypeConv.headStep_preserves_typing`
+assembles preservation for all modeled head steps in the dependent typing
+fragment, and finite sequences of head steps preserve that judgment. Rebuild
+lemmas now cover application after a function or argument
+step, successor after a numeral step, and NatRec after a scrutinee step. The
+application-argument lemma transports the dependent result type by conversion.
+Pi-domain and lambda-domain preservation transport body derivations across the
+changed binder context. A `ContextConversion` relation records
+contexts with one convertible declaration and an identical newer prefix;
+equal context lengths and convertible types for corresponding variable
+lookups are proved. Both exact and conversion-closed dependent typing now
+transport across this relation, including beneath Pi and lambda binders.
+The exact and conversion-closed judgments now include Empty and dependent
+`emptyRec`, Unit, `star`, and dependent `unitRec`, followed by identity types
+(`Eq`, `refl`, and dependent `eqRec`). For identity, the Lean development proves scope, weakening,
+substitution, inversion, compatible-step preservation, canonical forms for
+closed equality values, and closed progress for both exact and
+conversion-closed typing. The `eqRec` progress proof uses the equality
+canonical-form theorem to reduce a reflexivity witness. The
+Pi/Nat/Empty/Unit/identity fragment therefore has conversion-closed canonical forms and closed progress,
+using confluence to rule out conversions between incompatible result
+constructors. `HasTypeConv.compatibleStep_preserves_typing` and
+`HasTypeConv.compatibleSteps_preserves_typing` prove preservation across one
+step and finite compatible-step sequences for this fragment. The subject-shape
+theorem justifies discharging compatible constructors for syntax that this
+typing judgment cannot type. Empty has exact and conversion-closed typing,
+dependent elimination into any sort, scope, weakening, substitution,
+inversion, closed canonical forms and progress, and compatible-step
+preservation. The closed `emptyRec` case follows by contradiction from the
+Empty canonical form. Dependent Sigma formation, pairs, and both projections are now included in the
+exact and conversion-closed typing judgments. Sigma canonical forms, closed progress, and compatible-step preservation are
+proved. The Sum extension now has conversion-closed typing, canonical forms,
+closed progress, substitution, and compatible-step preservation. The main
+remaining obligations are formal correspondence proofs for Rust and C#, and a
+termination/resource argument for arbitrary API-constructed terms.
+Differential tests and audits are useful evidence but do not discharge these
+proof obligations. See `AUDIT.md` for known resource limits and regression
+history.
+
+## Metatheory roadmap and gates
+
+The independent Lean development should grow in the following order. A stage is
+complete only when its theorems compile, use no project axioms or proof holes,
+and the term-constructor parity check still passes. The reproducible repository
+gate is `scripts/verify_metatheory.sh`: it builds the Lean project, evaluates
+`AxiomAudit.lean`, rejects `sorryAx`, checks AST and binder parity, and runs
+`git diff --check`. The audit output still reports Lean's built-in axioms where
+a theorem depends on them.
+For the combined executable and formal gate, run `scripts/verify_all.sh`; it
+also runs the Rust test suite and C# self-tests.
+
+1. **Freeze the core rules and syntax correspondence.** Keep this specification
+   synchronized with the Rust and C# implementations; check every constructor,
+   scope-changing operation, and compact-natural-number equation against both.
+   Constructor parity and binder traversal are guarded by
+   `scripts/check_metatheory_terms.py` and `scripts/check_scope_binders.py`.
+   `scripts/check_inference_rule_coverage.py` additionally checks all 28
+   executable inference constructors have Lean rule bridges. These structural
+   checks do not establish typing-rule correspondence or validator soundness.
+2. **Establish the conversion metatheory needed by typing.** The conversion
+   relation is symmetric and transitive, so preservation alone is not enough
+   to invert converted Pi types. Raw constructor reflection is false for
+   untyped conversion: a beta redex can convert to a Pi or `Nat` while having
+   different outer syntax. In the Lean model, both counterexamples are
+   themselves well-typed types (at `Sort 2` and `Sort 1` respectively), so
+   simply restricting raw shape reflection to typed types is insufficient.
+   Prove typed normalization/confluence or a
+   type-injectivity result for well-typed endpoints, or redesign conversion so
+   that Pi inversion follows from its rules. The head-step relation also has a
+   critical overlap: a NatRec may reduce its successor scrutinee and fire its
+   successor equation at the same time. Moreover, under weak-head stepping a
+   neutral recursor function can leave the two branches at distinct normal
+   forms with no common `HeadStep` descendant. The Lean model now defines
+   `CompatibleStep`, closing its modeled head computation and compact numeral
+   equations under every term constructor. Its head rules now include beta,
+   let/zeta, NatRec, EqRec on reflexivity, UnitRec on `star`, Sigma
+   projections, and SumRec injections, plus compact numeral equations. Delta
+   unfolding is not modeled because Lean has no environment in this relation.
+   Compatible one-step reduction and its reflexive-transitive closure preserve
+   scope. `Conv` is proved to equal
+   the reflexive, symmetric, transitive closure of `CompatibleStep`; this
+   equivalence closure is stable under substitution and lifting, including
+   changing a substituted replacement by conversion. The NatRec successor
+   peak joins even when a compatible one-step reduction occurs anywhere inside
+   its predecessor. Directed multi-step reduction is stable under changing a
+   substituted replacement, and beta peaks where the function's lambda
+   domain/body or application argument reduces before contraction are joined.
+   UnitRec star peaks, Sigma projection peaks for selected and erased pair
+   fields, EqRec-on-refl peaks across all arguments, SumRec injection peaks
+   across handlers and payloads, and NatRec zero, unary-successor, and compact
+   numeral peaks across motive, base, and step reductions are also joined.
+   `eqRec_refl_root_overlap` packages the EqRec reflexivity overlaps into one
+   classification theorem, and `eqRec_refl_locally_joinable` assembles all
+   root and field-pair cases under local-join hypotheses for its fields.
+   `eqRec_neutral_locally_joinable` covers non-reflexivity equations under
+   local-join hypotheses for all six EqRec fields.
+   `LocallyJoinableTree.all_terms` assembles the constructor results by
+   structural induction and proves `CompatibleStep.locallyConfluent` for every
+   source term. The later parallel-reduction proof below strengthens this local
+   result to confluence of the reflexive-transitive compatible reduction
+   closure, without requiring termination of the untyped relation.
+   The per-source Newman theorem `confluent_from_stronglyNormalizing` shows
+   that accessibility of one source under compatible reduction is enough to
+   join all forward paths from that source. Proving this accessibility for
+   typed terms remains open; the untyped beta loop rules out a global proof by
+   termination.
+   `BetaParallel` formalizes parallel beta/zeta, EqRec-on-reflexivity, NatRec
+   zero, unary successor, and compact numeral computation, UnitRec-on-`star`,
+   Sigma projection, and SumRec injection reduction with congruence across all core
+   term constructors. Its beta rule contracts after parallel
+   reduction of the body and argument, and its zeta rule contracts a let after
+   parallel reduction of the value and body. `HeadStep.beta_parallel`, `HeadStep.letE_parallel`, and
+   `HeadStep.eqRecRefl_parallel`, `HeadStep.natRecZero_parallel`,
+   `HeadStep.natRecSucc_parallel`, `HeadStep.natRecNumeralZero_parallel`,
+   `HeadStep.natRecNumeralSucc_parallel`,
+   `HeadStep.unitRecStar_parallel`, `HeadStep.fstPair_parallel`,
+   `HeadStep.sndPair_parallel`, `HeadStep.sumRecInl_parallel`, and
+   `HeadStep.sumRecInr_parallel` embed the corresponding head rules.
+   `BetaParallel.liftBy`, `substAt_same`, and `substAt_related`
+   establish weakening and substitution stability, including distinct
+   parallel-related replacements. Built-in eliminators have congruence cases
+   except EqRec-on-reflexivity, NatRec computations, UnitRec-on-`star`, Sigma
+   projections, and SumRec injections.
+   `BetaParallel.development`
+   computes a candidate full AST development by recursively developing
+   children and contracting syntactic beta, zeta, UnitRec-on-`star`, and Sigma
+   projection, SumRec injection, EqRec-on-reflexivity, and NatRec zero,
+   unary successor, and compact numeral redexes.
+   `BetaParallel.development_reachable` proves every
+   term parallel-reduces to its candidate development. The complete-development
+   triangle proof now establishes a diamond for one parallel step and
+   confluence of its reflexive-transitive closure. This covers beta, zeta,
+   UnitRec-on-`star`, both Sigma projections, SumRec on both injections,
+   EqRec-on-reflexivity, and NatRec at zero, unary successors, and compact
+   numerals. Every `HeadStep` embeds in `BetaParallel`, and
+   `CompatibleStep.toBetaParallel` lifts this to every compatible one-step
+   reduction. `BetaParallel.toMultiStepCompatible` proves the reverse
+   simulation for every parallel step, and
+   `CompatibleStep.multiStep_confluent` transfers the parallel diamond to
+   confluence of compatible reduction. These theorems concern the Lean
+   relation; correspondence to both executable ports remains to be proved.
+   Specialized replay lemmas include compact
+   numeral reductions, including recursively lifting predecessor reductions
+   under `succ`. Generic helpers also replay parallel application
+   congruence once its two field paths are available, and replay beta by
+   reducing the body and argument in compatible contexts before contracting.
+   Parameterized simulation helpers also cover NatRec zero and unary
+   successor computations, reducing the selected base or the step,
+   predecessor, and recursive-result fields as required. Coverage now also
+   includes compact NatRec zero and successor, EqRec on reflexivity, UnitRec
+   on `star`, both Sigma projections, and both SumRec injection equations.
+   The zeta simulation separately establishes let congruence and contracts
+   after compatible reductions in the value and body fields. Reusable
+   congruence simulations cover lambda, Pi, Sigma, dependent pairs, sums,
+   equality and reflexivity, successor, injections, and projections.
+   `sumRec_neutral_locally_joinable` now covers SumRec terms whose target is
+   neither injection, given local joins for the motive, both handlers, and
+   target. The inl/inr root-overlap theorems classify computation peaks
+   against handler, annotation, and payload steps. `sumRec_inl_locally_joinable`
+   and `sumRec_inr_locally_joinable` assemble all root and field-pair peaks
+   under local-join hypotheses for the motive, handlers, and injection fields.
+   Compact NatRec zero and successor equations join their target-expansion alternatives. Let-zeta
+   peaks across annotation, value, and body reductions are joined using the
+   directed multi-step substitution result.
+   One-step peaks from `Lam`, `Pi`, `Sigma`, `Sum`, equality type, pair,
+   reflexivity, sum injection, and unary successor terms also join when their
+   component peaks join: same-component reductions use their local join, and
+   cross-component reductions commute. Generic one-field, two-field, and
+   three-field theorems supply these constructor cases. These are
+   constructor-level lemmas, not global confluence.
+   Local joinability base cases are proved for inert atoms and compact
+   numerals, whose only possible compatible step is their unique expansion.
+   The `emptyRec` constructor also uses the generic two-field local-join rule;
+   it has no head computation equation in the modeled relation.
+   `unitRec` local joinability is established for every target by splitting
+   on `star`: non-`star` targets use field decomposition, while `star` joins
+   root computation with motive/proof reductions. `star` itself has no
+   compatible step.
+   `letE` local joinability is proved for arbitrary one-step pairs using the
+   field-specific zeta peaks, recursive same-field joins, and commuting
+   different-field reductions.
+   Application local joinability covers both non-lambda functions and
+   beta-redex functions, using local joins for the function/argument fields
+   and lambda domain/body, plus the explicit beta-overlap certificates.
+   For `fst` and `snd` on a syntactic pair, local joinability covers
+   reductions in the pair type and both components by composing the projection
+   overlap peaks.
+   For arbitrary projection arguments, a shape split reduces the non-pair
+   case to the argument's local join and the pair case to joins of its fields.
+   The unary zero-target NatRec case also has a local-join theorem combining
+   its root computation overlaps with recursive field joins.
+   The unary successor target/predecessor overlap has a complete peak
+   certificate with both source edges and joining paths.
+   For compact-zero NatRec, `natRec_compactZero_components` classifies every
+   compatible one-step reduction as a motive, base, step, computation, or
+   target expansion. `natRec_compactZero_locally_joinable` now proves local
+   joinability given local joins for the motive, base, and step. Same-field
+   joins are propagated through the recursor; distinct fields commute; root
+   computation overlaps and target expansion are handled by explicit peaks.
+   Compact-successor NatRec steps are also classified by
+   `natRec_compactSucc_components`, including the compact computation and
+   expansion to a unary successor. `natRec_compactSucc_locally_joinable` now
+   proves local joinability given local joins for the motive, base, and step;
+   it combines field joins, commuting reductions, the compact computation
+   peaks, and expansion to a unary successor.
+   `natRec_numeral_locally_joinable` packages the compact-zero and
+   compact-successor results into local joinability for NatRec at any compact
+   numeral, under the same motive/base/step hypotheses.
+   The generic four-field join theorem now covers NatRec with neutral
+   targets, and its two-sided form lets each reduction carry its own
+   structural decomposition. Computation-shaped targets use the zero, successor, and numeral
+   cases. `natRec_locally_joinable` assembles these cases when the target and,
+   for unary successors, their predecessor are locally joinable along with
+   motive, base, and step. Thus all NatRec target shapes have a local-join
+   theorem under their recursive field hypotheses.
+   Combined with that overlap certificate and local joinability of the four
+   NatRec fields, `natRec_succ_locally_joinable` proves local joinability for
+   the entire unary-successor NatRec term. It classifies every compatible step
+   as a motive, base, step, predecessor, or root computation; same-field
+   reductions use the field's local join, cross-field reductions commute,
+   and root overlaps use their explicit peak certificates.
+   Confluence for the Lean `CompatibleStep` relation is now proved by
+   parallel reduction and finite simulations. Correspondence to all
+   executable computation rules remains open; confluence cannot be assumed
+   for `HeadStep`. The untyped compatible
+   relation itself has a beta self-loop (`CompatibleStep.beta_omega_loop`),
+   so Newman's lemma cannot establish its global confluence without a
+   separate typed termination result. The parallel-reduction route is now
+   complete in the Lean model: complete developments establish a diamond,
+   and both simulations transfer confluence. Generic `MultiStep` lemmas now
+   formalize the closure argument: a one-step diamond gives confluence of its
+   reflexive-transitive closure, and confluence transfers across two relations
+   when each step is simulated by a finite path in the other. A generic Newman
+   theorem also gives confluence from local confluence plus well-foundedness,
+   so it remains available for a separately proved terminating typed
+   subrelation. The confluence result yields `Conv.pi_components`, proving
+   Pi injectivity for conversion. Generalize typing
+   substitution to converted replacement terms, including Pi and lambda
+   formation. The current `ContextOK` stores exact `HasType` derivations for
+   binder domains, so context formation must track domains known through
+   conversion. The `ContextOKConv` invariant, insertion weakening, and
+   full-syntax substitution with conversion-typed replacements through binder
+   domains and bodies are proved. Converted Pi inversion, conversion-aware
+   preservation, and closed progress are proved for the dependent Pi/Nat
+   fragment currently admitted by `HasTypeConv`; correspondence of the Lean
+   metatheory to both executable implementations remains open.
+3. **Complete the dependent function and NatRec fragment.** This stage is
+   complete for the current syntax subset: context well-formedness, weakening,
+   substitution, conversion-aware Pi inversion, canonical forms, closed
+   progress, and preservation for one-step and finite compatible reduction are
+   proved. `NatLit` conversion with unary numerals is covered. This does not
+   cover the other eliminators in the AST.
+4. **Add eliminators one at a time.** Unit (`unit`, `star`, and dependent
+   `unitRec`) and identity/path (`Eq`, `refl`, and dependent `eqRec`) are
+   complete in the Lean judgments. The equality stage has scope, weakening,
+   substitution, inversion, canonical forms, closed progress, and
+   compatible-reduction preservation; the new results are listed in
+   `AxiomAudit.lean`. Empty is now complete in exact and conversion-closed
+   typing, including context formation, scope, weakening, substitution,
+   canonical forms, closed progress, and compatible-reduction preservation.
+   Its computation rule and canonical-form/progress results are listed in
+   `AxiomAudit.lean`. Dependent Sigma formation, pairs, and projections now
+   pass the scope, weakening, substitution, inversion, canonical-form, closed
+   progress, and compatible-reduction preservation gates in the central
+   conversion-closed typing judgment. A small layered `HasTypeSigma` judgment
+   remains as an independently inspectable Sigma slice; the central judgment
+   is the normative stage. The Sum layer has formation, injections, dependent
+   `sumRec` typing, scope preservation, and a checked eliminator example in
+   `MiniKernel.Sum`. Conversion-shape separation, canonical forms, and closed
+   progress are proved; variable insertion cases are established; and both
+   SumRec root iota cases preserve their computed result types. General
+   insertion weakening and full substitution are proved for `HasTypeSum`,
+   including transport of embedded `HasTypeConv` derivations and dependent
+   binders. The unified theorem `HasTypeSum.compatibleStep_preserves_typing`
+   assembles compatible-step preservation for the complete conversion-closed
+   judgment, including dependent pair transport, Sum injections, and `sumRec`.
+   Context-scoped head-step preservation is also proved for `HasTypeSum` and
+   the embedded exact and conversion-closed judgments. A typing constructor
+   alone does not complete support for an eliminator.
+
+The next roadmap stage is formal correspondence between Lean and the Rust and
+C# implementations. This is metatheory work and does not change the executable
+kernel's trusted checker.
+
+The discarded bridge attempt exposed a witness-alignment issue: separately
+inverting a `HasTypeConv` source and its `HasTypeSum.base` wrapper can choose
+distinct universe indices. The accepted bridge keeps witnesses from core
+inversions in exact-index helpers, transports binder bodies through
+Sum-valid contexts, and handles pair annotations by recursing on the complete
+Sigma formation premise.
+
+The application cases now have exact-index Sum-result helpers whose callbacks
+retain the `HasTypeConv` inversion witnesses instead of re-inverting the
+wrapped judgment. Pi, lambda, and Sigma domain reductions now have equivalent
+helpers; these use Sum-aware context conversion to transport binder bodies.
+Pi/lambda/Sigma codomain and lambda-body reductions now also have exact-index
+helpers under Sum-valid extended contexts. First and second projection
+reductions now have exact-index helpers that transport the dependent second
+projection result through the reduced pair. First/second pair-component
+reductions now also have exact-index helpers, with substitution transport for
+the second component after the first changes. Successor, identity endpoint,
+and reflexivity value reductions also have exact-index helpers. Identity carrier
+reductions for `Eq` and `refl` now transport endpoint/value typings to the new
+carrier and convert the generated result type back. `emptyRec` motive/proof
+reductions and `unitRec` motive/proof/target reductions now also have
+exact-index helpers; the motive case transports the base proof and computed
+result type. These bring the audited set to twenty-three exact-index helpers.
+NatRec base, inductive-step, and target reductions now also have exact-index
+helpers, retaining the original motive universe and dependent step type. The
+NatRec motive case now transports the base proof and twice-lifted dependent
+step type to the new motive. These bring the audited set to twenty-seven
+exact-index helpers. The pattern was extended to the remaining embedded-core
+constructors. EqRec proof, equation, and value reductions now have
+exact-index helpers; equation/value reductions transport the computed result
+type through the motive applications. The EqRec left-index reduction now
+transports the dependent motive, proof, and equation premise together. The
+EqRec motive reduction now transports the proof premise and computed result
+type. The EqRec carrier reduction now transports the left/value typings, the
+indexed motive, its reflexivity proof, and the equation. These bring the
+audited set to thirty-four helpers. Pair annotation domain and codomain
+reductions now have exact-index helpers; they transport the binder context or
+the second component's substituted type, respectively. The audited set now
+contains thirty-six helpers. The embedded-core bridge and unified
+`HasTypeSum` compatible-step theorem are assembled by induction and audited;
+the complete Sum extension passes the verification gate.
+
+5. **Prove the implementation correspondence.** Introduce explicit relations
+   between Lean terms, contexts, and environments and their Rust/C# counterparts,
+   accounting for binder-name hints and bounded machine integers. Prove the
+   scope, lifting, and substitution operations preserve those relations; then
+   relate weak-head reduction and conversion, followed by each typing rule and
+   public declaration insertion/checking. Keep differential/regression checks
+   as implementation evidence, not as substitutes for these proofs.
+
+The first operation bridge is in `MiniKernel.PortCorrespondence`: it models
+Rust terms including binder-name hints, erases those hints into Lean terms, and
+proves that erasure commutes with positive lifting and arbitrary-depth
+substitution. `check_scope_binders.py` now compares ordered recursive-field
+traversal and binder-depth choices among Rust, C#, and this model. The scalar
+bounded-index model now captures the lifted index's success/overflow condition
+and Rust's depth-to-`isize` conversion bound, with machine limits represented
+as parameters. `checkedLift` applies this policy to an entire term, and a Lean
+theorem proves every successful result erases to the mathematical lift. It
+also bounds the starting cutoff plus maximum nested binder depth, covering the
+recursive depth increment checked by each implementation. This is a formal
+whole-term specification; proving executable recursive error
+behavior refines it remains work. A separate Lean theorem equates its
+maximum-index guard with the pointwise success condition for every bound
+variable occurrence. A scalar signed-shift model also covers general
+substitution: locals are preserved, free results must stay above the capture
+cutoff and below the target machine index bound, and successful shifts equal
+the mathematical signed result. Positive signed shifts are proved equal to
+the bounded-lift model. Source guards check the corresponding Rust and C#
+addition and capture checks. Lean also proves the binder-depth summary
+leaves headroom for recursive lambda, Pi, let, and Sigma binder visits. A
+recursive safety predicate for every traversal path is proved equivalent to
+that summary and to the whole-term absolute depth guard. The whole-term checked
+lift theorem now exposes this recursive safety predicate directly, alongside
+the shift and output-index limits. A constructor-wise callback-safety
+predicate characterizes the bound at every variable occurrence, and a second
+whole-term theorem exposes both recursive predicates directly. A combined
+option-returning shift model recursively applies the scalar bounded-shift
+rule at each variable occurrence, then uses the depth-checked traversal. Lean
+proves this recursive index check matches callback safety and that every
+successful checked-lift validation runs the model to the mathematical lifted
+term. A recursive signed-shift check now validates each variable callback
+against the fixed-width and capture bounds, and its soundness theorem connects
+successful traversal to the mathematical map. Lean examples and Rust/C# tests
+cover a negative shift below a binder, including a capture-rejecting boundary.
+The bounded `substTop` model tracks every binder depth where a matching index
+causes the replacement to be lifted. It checks those lifts with the signed
+shift model and proves successful modeled substitution returns the pure
+`substTop` result. Nested beta and replacement-lift overflow are covered in
+Lean, Rust, and C#. Executable recursive traversal refinement remains open.
+The lift-depth collector is proved equal to the traversal callback list
+filtered to indices that trigger replacement lifting, and successful bounded
+substitution erases to Lean's substitution operation. A further theorem shows
+that every successful bounded substitution preserves `HasTypeSum` typing,
+using the existing context-substitution preservation proof. This is a theorem
+about the source-shaped bounded model; executable Rust/C# refinement is still
+open.
+The depth traversal and bounded substitution also have success iff theorems,
+so their rejection conditions are characterized alongside the returned term.
+Structural guards compare its field order, binder increments, and substitution
+callback cases with Rust and C#. Both ports run the shared all-constructor
+substitution corpus. These source checks and tests are regression evidence,
+not a proof that either executable implementation refines the model; that
+proof remains open.
+The Lean operation bridge now also proves that its ordered variable-callback
+trace visits exactly the bound indices, that applying callbacks contributes
+exactly their output indices, and that callback-wise machine bounds imply the
+whole traversal result is representable. This supplies a reusable output-bound
+lemma for the remaining substitution refinement proof.
+That lemma is now applied: every successful checked substitution is proved to
+return a term whose bound indices remain within the configured machine-index
+limit. The proof follows each callback case and obtains replacement-lift
+bounds from the individual successful signed-shift checks. A corollary packages
+this directly from the model's `isSome` success result, without requiring the
+caller to restate its internal preconditions.
+The context bridge
+models Rust's innermost-first entries,
+including their types and optional let values. Erasure commutes with home and
+lifted type lookup after projecting entry types, and the variable typing
+premise transports to Lean's variable rule. Optional values are partially
+modeled: the selected let value erases to the lifted value Rust supplies to
+WHNF, while iterative reduction remains unproved. Environments, the other
+typing rules, C# integer-bound correspondence at the implementation level,
+and conversion also remain to be proved. Context extension also transports
+older runtime-variable typing to the incremented index and lifted type using
+the Lean weakening theorem. The declarative let case transports a typed stored
+value and body typing under the extended context to the substituted result
+type using conversion-closed substitution preservation. Erased rule theorems
+cover Pi, lambda, Sigma, and application; beta application composes
+substitution erasure with the proved conversion-closed beta-preservation
+theorem. A resolved beta theorem also combines name-resolution/substitution
+commutation with beta preservation, including globals referenced under the
+lambda binder. A resolved let theorem uses context substitution to preserve
+the contracted body and inferred type under name resolution. The fixed-width
+universe successor has a parameterized Lean bound,
+and successful increments transport to the Sort typing rule.
+The rule-erasure bridges additionally cover Nat type, zero, literals,
+successor, dependent NatRec, identity formation, reflexivity, EqRec path
+induction, Sum formation and injections, Sigma pairs and projections, Empty and
+Unit elimination, and dependent SumRec. Universe, variable, Pi, lambda, Sigma,
+and application also have direct bridges into the same Sum typing judgment.
+
+Global environments now have an insertion-ordered declaration model whose
+lookup commutes with term erasure. A newest-first name index resolves to the
+matching Lean-context position and proves that type lookup returns the stored
+declaration type lifted across newer entries. This structural result does not
+yet establish well-typedness of the global context. Fresh insertion and
+duplicate rejection are formally specified. A transactional commit model proves that failed validation
+and duplicate names do not append, while success appends exactly once. Source
+checks confirm both ports validate axioms and definitions against the old
+environment before appending; atomic-rejection regression tests cover each port.
+This establishes the commit boundary, not soundness of the validation rules. A fresh append also shifts older global indices and their looked-up types by one binder. One-step delta lookup commutes with erasure, and axioms are
+proved to remain stuck; source checks cover the executable WHNF constant
+branches. Rust-shaped beta and let root steps erase to Lean `HeadStep`; the
+environment-aware relation adds the proved delta step. Root reductions also
+cover EqRec-on-refl, projections, Sum and Unit recursors, and unary/compact-Nat
+recursors. Soundness of declaration validation and source-level Rust/C# recursive WHNF
+correspondence remain outside the proof. The Lean evaluator model itself has a
+proved shared-fuel theorem: every successful result is connected to its input
+by a finite runtime WHNF sequence and has no further runtime root step.
+In the empty global and runtime contexts, this sequence also proves that
+successful normalization preserves conversion-closed typing.
+The theorem extends to any well-formed runtime context with no stored values,
+covering ordinary local assumptions. Context-value unfolding is proved to
+preserve typing for a variable and when that variable is the function of an
+application. The earlier evaluator relation could not compose this typing
+argument through arbitrary recursive WHNF positions, because erasing a
+runtime context to assumption types forgets its stored let values. In a
+dependent eliminator, unfolding a local scrutinee can change the inferred
+result from `motive variable` to `motive value`; the erased assumption context
+has no conversion equation relating those types. Exact context-indexed
+evaluator simulation now composes these steps. In an empty global
+environment, a mixed runtime trace becomes compatible Lean reduction after
+instantiating local definitions, so existing preservation proves typing for
+the instantiated subject and type. Well-formedness of the instantiated
+context is now derived directly from every `RustRuntimeContextOK` witness.
+Extending this preservation result across certified global delta steps remains
+open.
+
+The next metatheory extension must account for local definitions in the typing
+interface. The preferred route is to instantiate stored runtime definitions
+through both the subject and its type, using the existing context-substitution
+preservation theorem, then relate runtime WHNF to reduction of the instantiated
+term. The first instantiated operations, the typing-preservation theorem for
+removing one newest well-typed let, and its iteration over contexts containing
+only local definitions are now proved in Lean. A single let can also be
+substituted beneath a well-formed retained prefix: the target context remains
+well formed, the lifted replacement remains typed, and arbitrary term typings
+are preserved through the substitution. This result now iterates across
+arbitrary well-formed mixed assumption/let contexts, with preservation for
+both the subject and its type packaged by `instantiation_preserves_typing`.
+The syntax-directed core WHNF relation now commutes with instantiation: every
+core step maps to a Lean head step, and sequences map to Lean head-step
+sequences. The full recursive global/syntax WHNF step now commutes with local
+substitution when declaration terms are mapped at the same time. Successful
+validation traces prove that declaration terms are closed, making the mapped
+environment equal to the original one.
+Instantiation now also has proved shape equations for every recursive WHNF
+position, needed to lift stuttering local-value steps through evaluation
+contexts. Every runtime WHNF step now becomes a Lean runtime step or equality
+after instantiation, and runtime traces compose into Lean multi-step traces.
+Successful fuelled evaluations in a successful validation trace now yield a
+Lean runtime trace in the unchanged erased global environment. Runtime context
+lookup at every index instantiates to equality, and evaluator values remain
+Lean WHNF values under instantiation. The older head-step runtime relation
+allows reduction inside `succ`; this is why the evaluator-faithful root-only
+relation was added. In that exact relation, Lean WHNF values and erased Rust
+WHNF values are terminal. Exact context-indexed single steps and fuelled
+traces now compose and reflect to Rust modeled steps. Connecting this model to
+executable Rust and C# control flow remains open.
+A root-only `WhnfRootStep` relation has now been added to the independent core
+model, together with a proof that it embeds into `HeadStep` and that no root
+step starts from a runtime-shaped successor. It also proves all constructors
+of the core `Value` predicate are terminal under root contraction, and root
+contraction is deterministic. These are audited Lean theorems. The existing
+environment and runtime relations have since been migrated to root-only WHNF
+steps, so `succ` predecessors are left untouched as the evaluator requires.
+Rust environment and runtime steps, exact context-indexed local-value lookup,
+and successful fuelled traces have corresponding Lean simulations. Lean WHNF
+values and erased Rust WHNF values are terminal in the narrow evaluator
+relation. Root-step reflection to Rust is now proved over reified environments;
+full recursive-step reflection is also proved below. These results concern the
+modeled Rust semantics. They do not prove the executable C# evaluator matches
+it, and source guards remain weaker than executable cross-language proofs.
+Exact context-indexed Lean runtime root steps now
+reflect to Rust runtime root witnesses over reified environments, covering
+both syntax/global computation and local-value lookup. For syntax-only roots,
+Lean terms can now be reified to
+Rust terms with canonical binder hints, and every Lean `WhnfRootStep` has a
+Rust root-step witness whose erasure is the exact Lean target. Together with
+the Rust-to-Lean root theorem, this closes root-step reflection modulo the
+reification boundary. Lean declarations and environments now reify too;
+environment-aware Lean root steps, including global delta unfolding, have
+Rust witnesses over the reified environment with exact erased targets. Runtime
+local-value unfolding now has an exact context-indexed Lean relation: its
+premise is the same executable runtime-context lookup, and erasure and
+reification provide proofs in both directions with the exact lifted target.
+That relation embeds into the earlier context-free simulation, while Lean
+WHNF values and erased Rust WHNF values are proved terminal in the exact
+context-indexed relation. A successful fuelled evaluation also produces a
+finite exact-context Lean trace directly.
+The full recursive Rust runtime WHNF step now erases into a Lean relation
+indexed by that exact runtime context, including all evaluator positions
+(function position and eliminator targets), and finite runtime traces compose
+in that relation. A successful fuelled evaluation now yields such an exact
+context-indexed Lean trace directly, without broadening local lookup or
+requiring environment instantiation. Exact context-indexed Lean runtime steps
+now reflect back to Rust runtime steps through every recursive evaluator
+position, with exact erased source and target. This closes reflection for the
+modeled WHNF relation modulo canonical reification; executable Rust and C#
+control-flow correspondence remains open. The exact runtime root relation is
+also deterministic, derived from reflected Rust root-step determinism.
+The existing source guards alone do not establish executable evaluator
+simulation.
+Recursive contexts for function
+positions and eliminator targets erase to matching Lean environment-aware
+steps, and that relation is closed under finite sequences. Source checks
+confirm Rust and C# recurse through those positions. Application control flow
+is modeled as function normalization followed by beta contraction and body
+normalization for a lambda, or return of the application with a normalized
+non-lambda head. Source checks verify the executable branch shapes. An exact
+beta identity fixture proves the Lean model succeeds with three shared fuel
+units and fails with two; Rust runtime tests exercise both bounds, and the C#
+self-test mirrors the fixture. This is a concrete regression slice, not a
+general implementation proof. Proving that the Rust/C# fuel-driven functions implement the Lean evaluator
+model, including bounded arithmetic, fallible substitution, and error outcomes,
+remains open. Let substitution and global definition unfolding
+compose their contraction or delta step with a continuation sequence; axioms
+are proved to remain stuck. EqRec-on-reflexivity, projections, SumRec injections,
+and UnitRec-on-star also have target-normalize/contract/continue sequence
+theorems. NatRec zero, unary-successor, and compact-numeral
+branches compose target normalization, contraction, and subsequent normalization
+at the sequence level. Context-dependent let-value unfolding now joins the unified recursive WHNF
+relation, and both single steps and finite sequences erase to the Lean-side
+relation. Core WHNF sequences separately erase to Lean `HeadStep` sequences
+and preserve `HasTypeSum`. A `RustRuntimeContextOK` invariant certifies stored
+values in their home scopes and proves that context-value unfolding preserves
+the variable type after weakening. The result composes through an application
+head with a Pi-typed bound value and preserves the dependent result type.
+`contextValue_step_preserves_typing` now handles conversion-wrapped variable
+typings, and `appFunction_contextValue_preserves_typing_general` combines it
+with application inversion when the function's Pi type is known through
+conversion. The global environment is viewed as a newest-first runtime context;
+indexed lookup
+selects the stored definition value, and `RustRuntimeContextOK` proves that its
+lifted value retains the declaration type. `CertifiedGlobalEnvironment` records
+axiom types and definition values as derivations in the resolved preceding
+context; induction proves these certificates establish `RustRuntimeContextOK`.
+For a definition validated against a certified prefix, the resolved value at
+the new index zero is proved to retain its declared type after lifting into
+the post-insertion context. Induction over certified environments proves
+indexed lookup and runtime-context position stay synchronized across later
+fresh declarations, and the selected stored value is typed at its lookup type.
+`CertifiedGlobalEnvironment.globalDelta_endpoints_typed` packages the modeled
+delta step with typings for its resolved constant source and lifted,
+declaration-prefix-resolved body target at one shared declared type. This proves
+typing of the modeled endpoints; executable resolver/WHNF simulation to those
+endpoints remains open. The selected stored term is additionally proved to be
+the original definition
+body resolved against the environment prefix where it was checked. The same
+origin theorem records the declaration type at that identical prefix, proving
+that unfolding the selected global definition preserves typing at its resolved
+declared type even after later declarations have shifted its index.
+Resolution also commutes with binder-depth lifting. A scoped source term
+remains scoped after global-name resolution in the combined local-plus-global
+context; this follows from the proved in-bounds property for every resolved
+global index.
+Substitution also commutes with resolution for every term constructor:
+resolving the source one binder deeper protects global indices while the
+substitution removes its binder, and unknown constants remain unchanged.
+For certified environments, indexed declaration lookup is tied to the
+declaration-time resolved type in the resolved runtime context; a resolved
+global constant then satisfies the Lean variable rule under any local prefix,
+with the type lifted across newer globals and local binders. This is distinct
+from the raw declaration-context indexing result.
+Showing that executable validation produces these certificates remains open.
+The operation-bridge work now includes `RustInferFragment`, a constructor-
+indexed relation for successful `Sort`, `Bound`, `NatTy`, `Zero`, `NatLit`,
+`Succ`, Pi, lambda, Sigma formation, annotated dependent pairs, NatRec, EmptyRec, UnitRec, identity formation,
+reflexivity, and exact-shape EqRec inference results. Its soundness theorem derives the
+corresponding `HasTypeSum` judgment after erasure, including transport of the
+dependent second component through erased top substitution; local variable results use
+modeled context lookup, binder rules extend that context, and fixed-width
+universe successor success is explicit. Identity formation and reflexivity
+are included. EqRec covers the shape whose motive and endpoint checks are
+syntactically exact; conversion-driven shape checks remain open. The NatRec branch includes the
+motive, base, doubly lifted dependent step type, and target premises. EmptyRec
+and UnitRec inference have conversion-closed soundness bridges, with UnitRec's
+Pi-shaped motive requirement explicit.
+`fst` and dependent `snd` inference are now also included. Each case records
+the recursively inferred pair type and a scoped-conversion premise that exposes
+its Sigma shape. Soundness follows the dependent Sigma projection rules, and
+the inferred `snd` type is transported through top substitution under erasure.
+The premise models the required mathematical conversion; it does not yet prove
+that executable WHNF establishes it.
+`RustAppInfer` covers application
+when the inferred function type is scoped-convertible to a Pi and the
+inferred argument type converts to its domain, including dependent
+substitution. `RustLetInfer` covers value checking when the inferred value
+type is related to the annotation
+by an explicit scoped conversion, and proves that substituting the value in
+the body yields the inferred substituted body type, assuming a
+conversion-well-formed context. Since `HasTypeSum` has no let syntax rule,
+this states the contract after let contraction. These are algorithm-shaped
+relations, not simulations of executable control flow, fuel, or errors. The
+scoped conversion premises model mathematical convertibility, but proving the
+executable WHNF/definitional-equality routines establish those premises,
+global resolution during checking, conversion-driven EqRec shape checks,
+Sigma pair inference with non-syntactic annotations and executable
+correspondence for the new Sum branches remain open. `RustSumInferFragment`
+wraps the established core inference fragment and adds Sum formation,
+left/right injections, and dependent `sumRec`, including its branch types and
+scoped-conversion premise for the motive shape. `RustSumAppInfer` composes
+those results with dependent application. Both relations have audited
+soundness into `HasTypeSum`.
+One conversion path is now connected: a finite modeled Rust WHNF sequence in
+an empty global environment yields Lean `ScopedConv` when both endpoints are
+scoped, and the sequence preserves scope from its source. `RustAppInfer` now
+composes this WHNF path with recursive function/argument results and the
+dependent application rule. `RustEnvWhnfMultiStep.empty_toCompatibleMulti`
+translates such traces to compatible-reduction paths, and
+`empty_preserves_typing` composes the simulation with Lean's typing-preservation
+theorem. The matching Sum-judgment preservation theorem and
+`RustSumAppInfer.ofEmptyWhnf` extend this application slice to the Sum
+fragment. Certified global delta endpoints now also preserve arbitrary
+conversion-wrapped constant typings under a well-formed local prefix, after
+aligning the requested type with the actual variable lookup type. This proves
+the typed delta step. A certified named delta step is now identified with the
+corresponding context-value step in the resolved global runtime context; after
+instantiating that context, its source and lifted body are equal. A typed
+global delta step now preserves the result type through the same certified
+context-value preservation theorem used for local lets. Complete traces over
+a certified resolved runtime context preserve typing after instantiation;
+the context contains both resolved globals and local let values, so this
+covers mixed unfolding in the Lean model. Syntax-only WHNF root contractions
+also commute with global-name resolution, including beta and let substitution
+under binders. For a certified environment, every modeled environment root
+step now has a runtime-root witness in the resolved context: syntax steps keep
+their resolved target, and named delta steps use the certified lifted context
+value. Successful validation traces now expose each indexed definition's
+closed source and prove that its referenced globals occur in its checking
+prefix. The target-alignment lemma proves that resolving a raw delta target
+yields the lifted home-scoped context value. Root steps, recursive WHNF steps,
+and finite environment traces resolve into the certified context with exact
+targets; typing preservation follows for those global/syntax traces.
+Separately, the modeled mixed global/local WHNF relation has exact
+context-indexed Lean simulation and reflection for single steps, plus fuelled
+Rust-model traces. A further bridge now resolves each local runtime entry at
+its home depth and proves that a successful local lookup remains at the same
+index with its value resolved. The corresponding local context-value step
+also simulates in the resolved local context. The remaining gap is connecting
+these results in a single trace that mixes local runtime lookup with
+unresolved global lookup. Local lookups now also remain valid when the
+resolved global context is appended after the resolved local prefix. A
+validated global definition now also has its runtime lookup step in that
+combined context: its source index and lifted body account for the local
+prefix. The remaining mixed-trace proof must align that lifted body with
+resolving the raw global delta target at local depth, then compose global and
+local steps through evaluator contexts. Executable Rust/C# refinement also
+remains open.
+`SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
+including `check`'s separate requirement that the expected type itself
+inhabits a sort. In an empty global environment, the two
+`RustInferFragment.successful*` theorems derive these contracts from fragment
+soundness, source closure, an explicit expected-type sort derivation, and a
+scoped conversion premise. Both contracts also require raw declaration terms
+to be scoped at depth zero, matching validation in an empty local context
+before global-name resolution. `SuccessfulDeclarationValidation` packages
+those results for
+each old-environment validator branch, and
+`SuccessfulValidationTrace.certifiedEnvironment` proves that a sequence of
+such validated append steps yields the certified environment invariant. This
+is the precise target for the still-open Rust/C# checker-return correspondence;
+it does not assume the executable validators satisfy the evidence relation.
+The contract formally rejects a source `Bound(0)` for both `sort_of` and
+`check`, preventing it from becoming a seemingly valid global reference after
+resolution. The trace theorem lifts this to the whole accepted environment:
+every declaration's original type, and every definition body, is closed in
+source form. The environment source guard checks that both implementations
+follow the corresponding control flow: `sort_of` infers then WHNF-checks a
+sort, public `check` validates its expected type first, and `check_known_type`
+infers then compares by definitional equality. This is source-level evidence,
+not a proof that those operations satisfy the semantic contracts. On the Lean
+side, typing derivations are proved constant-free across their entire syntax
+trees. Consequently successful `sort_of` and `check` evidence implies every
+constant in the resolved term, expected type, and validated declaration type
+or body names a declaration in the old environment. This extends the Lean
+contract beyond root occurrences; proving that executable Rust/C# checker
+returns establish these typing derivations remains part of checker soundness.
+Composing that result with global delta preservation proves that every
+definition selected from such a trace unfolds to a term typed at its resolved
+declared type, including after later declarations shift its index.
+The certified invariant also proves declaration names are unique, matching
+the duplicate-name gate and making the origin of each resolved constant
+unambiguous. Every successful indexed lookup is also proved to return an
+index strictly below the environment length, discharging the global-variable
+scope bound needed when names are resolved to de Bruijn indices. The resolved
+runtime context length is proved equal to the declaration count, and every
+successful declaration validation in a certified prefix yields scoped
+resolved declaration types and definition bodies.
+The replacement value is lifted by `index + 1`; source checks cover both ports.
+
+The dependent Pi/Nat/Empty/Unit/identity, Sigma, and Sum fragments are proved
+as described above. Lean metatheory has partial modeled correspondence with
+Rust, but the executable Rust and C# checker/evaluator refinement proofs remain
+open.
+Do not add axioms or proof holes to make a rule appear supported.

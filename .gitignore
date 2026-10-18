@@ -1,5 +1,6 @@
 # Rust build output
 /target/
+/metatheory/.lake/
 
 # C# / .NET build output
 csharp/[Bb]in/
