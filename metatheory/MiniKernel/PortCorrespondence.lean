@@ -7487,7 +7487,7 @@ theorem SuccessfulValidationTrace.envRootStep_resolves_underLocals
     RustRuntimeRootStep
       (resolveLocalRuntimeContext environment locals ++
         resolvedRuntimeContext environment)
-      environment
+      []
       (resolveGlobalNames environment locals.length source)
       (resolveGlobalNames environment locals.length target) := by
   cases hstep with
@@ -8540,7 +8540,7 @@ theorem SuccessfulValidationTrace.envWhnfStep_resolves_underLocals
     RustRuntimeWhnfStep
       (resolveLocalRuntimeContext environment locals ++
         resolvedRuntimeContext environment)
-      environment
+      []
       (resolveGlobalNames environment locals.length source)
       (resolveGlobalNames environment locals.length target) := by
   induction hstep with
@@ -8578,7 +8578,7 @@ theorem SuccessfulValidationTrace.runtimeWhnfStep_resolves_underLocals
     RustRuntimeWhnfStep
       (resolveLocalRuntimeContext environment locals ++
         resolvedRuntimeContext environment)
-      environment
+      []
       (resolveGlobalNames environment locals.length source)
       (resolveGlobalNames environment locals.length target) := by
   induction hstep with
@@ -9121,7 +9121,7 @@ theorem SuccessfulValidationTrace.runtimeWhnfMultiStep_resolves_underLocals
     RustRuntimeWhnfMultiStep
       (resolveLocalRuntimeContext environment locals ++
         resolvedRuntimeContext environment)
-      environment
+      []
       (resolveGlobalNames environment locals.length source)
       (resolveGlobalNames environment locals.length target) := by
   induction hsteps with
@@ -9164,6 +9164,37 @@ theorem RustRuntimeWhnfMultiStep.empty_instantiated_preserves_typing
   have htyping' := hcontext.instantiation_preserves_typing htyping
   exact HasTypeSum.compatibleSteps_preserves_typing
     hinstantiatedContext htyping' htrace.empty_instantiated_toCompatibleMulti
+
+/-- Mixed local/global WHNF traces preserve typing once their resolved
+combined runtime context is known to be well formed. -/
+theorem SuccessfulValidationTrace.runtimeWhnfMultiStep_preserves_typing_underLocals
+    {environment : RustEnvironment}
+    (htrace : SuccessfulValidationTrace environment)
+    (locals : RustRuntimeContext)
+    {source target : RustTerm} {ty : MiniKernel.Term}
+    (hcontext : RustRuntimeContextOK
+      (resolveLocalRuntimeContext environment locals ++
+        resolvedRuntimeContext environment))
+    (htyping : MiniKernel.DependentPi.HasTypeSum
+      (eraseRuntimeContextTypes
+        (resolveLocalRuntimeContext environment locals ++
+          resolvedRuntimeContext environment))
+      (erase (resolveGlobalNames environment locals.length source)) ty)
+    (hsteps : RustRuntimeWhnfMultiStep locals environment source target) :
+    MiniKernel.DependentPi.HasTypeSum
+      (instantiatedRuntimeContext
+        (resolveLocalRuntimeContext environment locals ++
+          resolvedRuntimeContext environment))
+      (instantiateRuntimeTerm
+        (resolveLocalRuntimeContext environment locals ++
+          resolvedRuntimeContext environment)
+        (erase (resolveGlobalNames environment locals.length target)))
+      (instantiateRuntimeTerm
+        (resolveLocalRuntimeContext environment locals ++
+          resolvedRuntimeContext environment) ty) := by
+  exact RustRuntimeWhnfMultiStep.empty_instantiated_preserves_typing
+    hcontext htyping
+    (htrace.runtimeWhnfMultiStep_resolves_underLocals locals hsteps)
 
 /-- Complete WHNF traces over a certified global environment preserve typing
 when globals have been resolved into the runtime context. The context stores
