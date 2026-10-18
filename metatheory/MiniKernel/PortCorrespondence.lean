@@ -8529,6 +8529,86 @@ theorem SuccessfulValidationTrace.envWhnfStep_resolves
   | emptyRecProof _ ih =>
       simpa [resolveGlobalNames] using RustRuntimeWhnfStep.emptyRecProof ih
 
+/-- Environment WHNF steps resolve exactly in a combined runtime context with
+locals in front of the certified global definitions. -/
+theorem SuccessfulValidationTrace.envWhnfStep_resolves_underLocals
+    {environment : RustEnvironment}
+    (htrace : SuccessfulValidationTrace environment)
+    (locals : RustRuntimeContext)
+    {source target : RustTerm}
+    (hstep : RustEnvWhnfStep environment source target) :
+    RustRuntimeWhnfStep
+      (resolveLocalRuntimeContext environment locals ++
+        resolvedRuntimeContext environment)
+      environment
+      (resolveGlobalNames environment locals.length source)
+      (resolveGlobalNames environment locals.length target) := by
+  induction hstep with
+  | root hroot =>
+      have hresolved := htrace.envRootStep_resolves_underLocals locals hroot
+      cases hresolved with
+      | environment henv => exact .environment (.root henv)
+      | contextValue hcontext => exact .contextValue hcontext
+  | appFunction _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.appFunction ih
+  | natRecTarget _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.natRecTarget ih
+  | eqRecTarget _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.eqRecTarget ih
+  | fstTarget _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.fstTarget ih
+  | sndTarget _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.sndTarget ih
+  | sumRecTarget _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.sumRecTarget ih
+  | unitRecTarget _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.unitRecTarget ih
+  | emptyRecProof _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.emptyRecProof ih
+
+/-- Complete mixed runtime WHNF steps simulate exactly after resolving global
+names at the current local-context depth. Both local lookup and global delta
+targets land in the same combined runtime context. -/
+theorem SuccessfulValidationTrace.runtimeWhnfStep_resolves_underLocals
+    {environment : RustEnvironment}
+    (htrace : SuccessfulValidationTrace environment)
+    (locals : RustRuntimeContext)
+    {source target : RustTerm}
+    (hstep : RustRuntimeWhnfStep locals environment source target) :
+    RustRuntimeWhnfStep
+      (resolveLocalRuntimeContext environment locals ++
+        resolvedRuntimeContext environment)
+      environment
+      (resolveGlobalNames environment locals.length source)
+      (resolveGlobalNames environment locals.length target) := by
+  induction hstep with
+  | environment henv =>
+      exact htrace.envWhnfStep_resolves_underLocals locals henv
+  | contextValue hcontext =>
+      cases hcontext with
+      | value index stored hlookup =>
+          exact .contextValue
+            (RustContextValueStep.resolveGlobalNames_underLocals
+              (environment := environment) (locals := locals)
+              (globals := resolvedRuntimeContext environment)
+              (.value index stored hlookup))
+  | appFunction _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.appFunction ih
+  | natRecTarget _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.natRecTarget ih
+  | eqRecTarget _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.eqRecTarget ih
+  | fstTarget _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.fstTarget ih
+  | sndTarget _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.sndTarget ih
+  | sumRecTarget _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.sumRecTarget ih
+  | unitRecTarget _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.unitRecTarget ih
+  | emptyRecProof _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.emptyRecProof ih
+
 inductive LeanRuntimeWhnfStep (environment : LeanEnvironment) :
     MiniKernel.Term → MiniKernel.Term → Prop where
   | environment {source target : MiniKernel.Term} :
@@ -9028,6 +9108,27 @@ theorem SuccessfulValidationTrace.envWhnfMultiStep_resolves
   | refl term => exact .refl _
   | tail hstep _ ih =>
       exact .tail (htrace.envWhnfStep_resolves hstep) ih
+
+/-- Every finite mixed local/global runtime WHNF trace becomes a trace in the
+combined context containing resolved local entries followed by the certified
+resolved globals. Exact targets make the sequence compose directly. -/
+theorem SuccessfulValidationTrace.runtimeWhnfMultiStep_resolves_underLocals
+    {environment : RustEnvironment}
+    (htrace : SuccessfulValidationTrace environment)
+    (locals : RustRuntimeContext)
+    {source target : RustTerm}
+    (hsteps : RustRuntimeWhnfMultiStep locals environment source target) :
+    RustRuntimeWhnfMultiStep
+      (resolveLocalRuntimeContext environment locals ++
+        resolvedRuntimeContext environment)
+      environment
+      (resolveGlobalNames environment locals.length source)
+      (resolveGlobalNames environment locals.length target) := by
+  induction hsteps with
+  | refl term => exact .refl _
+  | tail hstep _ ih =>
+      exact .tail
+        (htrace.runtimeWhnfStep_resolves_underLocals locals hstep) ih
 
 /-- With no global environment, a runtime trace becomes compatible reduction
 after instantiating local definitions. Local let-unfolding steps become

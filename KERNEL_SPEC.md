@@ -827,9 +827,10 @@ combined context: its source index and lifted body account for the local
 prefix. The target alignment is now proved for validated definitions using
 closed-term lifting and resolver commutation. The remaining mixed-trace proof
 now has an exact one-step root simulation for syntax, local values, and
-validated global definitions. The next step is lifting it through recursive
-WHNF evaluator contexts and composing finite mixed traces. Executable Rust/C#
-refinement also remains open.
+validated global definitions. This simulation now lifts through recursive
+WHNF evaluator contexts and composes finite mixed local/global runtime traces
+in the combined resolved context. Typed preservation for those traces and
+executable Rust/C# refinement remain open.
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself
 inhabits a sort. In an empty global environment, the two
