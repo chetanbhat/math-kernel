@@ -6539,6 +6539,43 @@ theorem RustSumInferFragment.sound {maxLevel : Nat} {context : RustContext}
       exact erased_sumRec_rule context left right motive leftCase rightCase target
         leftLevel rightLevel motiveLevel ihleft ihright hmotive'
         hleftCase' hrightCase' ihtarget
+
+/-- The root-let zeta-substitution argument also accepts the full Sum
+inference fragment, including dependent Sum elimination. -/
+theorem RustSumInferFragment.let_root_sound {maxLevel : Nat}
+    {context : RustContext} (hcontext :
+      MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {name : String} {type value body inferred : RustTerm} {level : Nat}
+    (htype : RustSumInferFragment maxLevel context type (.sort level))
+    (hvalue : RustSumInferFragment maxLevel context value type)
+    (hbody : RustSumInferFragment maxLevel (type :: context) body inferred) :
+    ∃ reduced,
+      MiniKernel.DependentPi.WhnfRootStep
+        (erase (.letE name type value body)) reduced ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase) reduced
+        (erase (substTop value inferred)) := by
+  have htypeTyping := htype.sound
+  have htypeScoped := (MiniKernel.DependentPi.HasTypeSum.scoped
+    htypeTyping (MiniKernel.DependentPi.ContextOKSum.scoped hcontext)).1
+  have hbodyTyping : MiniKernel.DependentPi.HasTypeSum
+      (erase type :: context.map erase) (erase body) (erase inferred) := by
+    simpa using hbody.sound
+  have hvalueTyping : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (MiniKernel.liftBy 0 0 (erase value))
+      (MiniKernel.liftBy 0 0 (erase type)) := by
+    simpa only [MiniKernel.liftBy_zero] using hvalue.sound
+  have hbodySubstituted :=
+    MiniKernel.DependentPi.ContextSubstitution.subst_preserves_typing_sum
+      (MiniKernel.DependentPi.ContextSubstitution.remove (context.map erase))
+      hcontext htypeScoped hvalueTyping hbodyTyping
+  have hstep : MiniKernel.DependentPi.WhnfRootStep
+      (erase (.letE name type value body))
+      (MiniKernel.substTop (erase value) (erase body)) := by
+    simpa [erase] using MiniKernel.DependentPi.WhnfRootStep.letE
+      (erase type) (erase value) (erase body)
+  refine ⟨MiniKernel.substTop (erase value) (erase body), hstep, ?_⟩
+  simpa [MiniKernel.substTop, erase_substTop] using hbodySubstituted
+
 /-- Algorithm-shaped formation evidence for contexts created by assumption
 binders. Each domain must itself infer to a sort in the preceding context. -/
 inductive RustAssumptionContextFragment (maxLevel : Nat) :
