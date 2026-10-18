@@ -6611,6 +6611,41 @@ theorem RustSumInferFragment.let_root_sound_runtimeContext {maxLevel : Nat}
   exact ⟨reduced, hstep,
     hcontext.instantiation_preserves_typing htyping⟩
 
+/-- Compose root-let reduct soundness with successful global validation and
+recursive local-entry certificates. This yields an instantiated typing result
+directly in the mixed local/global context used by the runtime evaluator. -/
+theorem RustSumInferFragment.let_root_sound_underLocals
+    {environment : RustEnvironment}
+    {locals : RustRuntimeContext}
+    (hlocals : CertifiedLocalRuntimeContext environment locals)
+    {maxLevel : Nat} {name : String}
+    {type value body inferred : RustTerm} {level : Nat}
+    (htype : RustSumInferFragment maxLevel
+      (contextTypes (resolveLocalRuntimeContext environment locals ++
+        resolvedRuntimeContext environment)) type (.sort level))
+    (hvalue : RustSumInferFragment maxLevel
+      (contextTypes (resolveLocalRuntimeContext environment locals ++
+        resolvedRuntimeContext environment)) value type)
+    (hbody : RustSumInferFragment maxLevel
+      (type :: contextTypes (resolveLocalRuntimeContext environment locals ++
+        resolvedRuntimeContext environment)) body inferred) :
+    ∃ reduced,
+      MiniKernel.DependentPi.WhnfRootStep
+        (erase (.letE name type value body)) reduced ∧
+      MiniKernel.DependentPi.HasTypeSum
+        (instantiatedRuntimeContext
+          (resolveLocalRuntimeContext environment locals ++
+            resolvedRuntimeContext environment))
+        (instantiateRuntimeTerm
+          (resolveLocalRuntimeContext environment locals ++
+            resolvedRuntimeContext environment) reduced)
+        (instantiateRuntimeTerm
+          (resolveLocalRuntimeContext environment locals ++
+            resolvedRuntimeContext environment)
+          (erase (substTop value inferred))) := by
+  exact RustSumInferFragment.let_root_sound_runtimeContext
+    hlocals.combined_contextOK htype hvalue hbody
+
 /-- Algorithm-shaped formation evidence for contexts created by assumption
 binders. Each domain must itself infer to a sort in the preceding context. -/
 inductive RustAssumptionContextFragment (maxLevel : Nat) :

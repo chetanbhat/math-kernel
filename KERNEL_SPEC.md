@@ -854,11 +854,13 @@ has the inferred substituted result type, given derivations for the annotation,
 value, and body plus a well-formed context. It now accepts the Sum-extended
 inference fragment, including dependent Sum elimination. A runtime-context
 variant also instantiates the reduct and result type through any well-typed
-local definitions. It does not establish a typing derivation for the original
-source or handle lets recursively under arbitrary constructors. A let-aware
-source typing judgment (or equivalent typed-reduction interface) and a proof
-relating algorithm returns to the fragment are still required for full-syntax
-inference soundness.
+local definitions. It composes with successful global validation and
+recursive local-context certificates in the mixed-context theorem. It does
+not establish a typing derivation for the original source or handle lets
+recursively under arbitrary constructors. A let-aware source typing judgment
+(or equivalent typed-reduction interface) and a proof relating algorithm
+returns to the fragment are still required for full-syntax inference
+soundness.
 
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself
