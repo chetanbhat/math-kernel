@@ -882,7 +882,9 @@ root-let chains around the application; lets nested inside arbitrary
 constructors, broader executable-inference correspondence, and induction,
 recursion, and equality theorem libraries remain open. The companion
 `successor_sound` theorem lifts a let-chain operand through the successor
-constructor when its inferred type is `Nat`.
+constructor when its inferred type is `Nat`. `firstProjection_sound` also
+lifts a let-chain through `fst` when the inferred pair type is scoped-convertible
+to a Sigma type.
 
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself
