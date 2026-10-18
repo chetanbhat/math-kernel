@@ -889,6 +889,8 @@ it transports the first-projection reduction through codomain substitution,
 then converts to the algorithm's result type for the original pair.
 `lambdaBody_sound` lifts reductions through a binder after validating the
 extended context from the lambda domain's typing derivation.
+`piCodomain_sound` similarly lifts reductions through a dependent function
+codomain, using the domain's inferred sort to validate that extended context.
 
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself
