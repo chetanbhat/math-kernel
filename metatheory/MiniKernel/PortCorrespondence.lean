@@ -2950,6 +2950,13 @@ theorem erased_runtime_older_variable_typing (context : RustRuntimeContext)
 def eraseRuntimeContextTypes (context : RustRuntimeContext) : List MiniKernel.Term :=
   context.map fun item => erase item.ty
 
+theorem erase_contextTypes (context : RustRuntimeContext) :
+    (contextTypes context).map erase = eraseRuntimeContextTypes context := by
+  cases context with
+  | nil => rfl
+  | cons entry older =>
+      simp [contextTypes, eraseRuntimeContextTypes]
+
 theorem erase_resolvedAssumptionRuntimeContext (context : RustContext) :
     eraseRuntimeContextTypes
       (resolveLocalRuntimeContext [] (assumptionRuntimeContext context) ++
@@ -6575,6 +6582,34 @@ theorem RustSumInferFragment.let_root_sound {maxLevel : Nat}
       (erase type) (erase value) (erase body)
   refine ⟨MiniKernel.substTop (erase value) (erase body), hstep, ?_⟩
   simpa [MiniKernel.substTop, erase_substTop] using hbodySubstituted
+
+/-- Root-let inference reduct soundness also holds over a well-typed runtime
+context with stored local definitions. The result is transported through the
+same context instantiation used by mixed-trace preservation. -/
+theorem RustSumInferFragment.let_root_sound_runtimeContext {maxLevel : Nat}
+    {context : RustRuntimeContext} (hcontext : RustRuntimeContextOK context)
+    {name : String} {type value body inferred : RustTerm} {level : Nat}
+    (htype : RustSumInferFragment maxLevel (contextTypes context)
+      type (.sort level))
+    (hvalue : RustSumInferFragment maxLevel (contextTypes context) value type)
+    (hbody : RustSumInferFragment maxLevel
+      (type :: contextTypes context) body inferred) :
+    ∃ reduced,
+      MiniKernel.DependentPi.WhnfRootStep
+        (erase (.letE name type value body)) reduced ∧
+      MiniKernel.DependentPi.HasTypeSum
+        (instantiatedRuntimeContext context)
+        (instantiateRuntimeTerm context reduced)
+        (instantiateRuntimeTerm context (erase (substTop value inferred))) := by
+  have hcontextTypes : MiniKernel.DependentPi.ContextOKSum
+      ((contextTypes context).map erase) := by
+    rw [erase_contextTypes]
+    exact hcontext.toContextOKSum
+  obtain ⟨reduced, hstep, htyping⟩ :=
+    RustSumInferFragment.let_root_sound hcontextTypes htype hvalue hbody
+  rw [erase_contextTypes] at htyping
+  exact ⟨reduced, hstep,
+    hcontext.instantiation_preserves_typing htyping⟩
 
 /-- Algorithm-shaped formation evidence for contexts created by assumption
 binders. Each domain must itself infer to a sort in the preceding context. -/
