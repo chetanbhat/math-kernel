@@ -823,10 +823,10 @@ unresolved global lookup. Local lookups now also remain valid when the
 resolved global context is appended after the resolved local prefix. A
 validated global definition now also has its runtime lookup step in that
 combined context: its source index and lifted body account for the local
-prefix. The remaining mixed-trace proof must align that lifted body with
-resolving the raw global delta target at local depth, then compose global and
-local steps through evaluator contexts. Executable Rust/C# refinement also
-remains open.
+prefix. The target alignment is now proved for validated definitions using
+closed-term lifting and resolver commutation. The remaining mixed-trace proof
+must compose global and local steps through evaluator contexts. Executable
+Rust/C# refinement also remains open.
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself
 inhabits a sort. In an empty global environment, the two

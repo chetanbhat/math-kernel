@@ -139,6 +139,9 @@ import MiniKernel.Sum
 #print axioms MiniKernel.PortCorrespondence.RustContextValueStep.resolveLocalNames
 #print axioms MiniKernel.PortCorrespondence.RustContextValueStep.resolveLocalNames_inCombinedContext
 #print axioms MiniKernel.PortCorrespondence.SuccessfulValidationTrace.resolveDefinitionValue_underLocals
+#print axioms MiniKernel.PortCorrespondence.SuccessfulValidationTrace.resolveDefinitionTarget_underLocals
+#print axioms MiniKernel.PortCorrespondence.lift_scoped_identity
+#print axioms MiniKernel.PortCorrespondence.lift_comp
 #print axioms MiniKernel.PortCorrespondence.RustRuntimeRootStep.none_iff_noStep
 #print axioms MiniKernel.PortCorrespondence.erase_rustRuntimeRootContract
 #print axioms MiniKernel.PortCorrespondence.erase_rootStep_toWhnfRootStep

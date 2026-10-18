@@ -992,6 +992,29 @@ def lift (term : RustTerm) (cutoff amount : Nat) : RustTerm :=
   mapVars term (fun index depth =>
     if index < depth then .bound index else .bound (index + amount)) cutoff
 
+/-- Lifting a term closed at the cutoff leaves it unchanged. This is used to
+transport resolution from a closed declaration body into a surrounding local
+runtime context. -/
+theorem lift_scoped_identity (term : RustTerm) (cutoff amount : Nat)
+    (hscoped : MiniKernel.Scoped cutoff (erase term)) :
+    lift term cutoff amount = term := by
+  induction term generalizing cutoff with
+  | bound index =>
+      simp only [erase, MiniKernel.Scoped] at hscoped
+      simp [lift, mapVars, hscoped]
+  | _ =>
+      simp_all [erase, MiniKernel.Scoped, lift, mapVars]
+
+theorem lift_comp (term : RustTerm) (cutoff inner outer : Nat) :
+    lift (lift term cutoff inner) cutoff outer =
+      lift term cutoff (inner + outer) := by
+  induction term generalizing cutoff with
+  | bound index =>
+      by_cases h : index < cutoff <;>
+        simp [lift, mapVars, h, Nat.add_assoc, Nat.add_left_comm, Nat.add_comm] <;> omega
+  | _ =>
+      simp_all [lift, mapVars, Nat.add_assoc, Nat.add_left_comm, Nat.add_comm]
+
 /-- Raising a named term under a new outer binder before resolving globals is
 the same as resolving under that binder and lifting the resulting indices.
 This is the basic scope-commutation law needed to translate checker premises
@@ -7218,6 +7241,62 @@ theorem SuccessfulValidationTrace.resolveDefinitionValue_underLocals
   refine ⟨preEnv, suffix, henv, hindex, hsource, hstored, ?_⟩
   exact RustContextValueStep.value (index := index + locals.length)
     (resolveGlobalNames preEnv 0 value) hcombined''
+
+/-- Resolving a validated global delta body beneath local binders is exactly
+the runtime lookup's home-scoped value lifted across the global and local
+prefixes. -/
+theorem SuccessfulValidationTrace.resolveDefinitionTarget_underLocals
+    {environment : RustEnvironment}
+    (htrace : SuccessfulValidationTrace environment)
+    (locals : RustRuntimeContext)
+    {name : String} {index : Nat} {ty value : RustTerm}
+    (hlookup : lookupIndexedDeclaration environment name =
+      some (index, .defn ty value)) :
+    ∃ preEnv suffix,
+      environment = preEnv ++ [(name, .defn ty value)] ++ suffix ∧
+      index = suffix.length ∧
+      resolveGlobalNames environment locals.length value =
+        lift (resolveGlobalNames preEnv 0 value) 0
+          (locals.length + index + 1) := by
+  obtain ⟨preEnv, suffix, henv, hindex, _hsource, _hstored, _hstep⟩ :=
+    htrace.resolveDefinitionValue_underLocals locals hlookup
+  obtain ⟨preEnv', suffix', henv', hindex', hresolved, _hstep'⟩ :=
+    htrace.resolveDefinitionValue hlookup
+  have hdecompositions :
+      preEnv ++ ([(name, .defn ty value)] ++ suffix) =
+        preEnv' ++ ([(name, .defn ty value)] ++ suffix') := by
+    simpa [List.append_assoc] using henv.symm.trans henv'
+  have hlen : preEnv.length = preEnv'.length := by
+    have hleft : environment.length = preEnv.length + 1 + suffix.length := by
+      rw [henv]
+      simp only [List.length_append, List.length_cons, List.length_nil]
+    have hright : environment.length = preEnv'.length + 1 + suffix'.length := by
+      rw [henv']
+      simp only [List.length_append, List.length_cons, List.length_nil]
+    omega
+  have hpreEq := List.append_inj_left hdecompositions hlen
+  have hresolved' : resolveGlobalNames environment 0 value =
+      lift (resolveGlobalNames preEnv 0 value) 0 (index + 1) := by
+    simpa [hpreEq, hindex] using hresolved
+  obtain ⟨_, _, _, _, _, hclosed, _, _⟩ :=
+    htrace.indexedDefinition_prefixProperties hlookup
+  have hlift : lift value 0 locals.length = value :=
+    lift_scoped_identity value 0 locals.length hclosed
+  have hresolveLift := resolveGlobalNames_lift environment 0 0 locals.length
+    (Nat.zero_le _) value
+  rw [hlift] at hresolveLift
+  refine ⟨preEnv, suffix, henv, hindex, ?_⟩
+  calc
+    resolveGlobalNames environment locals.length value =
+        lift (resolveGlobalNames environment 0 value) 0 locals.length := by
+          simpa using hresolveLift
+    _ = lift (lift (resolveGlobalNames preEnv 0 value) 0 (index + 1)) 0
+        locals.length := by rw [hresolved']
+    _ = lift (resolveGlobalNames preEnv 0 value) 0
+        (locals.length + index + 1) := by
+          rw [lift_comp]
+          congr 1
+          omega
 
 /-- The existential simulation above chooses the exact resolved raw target.
 This projection is convenient when composing recursive evaluator contexts. -/
