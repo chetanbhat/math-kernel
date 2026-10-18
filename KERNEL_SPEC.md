@@ -802,8 +802,9 @@ context-value preservation theorem used for local lets. Complete traces over
 a certified resolved runtime context preserve typing after instantiation;
 the context contains both resolved globals and local let values, so this
 covers mixed unfolding in the Lean model. Syntax-only WHNF root contractions
-also commute with global-name resolution, including beta and let substitution
-under binders. For a certified environment, every modeled environment root
+commute with global-name resolution at arbitrary local depth, including beta
+and let substitution under binders. For a certified environment, every
+modeled environment root
 step now has a runtime-root witness in the resolved context: syntax steps keep
 their resolved target, and named delta steps use the certified lifted context
 value. Successful validation traces now expose each indexed definition's

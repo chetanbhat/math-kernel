@@ -500,6 +500,8 @@ import MiniKernel.Sum
 #print axioms MiniKernel.PortCorrespondence.CertifiedGlobalEnvironment.resolvedGlobalConstant_typing
 #print axioms MiniKernel.PortCorrespondence.certifiedAppendDefinition_value_typed
 #print axioms MiniKernel.PortCorrespondence.resolveGlobalNames_lift
+#print axioms MiniKernel.PortCorrespondence.resolveGlobalNames_substAt_atDepth
+#print axioms MiniKernel.PortCorrespondence.RustRootStep.resolveNamesAtDepth
 #print axioms MiniKernel.PortCorrespondence.resolveGlobalNames_substAt_const
 #print axioms MiniKernel.PortCorrespondence.resolveGlobalNames_substAt
 #print axioms MiniKernel.PortCorrespondence.CertifiedGlobalEnvironment.indexedDefinition_hasRuntimeValue

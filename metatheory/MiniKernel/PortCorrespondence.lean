@@ -5657,6 +5657,112 @@ theorem resolveGlobalNames_substAt_const (environment : RustEnvironment)
           simp [resolveGlobalNames, substAt, mapVars, hlookup,
             Nat.add_comm, Nat.add_left_comm]
 
+/-- Substitution at a local cutoff commutes with resolution in an arbitrary
+surrounding local context. The replacement is resolved at the context depth
+outside the cutoff, while the body is resolved one binder deeper. -/
+theorem resolveGlobalNames_substAt_atDepth (environment : RustEnvironment)
+    (replacement term : RustTerm) (depth cutoff : Nat)
+    (hcutoff : cutoff ≤ depth) :
+    resolveGlobalNames environment depth (substAt replacement term cutoff) =
+      substAt (resolveGlobalNames environment (depth - cutoff) replacement)
+        (resolveGlobalNames environment (depth + 1) term) cutoff := by
+  induction term generalizing replacement depth cutoff with
+  | bound index =>
+      by_cases hlt : index < cutoff
+      · simp [substAt, mapVars, resolveGlobalNames, hlt]
+      · by_cases heq : index = cutoff
+        · subst index
+          have hresolve := resolveGlobalNames_lift environment
+            (depth - cutoff) 0 cutoff (Nat.zero_le _) replacement
+          have hdepth : depth - cutoff + cutoff = depth := Nat.sub_add_cancel hcutoff
+          simp only [substAt, mapVars, resolveGlobalNames, hlt, ↓reduceIte]
+          rw [hdepth] at hresolve
+          simpa using hresolve
+        · have hgt : cutoff < index := by omega
+          simp [substAt, mapVars, resolveGlobalNames, hlt, heq, hgt]
+  | const name =>
+      cases hlookup : lookupIndexedDeclaration environment name with
+      | none => simp [substAt, mapVars, resolveGlobalNames, hlookup]
+      | some found =>
+          rcases found with ⟨index, declaration⟩
+          have hgt : ¬ depth + (index + 1) < cutoff := by omega
+          have hne : depth + (index + 1) ≠ cutoff := by omega
+          simp [substAt, mapVars, resolveGlobalNames, hlookup, hgt, hne,
+            Nat.add_assoc, Nat.add_left_comm, Nat.add_comm]
+  | lam name domain body ihDomain ihBody =>
+      change RustTerm.lam name
+          (resolveGlobalNames environment depth (substAt replacement domain cutoff))
+          (resolveGlobalNames environment (depth + 1)
+            (substAt replacement body (cutoff + 1))) =
+        RustTerm.lam name
+          (substAt (resolveGlobalNames environment (depth - cutoff) replacement)
+            (resolveGlobalNames environment (depth + 1) domain) cutoff)
+          (substAt (resolveGlobalNames environment (depth - cutoff) replacement)
+            (resolveGlobalNames environment (depth + 2) body) (cutoff + 1))
+      congr 1
+      · exact ihDomain replacement depth cutoff hcutoff
+      · have hcutoff' : cutoff + 1 ≤ depth + 1 := by omega
+        have hbody := ihBody replacement (depth + 1) (cutoff + 1) hcutoff'
+        have hsub : depth + 1 - (cutoff + 1) = depth - cutoff := by omega
+        rw [hsub] at hbody
+        simpa [Nat.add_assoc] using hbody
+  | pi name domain codomain ihDomain ihCodomain =>
+      change RustTerm.pi name
+          (resolveGlobalNames environment depth (substAt replacement domain cutoff))
+          (resolveGlobalNames environment (depth + 1)
+            (substAt replacement codomain (cutoff + 1))) =
+        RustTerm.pi name
+          (substAt (resolveGlobalNames environment (depth - cutoff) replacement)
+            (resolveGlobalNames environment (depth + 1) domain) cutoff)
+          (substAt (resolveGlobalNames environment (depth - cutoff) replacement)
+            (resolveGlobalNames environment (depth + 2) codomain) (cutoff + 1))
+      congr 1
+      · exact ihDomain replacement depth cutoff hcutoff
+      · have hcutoff' : cutoff + 1 ≤ depth + 1 := by omega
+        have hbody := ihCodomain replacement (depth + 1) (cutoff + 1) hcutoff'
+        have hsub : depth + 1 - (cutoff + 1) = depth - cutoff := by omega
+        rw [hsub] at hbody
+        simpa [Nat.add_assoc] using hbody
+  | letE name ty value body ihTy ihValue ihBody =>
+      change RustTerm.letE name
+          (resolveGlobalNames environment depth (substAt replacement ty cutoff))
+          (resolveGlobalNames environment depth (substAt replacement value cutoff))
+          (resolveGlobalNames environment (depth + 1)
+            (substAt replacement body (cutoff + 1))) =
+        RustTerm.letE name
+          (substAt (resolveGlobalNames environment (depth - cutoff) replacement)
+            (resolveGlobalNames environment (depth + 1) ty) cutoff)
+          (substAt (resolveGlobalNames environment (depth - cutoff) replacement)
+            (resolveGlobalNames environment (depth + 1) value) cutoff)
+          (substAt (resolveGlobalNames environment (depth - cutoff) replacement)
+            (resolveGlobalNames environment (depth + 2) body) (cutoff + 1))
+      congr 1
+      · exact ihTy replacement depth cutoff hcutoff
+      · exact ihValue replacement depth cutoff hcutoff
+      · have hcutoff' : cutoff + 1 ≤ depth + 1 := by omega
+        have hbody := ihBody replacement (depth + 1) (cutoff + 1) hcutoff'
+        have hsub : depth + 1 - (cutoff + 1) = depth - cutoff := by omega
+        rw [hsub] at hbody
+        simpa [Nat.add_assoc] using hbody
+  | sigma domain codomain ihDomain ihCodomain =>
+      change RustTerm.sigma
+          (resolveGlobalNames environment depth (substAt replacement domain cutoff))
+          (resolveGlobalNames environment (depth + 1)
+            (substAt replacement codomain (cutoff + 1))) =
+        RustTerm.sigma
+          (substAt (resolveGlobalNames environment (depth - cutoff) replacement)
+            (resolveGlobalNames environment (depth + 1) domain) cutoff)
+          (substAt (resolveGlobalNames environment (depth - cutoff) replacement)
+            (resolveGlobalNames environment (depth + 2) codomain) (cutoff + 1))
+      congr 1
+      · exact ihDomain replacement depth cutoff hcutoff
+      · have hcutoff' : cutoff + 1 ≤ depth + 1 := by omega
+        have hbody := ihCodomain replacement (depth + 1) (cutoff + 1) hcutoff'
+        have hsub : depth + 1 - (cutoff + 1) = depth - cutoff := by omega
+        rw [hsub] at hbody
+        simpa [Nat.add_assoc] using hbody
+  | _ => simp_all [resolveGlobalNames, substAt, mapVars]
+
 /-- Full syntax substitution commutes with global-name resolution. The term
 being substituted is resolved one binder deeper; substitution then removes
 that offset from global indices and inserts the replacement at the matching
@@ -6599,6 +6705,50 @@ theorem RustRootStep.resolveNames
       exact .letE name (resolveGlobalNames environment 0 type)
         (resolveGlobalNames environment 0 value)
         (resolveGlobalNames environment 1 body)
+  | eqRecRefl => exact .eqRecRefl _ _ _ _ _ _ _
+  | fstPair => exact .fstPair _ _ _
+  | sndPair => exact .sndPair _ _ _
+  | sumRecInl => exact .sumRecInl _ _ _ _ _
+  | sumRecInr => exact .sumRecInr _ _ _ _ _
+  | unitRecStar => exact .unitRecStar _ _
+  | natRecZero => exact .natRecZero _ _ _
+  | natRecSucc => exact .natRecSucc _ _ _ _
+  | natRecNumeralZero => exact .natRecNumeralZero _ _ _
+  | natRecNumeralSucc => exact .natRecNumeralSucc _ _ _ _
+
+/-- Syntax-only root contractions commute with name resolution at any local
+depth. The depth-parametric form is required when an evaluator trace runs
+inside a local runtime context. -/
+theorem RustRootStep.resolveNamesAtDepth
+    {environment : RustEnvironment} (depth : Nat)
+    {source target : RustTerm} (hstep : RustRootStep source target) :
+    RustRootStep (resolveGlobalNames environment depth source)
+      (resolveGlobalNames environment depth target) := by
+  cases hstep with
+  | beta name domain body argument =>
+      have hresolve := resolveGlobalNames_substAt_atDepth environment
+        argument body depth 0 (Nat.zero_le _)
+      change RustRootStep
+        (.app (.lam name (resolveGlobalNames environment depth domain)
+          (resolveGlobalNames environment (depth + 1) body))
+          (resolveGlobalNames environment depth argument))
+        (resolveGlobalNames environment depth (substAt argument body 0))
+      rw [hresolve]
+      exact .beta name (resolveGlobalNames environment depth domain)
+        (resolveGlobalNames environment (depth + 1) body)
+        (resolveGlobalNames environment depth argument)
+  | letE name type value body =>
+      have hresolve := resolveGlobalNames_substAt_atDepth environment
+        value body depth 0 (Nat.zero_le _)
+      change RustRootStep
+        (.letE name (resolveGlobalNames environment depth type)
+          (resolveGlobalNames environment depth value)
+          (resolveGlobalNames environment (depth + 1) body))
+        (resolveGlobalNames environment depth (substAt value body 0))
+      rw [hresolve]
+      exact .letE name (resolveGlobalNames environment depth type)
+        (resolveGlobalNames environment depth value)
+        (resolveGlobalNames environment (depth + 1) body)
   | eqRecRefl => exact .eqRecRefl _ _ _ _ _ _ _
   | fstPair => exact .fstPair _ _ _
   | sndPair => exact .sndPair _ _ _
