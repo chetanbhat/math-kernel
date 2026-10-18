@@ -843,6 +843,16 @@ certificates. In the empty-global assumption-only case, an algorithm-shaped
 context-formation fragment supplies those certificates. Connecting that
 fragment to executable `infer`, extending the result to local definitions and
 nonempty globals, and executable Rust/C# refinement remain open.
+There is also a source-term gap in the current inference soundness interface:
+Rust and C# both infer a `let` by checking its annotation and value, extending
+the context with the stored value, inferring the body, and substituting that
+value into the result type. `RustInferFragment` has no `let` constructor, and
+the current `HasTypeSum` judgment proves raw let subjects impossible. Thus
+the existing successful-check contract does not cover source terms containing
+`let`. A let-aware source typing judgment (or an equivalent typed-reduction
+interface that retains the original source) is required before claiming
+inference soundness for the full syntax.
+
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself
 inhabits a sort. In an empty global environment, the two
