@@ -6747,6 +6747,64 @@ theorem RustLetChainInferFragment.firstProjection_sound {maxLevel : Nat}
     exact hprojectionSteps
   · simpa using hprojected
 
+/-- A recursive let-chain in the operand of second projection reduces under
+`snd`. Since its result type depends on the projected first component, the
+projection reduction is transported through codomain substitution. -/
+theorem RustLetChainInferFragment.secondProjection_sound {maxLevel : Nat}
+    {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {pair pairType domain codomain : RustTerm}
+    (hpair : RustLetChainInferFragment maxLevel context pair pairType)
+    (hshape : MiniKernel.DependentPi.ScopedConv context.length
+      (erase pairType) (.sigma (erase domain) (erase codomain))) :
+    ∃ reduced,
+      MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase (.snd pair)) (.snd reduced) ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase) (.snd reduced)
+        (erase (substTop (.fst pair) codomain)) := by
+  obtain ⟨reduced, hsteps, htyped⟩ := hpair.sound hcontext
+  have hshape' : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length (erase pairType)
+      (.sigma (erase domain) (erase codomain)) := by simpa using hshape
+  have hpairTyped := MiniKernel.DependentPi.HasTypeSum.convert htyped hshape'
+  have hprojected := MiniKernel.DependentPi.HasTypeSum.snd hpairTyped
+  have hprojectionSteps := hsteps.map (fun term => .snd term)
+    (by intro a b hab; exact .snd hab)
+  have hfirstSteps := hsteps.map (fun term => .fst term)
+    (by intro a b hab; exact .fst hab)
+  have hfirstConversion : MiniKernel.DependentPi.Conv
+      (.fst (erase pair)) (.fst reduced) :=
+    hfirstSteps.toCompatibleConv.toConv
+  have hresultConversion : MiniKernel.DependentPi.Conv
+      (MiniKernel.substTop (.fst reduced) (erase codomain))
+      (MiniKernel.substTop (.fst (erase pair)) (erase codomain)) := by
+    simpa only [MiniKernel.substTop] using
+      hfirstConversion.symm.substAt_replacement (term := erase codomain) 0
+  have hpairSourceScope : MiniKernel.Scoped (context.map erase).length
+      (erase pair) := by simpa using hpair.source_scoped hcontext
+  have hrawFirstScope : MiniKernel.Scoped (context.map erase).length
+      (.fst (erase pair)) := by simpa [MiniKernel.Scoped] using hpairSourceScope
+  have hcodomainScope : MiniKernel.Scoped ((context.map erase).length + 1)
+      (erase codomain) := by simpa using hshape.2.2.2
+  have hrawResultScope : MiniKernel.Scoped (context.map erase).length
+      (MiniKernel.substTop (.fst (erase pair)) (erase codomain)) :=
+    MiniKernel.substTop_preserves_scoped (context.map erase).length
+      (.fst (erase pair)) (erase codomain) hrawFirstScope hcodomainScope
+  have htypedResultScope :=
+    MiniKernel.DependentPi.HasTypeSum.scoped hprojected hcontext.scoped
+  have hresultScopedConversion : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length
+      (MiniKernel.substTop (.fst reduced) (erase codomain))
+      (MiniKernel.substTop (.fst (erase pair)) (erase codomain)) :=
+    ⟨hresultConversion, by simpa using htypedResultScope.2, hrawResultScope⟩
+  have hfinalTyped := MiniKernel.DependentPi.HasTypeSum.convert hprojected
+    hresultScopedConversion
+  refine ⟨reduced, ?_, ?_⟩
+  · change MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+      (.snd (erase pair)) (.snd reduced)
+    exact hprojectionSteps
+  · simpa [erase, erase_substTop] using hfinalTyped
+
 /-- The recursive root-let chain result transports through an arbitrary
 well-typed runtime context, instantiating both reduct and inferred type. -/
 theorem RustLetChainInferFragment.sound_runtimeContext {maxLevel : Nat}

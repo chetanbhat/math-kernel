@@ -884,7 +884,9 @@ recursion, and equality theorem libraries remain open. The companion
 `successor_sound` theorem lifts a let-chain operand through the successor
 constructor when its inferred type is `Nat`. `firstProjection_sound` also
 lifts a let-chain through `fst` when the inferred pair type is scoped-convertible
-to a Sigma type.
+to a Sigma type. `secondProjection_sound` handles the dependent `snd` result:
+it transports the first-projection reduction through codomain substitution,
+then converts to the algorithm's result type for the original pair.
 
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself
