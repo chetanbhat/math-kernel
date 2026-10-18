@@ -2742,6 +2742,34 @@ theorem RustContextValueStep.resolveLocalNames_inCombinedContext
   exact lookupResolvedLocalRuntimeValue_inCombinedContext
     environment locals globals index stored hlookup
 
+/-- A local let-value step commutes with global-name resolution when the
+runtime context consists of the resolved local prefix followed by globals. -/
+theorem RustContextValueStep.resolveGlobalNames_underLocals
+    {environment : RustEnvironment} {locals globals : RustRuntimeContext}
+    {index : Nat} {target : RustTerm}
+    (hstep : RustContextValueStep locals (.bound index) target) :
+    RustContextValueStep
+      (resolveLocalRuntimeContext environment locals ++ globals)
+      (.bound index) (resolveGlobalNames environment locals.length target) := by
+  cases hstep with
+  | value index stored hlookup =>
+      have hlt := lookupRuntimeValue_some_lt_length locals index stored hlookup
+      have hbound : index + 1 ≤ locals.length := by omega
+      let home := locals.length - (index + 1)
+      have hhome : home + (index + 1) = locals.length := by
+        simp [home, Nat.sub_add_cancel hbound]
+      have hlookup' := lookupResolvedLocalRuntimeValue_inCombinedContext
+        environment locals globals index stored hlookup
+      have htarget : resolveGlobalNames environment locals.length
+          (lift stored 0 (index + 1)) =
+        lift (resolveGlobalNames environment home stored) 0 (index + 1) := by
+        rw [← hhome]
+        exact resolveGlobalNames_lift environment home 0 (index + 1)
+          (Nat.zero_le _) stored
+      rw [htarget]
+      exact RustContextValueStep.value index
+        (resolveGlobalNames environment home stored) hlookup'
+
 /-- Option-valued specification of the executable let-bound variable branch
 of WHNF: select the stored value and lift it out of its home scope. -/
 def rustContextValueContract (context : RustRuntimeContext) :
@@ -7447,6 +7475,71 @@ theorem SuccessfulValidationTrace.resolveDefinitionTarget_underLocals
           rw [lift_comp]
           congr 1
           omega
+
+/-- Both syntax and validated global-delta root steps simulate exactly in a
+runtime context with resolved locals in front of the resolved globals. -/
+theorem SuccessfulValidationTrace.envRootStep_resolves_underLocals
+    {environment : RustEnvironment}
+    (htrace : SuccessfulValidationTrace environment)
+    (locals : RustRuntimeContext)
+    {source target : RustTerm}
+    (hstep : RustEnvRootStep environment source target) :
+    RustRuntimeRootStep
+      (resolveLocalRuntimeContext environment locals ++
+        resolvedRuntimeContext environment)
+      environment
+      (resolveGlobalNames environment locals.length source)
+      (resolveGlobalNames environment locals.length target) := by
+  cases hstep with
+  | core hcore =>
+      exact .environment (.core (hcore.resolveNamesAtDepth
+        (environment := environment) locals.length))
+  | delta name _ hdelta =>
+      unfold deltaValue at hdelta
+      cases hdeclaration : lookupDeclaration environment name with
+      | none => simp [hdeclaration] at hdelta
+      | some declaration =>
+          cases declaration with
+          | «axiom» ty => simp [deltaValue, hdeclaration] at hdelta
+          | defn ty body =>
+              have hbody : body = target := by
+                simpa [deltaValue, hdeclaration] using hdelta
+              subst body
+              have hindexed := lookupIndexedDeclaration_declaration environment name
+              rw [hdeclaration] at hindexed
+              cases hlookup : lookupIndexedDeclaration environment name with
+              | none => simp [hlookup] at hindexed
+              | some found =>
+                  rcases found with ⟨index, declaration⟩
+                  simp [hlookup] at hindexed
+                  have hdecl : declaration = .defn ty target := hindexed
+                  subst declaration
+                  have hglobalLookup : lookupIndexedDeclaration environment name =
+                      some (index, .defn ty target) := hlookup
+                  obtain ⟨preEnv, suffix, henv, hindex, hsource, hstored, hcontextStep⟩ :=
+                    htrace.resolveDefinitionValue_underLocals locals hglobalLookup
+                  obtain ⟨preEnv', suffix', henv', hindex', htarget⟩ :=
+                    htrace.resolveDefinitionTarget_underLocals locals hglobalLookup
+                  have hdecompositions :
+                      preEnv ++ ([(name, .defn ty target)] ++ suffix) =
+                        preEnv' ++ ([(name, .defn ty target)] ++ suffix') := by
+                    simpa [List.append_assoc] using henv.symm.trans henv'
+                  have hlen : preEnv.length = preEnv'.length := by
+                    have hleft : environment.length = preEnv.length + 1 + suffix.length := by
+                      rw [henv]
+                      simp only [List.length_append, List.length_cons, List.length_nil]
+                    have hright : environment.length = preEnv'.length + 1 + suffix'.length := by
+                      rw [henv']
+                      simp only [List.length_append, List.length_cons, List.length_nil]
+                    omega
+                  have hpreEq := List.append_inj_left hdecompositions hlen
+                  have htarget' : resolveGlobalNames environment locals.length target =
+                      lift (resolveGlobalNames preEnv 0 target) 0
+                        (index + locals.length + 1) := by
+                    simpa [hpreEq, hindex, hindex', Nat.add_comm,
+                      Nat.add_left_comm, Nat.add_assoc] using htarget
+                  rw [hsource, htarget']
+                  exact .contextValue hcontextStep
 
 /-- The existential simulation above chooses the exact resolved raw target.
 This projection is convenient when composing recursive evaluator contexts. -/
