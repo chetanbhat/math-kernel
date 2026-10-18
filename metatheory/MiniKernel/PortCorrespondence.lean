@@ -6338,6 +6338,43 @@ theorem RustInferFragment.sound {maxLevel : Nat} {context : RustContext}
         (by simpa [erase] using hvalue.sound)
         (by simpa [erase] using hequation.sound)
 
+/-- For a top-level executable-shaped let inference, the inferred result type
+is valid for the source after its WHNF zeta step. This is the precise bridge
+available while the declarative judgment still excludes raw let subjects. -/
+theorem RustInferFragment.let_root_sound {maxLevel : Nat}
+    {context : RustContext} (hcontext :
+      MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {name : String} {type value body inferred : RustTerm} {level : Nat}
+    (htype : RustInferFragment maxLevel context type (.sort level))
+    (hvalue : RustInferFragment maxLevel context value type)
+    (hbody : RustInferFragment maxLevel (type :: context) body inferred) :
+    ∃ reduced,
+      MiniKernel.DependentPi.WhnfRootStep
+        (erase (.letE name type value body)) reduced ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase) reduced
+        (erase (substTop value inferred)) := by
+  have htypeTyping := htype.sound
+  have htypeScoped := (MiniKernel.DependentPi.HasTypeSum.scoped
+    htypeTyping (MiniKernel.DependentPi.ContextOKSum.scoped hcontext)).1
+  have hbodyTyping : MiniKernel.DependentPi.HasTypeSum
+      (erase type :: context.map erase) (erase body) (erase inferred) := by
+    simpa using hbody.sound
+  have hvalueTyping : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (MiniKernel.liftBy 0 0 (erase value))
+      (MiniKernel.liftBy 0 0 (erase type)) := by
+    simpa only [MiniKernel.liftBy_zero] using hvalue.sound
+  have hbodySubstituted :=
+    MiniKernel.DependentPi.ContextSubstitution.subst_preserves_typing_sum
+      (MiniKernel.DependentPi.ContextSubstitution.remove (context.map erase))
+      hcontext htypeScoped hvalueTyping hbodyTyping
+  have hstep : MiniKernel.DependentPi.WhnfRootStep
+      (erase (.letE name type value body))
+      (MiniKernel.substTop (erase value) (erase body)) := by
+    simpa [erase] using MiniKernel.DependentPi.WhnfRootStep.letE
+      (erase type) (erase value) (erase body)
+  refine ⟨MiniKernel.substTop (erase value) (erase body), hstep, ?_⟩
+  simpa [MiniKernel.substTop, erase_substTop] using hbodySubstituted
+
 /-- The current inference fragment also lands in the conversion-closed core
 judgment. This stronger view supports substitution-based algorithm branches
 such as let, whose executable inference result is the contracted body's type. -/

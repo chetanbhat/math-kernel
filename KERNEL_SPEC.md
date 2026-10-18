@@ -849,9 +849,13 @@ the context with the stored value, inferring the body, and substituting that
 value into the result type. `RustInferFragment` has no `let` constructor, and
 the current `HasTypeSum` judgment proves raw let subjects impossible. Thus
 the existing successful-check contract does not cover source terms containing
-`let`. A let-aware source typing judgment (or an equivalent typed-reduction
-interface that retains the original source) is required before claiming
-inference soundness for the full syntax.
+`let`. A first root-let theorem now derives that the source's WHNF zeta reduct
+has the inferred substituted result type, given derivations for the annotation,
+value, and body plus a well-formed context. It does not establish a typing
+derivation for the original source or handle lets recursively under arbitrary
+constructors. A let-aware source typing judgment (or equivalent typed
+reduction interface) and a proof relating algorithm returns to the fragment
+are still required for full-syntax inference soundness.
 
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself
