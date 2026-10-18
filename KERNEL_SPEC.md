@@ -861,6 +861,11 @@ recursively under arbitrary constructors. A let-aware source typing judgment
 (or equivalent typed-reduction interface) and a proof relating algorithm
 returns to the fragment are still required for full-syntax inference
 soundness.
+As a substrate for recursive let handling, compatible multi-step reduction
+is now proved stable when the same term is substituted into both endpoints.
+This lets body reductions be transported through the value substitution of
+an enclosing let; the recursive inference-soundness theorem remains to be
+built.
 
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself

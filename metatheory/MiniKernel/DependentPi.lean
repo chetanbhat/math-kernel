@@ -9406,6 +9406,19 @@ theorem MultiStep.liftBy {source target : CoreTerm}
   | refl => exact .refl _
   | tail hstep _ ih => exact .tail (hstep.liftBy amount cutoff) ih
 
+/-- Compatible reduction is preserved by substituting into the subject.
+This is needed to carry reductions in a let body through the value substituted
+when the enclosing let is eliminated. -/
+theorem MultiStep.substAt_source {source target replacement : CoreTerm}
+    (h : MultiStep CompatibleStep source target) (cutoff : Nat) :
+    MultiStep CompatibleStep
+      (_root_.MiniKernel.substAt replacement cutoff source)
+      (_root_.MiniKernel.substAt replacement cutoff target) := by
+  induction h with
+  | refl term => exact .refl _
+  | tail hstep _ ih =>
+      exact .tail (hstep.substAt (replacement := replacement) cutoff) ih
+
 theorem MultiStep.substAt_replacement {replacement replacement' term : CoreTerm}
     (hreplacement : MultiStep CompatibleStep replacement replacement') (cutoff : Nat) :
     MultiStep CompatibleStep

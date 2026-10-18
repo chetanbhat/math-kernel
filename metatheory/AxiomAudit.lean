@@ -228,6 +228,7 @@ import MiniKernel.Sum
 #print axioms MiniKernel.DependentPi.CompatibleStep.app_lambda_domain_peak
 #print axioms MiniKernel.DependentPi.Conv.substAt_replacement
 #print axioms MiniKernel.DependentPi.MultiStep.substAt_replacement
+#print axioms MiniKernel.DependentPi.MultiStep.substAt_source
 #print axioms MiniKernel.DependentPi.BetaParallel.letE_congr_toMultiStepCompatible
 #print axioms MiniKernel.DependentPi.BetaParallel.zeta_toMultiStepCompatible
 #print axioms MiniKernel.DependentPi.BetaParallel.natRecNumeralZero_toMultiStepCompatible
