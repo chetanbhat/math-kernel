@@ -873,8 +873,14 @@ The same fragment also proves that its unreduced source remains scoped in
 the typing context. This supplies the scope premise needed to compose
 let-chain reduction beneath application and other term constructors; it is
 not itself a theorem about executable inference.
-Lets nested beneath other term constructors and the connection to executable
-`infer` remain open.
+`RustLetChainInferFragment.application_sound` now lifts independent let-chain
+reductions in both the function and argument positions through application.
+It proves that the resulting application has the Rust algorithm's substituted
+result type, using the argument reduction only through a proved conversion
+and scoped typing conversion. The source itself can still contain only
+root-let chains around the application; lets nested inside arbitrary
+constructors, broader executable-inference correspondence, and induction,
+recursion, and equality theorem libraries remain open.
 
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself

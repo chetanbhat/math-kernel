@@ -6633,6 +6633,71 @@ theorem RustLetChainInferFragment.source_scoped {maxLevel : Nat}
         (.letE (erase type) (erase value) (erase body))
       exact ⟨htypeScope, hvalueScope, by simpa using hbodyScope⟩
 
+/-- Let-chain reductions in both sides of an application compose into a
+compatible reduction, while the application retains the algorithmic result
+type. This is the first constructor-level extension beyond root-let chains. -/
+theorem RustLetChainInferFragment.application_sound {maxLevel : Nat}
+    {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {fn arg fnType argType domain codomain : RustTerm}
+    (hfn : RustLetChainInferFragment maxLevel context fn fnType)
+    (hfnConv : MiniKernel.DependentPi.ScopedConv context.length
+      (erase fnType) (.pi (erase domain) (erase codomain)))
+    (harg : RustLetChainInferFragment maxLevel context arg argType)
+    (hargConv : MiniKernel.DependentPi.ScopedConv context.length
+      (erase argType) (erase domain)) :
+    ∃ reduced,
+      MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase (.app fn arg)) reduced ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase) reduced
+        (erase (substTop arg codomain)) := by
+  obtain ⟨fnReduced, hfnSteps, hfnTyped⟩ := hfn.sound hcontext
+  obtain ⟨argReduced, hargSteps, hargTyped⟩ := harg.sound hcontext
+  have hfnConv' : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length (erase fnType)
+      (.pi (erase domain) (erase codomain)) := by simpa using hfnConv
+  have hargConv' : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length (erase argType) (erase domain) := by
+    simpa using hargConv
+  have hfnTyped' := MiniKernel.DependentPi.HasTypeSum.convert hfnTyped hfnConv'
+  have hargTyped' := MiniKernel.DependentPi.HasTypeSum.convert hargTyped hargConv'
+  have happTyped := MiniKernel.DependentPi.HasTypeSum.app hfnTyped' hargTyped'
+  have hsteps : MiniKernel.DependentPi.MultiStep
+      MiniKernel.DependentPi.CompatibleStep (erase (.app fn arg))
+      (.app fnReduced argReduced) := by
+    have hfnApp := hfnSteps.map (fun f => .app f (erase arg))
+      (by intro a b hab; exact .appFunction hab)
+    have hargApp := hargSteps.map (fun a => .app fnReduced a)
+      (by intro a b hab; exact .appArgument hab)
+    exact hfnApp.trans hargApp
+  have hargConversion : MiniKernel.DependentPi.Conv (erase arg) argReduced :=
+    hargSteps.toCompatibleConv.toConv
+  have hresultConv : MiniKernel.DependentPi.Conv
+      (MiniKernel.substTop argReduced (erase codomain))
+      (MiniKernel.substTop (erase arg) (erase codomain)) := by
+    simpa only [MiniKernel.substTop] using
+      hargConversion.symm.substAt_replacement (term := erase codomain) 0
+  have hcodomainScope : MiniKernel.Scoped ((context.map erase).length + 1)
+      (erase codomain) := by simpa using hfnConv.2.2.2
+  have hargSourceScope : MiniKernel.Scoped (context.map erase).length (erase arg) := by
+    simpa using harg.source_scoped hcontext
+  have hrawResultScope : MiniKernel.Scoped (context.map erase).length
+      (MiniKernel.substTop (erase arg) (erase codomain)) :=
+    MiniKernel.substTop_preserves_scoped (context.map erase).length
+      (erase arg) (erase codomain) hargSourceScope hcodomainScope
+  have htypedResultScope :=
+    MiniKernel.DependentPi.HasTypeSum.scoped happTyped hcontext.scoped
+  have hresultScopedConv : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length
+      (MiniKernel.substTop argReduced (erase codomain))
+      (MiniKernel.substTop (erase arg) (erase codomain)) :=
+    ⟨hresultConv, by simpa using htypedResultScope.2, hrawResultScope⟩
+  have hfinalTyped :=
+    MiniKernel.DependentPi.HasTypeSum.convert happTyped hresultScopedConv
+  refine ⟨.app fnReduced argReduced, ?_, ?_⟩
+  · simpa using hsteps
+  · simpa [erase_substTop] using hfinalTyped
+
 /-- The recursive root-let chain result transports through an arbitrary
 well-typed runtime context, instantiating both reduct and inferred type. -/
 theorem RustLetChainInferFragment.sound_runtimeContext {maxLevel : Nat}
