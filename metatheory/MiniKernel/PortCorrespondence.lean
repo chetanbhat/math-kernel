@@ -6805,6 +6805,34 @@ theorem RustLetChainInferFragment.secondProjection_sound {maxLevel : Nat}
     exact hprojectionSteps
   · simpa [erase, erase_substTop] using hfinalTyped
 
+/-- A recursive let-chain in a lambda body reduces beneath the binder. The
+extended context is validated from the domain typing, and the resulting
+lambda keeps the inferred dependent function type. -/
+theorem RustLetChainInferFragment.lambdaBody_sound {maxLevel : Nat}
+    {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {name : String} {domain body bodyType : RustTerm} {level : Nat}
+    (hdomain : RustSumInferFragment maxLevel context domain (.sort level))
+    (hbody : RustLetChainInferFragment maxLevel (domain :: context)
+      body bodyType) :
+    ∃ reduced,
+      MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase (.lam name domain body)) (.lam (erase domain) reduced) ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase)
+        (.lam (erase domain) reduced) (.pi (erase domain) (erase bodyType)) := by
+  have hdomainTyped := hdomain.sound
+  have hbodyContext : MiniKernel.DependentPi.ContextOKSum
+      (erase domain :: context.map erase) := .extend hcontext hdomainTyped
+  obtain ⟨reduced, hsteps, hbodyTyped⟩ := hbody.sound hbodyContext
+  have hbodyReduction := hsteps.map (fun term => .lam (erase domain) term)
+    (by intro a b hab; exact .lamBody hab)
+  have hlamTyped := MiniKernel.DependentPi.HasTypeSum.lam hdomainTyped hbodyTyped
+  refine ⟨reduced, ?_, ?_⟩
+  · change MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+      (.lam (erase domain) (erase body)) (.lam (erase domain) reduced)
+    exact hbodyReduction
+  · simpa [erase] using hlamTyped
+
 /-- The recursive root-let chain result transports through an arbitrary
 well-typed runtime context, instantiating both reduct and inferred type. -/
 theorem RustLetChainInferFragment.sound_runtimeContext {maxLevel : Nat}

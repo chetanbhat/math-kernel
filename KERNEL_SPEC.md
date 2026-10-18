@@ -887,6 +887,8 @@ lifts a let-chain through `fst` when the inferred pair type is scoped-convertibl
 to a Sigma type. `secondProjection_sound` handles the dependent `snd` result:
 it transports the first-projection reduction through codomain substitution,
 then converts to the algorithm's result type for the original pair.
+`lambdaBody_sound` lifts reductions through a binder after validating the
+extended context from the lambda domain's typing derivation.
 
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself
