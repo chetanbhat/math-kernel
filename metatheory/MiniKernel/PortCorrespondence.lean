@@ -6547,6 +6547,90 @@ theorem RustSumInferFragment.sound {maxLevel : Nat} {context : RustContext}
         leftLevel rightLevel motiveLevel ihleft ihright hmotive'
         hleftCase' hrightCase' ihtarget
 
+/-- Inference over the Sum fragment extended by a recursive chain of root
+lets. The result type follows the executable rule: each let substitutes its
+value through the inferred body type. -/
+inductive RustLetChainInferFragment (maxLevel : Nat) :
+    RustContext → RustTerm → RustTerm → Prop where
+  | core {context : RustContext} {term inferred : RustTerm} :
+      RustSumInferFragment maxLevel context term inferred →
+      RustLetChainInferFragment maxLevel context term inferred
+  | letE {context : RustContext} {name : String}
+      {type value body inferred : RustTerm} {level : Nat} :
+      RustSumInferFragment maxLevel context type (.sort level) →
+      RustSumInferFragment maxLevel context value type →
+      RustLetChainInferFragment maxLevel (type :: context) body inferred →
+      RustLetChainInferFragment maxLevel context (.letE name type value body)
+        (substTop value inferred)
+
+/-- A root-let chain reduces compatibly to a term with the algorithm's inferred
+type. Each recursive body reduction is transported through the enclosing
+let-value substitution. -/
+theorem RustLetChainInferFragment.sound {maxLevel : Nat}
+    {context : RustContext} {term inferred : RustTerm}
+    (hinfer : RustLetChainInferFragment maxLevel context term inferred)
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase)) :
+    ∃ reduced,
+      MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase term) reduced ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase) reduced
+        (erase inferred) := by
+  induction hinfer with
+  | core hcore => exact ⟨erase _, .refl _, hcore.sound⟩
+  | @letE context name type value body inferred level htype hvalue hbody ih =>
+      have htypeTyping := htype.sound
+      have htypeScoped := (MiniKernel.DependentPi.HasTypeSum.scoped
+        htypeTyping (MiniKernel.DependentPi.ContextOKSum.scoped hcontext)).1
+      have hvalueTyping : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+          (MiniKernel.liftBy 0 0 (erase value))
+          (MiniKernel.liftBy 0 0 (erase type)) := by
+        simpa only [MiniKernel.liftBy_zero] using hvalue.sound
+      have hbodyContext : MiniKernel.DependentPi.ContextOKSum
+          (erase type :: context.map erase) :=
+        .extend hcontext htypeTyping
+      obtain ⟨reducedBody, hbodySteps, hbodyTyping⟩ := ih hbodyContext
+      have hbodyStepsSub :=
+        hbodySteps.substAt_source (replacement := erase value) 0
+      have hbodyStepsSub' :
+          MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+            (MiniKernel.substTop (erase value) (erase body))
+            (MiniKernel.substTop (erase value) reducedBody) := by
+        simpa [MiniKernel.substTop] using hbodyStepsSub
+      have hbodySubstituted :=
+        MiniKernel.DependentPi.ContextSubstitution.subst_preserves_typing_sum
+          (MiniKernel.DependentPi.ContextSubstitution.remove (context.map erase))
+          hcontext htypeScoped hvalueTyping hbodyTyping
+      have hroot : MiniKernel.DependentPi.CompatibleStep
+          (erase (.letE name type value body))
+          (MiniKernel.substTop (erase value) (erase body)) := by
+        exact .head (MiniKernel.DependentPi.WhnfRootStep.letE
+          (erase type) (erase value) (erase body)).toHeadStep
+      refine ⟨MiniKernel.substTop (erase value) reducedBody,
+        .tail hroot hbodyStepsSub', ?_⟩
+      simpa [MiniKernel.substTop, erase_substTop] using hbodySubstituted
+
+/-- The recursive root-let chain result transports through an arbitrary
+well-typed runtime context, instantiating both reduct and inferred type. -/
+theorem RustLetChainInferFragment.sound_runtimeContext {maxLevel : Nat}
+    {context : RustRuntimeContext} (hcontext : RustRuntimeContextOK context)
+    {term inferred : RustTerm}
+    (hinfer : RustLetChainInferFragment maxLevel (contextTypes context)
+      term inferred) :
+    ∃ reduced,
+      MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase term) reduced ∧
+      MiniKernel.DependentPi.HasTypeSum (instantiatedRuntimeContext context)
+        (instantiateRuntimeTerm context reduced)
+        (instantiateRuntimeTerm context (erase inferred)) := by
+  have hcontextTypes : MiniKernel.DependentPi.ContextOKSum
+      ((contextTypes context).map erase) := by
+    rw [erase_contextTypes]
+    exact hcontext.toContextOKSum
+  obtain ⟨reduced, hsteps, htyping⟩ := hinfer.sound hcontextTypes
+  rw [erase_contextTypes] at htyping
+  exact ⟨reduced, hsteps,
+    hcontext.instantiation_preserves_typing htyping⟩
+
 /-- The root-let zeta-substitution argument also accepts the full Sum
 inference fragment, including dependent Sum elimination. -/
 theorem RustSumInferFragment.let_root_sound {maxLevel : Nat}
