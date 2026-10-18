@@ -6631,6 +6631,31 @@ theorem RustLetChainInferFragment.sound_runtimeContext {maxLevel : Nat}
   exact ⟨reduced, hsteps,
     hcontext.instantiation_preserves_typing htyping⟩
 
+/-- Root-let chain inference soundness composes with certified globals and
+local entries, eliminating the need for callers to supply the combined
+runtime-context invariant separately. -/
+theorem RustLetChainInferFragment.sound_underLocals
+    {environment : RustEnvironment} {locals : RustRuntimeContext}
+    (hlocals : CertifiedLocalRuntimeContext environment locals)
+    {maxLevel : Nat} {term inferred : RustTerm}
+    (hinfer : RustLetChainInferFragment maxLevel
+      (contextTypes (resolveLocalRuntimeContext environment locals ++
+        resolvedRuntimeContext environment)) term inferred) :
+    ∃ reduced,
+      MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase term) reduced ∧
+      MiniKernel.DependentPi.HasTypeSum
+        (instantiatedRuntimeContext
+          (resolveLocalRuntimeContext environment locals ++
+            resolvedRuntimeContext environment))
+        (instantiateRuntimeTerm
+          (resolveLocalRuntimeContext environment locals ++
+            resolvedRuntimeContext environment) reduced)
+        (instantiateRuntimeTerm
+          (resolveLocalRuntimeContext environment locals ++
+            resolvedRuntimeContext environment) (erase inferred)) := by
+  exact hinfer.sound_runtimeContext hlocals.combined_contextOK
+
 /-- The root-let zeta-substitution argument also accepts the full Sum
 inference fragment, including dependent Sum elimination. -/
 theorem RustSumInferFragment.let_root_sound {maxLevel : Nat}

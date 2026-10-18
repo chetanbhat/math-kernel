@@ -867,8 +867,10 @@ This lets body reductions be transported through the value substitution of
 an enclosing let. `RustLetChainInferFragment` now composes this with context
 substitution to prove that a recursively nested chain of root lets reduces
 compatibly to a term typed at the algorithm's inferred type, including after
-instantiation through a well-typed runtime context. Lets nested beneath other
-term constructors and the connection to executable `infer` remain open.
+instantiation through a well-typed runtime context. The result composes
+directly with successful-global and recursive local-context certificates.
+Lets nested beneath other term constructors and the connection to executable
+`infer` remain open.
 
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself
