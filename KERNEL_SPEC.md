@@ -603,8 +603,11 @@ environment, a mixed runtime trace becomes compatible Lean reduction after
 instantiating local definitions, so existing preservation proves typing for
 the instantiated subject and type. Well-formedness of the instantiated
 context is now derived directly from every `RustRuntimeContextOK` witness.
-Extending this preservation result across certified global delta steps remains
-open.
+Mixed local/global trace preservation is now proved for a certified local
+context as well: each local type and optional value is checked in the older
+local prefix followed by the successful global environment, and those
+certificates derive the combined runtime-context invariant. Showing that the
+executable local checker produces these certificates remains open.
 
 The next metatheory extension must account for local definitions in the typing
 interface. The preferred route is to instantiate stored runtime definitions
@@ -830,9 +833,10 @@ now has an exact one-step root simulation for syntax, local values, and
 validated global definitions. This simulation now lifts through recursive
 WHNF evaluator contexts and composes finite mixed local/global runtime traces
 in the combined resolved context. Typed preservation now follows for mixed
-local/global traces when the combined resolved runtime context is supplied as
-well formed; deriving that invariant for arbitrary raw local contexts and
-executable Rust/C# refinement remain open.
+local/global traces when local entries carry recursive typing certificates;
+the combined resolved runtime-context invariant is derived from those
+certificates. Connecting executable local validation to these certificates
+and executable Rust/C# refinement remain open.
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself
 inhabits a sort. In an empty global environment, the two

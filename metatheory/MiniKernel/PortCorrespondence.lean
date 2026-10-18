@@ -4031,6 +4031,62 @@ theorem CertifiedGlobalEnvironment.runtimeContextOK {environment : RustEnvironme
         simpa [runtimeEntryOfDeclaration, resolveDeclaration,
           declarationType, declarationValue] using hvalue
 
+/-- A local runtime context is certified when each entry's type and optional
+value check in the older local prefix followed by a successfully validated
+global environment. This mirrors the context available when a local entry is
+checked, before it is added to the runtime prefix. -/
+inductive CertifiedLocalRuntimeContext (environment : RustEnvironment) :
+    RustRuntimeContext → Prop where
+  | nil (hglobals : SuccessfulValidationTrace environment) :
+      CertifiedLocalRuntimeContext environment []
+  | extend {older : RustRuntimeContext} {entry : RustContextEntry} {level : Nat} :
+      CertifiedLocalRuntimeContext environment older →
+      MiniKernel.DependentPi.HasTypeSum
+        (eraseRuntimeContextTypes
+          (resolveLocalRuntimeContext environment older ++
+            resolvedRuntimeContext environment))
+        (erase (resolveGlobalNames environment older.length entry.ty))
+        (.sort level) →
+      (∀ value, entry.value = some value →
+        MiniKernel.DependentPi.HasTypeSum
+          (eraseRuntimeContextTypes
+            (resolveLocalRuntimeContext environment older ++
+              resolvedRuntimeContext environment))
+          (erase (resolveGlobalNames environment older.length value))
+          (erase (resolveGlobalNames environment older.length entry.ty))) →
+      CertifiedLocalRuntimeContext environment (entry :: older)
+
+/-- Local entry certificates compose with the certified global context to
+give the combined runtime-context invariant required by mixed-trace
+preservation. -/
+theorem CertifiedLocalRuntimeContext.combined_contextOK
+    {environment : RustEnvironment} {locals : RustRuntimeContext}
+    (hlocals : CertifiedLocalRuntimeContext environment locals) :
+    RustRuntimeContextOK
+      (resolveLocalRuntimeContext environment locals ++
+        resolvedRuntimeContext environment) := by
+  induction hlocals with
+  | nil hglobals => exact hglobals.certifiedEnvironment.runtimeContextOK
+  | @extend older entry level hprior htype hvalues ih =>
+      have hvalues' : ∀ value,
+          (Option.map (resolveGlobalNames environment older.length) entry.value) =
+            some value →
+          MiniKernel.DependentPi.HasTypeSum
+            (eraseRuntimeContextTypes
+              (resolveLocalRuntimeContext environment older ++
+                resolvedRuntimeContext environment))
+            (erase value)
+            (erase (resolveGlobalNames environment older.length entry.ty)) := by
+        intro value hvalue
+        cases hstored : entry.value with
+        | none => simp [hstored] at hvalue
+        | some stored =>
+            simp [hstored] at hvalue
+            subst value
+            simpa [hstored] using hvalues stored hstored
+      simpa [resolveLocalRuntimeContext, List.append_assoc] using
+        (RustRuntimeContextOK.extend ih htype hvalues')
+
 /-- Typing derivations in a certified global runtime context are scoped at
 exactly the environment length. This packages context well-formedness with
 the newest-first environment/context length correspondence. -/
@@ -9195,6 +9251,34 @@ theorem SuccessfulValidationTrace.runtimeWhnfMultiStep_preserves_typing_underLoc
   exact RustRuntimeWhnfMultiStep.empty_instantiated_preserves_typing
     hcontext htyping
     (htrace.runtimeWhnfMultiStep_resolves_underLocals locals hsteps)
+
+/-- Typed preservation for mixed traces with an explicit recursive certificate
+that every local entry checked against the older locals and validated globals. -/
+theorem SuccessfulValidationTrace.runtimeWhnfMultiStep_preserves_typing_of_certifiedLocals
+    {environment : RustEnvironment}
+    (htrace : SuccessfulValidationTrace environment)
+    {locals : RustRuntimeContext}
+    (hlocals : CertifiedLocalRuntimeContext environment locals)
+    {source target : RustTerm} {ty : MiniKernel.Term}
+    (htyping : MiniKernel.DependentPi.HasTypeSum
+      (eraseRuntimeContextTypes
+        (resolveLocalRuntimeContext environment locals ++
+          resolvedRuntimeContext environment))
+      (erase (resolveGlobalNames environment locals.length source)) ty)
+    (hsteps : RustRuntimeWhnfMultiStep locals environment source target) :
+    MiniKernel.DependentPi.HasTypeSum
+      (instantiatedRuntimeContext
+        (resolveLocalRuntimeContext environment locals ++
+          resolvedRuntimeContext environment))
+      (instantiateRuntimeTerm
+        (resolveLocalRuntimeContext environment locals ++
+          resolvedRuntimeContext environment)
+        (erase (resolveGlobalNames environment locals.length target)))
+      (instantiateRuntimeTerm
+        (resolveLocalRuntimeContext environment locals ++
+          resolvedRuntimeContext environment) ty) := by
+  exact htrace.runtimeWhnfMultiStep_preserves_typing_underLocals locals
+    hlocals.combined_contextOK htyping hsteps
 
 /-- Complete WHNF traces over a certified global environment preserve typing
 when globals have been resolved into the runtime context. The context stores
