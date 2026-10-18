@@ -880,7 +880,9 @@ result type, using the argument reduction only through a proved conversion
 and scoped typing conversion. The source itself can still contain only
 root-let chains around the application; lets nested inside arbitrary
 constructors, broader executable-inference correspondence, and induction,
-recursion, and equality theorem libraries remain open.
+recursion, and equality theorem libraries remain open. The companion
+`successor_sound` theorem lifts a let-chain operand through the successor
+constructor when its inferred type is `Nat`.
 
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself

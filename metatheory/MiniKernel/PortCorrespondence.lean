@@ -6698,6 +6698,27 @@ theorem RustLetChainInferFragment.application_sound {maxLevel : Nat}
   · simpa using hsteps
   · simpa [erase_substTop] using hfinalTyped
 
+/-- A recursive let-chain in the operand of successor reduces under that
+constructor and preserves the inferred natural-number type. -/
+theorem RustLetChainInferFragment.successor_sound {maxLevel : Nat}
+    {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {number : RustTerm}
+    (hnumber : RustLetChainInferFragment maxLevel context number .natTy) :
+    ∃ reduced,
+      MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase (.succ number)) (.succ reduced) ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase) (.succ reduced)
+        .natTy := by
+  obtain ⟨reduced, hsteps, htyped⟩ := hnumber.sound hcontext
+  have hnumberNat : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      reduced .natTy := by simpa [erase] using htyped
+  refine ⟨reduced, ?_, .succ hnumberNat⟩
+  change MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+    (.succ (erase number)) (.succ reduced)
+  exact hsteps.map (fun term => .succ term)
+    (by intro a b hab; exact .succ hab)
+
 /-- The recursive root-let chain result transports through an arbitrary
 well-typed runtime context, instantiating both reduct and inferred type. -/
 theorem RustLetChainInferFragment.sound_runtimeContext {maxLevel : Nat}
