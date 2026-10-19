@@ -460,6 +460,8 @@ The reflexivity-term branch composes the carrier and value conversions
 through `Conv.reflTerm`.
 The NatRec branch composes its four field conversions through `Conv.natRec`.
 The SumRec branch composes its four field conversions through `Conv.sumRec`.
+The UnitRec branch composes its three field conversions through `Conv.unitRec`.
+This is a conditional induction step, not yet the global defeq soundness theorem.
 This is metatheory work and does not
 change the executable kernel's trusted checker.
 

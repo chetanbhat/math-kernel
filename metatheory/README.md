@@ -170,6 +170,9 @@ The NatRec branch composes motive, base, step, and target conversions through
 `Conv.natRec`.
 The SumRec branch composes its motive, two handlers, and target through
 `Conv.sumRec`.
+The UnitRec branch composes its motive, proof, and target through
+`Conv.unitRec`; like the other branch induction steps, its soundness statement
+still assumes the smaller-fuel induction hypothesis.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.

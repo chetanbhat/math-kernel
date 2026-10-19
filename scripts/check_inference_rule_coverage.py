@@ -319,6 +319,8 @@ for theorem in (
     "theorem rustDefeqFuel_natRecBranch_inductionStep",
     "theorem rustDefeqFuel_sumRecBranch_control",
     "theorem rustDefeqFuel_sumRecBranch_inductionStep",
+    "theorem rustDefeqFuel_unitRecBranch_control",
+    "theorem rustDefeqFuel_unitRecBranch_inductionStep",
     "theorem rustDefeqFuel_syntax_fastPath",
     "theorem rustDefeqFuel_syntax_fastPath_sound",
 ):
