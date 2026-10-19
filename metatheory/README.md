@@ -188,6 +188,8 @@ instantiation lemma; its remaining obligation is the mutual smaller-fuel
 induction hypothesis.
 The same argument now covers dependent Pi and Sigma codomains, preserving the
 recursive body comparison under the evaluator's fresh assumption.
+Successful ordered field folds also now yield pointwise unscoped `Conv`
+evidence from the mutual induction hypothesis, without requiring field scopes.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.

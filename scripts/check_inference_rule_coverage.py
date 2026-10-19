@@ -301,6 +301,8 @@ for theorem in (
     "theorem rustDefeqFields_true_cons_decompose",
     "theorem rustDefeqFields_true_scopedConv",
     "theorem rustDefeqFields_true_scopedConv_of_boundedIH",
+    "inductive RustDefeqFieldConvs",
+    "theorem rustDefeqFields_true_conv_of_boundedIH",
     "theorem rustDefeqFieldConversions_three",
     "theorem rustDefeqFuel_applicationBranch_inductionStep",
     "theorem rustDefeqFuel_successorBranch_control",

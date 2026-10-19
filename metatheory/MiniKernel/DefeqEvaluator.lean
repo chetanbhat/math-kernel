@@ -645,6 +645,48 @@ inductive RustDefeqFieldConversions (context : RustRuntimeContext)
       RustDefeqFieldConversions context contextDepth rest →
       RustDefeqFieldConversions context contextDepth ((left, right) :: rest)
 
+/-- Unscoped conversion evidence for the ordered field fold. This is the
+induction invariant used to prove comparator soundness before adding the
+top-level scope obligations. -/
+inductive RustDefeqFieldConvs (context : RustRuntimeContext) :
+    List (RustTerm × RustTerm) → Prop where
+  | nil : RustDefeqFieldConvs context []
+  | cons {left right : RustTerm} {rest : List (RustTerm × RustTerm)} :
+      MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase left))
+        (instantiateRuntimeTerm context (erase right)) →
+      RustDefeqFieldConvs context rest →
+      RustDefeqFieldConvs context ((left, right) :: rest)
+
+/-- A true ordered field fold gives unscoped conversions for every field when
+its recursive comparator calls satisfy the same soundness invariant. -/
+theorem rustDefeqFields_true_conv_of_boundedIH
+    (context : RustRuntimeContext) (environment : RustEnvironment)
+    {baseFuel currentFuel : Nat} {fields : List (RustTerm × RustTerm)}
+    {result : RustDefeqFuelResult currentFuel}
+    (hcurrentFuel : currentFuel ≤ baseFuel)
+    (hfields : rustDefeqFields context environment currentFuel fields = some result)
+    (hresult : result.equal = true)
+    (hih : ∀ {subFuel : Nat} {left right : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      subFuel ≤ baseFuel →
+      rustDefeqFuel context environment subFuel left right = some subResult →
+      subResult.equal = true →
+      MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase left))
+        (instantiateRuntimeTerm context (erase right))) :
+    RustDefeqFieldConvs context fields := by
+  induction fields generalizing currentFuel result hih with
+  | nil => exact .nil
+  | cons field rest ih =>
+      obtain ⟨firstResult, restResult, hfirst, hfirstTrue, hrest, hrestTrue⟩ :=
+        rustDefeqFields_true_cons_decompose context environment hfields hresult
+      have hfirstConv := hih hcurrentFuel hfirst hfirstTrue
+      have hfirstRemainingBound : firstResult.remaining.val ≤ currentFuel :=
+        Nat.le_of_lt_succ firstResult.remaining.isLt
+      exact .cons hfirstConv
+        (ih (Nat.le_trans hfirstRemainingBound hcurrentFuel) hrest hrestTrue hih)
+
 theorem rustDefeqFieldConversions_three
     (context : RustRuntimeContext) (contextDepth : Nat)
     {left₁ right₁ left₂ right₂ left₃ right₃ : RustTerm}
