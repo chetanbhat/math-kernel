@@ -287,6 +287,11 @@ for marker in (
 ):
     if marker not in defeq_lean:
         errors.append(f"Lean executable defeq model is missing marker: {marker}")
+for theorem in (
+    "theorem rustDefeqFuel_syntax_fastPath",
+):
+    if theorem not in defeq_lean:
+        errors.append(f"Lean executable defeq model lacks proof for fast path: {theorem}")
 if "fn defeq_shared_fuel_model_fixtures" not in rust_tests:
     errors.append("Rust executable lacks shared-fuel fixtures paired with the Lean defeq model")
 for constructor in (

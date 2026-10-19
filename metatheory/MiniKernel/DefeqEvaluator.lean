@@ -279,6 +279,15 @@ decreasing_by
 
 end
 
+/-- Exact syntax is accepted before consulting fuel, leaving the budget intact. -/
+theorem rustDefeqFuel_syntax_fastPath (context : RustRuntimeContext)
+    (environment : RustEnvironment) (fuel : Nat) (term : RustTerm) :
+    rustDefeqFuel context environment fuel term term =
+      some ⟨true, ⟨fuel, by omega⟩⟩ := by
+  cases fuel with
+  | zero => rw [rustDefeqFuel.eq_1]; simp
+  | succ remaining => rw [rustDefeqFuel.eq_2]; simp
+
 /- Behavioral fixtures pin down the fast path, shared WHNF budget,
    alpha-insensitive binders, mixed numerals, and a value mismatch. These
    `#guard`s exercise compiled code and are not kernel proofs. -/
