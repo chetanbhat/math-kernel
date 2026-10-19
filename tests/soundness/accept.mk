@@ -78,6 +78,14 @@
   (lam (n : Nat) (lam (ih : Nat) n)) zero))
   (pi (n : Nat) Nat))
 
+; The motive mentions its index, and the step must produce reflexivity at
+; succ n. This exercises both binder lifts in the dependent NatRec step type.
+(check (natRec (lam (n : Nat) (Eq Nat n n))
+  (refl Nat zero)
+  (lam (n : Nat) (lam (ih : (Eq Nat n n)) (refl Nat (succ n))))
+  2)
+  (Eq Nat 2 2))
+
 ; Equality conversion must respect alpha-renaming in both Pi types and lambdas.
 (check (refl (pi (x : Nat) Nat) (lam (x : Nat) x))
   (Eq (pi (y : Nat) Nat) (lam (y : Nat) y) (lam (y : Nat) y)))

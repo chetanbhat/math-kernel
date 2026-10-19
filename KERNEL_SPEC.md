@@ -983,7 +983,12 @@ single and double de Bruijn lifts. Conversion/WHNF-driven cases remain outside
 this slice.
 This is a Lean
 reference-model theorem, not yet a proof that Rust or C# execution follows
-the model.
+the model. The shared executable corpus now pins a genuinely dependent NatRec
+case whose motive is `Eq Nat n n`: the step must return reflexivity at
+`succ n`, and the same term is rejected when it returns reflexivity at `n`.
+The cross-port runner checks both cases in Rust and C#. These fixtures verify
+implementation parity for this rule shape, but they do not close the Lean to
+executable simulation gap.
 An exact-annotation let reference case now covers the Rust rule's root-zeta
 result: it infers the annotation and value, requires an exact value-type match,
 infers the body under the extended type context, and substitutes the value into

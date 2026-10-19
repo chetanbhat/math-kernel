@@ -636,7 +636,10 @@ work. `NatRec` now traverses a recursive motive, base, step, and target and
 constructs the corresponding `HasTypeSum` rule. Its dependent step type
 preserves the single and double de Bruijn lifts from primitive inference. This
 reference branch accepts exact inferred types; conversion-driven checks and
-executable Rust/C# correspondence remain open.
+executable Rust/C# correspondence remain open. The shared port corpus also
+accepts a dependent equality motive `Eq Nat n n` with a `succ n` reflexivity
+step and rejects the corresponding wrong-index step in both Rust and C#. This
+is executable parity evidence, not yet a simulation proof from Lean.
 The recursive reference evaluator now also has an exact-shape `sumRec` case.
 Its premise-extraction theorem exposes the precise motive, branch, and target
 inference results required by `RustSumInferFragment.sumRec`; the tree
