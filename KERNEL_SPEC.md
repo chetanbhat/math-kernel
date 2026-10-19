@@ -1004,6 +1004,19 @@ without binder shifts. A value-based numeral theorem also converts equal
 comparator correspondence is still incomplete, including its checked-`u64`
 resource behavior. First and second projection comparisons now also compose
 their operand conversions through the corresponding congruence rules.
+The current comparator branch inventory has result-agnostic scoped-conversion
+wrappers for 20 successful structural cases, including the asymmetric
+successor/compact-numeral cases, all recursors, binders, projections, and sum
+constructors. `scripts/check_defeq_branch_soundness_coverage.py` requires every
+such evaluator branch to have an audited wrapper. This is source-level
+coverage only: the wrappers have not yet been assembled into one theorem that
+every successful positive-fuel comparison returns convertible scoped terms.
+The Lean comparator models the Rust fuelled evaluator with an empty global
+environment; it is not a semantic proof of the C# implementation. Rust, C#,
+and Lean currently have source-guarded parity for 28 AST constructors,
+field traversal and binder behavior, lift behavior, environment lookup, and
+inference-rule coverage. Their executable suites also pass, but those guards
+do not establish cross-implementation semantic equivalence.
 Equality-type comparison composes conversions of its carrier and endpoints;
 reflexivity comparison composes its annotation and value conversions. Pair
 comparison composes its dependent type and both components.
