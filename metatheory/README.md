@@ -201,6 +201,8 @@ its dependent result type back to the original scrutinee's inferred type.
 handlers, preserving the dependent result type.
 `sumRecMotive_sound` transports both dependent handler types and the result
 type across a let-chain reduction in SumRec's motive.
+`sumRecLeft_sound` transports the motive, handlers, and scrutinee typing across
+a let-chain reduction in the left summand type.
 
 ## Gate for broadening the foundation
 

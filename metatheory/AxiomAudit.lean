@@ -1363,3 +1363,4 @@ import MiniKernel.SyntaxSugar
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.sumRecTarget_sound
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.sumRecCases_sound
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.sumRecMotive_sound
+#print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.sumRecLeft_sound
