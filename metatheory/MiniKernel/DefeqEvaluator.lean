@@ -1170,6 +1170,137 @@ theorem rustDefeqFuel_sumBranch_inductionStep
         (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
     hleftScoped, hrightScoped⟩⟩
 
+/-- Control-flow proof for identity-type comparison and its ordered fields. -/
+theorem rustDefeqFuel_eqBranch_control
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right typeLeft endpointLeft endpointRight
+      typeRight endpointLeft' endpointRight' : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {fieldResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = .eq typeLeft endpointLeft endpointRight)
+    (hrightShape : rightResult.term = .eq typeRight endpointLeft' endpointRight')
+    (hfields : rustDefeqFields context [] rightResult.remaining.val
+      [(typeLeft, typeRight), (endpointLeft, endpointLeft'),
+        (endpointRight, endpointRight')] = some fieldResult)
+    (hfieldsEqual : fieldResult.equal = true) :
+    rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨fieldResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        have hfieldsBound := fieldResult.remaining.isLt
+        omega⟩⟩ := by
+  have hnotSameFields : ¬ (typeLeft = typeRight ∧ endpointLeft = endpointLeft' ∧
+      endpointRight = endpointRight') := by
+    intro heq
+    apply hpostSyntax
+    rw [hleftShape, hrightShape, heq.1, heq.2.1, heq.2.2]
+  rw [rustDefeqFuel.eq_2]
+  simp [rustNatValueU64, rustNatValue, beq_iff_eq, hsyntax, hleftWhnf,
+    hrightWhnf, hleftShape, hrightShape, hnotSameFields, hfields,
+    hfieldsEqual, RustDefeqFuelResult.weakenTo]
+
+/-- The identity-type branch obtains conversions for the carrier and both
+endpoints from the bounded field fold, then composes them through `Conv.eq`. -/
+theorem rustDefeqFuel_eqBranch_inductionStep
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right typeLeft endpointLeft endpointRight
+      typeRight endpointLeft' endpointRight' : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {fieldResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = .eq typeLeft endpointLeft endpointRight)
+    (hrightShape : rightResult.term = .eq typeRight endpointLeft' endpointRight')
+    (hfields : rustDefeqFields context [] rightResult.remaining.val
+      [(typeLeft, typeRight), (endpointLeft, endpointLeft'),
+        (endpointRight, endpointRight')] = some fieldResult)
+    (hfieldsEqual : fieldResult.equal = true)
+    (hih : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      subFuel < fuel + 1 →
+      rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true →
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase subLeft))
+        (instantiateRuntimeTerm context (erase subRight))) :
+    (rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨fieldResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        have hfieldsBound := fieldResult.remaining.isLt
+        omega⟩⟩) ∧
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hfieldFuelLt : rightResult.remaining.val < fuel + 1 := by
+    have hrightBound := rightResult.remaining.isLt
+    omega
+  have hfieldIH : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      subFuel ≤ rightResult.remaining.val →
+      rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true →
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase subLeft))
+        (instantiateRuntimeTerm context (erase subRight)) := by
+    intro subFuel subLeft subRight subResult hbound hrun hequal
+    exact hih (Nat.lt_of_le_of_lt hbound hfieldFuelLt) hrun hequal
+  have hfieldConversions := rustDefeqFields_true_scopedConv_of_boundedIH
+    (context := context) (environment := [])
+    (contextDepth := (instantiatedRuntimeContext context).length)
+    (baseFuel := rightResult.remaining.val) (currentFuel := rightResult.remaining.val)
+    (fields := [(typeLeft, typeRight), (endpointLeft, endpointLeft'),
+      (endpointRight, endpointRight')]) (result := fieldResult)
+    (Nat.le_refl _) hfields hfieldsEqual hfieldIH
+  rcases rustDefeqFieldConversions_three context
+    (instantiatedRuntimeContext context).length hfieldConversions with
+    ⟨htypeConv, hleftEndpointConv, hrightEndpointConv⟩
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left
+      (.eq typeLeft endpointLeft endpointRight) := by
+    simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right
+      (.eq typeRight endpointLeft' endpointRight') := by
+    simpa [hrightShape] using rustWhnfFuel_sound context []
+      leftResult.remaining.val right hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightOuter := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  have hleftOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left))
+      (.eq (instantiateRuntimeTerm context (erase typeLeft))
+        (instantiateRuntimeTerm context (erase endpointLeft))
+        (instantiateRuntimeTerm context (erase endpointRight))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_eq] using hleftOuter.1
+  have hrightOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right))
+      (.eq (instantiateRuntimeTerm context (erase typeRight))
+        (instantiateRuntimeTerm context (erase endpointLeft'))
+        (instantiateRuntimeTerm context (erase endpointRight'))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_eq] using hrightOuter.1
+  have heqConv := MiniKernel.DependentPi.Conv.eq
+    htypeConv.1 hleftEndpointConv.1 hrightEndpointConv.1
+  have hmodel := rustDefeqFuel_eqBranch_control context hsyntax hpostSyntax
+    hleftWhnf hrightWhnf hleftShape hrightShape hfields hfieldsEqual
+  exact ⟨hmodel, ⟨MiniKernel.DependentPi.Conv.trans hleftOuterConv
+      (MiniKernel.DependentPi.Conv.trans heqConv
+        (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
+    hleftScoped, hrightScoped⟩⟩
+
 /-- Exact syntax is accepted before consulting fuel, leaving the budget intact. -/
 theorem rustDefeqFuel_syntax_fastPath (context : RustRuntimeContext)
     (environment : RustEnvironment) (fuel : Nat) (term : RustTerm) :

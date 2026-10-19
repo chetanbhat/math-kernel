@@ -454,6 +454,8 @@ ordered fields from the bounded field fold, then composes them through
 `Conv.pair`.
 The binary sum type branch composes its two field conversions through
 `Conv.sum`.
+The identity-type branch similarly composes its carrier and endpoint
+conversions through `Conv.eq`.
 This is metatheory work and does not
 change the executable kernel's trusted checker.
 
