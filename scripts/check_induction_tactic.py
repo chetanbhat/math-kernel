@@ -212,9 +212,10 @@ require("C# empty elimination", csharp,
         'Atom("absurd")', "new Term.EmptyRec(")
 require("Shared induction regression", example,
         "(induction", "(def addZeroLeft", "(def addSuccLeft", "(def addComm",
-        "(def addAssoc", "(apply succCong", "(apply addSuccLeft n m)",
+        "(def addAssoc", "(def mul", "(def mulZeroLeft", "(def mulOneLeft",
+        "(apply succCong", "(apply addSuccLeft n m)",
         "(app addZeroLeft 5)", "(app (app addComm 2) 3)",
-        "(app (app (app addAssoc 1) 2) 3)")
+        "(app (app (app addAssoc 1) 2) 3)", "(app (app mul 2) 3) 6")
 require("Shared goal-directed Nat cases regression", example,
         "(cases", "(intro rfl)", "(app (app diagonalByCases 3) 2)")
 require("Shared cases regression", example,

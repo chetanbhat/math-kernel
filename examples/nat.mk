@@ -21,6 +21,15 @@
               (lam (p : Nat) (lam (r : Nat) (succ r)))
               n))))
 
+; Multiplication recurses on its second argument and accumulates addition.
+(def mul (pi (m : Nat) (pi (n : Nat) Nat))
+  (lam (m : Nat)
+    (lam (n : Nat)
+      (natRec (lam (_ : Nat) Nat)
+        zero
+        (lam (p : Nat) (lam (r : Nat) (app (app add m) r)))
+        n))))
+
 ; Equality congruence and successor congruence are ordinary EqRec proofs.
 (def congr
   (pi (A : (Type 0)) (pi (B : (Type 0))
@@ -63,6 +72,37 @@
             (app (app add (succ a)) b)
             (succ (app (app add a) b))
             ih))))))
+(def mulZeroLeft
+  (pi (n : Nat) (Eq Nat (app (app mul zero) n) zero))
+  (induction
+    rfl
+    (intro
+      (intro
+        (trans (app (app mul zero) n)
+          (apply addZeroLeft (app (app mul zero) n))
+          ih)))))
+(def mulOneLeft
+  (pi (n : Nat) (Eq Nat (app (app mul one) n) n))
+  (induction
+    rfl
+    (intro
+      (intro
+        (trans (succ (app (app mul one) n))
+          (have (h : (Eq Nat
+                      (app (app add zero) (app (app mul one) n))
+                      (app (app mul one) n)))
+            (apply addZeroLeft (app (app mul one) n))
+            (trans
+              (succ (app (app add zero) (app (app mul one) n)))
+              (apply addSuccLeft zero (app (app mul one) n))
+              (apply succCong
+                (app (app add zero) (app (app mul one) n))
+                (app (app mul one) n)
+                h)))
+          (apply succCong (app (app mul one) n) n ih))))))
+(check (app mulZeroLeft 6) (Eq Nat (app (app mul zero) 6) zero))
+(check (app mulOneLeft 6) (Eq Nat (app (app mul one) 6) 6))
+(check rfl (Eq Nat (app (app mul 2) 3) 6))
 (def addComm
   (pi (m : Nat) (pi (n : Nat)
     (Eq Nat (app (app add m) n) (app (app add n) m))))
