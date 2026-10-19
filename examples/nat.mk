@@ -147,6 +147,48 @@
 (check (app (app (app addAssoc 1) 2) 3)
   (Eq Nat (app (app add (app (app add 1) 2)) 3)
     (app (app add 1) (app (app add 2) 3))))
+(def addExchange
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (Eq Nat (app (app add a) (app (app add b) c))
+      (app (app add b) (app (app add a) c))))))
+  (intro
+    (intro
+      (intro
+        (trans
+          (app (app add (app (app add a) b)) c)
+          (symm (apply addAssoc a b c))
+          (have (h : (Eq Nat (app (app add a) b) (app (app add b) a)))
+            (apply addComm a b)
+            (trans
+              (app (app add (app (app add b) a)) c)
+              (apply congr Nat Nat
+                (lam (x : Nat) (app (app add x) c))
+                (app (app add a) b)
+                (app (app add b) a)
+                h)
+              (apply addAssoc b a c))))))))
+(def mulDistribRight
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (Eq Nat (app (app mul a) (app (app add b) c))
+      (app (app add (app (app mul a) b) (app (app mul a) c)))))))
+  (intro
+    (intro
+      (induction
+        rfl
+        (intro
+          (intro
+            (trans
+              (app (app add a)
+                (app (app add (app (app mul a) b)) (app (app mul a) c)))
+              (apply congr Nat Nat
+                (lam (x : Nat) (app (app add a) x))
+                (app (app mul a) (app (app add b) c))
+                (app (app add (app (app mul a) b) (app (app mul a) c)))
+                ih)
+              (apply addExchange a (app (app mul a) b) (app (app mul a) c)))))))))
+(check (app (app (app mulDistribRight 2) 3) 4)
+  (Eq Nat (app (app mul 2) (app (app add 3) 4))
+    (app (app add (app (app mul 2) 3) (app (app mul 2) 4)))))
 (def mulSuccLeft
   (pi (a : Nat) (pi (b : Nat)
     (Eq Nat (app (app mul (succ a)) b)
