@@ -191,10 +191,15 @@
 (def sumFactCases
   (pi (s : (Sum Nat Nat)) Nat)
   (intro (cases s (intro zero) (intro zero))))
+(def sumFactCasesDependent
+  (pi (s : (Sum Nat Nat)) (Eq (Sum Nat Nat) s s))
+  (intro (cases s (intro rfl) (intro rfl))))
 (check (app (app (app equalityCases 1) 1) (refl Nat 1)) (Eq Nat 1 1))
 (check (app (app (app equalityCasesProofDependent 1) 1) (refl Nat 1))
   (Eq (Eq Nat 1 1) (refl Nat 1) (refl Nat 1)))
 (check (app sumFactCases (inl (Sum Nat Nat) 2)) Nat)
+(check (app sumFactCasesDependent (inr (Sum Nat Nat) 2))
+  (Eq (Sum Nat Nat) (inr (Sum Nat Nat) 2) (inr (Sum Nat Nat) 2)))
 
 ; Empty elimination is available as proof sugar for any expected proposition.
 (def falseElim

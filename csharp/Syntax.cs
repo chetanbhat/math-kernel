@@ -641,17 +641,24 @@ public static class Syntax
         if (fact.RawType is not RawTerm.Seq(var sumItems) || sumItems.Length != 3
             || sumItems[0] is not RawTerm.Atom("Sum" or "Prop.Or"))
             throw new KernelException($"cases expects a Sum fact, got `{factName}`");
-        if (RawContainsFreeAtom(expected, factName))
-            throw new KernelException("cases on a local Sum fact requires a goal independent of that fact");
         Term left = ElabTerm(sumItems[1], scope), right = ElabTerm(sumItems[2], scope);
-        Term expectedType = ElabTerm(expected, scope);
-        string motiveName = FreshAnonymousName(raw, scope);
-        Term motive = new Term.Lam(motiveName, new Term.Sum(left, right), Kernel.Shift(expectedType, 0, 1));
-        string branchName = FreshAnonymousName(raw, scope);
+        RawTerm seed = new RawTerm.Seq([expected, fact.RawType!, items[2], items[3]]);
+        string motiveName = FreshAnonymousName(seed, scope);
+        RawTerm motiveRaw = SubstituteRawName(expected, factName, new RawTerm.Atom(motiveName));
+        scope.Add(motiveName);
+        Term motiveBody;
+        try { motiveBody = ElabTerm(motiveRaw, scope); }
+        finally { scope.RemoveAt(scope.Count - 1); }
+        Term motive = new Term.Lam(motiveName, new Term.Sum(left, right), motiveBody);
+        string branchName = FreshAnonymousName(seed, scope);
+        RawTerm leftValue = new RawTerm.Seq([new RawTerm.Atom("inl"), fact.RawType!, new RawTerm.Atom(branchName)]);
+        RawTerm rightValue = new RawTerm.Seq([new RawTerm.Atom("inr"), fact.RawType!, new RawTerm.Atom(branchName)]);
+        RawTerm leftResult = SubstituteRawName(motiveRaw, motiveName, leftValue);
+        RawTerm rightResult = SubstituteRawName(motiveRaw, motiveName, rightValue);
         RawTerm leftGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
-            new RawTerm.Seq([new RawTerm.Atom(branchName), new RawTerm.Atom(":"), sumItems[1]]), expected]);
+            new RawTerm.Seq([new RawTerm.Atom(branchName), new RawTerm.Atom(":"), sumItems[1]]), leftResult]);
         RawTerm rightGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
-            new RawTerm.Seq([new RawTerm.Atom(branchName), new RawTerm.Atom(":"), sumItems[2]]), expected]);
+            new RawTerm.Seq([new RawTerm.Atom(branchName), new RawTerm.Atom(":"), sumItems[2]]), rightResult]);
         Term leftBranch = Kernel.Shift(ElabProof(items[2], leftGoal, scope, facts), 0, 1);
         Term rightBranch = Kernel.Shift(ElabProof(items[3], rightGoal, scope, facts), 0, 1);
         return new Term.SumRec(motive, leftBranch, rightBranch, new Term.Bound(scope.Count - fact.Depth));

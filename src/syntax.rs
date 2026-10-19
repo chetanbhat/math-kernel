@@ -1040,9 +1040,7 @@ fn elab_sum_cases_proof(
     })())
 }
 
-/// Eliminate a local Sum fact into a goal independent of that fact.
-/// Dependent goal transport is intentionally deferred; every branch still
-/// checks against the goal under its corresponding constructor payload.
+/// Eliminate a local Sum fact, substituting each constructor into the goal.
 fn elab_sum_fact_cases_proof(
     raw: &RawTerm,
     expected: &RawTerm,
@@ -1068,17 +1066,22 @@ fn elab_sum_fact_cases_proof(
             RawTerm::List(parts) if parts.len() == 3 && matches!(&parts[0], RawTerm::Atom(h) if h == "Sum" || h == "Prop.Or") => (&parts[1], &parts[2]),
             _ => return Err(format!("cases expects a Sum fact, got `{fact_name}`")),
         };
-        if raw_contains_free_atom(expected, fact_name) {
-            return Err("cases on a local Sum fact requires a goal independent of that fact".into());
-        }
         let left = elab_term(left_ty, scope)?;
         let right = elab_term(right_ty, scope)?;
-        let motive_name = fresh_anonymous_name(raw, scope);
-        let expected_term = elab_term(expected, scope)?;
-        let motive = Term::Lam(motive_name, Box::new(Term::Sum(Box::new(left.clone()), Box::new(right.clone()))), Box::new(shift(&expected_term, 0, 1)?));
-        let branch_name = fresh_anonymous_name(raw, scope);
-        let left_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()), RawTerm::List(vec![RawTerm::Atom(branch_name.clone()), RawTerm::Atom(":".into()), left_ty.clone()]), expected.clone()]);
-        let right_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()), RawTerm::List(vec![RawTerm::Atom(branch_name), RawTerm::Atom(":".into()), right_ty.clone()]), expected.clone()]);
+        let seed = RawTerm::List(vec![expected.clone(), raw_ty.clone(), items[2].clone(), items[3].clone()]);
+        let motive_name = fresh_anonymous_name(&seed, scope);
+        let motive_raw = substitute_raw_name(expected, fact_name, &RawTerm::Atom(motive_name.clone()))?;
+        scope.push(motive_name.clone());
+        let motive_body = elab_term(&motive_raw, scope);
+        scope.pop();
+        let motive = Term::Lam(motive_name.clone(), Box::new(Term::Sum(Box::new(left.clone()), Box::new(right.clone()))), Box::new(motive_body?));
+        let branch_name = fresh_anonymous_name(&seed, scope);
+        let left_value = RawTerm::List(vec![RawTerm::Atom("inl".into()), raw_ty.clone(), RawTerm::Atom(branch_name.clone())]);
+        let right_value = RawTerm::List(vec![RawTerm::Atom("inr".into()), raw_ty.clone(), RawTerm::Atom(branch_name.clone())]);
+        let left_result = substitute_raw_name(&motive_raw, &motive_name, &left_value)?;
+        let right_result = substitute_raw_name(&motive_raw, &motive_name, &right_value)?;
+        let left_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()), RawTerm::List(vec![RawTerm::Atom(branch_name.clone()), RawTerm::Atom(":".into()), left_ty.clone()]), left_result]);
+        let right_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()), RawTerm::List(vec![RawTerm::Atom(branch_name), RawTerm::Atom(":".into()), right_ty.clone()]), right_result]);
         let left_branch = shift(&elab_proof(&items[2], &left_goal, scope, facts)?, 0, 1)?;
         let right_branch = shift(&elab_proof(&items[3], &right_goal, scope, facts)?, 0, 1)?;
         let proof = Term::Bound(scope.len() - fact.depth);
@@ -2995,8 +2998,7 @@ mod tests {
     fn sum_fact_cases_lowers_to_checked_sumrec() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
         assert!(elaborate_source("(check (intro (cases s (intro zero) (intro zero))) (pi (s : (Sum Nat Nat)) Nat))").is_ok());
-        let dependent = elaborate_source("(check (intro (cases s (intro zero) (intro zero))) (pi (s : (Sum Nat Nat)) (Eq (Sum Nat Nat) s s)))").unwrap_err();
-        assert!(dependent.contains("independent of that fact"), "{dependent}");
+        assert!(elaborate_source("(check (intro (cases s (intro rfl) (intro rfl))) (pi (s : (Sum Nat Nat)) (Eq (Sum Nat Nat) s s)))").is_ok());
         let non_sum = elaborate_source("(check (intro (cases n zero zero)) (pi (n : Nat) Nat))").unwrap_err();
         assert!(non_sum.contains("expects a Sum fact"), "{non_sum}");
     }
