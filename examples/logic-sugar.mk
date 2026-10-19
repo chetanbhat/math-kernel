@@ -180,6 +180,9 @@
   (pi (h : (Sum (pi (h : Nat) Nat) Nat)) Nat))
 (check (cases (refl Unit star))
   (Prop.Forall (u : Unit) (Eq Unit u star)))
+(def unitFactCases
+  (pi (u : Unit) (Eq Unit u star))
+  (intro (cases u rfl)))
 (check (cases) (pi (e : Empty) Nat))
 (def equalityCases
   (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x y))))

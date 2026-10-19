@@ -155,6 +155,10 @@ at a function type from its constructor payload to the expected goal with the
 scrutinee replaced by that constructor applied to the payload. It introduces
 no trusted typing rule.
 
+The form `(cases UNIT_FACT BASE)` eliminates a local `Unit` fact with the
+existing `UnitRec`, substituting `star` into the expected goal for the base
+proof. This supports dependent goals without adding a kernel rule.
+
 The proof form `(change GOAL PROOF)` checks `PROOF` against the explicitly
 written `GOAL`, then emits a `Let` whose body is the bound proof. The ordinary
 kernel checks that the proof has type `GOAL` and that this type converts to the

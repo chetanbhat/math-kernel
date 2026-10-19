@@ -197,6 +197,8 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (simp) Nat)"));
         ExpectOk("unit_cases_uses_kernel_unitrec", () =>
             Syntax.ElaborateSource("(check (cases (refl Unit star)) (pi (u : Unit) (Eq Unit u star)))"));
+        ExpectOk("unit_fact_cases_checks_dependent_goal", () =>
+            Syntax.ElaborateSource("(check (intro (cases u rfl)) (pi (u : Unit) (Eq Unit u star)))"));
         ExpectFail("unit_cases_rejects_wrong_arity", () =>
             Syntax.ElaborateSource("(check (cases rfl rfl) (pi (u : Unit) (Eq Unit u star)))"));
         ExpectOk("empty_cases_uses_kernel_emptyrec", () =>

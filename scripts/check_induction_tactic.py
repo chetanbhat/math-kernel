@@ -68,6 +68,10 @@ require("Rust Unit cases expansion", rust,
         "fn elab_unit_cases_proof(", 'head == "Unit"', "Term::UnitRec(")
 require("C# Unit cases expansion", csharp,
         "ElabUnitCasesProof(", 'Atom("Unit")', "new Term.UnitRec(")
+require("Rust local Unit cases expansion", rust,
+        "fn elab_unit_fact_cases_proof(", "Term::UnitRec(")
+require("C# local Unit cases expansion", csharp,
+        "ElabUnitFactCasesProof(", "new Term.UnitRec(")
 require("Rust Empty cases expansion", rust,
         "fn elab_empty_cases_proof(", 'head == "Empty"', "Term::EmptyRec(")
 require("C# Empty cases expansion", csharp,
@@ -273,7 +277,8 @@ require("Shared goal-directed Nat cases regression", example,
 require("Shared cases regression", example,
         "(cases", "(Prop.Forall (n : Nat) (Eq Nat n n))")
 require("Shared Unit and Empty cases regressions", logic_example,
-        "(cases (refl Unit star))", "(check (cases) (pi (e : Empty) Nat))")
+        "(cases (refl Unit star))", "unitFactCases", "(cases u rfl)",
+        "(check (cases) (pi (e : Empty) Nat))")
 require("Shared equality cases regressions", logic_example,
         "equalityCasesProofDependent", "(cases h rfl)")
 require("Shared local Sum cases regression", logic_example,
@@ -354,5 +359,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust/C# goal-directed induction, assumption search, global/local apply with bounded premise search, Nat and Sum cases including dependent local Sum elimination, calc, have, obtain, change, Sigma construction, and capture-aware equality rewrite branches and shared regressions are present alongside the existing proof forms.")
+print("Proof-sugar guard passed: Rust/C# goal-directed induction, assumption search, global/local apply with bounded premise search, Nat and Sum cases including dependent local Sum and Unit elimination, calc, have, obtain, change, Sigma construction, and capture-aware equality rewrite branches and shared regressions are present alongside the existing proof forms.")
 print("This source guard and shared examples are regression evidence, not a proof of arbitrary parser refinement.")

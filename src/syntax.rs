@@ -1143,6 +1143,41 @@ fn elab_unit_cases_proof(
     })())
 }
 
+/// Eliminate a local Unit fact through UnitRec, including dependent goals.
+fn elab_unit_fact_cases_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    let items = match raw {
+        RawTerm::List(items) if items.len() == 3 && matches!(&items[0], RawTerm::Atom(h) if h == "cases") => items,
+        _ => return None,
+    };
+    let fact_name = match &items[1] { RawTerm::Atom(name) => name, _ => return None };
+    let fact = match facts.iter().rev().find(|fact| fact.name == *fact_name).cloned() {
+        Some(fact) => fact,
+        None => return None,
+    };
+    if !matches!(fact.raw_ty, Some(RawTerm::Atom(ref ty)) if ty == "Unit") { return None; }
+    Some((|| {
+        if fact.depth == 0 || fact.depth > scope.len() || scope[fact.depth - 1] != fact.name
+            || scope[fact.depth..].contains(&fact.name) {
+            return Err(format!("cases Unit fact `{fact_name}` is shadowed or not local"));
+        }
+        let seed = RawTerm::List(vec![expected.clone(), items[2].clone()]);
+        let target_name = fresh_anonymous_name(&seed, scope);
+        let motive_raw = substitute_raw_name(expected, fact_name, &RawTerm::Atom(target_name.clone()))?;
+        scope.push(target_name.clone());
+        let motive_body = elab_term(&motive_raw, scope);
+        scope.pop();
+        let motive = Term::Lam(target_name.clone(), Box::new(Term::Unit), Box::new(motive_body?));
+        let base_goal = substitute_raw_name(&motive_raw, &target_name, &RawTerm::Atom("star".into()))?;
+        let base = elab_proof(&items[2], &base_goal, scope, facts)?;
+        Ok(Term::UnitRec(Box::new(motive), Box::new(base), Box::new(Term::Bound(scope.len() - fact.depth))))
+    })())
+}
+
 /// Eliminate Empty from a universal goal with no branches.
 fn elab_empty_cases_proof(
     raw: &RawTerm,
@@ -2506,6 +2541,9 @@ fn elab_proof(
     if let Some(result) = elab_unit_cases_proof(raw, expected, scope, facts) {
         return result;
     }
+    if let Some(result) = elab_unit_fact_cases_proof(raw, expected, scope, facts) {
+        return result;
+    }
     if let Some(result) = elab_empty_cases_proof(raw, expected, scope) {
         return result;
     }
@@ -2976,6 +3014,7 @@ mod tests {
     #[test]
     fn unit_cases_lowers_to_checked_unitrec() {
         elaborate_source("(check (cases (refl Unit star)) (pi (u : Unit) (Eq Unit u star)))").unwrap();
+        elaborate_source("(check (intro (cases u rfl)) (pi (u : Unit) (Eq Unit u star)))").unwrap();
         let wrong_arity = elaborate_source("(check (cases rfl rfl) (pi (u : Unit) (Eq Unit u star)))").unwrap_err();
         assert!(wrong_arity.contains("usage: (cases UNIT_CASE)"), "{wrong_arity}");
     }

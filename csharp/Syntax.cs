@@ -744,6 +744,28 @@ public static class Syntax
         return new Term.Lam(name, domain, new Term.UnitRec(motive, caseProof, new Term.Bound(0)));
     }
 
+    /// <summary>Eliminate a local Unit fact through UnitRec, including dependent goals.</summary>
+    private static Term? ElabUnitFactCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length != 3 || items[0] is not RawTerm.Atom("cases")
+            || items[1] is not RawTerm.Atom(var factName)) return null;
+        LocalFact? fact = facts.LastOrDefault(candidate => candidate.Name == factName);
+        if (fact?.RawType is not RawTerm.Atom("Unit")) return null;
+        if (fact.Depth <= 0 || fact.Depth > scope.Count || scope[fact.Depth - 1] != fact.Name
+            || scope.Skip(fact.Depth).Contains(fact.Name))
+            throw new KernelException($"cases Unit fact `{factName}` is shadowed or not local");
+        string targetName = FreshAnonymousName(raw, scope);
+        RawTerm motiveRaw = SubstituteRawName(expected, factName, new RawTerm.Atom(targetName));
+        scope.Add(targetName);
+        Term motiveBody;
+        try { motiveBody = ElabTerm(motiveRaw, scope); }
+        finally { scope.RemoveAt(scope.Count - 1); }
+        var motive = new Term.Lam(targetName, new Term.Unit(), motiveBody);
+        RawTerm baseGoal = SubstituteRawName(motiveRaw, targetName, new RawTerm.Atom("star"));
+        Term baseCase = ElabProof(items[2], baseGoal, scope, facts);
+        return new Term.UnitRec(motive, baseCase, new Term.Bound(scope.Count - fact.Depth));
+    }
+
     /// <summary>Eliminate Empty from a universal goal with no branches.</summary>
     private static Term? ElabEmptyCasesProof(RawTerm raw, RawTerm expected, List<string> scope)
     {
@@ -1402,6 +1424,7 @@ public static class Syntax
             ?? ElabSumFactCasesProof(raw, expected, scope, facts)
             ?? ElabSumCasesProof(raw, expected, scope, facts)
             ?? ElabUnitCasesProof(raw, expected, scope, facts)
+            ?? ElabUnitFactCasesProof(raw, expected, scope, facts)
             ?? ElabEmptyCasesProof(raw, expected, scope)
             ?? ElabInductionProof(raw, expected, scope, facts)
             ?? ElabNatCasesProof(raw, expected, scope, facts)
