@@ -26,6 +26,39 @@ def without_comments(source):
 rust_infer = without_comments(rust_infer)
 csharp = without_comments(csharp)
 
+
+def rust_arm_body(header):
+    """Return one braced Rust match arm, ignoring braces inside strings."""
+    start = rust_infer.find(header)
+    if start < 0:
+        return None
+    arrow = rust_infer.find("=>", start + len(header))
+    opening = rust_infer.find("{", arrow + 2)
+    if arrow < 0 or opening < 0 or rust_infer[arrow + 2:opening].strip():
+        return None
+    depth = 0
+    in_string = False
+    escaped = False
+    for index in range(opening, len(rust_infer)):
+        char = rust_infer[index]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            continue
+        if char == '"':
+            in_string = True
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return rust_infer[opening + 1:index]
+    return None
+
 rules = {
     "Sort": "erased_sort_rule_sum",
     "Bound": "erased_variable_typing_sum",
@@ -211,6 +244,62 @@ for marker in (
 ):
     if marker not in rust_infer:
         errors.append(f"Rust primitive inference source branch changed: {marker}")
+
+# Check important operation sequences in the branch that owns them. Earlier
+# global substring checks could pass if the right marker moved to a different
+# rule while this branch silently changed.
+rust_arm_contracts = {
+    "Term::App(f, a)": (
+        "let fty = whnf(env, ctx, &infer(env, ctx, f, fuel)?, fuel)?;",
+        "Term::Pi(_, dom, cod) => {",
+        "check_known_type(env, ctx, a, &dom, fuel)?;",
+        "subst_top(a, &cod)",
+    ),
+    "Term::Let(_, ty, v, b)": (
+        "sort_of(env, ctx, ty, fuel)?;",
+        "check_known_type(env, ctx, v, ty, fuel)?;",
+        "let ctx1 = ctx.extended((**ty).clone(), Some((**v).clone()));",
+        "let bty = infer(env, &ctx1, b, fuel)?;",
+        "subst_top(v, &bty)",
+    ),
+    "Term::NatRec(m, z, s, n)": (
+        "check_known_type(env, ctx, n, &Term::NatTy, fuel)?;",
+        'check_motive_pi(env, ctx, m, &Term::NatTy, "natRec", fuel)?;',
+        "check_known_type(env, ctx, z, &mz, fuel)?;",
+        "check_known_type(env, ctx, s, &s_ty, fuel)?;",
+    ),
+    "Term::EqRec(a, lhs, m, h, x, e)": (
+        "sort_of(env, ctx, a, fuel)?;",
+        "check_known_type(env, ctx, lhs, a, fuel)?;",
+        "check_known_type(env, ctx, h, &h_ty, fuel)?;",
+        "check_known_type(env, ctx, x, a, fuel)?;",
+        "check_known_type(env, ctx, e, &e_ty, fuel)?;",
+    ),
+    "Term::Pair(s, a, b)": (
+        "sort_of(env, ctx, s, fuel)?;",
+        "let sw = whnf(env, ctx, s, fuel)?;",
+        "Term::Sigma(dom, cod) => {",
+        "check_known_type(env, ctx, a, &dom, fuel)?;",
+        "let bty = subst_top(a, &cod)?;",
+        "check_known_type(env, ctx, b, &bty, fuel)?;",
+    ),
+    "Term::Fst(p)": (
+        "let pty = whnf(env, ctx, &infer(env, ctx, p, fuel)?, fuel)?;",
+        "Term::Sigma(dom, _) => Ok((*dom).clone()),",
+    ),
+    "Term::Snd(p)": (
+        "let pty = whnf(env, ctx, &infer(env, ctx, p, fuel)?, fuel)?;",
+        "Term::Sigma(_, cod) => subst_top(&Term::Fst(p.clone()), &cod),",
+    ),
+}
+for header, markers in rust_arm_contracts.items():
+    arm = rust_arm_body(header)
+    if arm is None:
+        errors.append(f"Rust inference branch is not a braced arm: {header}")
+        continue
+    for marker in markers:
+        if marker not in arm:
+            errors.append(f"Rust inference {header} arm is missing: {marker}")
 # The Sigma rules have an important semantic distinction from Pi and a
 # dependent substitution obligation in the pair branch. Guard both executable
 # ports' actual formulas and tests, in addition to Lean's soundness cases.
