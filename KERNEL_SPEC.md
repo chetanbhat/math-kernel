@@ -835,6 +835,12 @@ does not model WHNF or definitional equality and therefore excludes valid
 applications accepted through conversion. Exact-shape application is now also
 part of the recursive primitive reference function, so applications can occur
 inside the modeled theorem rules rather than only at the outer boundary. The
+declarative bridge now separately handles conversion-aware applications: if
+the inferred function type converts to a Pi and the inferred argument type
+converts to the Pi domain, application typing follows with the dependent
+codomain substituted. The shared fuelled-WHNF scoped-conversion theorem can
+provide the function-shape premise; executable check success still needs its
+own correspondence proof. The
 same reference function now
 covers exact-shape first and second projections from inferred Sigma types,
 including the dependent result type of `snd`; its fragment soundness proves

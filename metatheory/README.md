@@ -133,6 +133,9 @@ context. This composes the modeled evaluator trace with certified context
 preservation; it does not prove that either executable port follows the model.
 The assumption-only trace to scoped-conversion proof is factored into a
 reusable theorem and is exercised by the fuelled SumRec motive bridge.
+The inference bridge also now composes conversion-shaped function and argument
+types into the declarative application rule, retaining dependent result-type
+substitution. Executable `check` correspondence is still open.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes

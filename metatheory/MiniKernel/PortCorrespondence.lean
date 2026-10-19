@@ -6953,6 +6953,34 @@ theorem rustInferPrimitive_typed {maxLevel : Nat} {context : RustContext}
       (erase term) (erase inferred) :=
   (rustInferPrimitive_sound hresult).sound
 
+/-- An application is typed when the inferred function type converts to a Pi
+and the inferred argument type converts to its domain. This exposes the
+conversion premises used by executable WHNF plus `check`, while keeping the
+dependent result substitution explicit. -/
+theorem RustInferFragment.application_ofScopedConversions
+    {maxLevel : Nat} {context : RustContext}
+    {fn arg fnType argType domain codomain : RustTerm}
+    (hfn : RustInferFragment maxLevel context fn fnType)
+    (harg : RustInferFragment maxLevel context arg argType)
+    (hfnShape : MiniKernel.DependentPi.ScopedConv context.length
+      (erase fnType) (.pi (erase domain) (erase codomain)))
+    (hargDomain : MiniKernel.DependentPi.ScopedConv context.length
+      (erase argType) (erase domain)) :
+    MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (.app (erase fn) (erase arg))
+      (MiniKernel.substTop (erase arg) (erase codomain)) := by
+  have hfnTyped := hfn.sound
+  have hargTyped := harg.sound
+  have hfnShape' : MiniKernel.DependentPi.ScopedConv (context.map erase).length
+      (erase fnType) (.pi (erase domain) (erase codomain)) := by
+    simpa using hfnShape
+  have hargDomain' : MiniKernel.DependentPi.ScopedConv (context.map erase).length
+      (erase argType) (erase domain) := by
+    simpa using hargDomain
+  have hfnPi := MiniKernel.DependentPi.HasTypeSum.convert hfnTyped hfnShape'
+  have hargDomainTyped := MiniKernel.DependentPi.HasTypeSum.convert hargTyped hargDomain'
+  exact MiniKernel.DependentPi.HasTypeSum.app hfnPi hargDomainTyped
+
 /-- Exact root Sum formation reference case. The primitive fragment remains
 focused on the base language; this helper composes two successful core sort
 inferences with the executable Sum universe rule. -/
