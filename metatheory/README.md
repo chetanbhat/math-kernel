@@ -619,6 +619,10 @@ branch types and a scoped-conversion premise for the motive shape.
 `RustSumAppInfer` carries these results through dependent application. Their
 soundness theorems target the Sum-extended judgment and are included in the
 axiom audit.
+Pi and Sigma formation in the recursive evaluator now also traverse their
+domain and codomain using the Sum model; the codomain proof extends
+`ContextOKSum` with the well-typed domain. Computation covers Sum domains in
+both constructors.
 The recursive reference evaluator now also has an exact-shape `sumRec` case.
 Its premise-extraction theorem exposes the precise motive, branch, and target
 inference results required by `RustSumInferFragment.sumRec`; the tree

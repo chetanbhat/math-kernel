@@ -7514,6 +7514,17 @@ inductive RustSumInferFragment (maxLevel : Nat) :
   | core {context : RustContext} {term inferred : RustTerm} :
       RustInferFragment maxLevel context term inferred →
       RustSumInferFragment maxLevel context term inferred
+  | pi {context : RustContext} {name : String} {domain codomain : RustTerm}
+      {i j : Nat} :
+      RustSumInferFragment maxLevel context domain (.sort i) →
+      RustSumInferFragment maxLevel (domain :: context) codomain (.sort j) →
+      RustSumInferFragment maxLevel context (.pi name domain codomain)
+        (.sort (MiniKernel.DependentPi.piLevel i j))
+  | sigma {context : RustContext} {domain codomain : RustTerm} {i j : Nat} :
+      RustSumInferFragment maxLevel context domain (.sort i) →
+      RustSumInferFragment maxLevel (domain :: context) codomain (.sort j) →
+      RustSumInferFragment maxLevel context (.sigma domain codomain)
+        (.sort (MiniKernel.DependentPi.sigmaLevel i j))
   | sum {context : RustContext} {left right : RustTerm} {i j : Nat} :
       RustSumInferFragment maxLevel context left (.sort i) →
       RustSumInferFragment maxLevel context right (.sort j) →
@@ -7556,6 +7567,8 @@ theorem RustSumInferFragment.sound {maxLevel : Nat} {context : RustContext}
       (erase term) (erase inferred) := by
   induction hinfer with
   | core hcore => exact hcore.sound
+  | pi hdomain hcodomain ihdomain ihcodomain => exact .pi ihdomain ihcodomain
+  | sigma hdomain hcodomain ihdomain ihcodomain => exact .sigma ihdomain ihcodomain
   | sum hleft hright ihleft ihright => exact .sum ihleft ihright
   | inl hleft hright hvalue ihleft ihright ihvalue => exact .inl ihleft ihright ihvalue
   | inr hleft hright hvalue ihleft ihright ihvalue => exact .inr ihleft ihright ihvalue
@@ -7563,22 +7576,11 @@ theorem RustSumInferFragment.sound {maxLevel : Nat} {context : RustContext}
       ihleft ihright ihmotive ihleftCase ihrightCase ihtarget =>
       rename_i left right motive leftCase rightCase target motiveType
         leftLevel rightLevel motiveLevel
-      have hmotive' : MiniKernel.DependentPi.HasTypeSum (context.map erase)
-          (erase motive) (.pi (.sum (erase left) (erase right)) (.sort motiveLevel)) :=
-        .convert ihmotive (by simpa using hmotiveShape)
-      have hleftCase' : MiniKernel.DependentPi.HasTypeSum (context.map erase)
-          (erase leftCase)
-          (.pi (erase left)
-            (.app (MiniKernel.liftBy 1 0 (erase motive))
-              (.inl (MiniKernel.liftBy 1 0 (.sum (erase left) (erase right))) (.var 0)))) := by
-        simpa [erase, erase_lift] using ihleftCase
-      have hrightCase' : MiniKernel.DependentPi.HasTypeSum (context.map erase)
-          (erase rightCase)
-          (.pi (erase right)
-            (.app (MiniKernel.liftBy 1 0 (erase motive))
-              (.inr (MiniKernel.liftBy 1 0 (.sum (erase left) (erase right))) (.var 0)))) := by
-        simpa [erase, erase_lift] using ihrightCase
-      exact erased_sumRec_rule context left right motive leftCase rightCase target
+      have hmotive' := MiniKernel.DependentPi.HasTypeSum.convert ihmotive
+        (by simpa using hmotiveShape)
+      have hleftCase' := by simpa [erase, erase_lift] using ihleftCase
+      have hrightCase' := by simpa [erase, erase_lift] using ihrightCase
+      exact erased_sumRec_rule _ left right motive leftCase rightCase target
         leftLevel rightLevel motiveLevel ihleft ihright hmotive'
         hleftCase' hrightCase' ihtarget
 
@@ -7842,6 +7844,22 @@ slice can nest Sum types and injections inside one another without widening
 the conversion-closed base fragment. -/
 def rustInferPrimitiveSumTree (maxLevel : Nat) (context : RustContext) :
     RustTerm → Option RustTerm
+  | .pi name domain codomain =>
+      match rustInferPrimitiveSumTree maxLevel context domain with
+      | some (.sort domainLevel) =>
+          match rustInferPrimitiveSumTree maxLevel (domain :: context) codomain with
+          | some (.sort codomainLevel) =>
+              some (.sort (MiniKernel.DependentPi.piLevel domainLevel codomainLevel))
+          | _ => none
+      | _ => none
+  | .sigma domain codomain =>
+      match rustInferPrimitiveSumTree maxLevel context domain with
+      | some (.sort domainLevel) =>
+          match rustInferPrimitiveSumTree maxLevel (domain :: context) codomain with
+          | some (.sort codomainLevel) =>
+              some (.sort (MiniKernel.DependentPi.sigmaLevel domainLevel codomainLevel))
+          | _ => none
+      | _ => none
   | .sum left right =>
       match rustInferPrimitiveSumTree maxLevel context left with
       | some (.sort leftLevel) =>
@@ -7888,6 +7906,12 @@ example : rustInferPrimitiveSumTree 8 []
     (.inr (.sum (.sum .natTy .empty) .unit) .star) =
     some (.sum (.sum .natTy .empty) .unit) := by decide
 
+example : rustInferPrimitiveSumTree 8 []
+    (.pi "s" (.sum .natTy .empty) .empty) = some (.sort 0) := by decide
+
+example : rustInferPrimitiveSumTree 8 []
+    (.sigma (.sum .natTy .empty) .empty) = some (.sort 1) := by decide
+
 example :
     let sumTy := RustTerm.sum .natTy .empty
     let motiveType := RustTerm.pi "s" sumTy (.sort 1)
@@ -7907,7 +7931,53 @@ theorem rustInferPrimitiveSumTree_sound {maxLevel : Nat} {context : RustContext}
     {term inferred : RustTerm}
     (hresult : rustInferPrimitiveSumTree maxLevel context term = some inferred) :
     RustSumInferFragment maxLevel context term inferred := by
-  induction term generalizing inferred with
+  induction term generalizing context inferred hcontext with
+  | pi name domain codomain ihDomain ihCodomain =>
+      unfold rustInferPrimitiveSumTree at hresult
+      cases hdomain : rustInferPrimitiveSumTree maxLevel context domain with
+      | none => simp [hdomain] at hresult
+      | some domainType =>
+          cases domainType with
+          | sort domainLevel =>
+              cases hcodomain : rustInferPrimitiveSumTree maxLevel (domain :: context) codomain with
+              | none => simp [hdomain, hcodomain] at hresult
+              | some codomainType =>
+                  cases codomainType with
+                  | sort codomainLevel =>
+                      simp [hdomain, hcodomain] at hresult
+                      cases hresult
+                      have hdomainTyping :=
+                        (ihDomain (context := context) hcontext hdomain).sound
+                      have hcontext' : MiniKernel.DependentPi.ContextOKSum
+                          (erase domain :: context.map erase) :=
+                        .extend hcontext hdomainTyping
+                      exact .pi (ihDomain (context := context) hcontext hdomain)
+                        (ihCodomain (context := domain :: context) hcontext' hcodomain)
+                  | _ => simp [hdomain, hcodomain] at hresult
+          | _ => simp [hdomain] at hresult
+  | sigma domain codomain ihDomain ihCodomain =>
+      unfold rustInferPrimitiveSumTree at hresult
+      cases hdomain : rustInferPrimitiveSumTree maxLevel context domain with
+      | none => simp [hdomain] at hresult
+      | some domainType =>
+          cases domainType with
+          | sort domainLevel =>
+              cases hcodomain : rustInferPrimitiveSumTree maxLevel (domain :: context) codomain with
+              | none => simp [hdomain, hcodomain] at hresult
+              | some codomainType =>
+                  cases codomainType with
+                  | sort codomainLevel =>
+                      simp [hdomain, hcodomain] at hresult
+                      cases hresult
+                      have hdomainTyping :=
+                        (ihDomain (context := context) hcontext hdomain).sound
+                      have hcontext' : MiniKernel.DependentPi.ContextOKSum
+                          (erase domain :: context.map erase) :=
+                        .extend hcontext hdomainTyping
+                      exact .sigma (ihDomain (context := context) hcontext hdomain)
+                        (ihCodomain (context := domain :: context) hcontext' hcodomain)
+                  | _ => simp [hdomain, hcodomain] at hresult
+          | _ => simp [hdomain] at hresult
   | sum left right ihLeft ihRight =>
       unfold rustInferPrimitiveSumTree at hresult
       cases hleft : rustInferPrimitiveSumTree maxLevel context left with
@@ -7922,7 +7992,7 @@ theorem rustInferPrimitiveSumTree_sound {maxLevel : Nat} {context : RustContext}
                   | sort rightLevel =>
                       simp [hleft, hright] at hresult
                       cases hresult
-                      exact .sum (ihLeft hleft) (ihRight hright)
+                      exact .sum (ihLeft hcontext hleft) (ihRight hcontext hright)
                   | _ => simp [hleft, hright] at hresult
           | _ => simp [hleft] at hresult
   | inl annotation value ihAnnotation ihValue =>
@@ -7939,9 +8009,9 @@ theorem rustInferPrimitiveSumTree_sound {maxLevel : Nat} {context : RustContext}
                       beq_iff_eq.mp hvalue
                     simp [hannotation, hvalue] at hresult
                     cases hresult
-                    have hsum := ihAnnotation hannotation
+                    have hsum := ihAnnotation hcontext hannotation
                     cases hsum with
-                    | sum hleft hright => exact .inl hleft hright (ihValue hvalue')
+                    | sum hleft hright => exact .inl hleft hright (ihValue hcontext hvalue')
                     | core hcore => cases hcore
                   · simp [hannotation, hvalue] at hresult
               | _ => rw [hannotation] at hresult; simp at hresult
@@ -7960,9 +8030,9 @@ theorem rustInferPrimitiveSumTree_sound {maxLevel : Nat} {context : RustContext}
                       beq_iff_eq.mp hvalue
                     simp [hannotation, hvalue] at hresult
                     cases hresult
-                    have hsum := ihAnnotation hannotation
+                    have hsum := ihAnnotation hcontext hannotation
                     cases hsum with
-                    | sum hleft hright => exact .inr hleft hright (ihValue hvalue')
+                    | sum hleft hright => exact .inr hleft hright (ihValue hcontext hvalue')
                     | core hcore => cases hcore
                   · simp [hannotation, hvalue] at hresult
               | _ => rw [hannotation] at hresult; simp at hresult
