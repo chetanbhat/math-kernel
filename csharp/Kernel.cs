@@ -101,7 +101,9 @@ public sealed class Ctx
         Count = count;
     }
 
-    // Only trusted typing/conversion rules append already validated entries.
+    // Kernel rules use validated entries. The syntax layer also builds a
+    // temporary context for conversion-based proof search; its emitted term
+    // is independently checked in the kernel's validated context.
     internal Ctx Extended(Term ty, Term? val) =>
         new(new CtxEntry(ty, val), this, Count + 1);
 

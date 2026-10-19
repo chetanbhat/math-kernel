@@ -10,6 +10,16 @@
 (check (intro assumption) (pi (n : NatAlias) Nat))
 (def EmptyAlias Prop Empty)
 (check (intro contradiction) (pi (impossible : EmptyAlias) Nat))
+(check
+  (have (n : Nat) 0
+    (have (h : (Eq Nat n 0)) rfl assumption))
+  (Eq Nat 0 0))
+(def useZeroEquality (pi (h : (Eq Nat 0 0)) Nat)
+  (lam (h : (Eq Nat 0 0)) 0))
+(check
+  (have (n : Nat) 0
+    (have (h : (Eq Nat n 0)) rfl (apply useZeroEquality)))
+  Nat)
 (check (intro (intro (intro assumption)))
   (pi (P : Prop) (pi (hp : P) (pi (n : Nat) P))))
 (check (lam (n : Nat) (refl Nat n))

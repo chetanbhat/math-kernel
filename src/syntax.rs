@@ -376,6 +376,7 @@ struct LocalFact {
     depth: usize,
     raw_ty: Option<RawTerm>,
     environment: Option<Rc<RefCell<Env>>>,
+    value: Option<Term>,
 }
 
 fn fresh_anonymous_name(raw: &RawTerm, scope: &[String]) -> String {
@@ -1562,6 +1563,7 @@ fn elab_intro_proof(
                 _ => None,
             },
             environment: None,
+            value: None,
         });
         let body_term = elab_proof(body, body_type, scope, facts);
         facts.truncate(fact_depth);
@@ -1847,6 +1849,7 @@ fn elab_have_proof(
                 depth: scope.len(),
                 raw_ty: Some(binder_ty.clone()),
                 environment: None,
+                value: Some(proof.clone()),
             });
             let body_result = elab_proof(&args[2], expected, scope, facts);
             facts.truncate(fact_depth);
@@ -1946,6 +1949,7 @@ fn elab_obtain_proof(
             depth: scope.len() - 2,
             raw_ty: None,
             environment: None,
+            value: Some(pair.clone()),
         });
         facts.push(LocalFact {
             name: witness_name.clone(),
@@ -1953,6 +1957,7 @@ fn elab_obtain_proof(
             depth: scope.len() - 1,
             raw_ty: None,
             environment: None,
+            value: Some(Term::Fst(Box::new(Term::Bound(0)))),
         });
         facts.push(LocalFact {
             name: evidence_name.clone(),
@@ -1960,6 +1965,7 @@ fn elab_obtain_proof(
             depth: scope.len(),
             raw_ty: Some(evidence_ty_raw.clone()),
             environment: None,
+            value: Some(Term::Snd(Box::new(Term::Bound(1)))),
         });
         let body_result = elab_proof(&args[3], expected, scope, facts);
         facts.truncate(fact_count);
@@ -2019,8 +2025,24 @@ fn elab_change_proof(
     })())
 }
 
-fn apply_defeq(env: &Env, left: &Term, right: &Term, fuel: &mut u64) -> bool {
-    defeq(env, &Ctx::default(), left, right, fuel).unwrap_or(false)
+fn apply_defeq(env: &Env, ctx: &Ctx, left: &Term, right: &Term, fuel: &mut u64) -> bool {
+    defeq(env, ctx, left, right, fuel).unwrap_or(false)
+}
+
+/// Recreate the checked proof context for elaborator-side conversion search.
+/// Each fact type is stored lifted once at its binder depth; removing that
+/// lift recovers the type stored by the kernel immediately before insertion.
+fn proof_search_context(scope: &[String], facts: &[LocalFact]) -> Ctx {
+    let mut ctx = Ctx::default();
+    for (index, name) in scope.iter().enumerate() {
+        let depth = index + 1;
+        let Some(fact) = facts.iter().rev().find(|fact| fact.depth == depth && fact.name == *name) else {
+            return Ctx::default();
+        };
+        let Ok(ty) = shift(&fact.ty, 0, -1) else { return Ctx::default(); };
+        ctx = ctx.extended(ty, fact.value.clone());
+    }
+    ctx
 }
 
 fn auto_apply_from(
@@ -2034,8 +2056,9 @@ fn auto_apply_from(
     steps: usize,
     budget: &mut usize,
 ) -> Option<Term> {
+    let ctx = proof_search_context(scope, facts);
     let mut conversion_fuel = 100_000;
-    if apply_defeq(env, &function_ty, target_ty, &mut conversion_fuel) { return Some(function); }
+    if apply_defeq(env, &ctx, &function_ty, target_ty, &mut conversion_fuel) { return Some(function); }
     if steps >= 256 || *budget == 0 { return None; }
     let Term::Pi(_, domain, codomain) = function_ty else { return None; };
     for direct_pass in [true, false] {
@@ -2051,7 +2074,7 @@ fn auto_apply_from(
             (ty, Term::Bound(delta))
         };
         let mut conversion_fuel = 100_000;
-        let fact_matches = apply_defeq(env, &fact_ty, &domain, &mut conversion_fuel);
+        let fact_matches = apply_defeq(env, &ctx, &fact_ty, &domain, &mut conversion_fuel);
         if fact_matches != direct_pass { continue; }
         if *budget == 0 { return None; }
         *budget -= 1;
@@ -2088,8 +2111,9 @@ fn infer_apply_arguments(
     env: &Env, scope: &[String], facts: &[LocalFact], used_globals: &mut Vec<String>,
     initial_steps: usize, budget: &mut usize,
 ) -> Option<Term> {
+    let ctx = proof_search_context(scope, facts);
     fn match_pattern(pattern: &Term, target: &Term, holes: &mut [(String, Option<Term>)],
-        env: &Env, depth: usize) -> bool {
+        env: &Env, ctx: &Ctx, depth: usize) -> bool {
         if let Term::Const(name) = pattern {
             if let Some((_, slot)) = holes.iter_mut().find(|(hole, _)| hole == name) {
                 let Ok(delta) = isize::try_from(depth) else { return false; };
@@ -2098,10 +2122,10 @@ fn infer_apply_arguments(
             }
         }
         let mut conversion_fuel = 100_000;
-        if apply_defeq(env, pattern, target, &mut conversion_fuel) { return true; }
+        if apply_defeq(env, ctx, pattern, target, &mut conversion_fuel) { return true; }
         let mut traversal_fuel = 0usize;
         let fuel = &mut traversal_fuel;
-        let same_depth = |a: &Term, b: &Term, holes: &mut [(String, Option<Term>)], _fuel: &mut usize| match_pattern(a, b, holes, env, depth);
+        let same_depth = |a: &Term, b: &Term, holes: &mut [(String, Option<Term>)], _fuel: &mut usize| match_pattern(a, b, holes, env, ctx, depth);
         match (pattern, target) {
             (Term::App(f, a), Term::App(g, b)) => same_depth(f, g, holes, fuel) && same_depth(a, b, holes, fuel),
             (Term::NatRec(m, z, s, n), Term::NatRec(m2, z2, s2, n2)) => same_depth(m, m2, holes, fuel)
@@ -2119,15 +2143,15 @@ fn infer_apply_arguments(
                 && same_depth(a, a2, holes, fuel) && same_depth(b, b2, holes, fuel),
             (Term::Succ(a), Term::Succ(b)) => same_depth(a, b, holes, fuel),
             (Term::Fst(a), Term::Fst(b)) | (Term::Snd(a), Term::Snd(b)) => same_depth(a, b, holes, fuel),
-            (Term::Sigma(a, b), Term::Sigma(c, d)) => same_depth(a, c, holes, fuel) && match_pattern(b, d, holes, env, depth + 1),
+            (Term::Sigma(a, b), Term::Sigma(c, d)) => same_depth(a, c, holes, fuel) && match_pattern(b, d, holes, env, ctx, depth + 1),
             (Term::Sum(a, b), Term::Sum(c, d)) => same_depth(a, c, holes, fuel) && same_depth(b, d, holes, fuel),
             (Term::Inl(s, a), Term::Inl(t, b)) | (Term::Inr(s, a), Term::Inr(t, b)) => same_depth(s, t, holes, fuel) && same_depth(a, b, holes, fuel),
             (Term::SumRec(m, l, r, s), Term::SumRec(m2, l2, r2, s2)) => same_depth(m, m2, holes, fuel)
                 && same_depth(l, l2, holes, fuel) && same_depth(r, r2, holes, fuel) && same_depth(s, s2, holes, fuel),
             (Term::Pi(_, a, b), Term::Pi(_, c, d)) | (Term::Lam(_, a, b), Term::Lam(_, c, d)) =>
-                same_depth(a, c, holes, fuel) && match_pattern(b, d, holes, env, depth + 1),
+                same_depth(a, c, holes, fuel) && match_pattern(b, d, holes, env, ctx, depth + 1),
             (Term::Let(_, a, v, b), Term::Let(_, c, w, d)) => same_depth(a, c, holes, fuel)
-                && same_depth(v, w, holes, fuel) && match_pattern(b, d, holes, env, depth + 1),
+                && same_depth(v, w, holes, fuel) && match_pattern(b, d, holes, env, ctx, depth + 1),
             _ => pattern == target,
         }
     }
@@ -2147,7 +2171,7 @@ fn infer_apply_arguments(
             } else { format!("$mini_apply_rigid_{index}") };
             ty = subst_top(&Term::Const(marker), &codomain).ok()?;
         }
-        if !match_pattern(&ty, target_ty, &mut holes, env, 0)
+        if !match_pattern(&ty, target_ty, &mut holes, env, &ctx, 0)
             || holes.iter().any(|(_, v)| v.is_none()) { continue; }
         let mut result = function.clone();
         let mut current_ty = function_ty.clone();
@@ -2737,6 +2761,7 @@ fn elab_assumption_proof(
         let expected_ty = elab_term(expected, &mut scope.to_vec())?;
         let env = facts.iter().rev().find_map(|fact| fact.environment.as_ref())
             .map(|env| env.borrow().clone()).unwrap_or_default();
+        let ctx = proof_search_context(scope, facts);
         for fact in facts.iter().rev() {
             if fact.depth == 0
                 || fact.depth > scope.len()
@@ -2748,7 +2773,7 @@ fn elab_assumption_proof(
             let shift_by = scope.len() - fact.depth;
             let candidate_ty = shift(&fact.ty, 0, shift_by as isize)?;
             let mut conversion_fuel = 100_000;
-            if defeq(&env, &Ctx::default(), &candidate_ty, &expected_ty, &mut conversion_fuel).unwrap_or(false) {
+            if defeq(&env, &ctx, &candidate_ty, &expected_ty, &mut conversion_fuel).unwrap_or(false) {
                 return Ok(Term::Bound(shift_by));
             }
         }
@@ -2765,6 +2790,7 @@ fn elab_contradiction_proof(
         let target = elab_term(expected, &mut scope.to_vec())?;
         let env = facts.iter().rev().find_map(|fact| fact.environment.as_ref())
             .map(|env| env.borrow().clone()).unwrap_or_default();
+        let ctx = proof_search_context(scope, facts);
         for fact in facts.iter().rev() {
             if fact.depth == 0 || fact.depth > scope.len()
                 || scope[fact.depth - 1] != fact.name
@@ -2772,7 +2798,7 @@ fn elab_contradiction_proof(
             let shift_by = scope.len() - fact.depth;
             let candidate_ty = shift(&fact.ty, 0, shift_by as isize)?;
             let mut conversion_fuel = 100_000;
-            if defeq(&env, &Ctx::default(), &candidate_ty, &Term::Empty, &mut conversion_fuel).unwrap_or(false) {
+            if defeq(&env, &ctx, &candidate_ty, &Term::Empty, &mut conversion_fuel).unwrap_or(false) {
                 return Ok(Term::EmptyRec(Box::new(target), Box::new(Term::Bound(shift_by))));
             }
         }
@@ -2906,7 +2932,7 @@ pub fn elaborate_source(src: &str) -> Result<(Env, Vec<String>), String> {
                 let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
                 environment.borrow_mut().push_axiom(name.clone(), ty.clone())
                     .map_err(|e| ctx_err(tag, e))?;
-                global_facts.push(LocalFact { name: name.clone(), ty, depth: 0, raw_ty: Some(raw_ty), environment: Some(environment.clone()) });
+                global_facts.push(LocalFact { name: name.clone(), ty, depth: 0, raw_ty: Some(raw_ty), environment: Some(environment.clone()), value: None });
                 log.push(format!("{tag}: ok axiom {name}"));
             }
             RawDecl::Def { name, ty, body } => {
@@ -2916,7 +2942,7 @@ pub fn elaborate_source(src: &str) -> Result<(Env, Vec<String>), String> {
                     .map_err(|e| ctx_err(tag, e))?;
                 environment.borrow_mut().push_def(name.clone(), ty.clone(), body)
                     .map_err(|e| ctx_err(tag, e))?;
-                global_facts.push(LocalFact { name: name.clone(), ty, depth: 0, raw_ty: Some(expected_raw.clone()), environment: Some(environment.clone()) });
+                global_facts.push(LocalFact { name: name.clone(), ty, depth: 0, raw_ty: Some(expected_raw.clone()), environment: Some(environment.clone()), value: None });
                 log.push(format!("{tag}: ok def {name}"));
             }
             RawDecl::Check { term, ty } => {
@@ -3003,7 +3029,7 @@ mod tests {
         let decls = parse_file("(check (induction n rfl (intro (intro (apply succCong n n ih)))) (Eq Nat n n))").unwrap();
         let RawDecl::Check { term, ty } = &decls[0] else { panic!("expected check") };
         let mut scope = vec!["n".to_string()];
-        let mut facts = vec![LocalFact { name: "n".into(), ty: Term::NatTy, depth: 1, raw_ty: Some(RawTerm::Atom("Nat".into())), environment: None }];
+        let mut facts = vec![LocalFact { name: "n".into(), ty: Term::NatTy, depth: 1, raw_ty: Some(RawTerm::Atom("Nat".into())), environment: None, value: None }];
         let actual = elab_local_induction_proof(term, ty, &mut scope, &mut facts).unwrap().unwrap();
         let direct = parse_file("(check (natRec (lam (__mini_kernel_anon_0 : Nat) (Eq Nat __mini_kernel_anon_0 __mini_kernel_anon_0)) (refl Nat zero) (lam (n : Nat) (lam (ih : (Eq Nat n n)) (app (app (app succCong n) n) ih))) n) (Eq Nat n n))").unwrap();
         let RawDecl::Check { term, .. } = &direct[0] else { panic!("expected direct check") };
@@ -3224,6 +3250,12 @@ mod tests {
         )
         .unwrap_err();
         assert!(shadow.contains("have binder may not shadow"), "{shadow}");
+    }
+
+    #[test]
+    fn proof_search_conversion_reduces_local_have_values() {
+        elaborate_source("(check (have (n : Nat) 0 (have (h : (Eq Nat n 0)) rfl assumption)) (Eq Nat 0 0))").unwrap();
+        elaborate_source("(def useZeroEquality (pi (h : (Eq Nat 0 0)) Nat) (lam (h : (Eq Nat 0 0)) 0)) (check (have (n : Nat) 0 (have (h : (Eq Nat n 0)) rfl (apply useZeroEquality))) Nat)").unwrap();
     }
 
     #[test]

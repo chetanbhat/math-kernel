@@ -38,7 +38,8 @@ public abstract record RawDecl
 
 public static class Syntax
 {
-    private sealed record LocalFact(string Name, Term Type, int Depth, RawTerm? RawType, Env? Environment = null);
+    private sealed record LocalFact(string Name, Term Type, int Depth, RawTerm? RawType,
+        Env? Environment = null, Term? Value = null);
     /// Largest accepted <c>Nat</c> literal; larger magnitudes fail with
     /// <c>nat literal too large</c>. Matches the Rust
     /// <c>syntax::MAX_NAT_LITERAL</c> exactly.
@@ -1129,7 +1130,7 @@ public static class Syntax
         Term body;
         try
         {
-            facts.Add(new LocalFact(name, Kernel.Shift(ty, 0, 1), scope.Count, binder[2]));
+            facts.Add(new LocalFact(name, Kernel.Shift(ty, 0, 1), scope.Count, binder[2], Value: proof));
             body = ElabProof(items[3], expected, scope, facts);
         }
         finally { facts.RemoveRange(factCount, facts.Count - factCount); scope.RemoveAt(scope.Count - 1); }
@@ -1170,9 +1171,11 @@ public static class Syntax
         Term body;
         try
         {
-            facts.Add(new LocalFact(pairName, Kernel.Shift(sigmaTy, 0, 1), scope.Count - 2, null));
-            facts.Add(new LocalFact(witnessName, Kernel.Shift(witnessTy, 0, 2), scope.Count - 1, null));
-            facts.Add(new LocalFact(evidenceName, Kernel.Shift(evidenceTy, 0, 1), scope.Count, evidenceTyRaw));
+            facts.Add(new LocalFact(pairName, Kernel.Shift(sigmaTy, 0, 1), scope.Count - 2, null, Value: pair));
+            facts.Add(new LocalFact(witnessName, Kernel.Shift(witnessTy, 0, 2), scope.Count - 1, null,
+                Value: new Term.Fst(new Term.Bound(0))));
+            facts.Add(new LocalFact(evidenceName, Kernel.Shift(evidenceTy, 0, 1), scope.Count, evidenceTyRaw,
+                Value: new Term.Snd(new Term.Bound(1))));
             body = ElabProof(items[4], expected, scope, facts);
         }
         finally { facts.RemoveRange(factCount, facts.Count - factCount); scope.RemoveRange(scope.Count - 3, 3); }
@@ -1194,7 +1197,8 @@ public static class Syntax
     private static Term? AutoApplyFrom(Term function, Term functionType, Term targetType,
         Env env, List<string> scope, List<LocalFact> facts, List<string> usedGlobals, int steps, ref int budget)
     {
-        if (ApplyDefeq(env, functionType, targetType)) return function;
+        Ctx context = ProofSearchContext(scope, facts);
+        if (ApplyDefeq(env, context, functionType, targetType)) return function;
         if (steps >= 256 || budget <= 0 || functionType is not Term.Pi(_, var domain, var codomain)) return null;
         foreach (bool directPass in new[] { true, false })
         foreach (LocalFact fact in facts.AsEnumerable().Reverse())
@@ -1216,7 +1220,7 @@ public static class Syntax
                 factType = Kernel.Shift(fact.Type, 0, shift);
                 argument = new Term.Bound(shift);
             }
-            bool factMatches = ApplyDefeq(env, factType, domain);
+            bool factMatches = ApplyDefeq(env, context, factType, domain);
             if (factMatches != directPass) continue;
             if (budget <= 0) return null;
             budget--;
@@ -1234,8 +1238,8 @@ public static class Syntax
         return null;
     }
 
-    private static bool ApplyDefeq(Env env, Term left, Term right) =>
-        Kernel.Defeq(env, Ctx.Empty, left, right, Fuel.Fresh());
+    private static bool ApplyDefeq(Env env, Ctx context, Term left, Term right) =>
+        Kernel.Defeq(env, context, left, right, Fuel.Fresh());
 
     private static Term? RecurseFunctionFact(Term function, Term functionType, Term targetType, string name,
         Env env, List<string> scope, List<LocalFact> facts, List<string> usedGlobals, int steps, ref int budget)
@@ -1253,6 +1257,7 @@ public static class Syntax
     private static Term? InferApplyArguments(Term function, Term functionType, Term targetType,
         Env env, List<string> scope, List<LocalFact> facts, List<string> usedGlobals, int initialSteps, ref int budget)
     {
+        Ctx context = ProofSearchContext(scope, facts);
         bool Match(Term pattern, Term target, List<(string Name, Term? Value)> holes, int depth)
         {
             if (pattern is Term.Const(var name))
@@ -1268,7 +1273,7 @@ public static class Syntax
                     return true;
                 }
             }
-            if (ApplyDefeq(env, pattern, target)) return true;
+            if (ApplyDefeq(env, context, pattern, target)) return true;
             bool structural = (pattern, target) switch
             {
                 (Term.App(var f, var a), Term.App(var g, var b)) => Match(f, g, holes, depth) && Match(a, b, holes, depth),
@@ -1601,11 +1606,26 @@ public static class Syntax
         return new Term.EmptyRec(target, emptyProof);
     }
 
+    private static Ctx ProofSearchContext(List<string> scope, List<LocalFact> facts)
+    {
+        Ctx context = Ctx.Empty;
+        for (int index = 0; index < scope.Count; index++)
+        {
+            int depth = index + 1;
+            LocalFact? fact = facts.LastOrDefault(candidate => candidate.Depth == depth && candidate.Name == scope[index]);
+            if (fact is null) return Ctx.Empty;
+            try { context = context.Extended(Kernel.Shift(fact.Type, 0, -1), fact.Value); }
+            catch (KernelException) { return Ctx.Empty; }
+        }
+        return context;
+    }
+
     private static Term? ElabAssumptionProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Atom("assumption")) return null;
         Term expectedType = ElabTerm(expected, scope);
         Env env = facts.AsEnumerable().Reverse().FirstOrDefault(fact => fact.Depth == 0 && fact.Environment is not null)?.Environment ?? new Env();
+        Ctx context = ProofSearchContext(scope, facts);
         for (int i = facts.Count - 1; i >= 0; i--)
         {
             LocalFact fact = facts[i];
@@ -1614,7 +1634,7 @@ public static class Syntax
                 || scope.Skip(fact.Depth).Contains(fact.Name)) continue;
             int shift = scope.Count - fact.Depth;
             Term candidateType = Kernel.Shift(fact.Type, 0, shift);
-            if (Kernel.Defeq(env, Ctx.Empty, candidateType, expectedType, Fuel.Fresh())) return new Term.Bound(shift);
+            if (Kernel.Defeq(env, context, candidateType, expectedType, Fuel.Fresh())) return new Term.Bound(shift);
         }
         throw new KernelException("no local assumption has the expected type");
     }
@@ -1625,6 +1645,7 @@ public static class Syntax
         if (raw is not RawTerm.Atom("contradiction")) return null;
         Term target = ElabTerm(expected, scope);
         Env env = facts.AsEnumerable().Reverse().FirstOrDefault(fact => fact.Depth == 0 && fact.Environment is not null)?.Environment ?? new Env();
+        Ctx context = ProofSearchContext(scope, facts);
         for (int i = facts.Count - 1; i >= 0; i--)
         {
             LocalFact fact = facts[i];
@@ -1633,7 +1654,7 @@ public static class Syntax
                 || scope.Skip(fact.Depth).Contains(fact.Name)) continue;
             int shift = scope.Count - fact.Depth;
             Term candidateType = Kernel.Shift(fact.Type, 0, shift);
-            if (Kernel.Defeq(env, Ctx.Empty, candidateType, new Term.Empty(), Fuel.Fresh()))
+            if (Kernel.Defeq(env, context, candidateType, new Term.Empty(), Fuel.Fresh()))
                 return new Term.EmptyRec(target, new Term.Bound(shift));
         }
         throw new KernelException("no local contradiction proves Empty");

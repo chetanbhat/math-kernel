@@ -315,15 +315,21 @@ require("Shared calc regression", example,
 require("Shared local-fact regression", example,
         "(have (h : (Eq Nat 4 4)) rfl h)")
 require("Rust checked assumption shorthand", rust,
-        'struct LocalFact', 'fn elab_assumption_proof(', 'defeq(&env, &Ctx::default(), &candidate_ty, &expected_ty',
+        'struct LocalFact', 'fn elab_assumption_proof(', 'fn proof_search_context(',
+        'defeq(&env, &ctx, &candidate_ty, &expected_ty',
         'Term::Bound(shift_by)', 'facts.push(LocalFact')
 require("C# checked assumption shorthand", csharp,
-        'record LocalFact', 'RawTerm.Atom("assumption")', 'Kernel.Defeq(env, Ctx.Empty, candidateType, expectedType',
+        'record LocalFact', 'RawTerm.Atom("assumption")', 'ProofSearchContext(scope, facts)',
+        'Kernel.Defeq(env, context, candidateType, expectedType',
         'new Term.Bound(shift)', 'facts.Add(new LocalFact')
 require("Rust contradiction shorthand", rust,
         "fn elab_contradiction_proof(", 'name == "contradiction"', "Term::EmptyRec(", 'no local contradiction proves Empty')
 require("C# contradiction shorthand", csharp,
         "ElabContradictionProof(", 'RawTerm.Atom("contradiction")', "new Term.EmptyRec(", 'no local contradiction proves Empty')
+require("Rust local-let conversion regression", rust,
+        "fn proof_search_conversion_reduces_local_have_values(", "fn proof_search_context(", "fact.value.clone()")
+require("C# local-let conversion regression", csharp,
+        'Env? Environment = null, Term? Value = null', 'Value: proof', 'context.Extended(')
 require("Rust dependent Sigma constructor", rust,
         "fn elab_sigma_constructor_proof(", 'head == "constructor"',
         "substitute_raw_name(&items[2], name, &args[0])?", "Term::Pair(")
@@ -385,5 +391,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust/C# goal-directed and local Nat induction, conversion-aware assumption and contradiction search, global/local apply with bounded premise search, dependent Nat, Sum, Unit, and equality elimination, calc, have, obtain, change, Sigma construction, and capture-aware equality rewriting are present alongside the shared regressions and existing proof forms.")
+print("Proof-sugar guard passed: Rust/C# goal-directed and local Nat induction, context-aware conversion for assumption, contradiction, and apply search, global/local apply with bounded premise search, dependent Nat, Sum, Unit, and equality elimination, calc, have, obtain, change, Sigma construction, and capture-aware equality rewriting are present alongside shared local-let regressions and existing proof forms.")
 print("This source guard and shared examples are regression evidence, not a proof of arbitrary parser refinement.")

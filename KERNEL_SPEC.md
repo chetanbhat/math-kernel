@@ -124,7 +124,8 @@ and `(have (NAME : TYPE) PROOF BODY)`, lowering a checked local fact to the
 existing `Let` term. The atom `assumption` searches active facts introduced by
 `intro`, `have`, and `obtain`, choosing the nearest fact whose shifted core
 type is definitionally equal to the goal type using the existing kernel
-conversion checker. It elaborates to that bound variable; the ordinary
+conversion checker in a reconstructed local context, including values from
+proof-local `Let` bindings. It elaborates to that bound variable; the ordinary
 kernel checker still verifies the resulting proof. A `have` name cannot shadow an active binder, because the
 surface goal is elaborated outside the generated `Let` binder. The tactic
 `(constructor FIRST SECOND)` uses the goal to build either a `Prop.And` pair

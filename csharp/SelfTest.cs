@@ -135,6 +135,10 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (have (h : (Eq Nat 4 4)) rfl h) (Eq Nat 4 4))"));
         ExpectOk("have_assumption_shorthand_uses_kernel_checked_bound", () =>
             Syntax.ElaborateSource("(check (have (h : (Eq Nat 4 4)) rfl assumption) (Eq Nat 4 4))"));
+        ExpectOk("proof_search_conversion_reduces_local_have_values", () =>
+            Syntax.ElaborateSource("(check (have (n : Nat) 0 (have (h : (Eq Nat n 0)) rfl assumption)) (Eq Nat 0 0))"));
+        ExpectOk("apply_search_conversion_reduces_local_have_values", () =>
+            Syntax.ElaborateSource("(def useZeroEquality (pi (h : (Eq Nat 0 0)) Nat) (lam (h : (Eq Nat 0 0)) 0)) (check (have (n : Nat) 0 (have (h : (Eq Nat n 0)) rfl (apply useZeroEquality))) Nat)"));
         ExpectOk("intro_assumption_shorthand_uses_kernel_checked_bound", () =>
             Syntax.ElaborateSource("(check (intro assumption) (pi (h : Nat) Nat))"));
         ExpectOk("contradiction_sugar_uses_kernel_emptyrec", () =>

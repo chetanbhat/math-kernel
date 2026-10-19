@@ -204,8 +204,10 @@ pub struct Ctx {
 }
 
 impl Ctx {
-    // Only typing rules may append entries, after validating their premises.
-    fn extended(&self, ty: Term, val: Option<Term>) -> Ctx {
+    // Kernel rules use validated entries. The syntax layer also builds a
+    // temporary context for conversion-based proof search; its emitted term
+    // is independently checked in the kernel's validated context.
+    pub(crate) fn extended(&self, ty: Term, val: Option<Term>) -> Ctx {
         Ctx {
             head: Some(std::rc::Rc::new(CtxNode {
                 entry: CtxEntry { ty, val },
