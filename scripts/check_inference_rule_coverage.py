@@ -123,6 +123,36 @@ if "theorem RustSumInferFragment.sound" not in lean:
     errors.append("Lean Sum-extended inference soundness theorem is missing")
 if "theorem RustSumAppInfer.sound" not in lean:
     errors.append("Lean Sum-extended application soundness theorem is missing")
+# A bounded executable reference model now covers the primitive Rust infer
+# branches. Guard the modeled cases and corresponding source operations, while
+# keeping this check explicitly weaker than a Rust implementation proof.
+primitive_model = lean.split("def rustInferPrimitive", 1)[1].split(
+    "/-- Every successful result of the primitive executable reference model", 1
+)[0]
+for marker in (
+    "| .sort level => (checkedUniverseSucc maxLevel level).map RustTerm.sort",
+    "| .bound index => lookupType context index",
+    "| .natTy => some (.sort 1)",
+    "| .zero => some .natTy",
+    "| .natLit _ => some .natTy",
+    "if rustInferPrimitive maxLevel context number == some .natTy then",
+):
+    if marker not in primitive_model:
+        errors.append(f"Lean primitive inference model is missing branch: {marker}")
+if "theorem rustInferPrimitive_sound" not in lean:
+    errors.append("Lean primitive inference model lacks its fragment soundness proof")
+if "theorem rustInferPrimitive_typed" not in lean:
+    errors.append("Lean primitive inference model lacks its typing corollary")
+for marker in (
+    "Term::Sort(l) => Ok(Term::Sort(level_successor(*l)?))",
+    "Term::Bound(i) => match ctx.bound_entry(*i)",
+    "Term::NatTy => Ok(Term::Sort(1))",
+    "Term::Zero => Ok(Term::NatTy)",
+    "Term::NatLit(_) => Ok(Term::NatTy)",
+    "check_known_type(env, ctx, n, &Term::NatTy, fuel)?",
+):
+    if marker not in rust_infer:
+        errors.append(f"Rust primitive inference source branch changed: {marker}")
 # The Sigma rules have an important semantic distinction from Pi and a
 # dependent substitution obligation in the pair branch. Guard both executable
 # ports' actual formulas and tests, in addition to Lean's soundness cases.

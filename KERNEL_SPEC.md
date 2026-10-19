@@ -789,6 +789,14 @@ left/right injections, and dependent `sumRec`, including its branch types and
 scoped-conversion premise for the motive shape. `RustSumAppInfer` composes
 those results with dependent application. Both relations have audited
 soundness into `HasTypeSum`.
+The primitive inference slice now also has a total Lean reference function for
+sorts, local-variable lookup, and Nat constructors, with a theorem that every
+successful result builds `RustInferFragment` evidence and therefore a typing
+derivation. The cross-language source guard checks the corresponding Rust
+branches. This gives a small executable reference model, but the source guard
+does not prove Rust execution equals that model; fuel, errors, globals,
+conversion, and the remaining constructors still need an operational
+correspondence proof.
 One conversion path is now connected: a finite modeled Rust WHNF sequence in
 an empty global environment yields Lean `ScopedConv` when both endpoints are
 scoped, and the sequence preserves scope from its source. `RustAppInfer` now

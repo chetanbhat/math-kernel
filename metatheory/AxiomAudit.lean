@@ -277,6 +277,8 @@ import MiniKernel.Sum
 #print axioms MiniKernel.DependentPi.Conv.natLit_to_unary
 #print axioms MiniKernel.PortCorrespondence.erase_lift
 #print axioms MiniKernel.PortCorrespondence.RustInferFragment.sound
+#print axioms MiniKernel.PortCorrespondence.rustInferPrimitive_sound
+#print axioms MiniKernel.PortCorrespondence.rustInferPrimitive_typed
 #print axioms MiniKernel.PortCorrespondence.RustInferFragment.let_root_sound
 #print axioms MiniKernel.PortCorrespondence.RustSumInferFragment.let_root_sound
 #print axioms MiniKernel.PortCorrespondence.RustSumInferFragment.let_root_sound_runtimeContext

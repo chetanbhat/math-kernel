@@ -6345,6 +6345,79 @@ theorem RustInferFragment.sound {maxLevel : Nat} {context : RustContext}
         (by simpa [erase] using hvalue.sound)
         (by simpa [erase] using hequation.sound)
 
+/-- Executable reference model for the primitive Rust inference branches that
+do not consult conversion or WHNF: universes, local variables, and Nat
+constructors. This is intentionally a subset; it does not model Rust fuel,
+errors, globals, or conversion-driven rules. -/
+def rustInferPrimitive (maxLevel : Nat) (context : RustContext) :
+    RustTerm → Option RustTerm
+  | .sort level => (checkedUniverseSucc maxLevel level).map RustTerm.sort
+  | .bound index => lookupType context index
+  | .natTy => some (.sort 1)
+  | .zero => some .natTy
+  | .natLit _ => some .natTy
+  | .succ number =>
+      if rustInferPrimitive maxLevel context number == some .natTy then
+        some .natTy
+      else none
+  | _ => none
+
+example : rustInferPrimitive 8 [] (.succ (.natLit 17)) = some .natTy := rfl
+
+example : rustInferPrimitive 8 [.natTy] (.bound 0) = some .natTy := rfl
+
+example : rustInferPrimitive 0 [] (.sort 0) = none := rfl
+
+/-- Every successful result of the primitive executable reference model
+constructs the corresponding algorithm-shaped inference evidence. -/
+theorem rustInferPrimitive_sound {maxLevel : Nat} {context : RustContext}
+    {term inferred : RustTerm}
+    (hresult : rustInferPrimitive maxLevel context term = some inferred) :
+    RustInferFragment maxLevel context term inferred := by
+  induction term with
+  | sort level =>
+      unfold rustInferPrimitive at hresult
+      cases hsuccess : checkedUniverseSucc maxLevel level with
+      | none => simp [hsuccess] at hresult
+      | some next =>
+          simp [hsuccess] at hresult
+          cases hresult
+          exact .sort hsuccess
+  | bound index =>
+      exact .bound index hresult
+  | natTy =>
+      simp only [rustInferPrimitive, Option.some.injEq] at hresult
+      cases hresult
+      exact .natType context
+  | zero =>
+      simp only [rustInferPrimitive, Option.some.injEq] at hresult
+      cases hresult
+      exact .zero context
+  | natLit value =>
+      simp only [rustInferPrimitive, Option.some.injEq] at hresult
+      cases hresult
+      exact .literal context value
+  | succ number ih =>
+      unfold rustInferPrimitive at hresult
+      split at hresult
+      · rename_i hnumber
+        cases hresult
+        have hnumber' : rustInferPrimitive maxLevel context number = some .natTy :=
+          (beq_iff_eq.mp hnumber)
+        exact @RustInferFragment.successor maxLevel context number .natTy
+          (ih hnumber')
+      · simp at hresult
+  | _ => simp [rustInferPrimitive] at hresult
+
+/-- Successful primitive reference inference yields a declarative typing
+derivation after erasure, by composing the result bridge with fragment soundness. -/
+theorem rustInferPrimitive_typed {maxLevel : Nat} {context : RustContext}
+    {term inferred : RustTerm}
+    (hresult : rustInferPrimitive maxLevel context term = some inferred) :
+    MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase term) (erase inferred) :=
+  (rustInferPrimitive_sound hresult).sound
+
 /-- For a top-level executable-shaped let inference, the inferred result type
 is valid for the source after its WHNF zeta step. This is the precise bridge
 available while the declarative judgment still excludes raw let subjects. -/
