@@ -8089,5 +8089,62 @@ theorem dependentEqNatRecBase_fuelledDefeq :
     hleft hright rfl rfl
   simpa [baseType] using hcommon
 
+/-- Fuel-accounted comparison between a reflexive equality family instance
+and its beta-redex presentation. The argument may mention locals, so this
+lemma also handles the NatRec step's two binder depths. -/
+theorem rustDefeqFuel_eqFamilyBeta (context : RustRuntimeContext)
+    (fuel : Nat) (argument : RustTerm) :
+    rustDefeqFuel context [] (fuel + 5) (.eq .natTy argument argument)
+      (.app (.lam "n" .natTy (.eq .natTy (.bound 0) (.bound 0))) argument) =
+      some ⟨true, ⟨fuel, by omega⟩⟩ := by
+  let equalityType : RustTerm := .eq .natTy argument argument
+  let family : RustTerm :=
+    .lam "n" .natTy (.eq .natTy (.bound 0) (.bound 0))
+  have hidentity (term : RustTerm) (depth : Nat) :
+      mapVars term (fun index _ => .bound index) depth = term := by
+    induction term generalizing depth <;> simp_all [mapVars, Nat.add_zero]
+  have hliftZero (term : RustTerm) : lift term 0 0 = term := by
+    simp [lift, hidentity]
+  have hleft : rustWhnfFuel context [] (fuel + 4) equalityType =
+      some (⟨equalityType, ⟨fuel + 3, by omega⟩⟩ : WhnfFuelResult (fuel + 4)) := by
+    simp [rustWhnfFuel, equalityType]
+  have hmotive : rustWhnfFuel context [] (fuel + 2) family =
+      some (⟨family, ⟨fuel + 1, by omega⟩⟩ : WhnfFuelResult (fuel + 2)) := by
+    simp [rustWhnfFuel, family]
+  have hsubst : substTop argument (.eq .natTy (.bound 0) (.bound 0)) = equalityType := by
+    simp [equalityType, substTop, substAt, mapVars, hliftZero, hidentity]
+  have hbody : rustWhnfFuel context [] (fuel + 1)
+      (substTop argument (.eq .natTy (.bound 0) (.bound 0))) =
+      some (⟨equalityType, ⟨fuel, by omega⟩⟩ : WhnfFuelResult (fuel + 1)) := by
+    rw [hsubst]
+    simp [rustWhnfFuel, equalityType]
+  have hbodyValue : rustWhnfFuel context [] (fuel + 1) equalityType =
+      some (⟨equalityType, ⟨fuel, by omega⟩⟩ : WhnfFuelResult (fuel + 1)) := by
+    simpa [hsubst] using hbody
+  have hright : rustWhnfFuel context [] (fuel + 3)
+      (.app family argument) =
+      some (⟨equalityType, ⟨fuel, by omega⟩⟩ : WhnfFuelResult (fuel + 3)) := by
+    let functionResult : WhnfFuelResult (fuel + 2) :=
+      ⟨family, ⟨fuel + 1, by omega⟩⟩
+    let bodyResult : WhnfFuelResult (fuel + 1) :=
+      ⟨equalityType, ⟨fuel, by omega⟩⟩
+    have hmotiveTrace := rustWhnfFuel_value_sound context [] (fuel + 1)
+      (term := family)
+      (RustWhnfValue.lam "n" .natTy (.eq .natTy (.bound 0) (.bound 0))) hmotive
+    have hbodyTrace := rustWhnfFuel_value_sound context [] fuel
+      (term := equalityType) (RustWhnfValue.eq .natTy argument argument) hbodyValue
+    have happ := rustWhnfFuel_appLambdaBranch context [] (fuel + 2)
+      (fn := family) (arg := argument)
+      (functionResult := functionResult)
+      (name := "n") (domain := .natTy)
+      (body := .eq .natTy (.bound 0) (.bound 0))
+      (bodyResult := bodyResult)
+      hmotive rfl hbody hmotiveTrace (by simpa [hsubst] using hbodyTrace)
+    simpa [WhnfFuelResult.weakenTo, equalityType, family] using happ.1
+  have hcommon := rustDefeqFuel_commonWhnfTarget context
+    (by simp [equalityType, family]) hleft hright rfl rfl
+  simpa [equalityType, family] using hcommon
+
+
 
 end MiniKernel.PortCorrespondence
