@@ -946,6 +946,7 @@ without binder shifts. A value-based numeral theorem also converts equal
 comparator correspondence is still incomplete, including its checked-`u64`
 resource behavior. First and second projection comparisons now also compose
 their operand conversions through the corresponding congruence rules.
+Equality-type comparison composes conversions of its carrier and endpoints.
 Certified global delta endpoints now also preserve arbitrary
 conversion-wrapped constant typings under a well-formed local prefix, after
 aligning the requested type with the actual variable lookup type. This proves

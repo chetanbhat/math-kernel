@@ -3079,6 +3079,19 @@ theorem instantiateRuntimeTermAux_sum (context : RustRuntimeContext) (cutoff : N
       cases hvalue : entry.value <;>
         simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
 
+/-- Runtime instantiation preserves the type and endpoints of an equality. -/
+theorem instantiateRuntimeTermAux_eq (context : RustRuntimeContext) (cutoff : Nat)
+    (type left right : MiniKernel.Term) :
+    instantiateRuntimeTermAux context cutoff (.eq type left right) =
+      .eq (instantiateRuntimeTermAux context cutoff type)
+        (instantiateRuntimeTermAux context cutoff left)
+        (instantiateRuntimeTermAux context cutoff right) := by
+  induction context generalizing cutoff type left right with
+  | nil => rfl
+  | cons entry older ih =>
+      cases hvalue : entry.value <;>
+        simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
+
 theorem instantiateRuntimeTermAux_fst (context : RustRuntimeContext) (cutoff : Nat)
     (pair : MiniKernel.Term) :
     instantiateRuntimeTermAux context cutoff (.fst pair) =

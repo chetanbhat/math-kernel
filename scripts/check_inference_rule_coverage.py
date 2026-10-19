@@ -268,6 +268,8 @@ if "theorem rustDefeq_numerals_byValue" not in whnf_lean:
 for projection in ("fst", "snd"):
     if f"theorem rustDefeq_{projection}_afterFuelledWhnf" not in whnf_lean:
         errors.append(f"Lean definitional-comparison model lacks recursive {projection} conversion")
+if "theorem rustDefeq_eq_afterFuelledWhnf" not in whnf_lean:
+    errors.append("Lean definitional-comparison model lacks equality constructor congruence")
 if "def rustInferPrimitiveSum" not in lean or "theorem rustInferPrimitiveSum_sound" not in lean:
     errors.append("Lean exact Sum formation reference lacks its soundness proof")
 for injection in ("Inl", "Inr"):
