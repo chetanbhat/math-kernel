@@ -1319,6 +1319,8 @@ motive's inferred type.
 scrutinee and transports its dependent motive result type.
 `sumRecCases_sound` lifts independent let-chains through both SumRec handlers;
 their branch types and the eliminator's result type are preserved.
+`sumRecMotive_sound` transports both handler types and the dependent result
+type across a let-chain reduction in the motive.
 `unitRecTarget_sound` proves the corresponding dependent result transport for
 the Unit recursor. `emptyRecProof_sound` lifts proof-term reductions under
 empty elimination while retaining the motive as its result type.

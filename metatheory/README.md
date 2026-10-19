@@ -199,6 +199,8 @@ let-chain reduction in the motive and converts the dependent result type back.
 its dependent result type back to the original scrutinee's inferred type.
 `sumRecCases_sound` handles independent let-chains in the left and right
 handlers, preserving the dependent result type.
+`sumRecMotive_sound` transports both dependent handler types and the result
+type across a let-chain reduction in SumRec's motive.
 
 ## Gate for broadening the foundation
 
