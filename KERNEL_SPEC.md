@@ -159,6 +159,11 @@ The form `(cases UNIT_FACT BASE)` eliminates a local `Unit` fact with the
 existing `UnitRec`, substituting `star` into the expected goal for the base
 proof. This supports dependent goals without adding a kernel rule.
 
+The form `(cases NAT_FACT ZERO_CASE SUCCESSOR_CASE)` eliminates a local `Nat`
+fact by `NatRec`. Branches are checked at `P zero` and `Pi (n : Nat), P
+(succ n)` respectively; the generated recursion step ignores its induction
+hypothesis. Thus this is dependent case analysis, not induction.
+
 The proof form `(change GOAL PROOF)` checks `PROOF` against the explicitly
 written `GOAL`, then emits a `Let` whose body is the bound proof. The ordinary
 kernel checks that the proof has type `GOAL` and that this type converts to the

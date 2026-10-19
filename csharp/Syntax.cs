@@ -628,7 +628,7 @@ public static class Syntax
         return new Term.Refl(ElabTerm(items[1], scope), ElabTerm(items[2], scope));
     }
 
-    /// <summary>Eliminate a local Sum fact into a goal independent of that fact.</summary>
+    /// <summary>Eliminate a local Sum fact through the existing SumRec.</summary>
     private static Term? ElabSumFactCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length != 4 || items[0] is not RawTerm.Atom("cases")
@@ -640,7 +640,7 @@ public static class Syntax
             throw new KernelException($"cases Sum fact `{factName}` is shadowed or not local");
         if (fact.RawType is not RawTerm.Seq(var sumItems) || sumItems.Length != 3
             || sumItems[0] is not RawTerm.Atom("Sum" or "Prop.Or"))
-            throw new KernelException($"cases expects a Sum fact, got `{factName}`");
+            return null;
         Term left = ElabTerm(sumItems[1], scope), right = ElabTerm(sumItems[2], scope);
         RawTerm seed = new RawTerm.Seq([expected, fact.RawType!, items[2], items[3]]);
         string motiveName = FreshAnonymousName(seed, scope);
@@ -662,6 +662,39 @@ public static class Syntax
         Term leftBranch = Kernel.Shift(ElabProof(items[2], leftGoal, scope, facts), 0, 1);
         Term rightBranch = Kernel.Shift(ElabProof(items[3], rightGoal, scope, facts), 0, 1);
         return new Term.SumRec(motive, leftBranch, rightBranch, new Term.Bound(scope.Count - fact.Depth));
+    }
+
+    /// <summary>Eliminate a local Nat fact by dependent cases using NatRec.</summary>
+    private static Term? ElabNatFactCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length != 4 || items[0] is not RawTerm.Atom("cases")
+            || items[1] is not RawTerm.Atom(var factName)) return null;
+        LocalFact? fact = facts.LastOrDefault(candidate => candidate.Name == factName);
+        if (fact?.RawType is not RawTerm.Atom("Nat")) return null;
+        if (fact.Depth <= 0 || fact.Depth > scope.Count || scope[fact.Depth - 1] != fact.Name
+            || scope.Skip(fact.Depth).Contains(fact.Name))
+            throw new KernelException($"cases Nat fact `{factName}` is shadowed or not local");
+        RawTerm seed = new RawTerm.Seq([expected, items[2], items[3]]);
+        string targetName = FreshAnonymousName(seed, scope);
+        RawTerm motiveRaw = SubstituteRawName(expected, factName, new RawTerm.Atom(targetName));
+        scope.Add(targetName);
+        Term motiveBody;
+        try { motiveBody = ElabTerm(motiveRaw, scope); }
+        finally { scope.RemoveAt(scope.Count - 1); }
+        Term motive = new Term.Lam(targetName, new Term.NatTy(), motiveBody);
+        RawTerm zeroGoal = SubstituteRawName(motiveRaw, targetName, new RawTerm.Atom("zero"));
+        string branchName = FreshAnonymousName(seed, scope);
+        RawTerm successor = new RawTerm.Seq([new RawTerm.Atom("succ"), new RawTerm.Atom(branchName)]);
+        RawTerm successorResult = SubstituteRawName(motiveRaw, targetName, successor);
+        RawTerm successorGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
+            new RawTerm.Seq([new RawTerm.Atom(branchName), new RawTerm.Atom(":"), new RawTerm.Atom("Nat")]), successorResult]);
+        Term baseCase = ElabProof(items[2], zeroGoal, scope, facts);
+        Term successorCase = ElabProof(items[3], successorGoal, scope, facts);
+        Term ihType = new Term.App(Kernel.Shift(motive, 0, 1), new Term.Bound(0));
+        Term successorBody = new Term.App(Kernel.Shift(successorCase, 0, 2), new Term.Bound(1));
+        Term step = new Term.Lam("_case", new Term.NatTy(),
+            new Term.Lam("_ignored_ih", ihType, successorBody));
+        return new Term.NatRec(motive, baseCase, step, new Term.Bound(scope.Count - fact.Depth));
     }
 
     /// <summary>Elaborate Sum elimination with branch proofs checked against the substituted motive.</summary>
@@ -1422,6 +1455,7 @@ public static class Syntax
         Term? elaborated = ElabAssumptionProof(raw, expected, scope, facts)
             ?? ElabIntroProof(raw, expected, scope, facts)
             ?? ElabSumFactCasesProof(raw, expected, scope, facts)
+            ?? ElabNatFactCasesProof(raw, expected, scope, facts)
             ?? ElabSumCasesProof(raw, expected, scope, facts)
             ?? ElabUnitCasesProof(raw, expected, scope, facts)
             ?? ElabUnitFactCasesProof(raw, expected, scope, facts)

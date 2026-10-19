@@ -183,6 +183,9 @@
 (def unitFactCases
   (pi (u : Unit) (Eq Unit u star))
   (intro (cases u rfl)))
+(def natFactCases
+  (pi (n : Nat) (Eq Nat n n))
+  (intro (cases n rfl (intro rfl))))
 (check (cases) (pi (e : Empty) Nat))
 (def equalityCases
   (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x y))))

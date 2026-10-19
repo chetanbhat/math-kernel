@@ -1056,6 +1056,9 @@ fn elab_sum_fact_cases_proof(
         Some(fact) => fact,
         None => return Some(Err(format!("cases expects a local Sum fact `{fact_name}`"))),
     };
+    if !matches!(fact.raw_ty, Some(RawTerm::List(ref parts)) if parts.len() == 3 && matches!(&parts[0], RawTerm::Atom(h) if h == "Sum" || h == "Prop.Or")) {
+        return None;
+    }
     Some((|| {
         if fact.depth == 0 || fact.depth > scope.len() || scope[fact.depth - 1] != fact.name
             || scope[fact.depth..].contains(&fact.name) {
@@ -1063,8 +1066,8 @@ fn elab_sum_fact_cases_proof(
         }
         let raw_ty = fact.raw_ty.as_ref().ok_or_else(|| "cases Sum fact needs an explicit type".to_string())?;
         let (left_ty, right_ty) = match raw_ty {
-            RawTerm::List(parts) if parts.len() == 3 && matches!(&parts[0], RawTerm::Atom(h) if h == "Sum" || h == "Prop.Or") => (&parts[1], &parts[2]),
-            _ => return Err(format!("cases expects a Sum fact, got `{fact_name}`")),
+            RawTerm::List(parts) if parts.len() == 3 => (&parts[1], &parts[2]),
+            _ => unreachable!(),
         };
         let left = elab_term(left_ty, scope)?;
         let right = elab_term(right_ty, scope)?;
@@ -1086,6 +1089,50 @@ fn elab_sum_fact_cases_proof(
         let right_branch = shift(&elab_proof(&items[3], &right_goal, scope, facts)?, 0, 1)?;
         let proof = Term::Bound(scope.len() - fact.depth);
         Ok(Term::SumRec(Box::new(motive), Box::new(left_branch), Box::new(right_branch), Box::new(proof)))
+    })())
+}
+
+/// Eliminate a local Nat fact by dependent cases; the successor branch does
+/// not receive the induction hypothesis, matching ordinary Nat case analysis.
+fn elab_nat_fact_cases_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    let items = match raw {
+        RawTerm::List(items) if items.len() == 4 && matches!(&items[0], RawTerm::Atom(h) if h == "cases") => items,
+        _ => return None,
+    };
+    let fact_name = match &items[1] { RawTerm::Atom(name) => name, _ => return None };
+    let fact = match facts.iter().rev().find(|fact| fact.name == *fact_name).cloned() {
+        Some(fact) if matches!(fact.raw_ty, Some(RawTerm::Atom(ref ty)) if ty == "Nat") => fact,
+        _ => return None,
+    };
+    Some((|| {
+        if fact.depth == 0 || fact.depth > scope.len() || scope[fact.depth - 1] != fact.name
+            || scope[fact.depth..].contains(&fact.name) {
+            return Err(format!("cases Nat fact `{fact_name}` is shadowed or not local"));
+        }
+        let seed = RawTerm::List(vec![expected.clone(), items[2].clone(), items[3].clone()]);
+        let target_name = fresh_anonymous_name(&seed, scope);
+        let motive_raw = substitute_raw_name(expected, fact_name, &RawTerm::Atom(target_name.clone()))?;
+        scope.push(target_name.clone());
+        let motive_body = elab_term(&motive_raw, scope);
+        scope.pop();
+        let motive = Term::Lam(target_name.clone(), Box::new(Term::NatTy), Box::new(motive_body?));
+        let zero_goal = substitute_raw_name(&motive_raw, &target_name, &RawTerm::Atom("zero".into()))?;
+        let branch_name = fresh_anonymous_name(&seed, scope);
+        let successor = RawTerm::List(vec![RawTerm::Atom("succ".into()), RawTerm::Atom(branch_name.clone())]);
+        let successor_result = substitute_raw_name(&motive_raw, &target_name, &successor)?;
+        let successor_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()), RawTerm::List(vec![RawTerm::Atom(branch_name.clone()), RawTerm::Atom(":".into()), RawTerm::Atom("Nat".into())]), successor_result]);
+        let base = elab_proof(&items[2], &zero_goal, scope, facts)?;
+        let successor_case = elab_proof(&items[3], &successor_goal, scope, facts)?;
+        let lifted_motive = shift(&motive, 0, 1)?;
+        let ih_type = Term::App(Box::new(lifted_motive), Box::new(Term::Bound(0)));
+        let successor_body = Term::App(Box::new(shift(&successor_case, 0, 2)?), Box::new(Term::Bound(1)));
+        let step = Term::Lam("_case".into(), Box::new(Term::NatTy), Box::new(Term::Lam("_ignored_ih".into(), Box::new(ih_type), Box::new(successor_body))));
+        Ok(Term::NatRec(Box::new(motive), Box::new(base), Box::new(step), Box::new(Term::Bound(scope.len() - fact.depth))))
     })())
 }
 
@@ -2535,6 +2582,9 @@ fn elab_proof(
     if let Some(result) = elab_sum_fact_cases_proof(raw, expected, scope, facts) {
         return result;
     }
+    if let Some(result) = elab_nat_fact_cases_proof(raw, expected, scope, facts) {
+        return result;
+    }
     if let Some(result) = elab_sum_cases_proof(raw, expected, scope, facts) {
         return result;
     }
@@ -2754,6 +2804,7 @@ mod tests {
 
     #[test]
     fn cases_proof_sugar_expands_to_natrec() {
+        elaborate_source("(check (intro (cases n rfl (intro rfl))) (pi (n : Nat) (Eq Nat n n)))").unwrap();
         let declarations = parse_file(
             "(check (cases (refl Nat zero) (lam (k : Nat) (refl Nat (succ k)))) (pi (n : Nat) (Eq Nat n n)))",
         )
@@ -3038,8 +3089,7 @@ mod tests {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
         assert!(elaborate_source("(check (intro (cases s (intro zero) (intro zero))) (pi (s : (Sum Nat Nat)) Nat))").is_ok());
         assert!(elaborate_source("(check (intro (cases s (intro rfl) (intro rfl))) (pi (s : (Sum Nat Nat)) (Eq (Sum Nat Nat) s s)))").is_ok());
-        let non_sum = elaborate_source("(check (intro (cases n zero zero)) (pi (n : Nat) Nat))").unwrap_err();
-        assert!(non_sum.contains("expects a Sum fact"), "{non_sum}");
+        assert!(elaborate_source("(check (intro (cases n zero (intro zero))) (pi (n : Nat) Nat))").is_ok());
     }
 
     #[test]
