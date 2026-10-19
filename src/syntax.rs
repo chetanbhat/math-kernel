@@ -35,16 +35,16 @@
 //! Prop aliases: Prop.True, Prop.False, (Prop.And A B), (Prop.Or A B),
 //! (Prop.Imp A B), (Prop.Iff A B), (Prop.Not A),
 //! (Prop.Forall (X : A) B), and (Prop.Exists (X : A) B)
-//! Top-level proof sugar: `rfl` for equality goals, `(induction BASE STEP)`,
-//! and `(cases ZERO_CASE SUCCESSOR_CASE)` against Pi goals over Nat
+//! Proof sugar: `rfl` for equality goals, `(intro BODY)` for Pi goals,
+//! `(induction BASE STEP)`, and `(cases ZERO_CASE SUCCESSOR_CASE)` for Nat
 //! ```
 //!
 //! A list headed by anything else, e.g. `(add x y)`, is left-nested
 //! application of its elaborated head. `;` starts a line comment. Bare
 //! integers are `Nat` literals (`2` means `(succ (succ zero))`). The induction
-//! forms are accepted only as declaration bodies whose expected type is an
-//! outer `pi`/`Prop.Forall` over Nat; they elaborate to `lam` plus `natRec`.
-//! `rfl` elaborates to `refl` using the endpoints of an expected `Eq` type.
+//! introduction forms elaborate recursively from expected Pi types; Nat forms
+//! elaborate to `lam` plus `natRec`. `rfl` elaborates to `refl` using the
+//! endpoints of an expected `Eq` type.
 //!
 //! # Elaboration: names to de Bruijn indices
 //!
@@ -719,8 +719,8 @@ fn elab_induction_proof(
                 )
             }
         };
-        let base = elab_term(&args[0], scope)?;
-        let step = elab_term(&args[1], scope)?;
+        let base = shift(&elab_term(&args[0], scope)?, 0, 1)?;
+        let step = shift(&elab_term(&args[1], scope)?, 0, 1)?;
         let (name, domain, value) = elab_binder(binder, scope, false)?;
         if value.is_some() {
             scope.pop();
@@ -730,6 +730,7 @@ fn elab_induction_proof(
         scope.pop();
         let motive_body = motive_body?;
         let motive = Term::Lam(name.clone(), Box::new(domain.clone()), Box::new(motive_body));
+        let motive = shift(&motive, 0, 1)?;
         let induction = Term::NatRec(
             Box::new(motive),
             Box::new(base),
@@ -800,7 +801,7 @@ fn elab_nat_cases_proof(
                 )
             }
         };
-        let zero_case = elab_term(&args[0], scope)?;
+        let zero_case = shift(&elab_term(&args[0], scope)?, 0, 1)?;
         let successor_case = elab_term(&args[1], scope)?;
         let (name, domain, value) = elab_binder(binder, scope, false)?;
         if value.is_some() {
@@ -811,9 +812,10 @@ fn elab_nat_cases_proof(
         scope.pop();
         let motive_body = motive_body?;
         let motive = Term::Lam(name.clone(), Box::new(domain.clone()), Box::new(motive_body));
+        let motive = shift(&motive, 0, 1)?;
         let lifted_motive = shift(&motive, 0, 1)?;
         let ih_type = Term::App(Box::new(lifted_motive), Box::new(Term::Bound(0)));
-        let lifted_successor_case = shift(&successor_case, 0, 2)?;
+        let lifted_successor_case = shift(&successor_case, 0, 3)?;
         let successor_body = Term::App(Box::new(lifted_successor_case), Box::new(Term::Bound(1)));
         let step = Term::Lam(
             "_case".to_string(),
@@ -832,6 +834,58 @@ fn elab_nat_cases_proof(
         );
         Ok(Term::Lam(name, Box::new(domain), Box::new(cases)))
     })())
+}
+
+fn elab_intro_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+) -> Option<Result<Term, String>> {
+    let body = match raw {
+        RawTerm::List(items) if items.len() == 2
+            && matches!(&items[0], RawTerm::Atom(head) if head == "intro") => &items[1],
+        RawTerm::List(items) if !items.is_empty()
+            && matches!(&items[0], RawTerm::Atom(head) if head == "intro") =>
+        {
+            return Some(Err("usage: (intro BODY)".to_string()));
+        }
+        _ => return None,
+    };
+    Some((|| {
+        let (binder, body_type) = match expected {
+            RawTerm::List(items)
+                if items.len() == 3
+                    && matches!(&items[0], RawTerm::Atom(head) if head == "pi" || head == "Prop.Forall") =>
+            {
+                (&items[1], &items[2])
+            }
+            _ => return Err("intro expects a universal Pi goal".to_string()),
+        };
+        let (name, domain, value) = elab_binder(binder, scope, false)?;
+        if value.is_some() {
+            scope.pop();
+            return Err("intro goal binder takes no value".to_string());
+        }
+        let body_term = elab_proof(body, body_type, scope);
+        scope.pop();
+        Ok(Term::Lam(name, Box::new(domain), Box::new(body_term?)))
+    })())
+}
+
+fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Result<Term, String> {
+    if let Some(result) = elab_intro_proof(raw, expected, scope) {
+        return result;
+    }
+    if let Some(result) = elab_induction_proof(raw, expected, scope) {
+        return result;
+    }
+    if let Some(result) = elab_nat_cases_proof(raw, expected, scope) {
+        return result;
+    }
+    if let Some(result) = elab_rfl_proof(raw, expected, scope) {
+        return result;
+    }
+    elab_term(raw, scope)
 }
 
 /// Elaborate a whole source file, checking each declaration in order.
@@ -858,19 +912,13 @@ pub fn elaborate_source(src: &str) -> Result<(Env, Vec<String>), String> {
             RawDecl::Def { name, ty, body } => {
                 let expected_raw = ty;
                 let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
-                let body = elab_induction_proof(body, expected_raw, &mut Vec::new())
-                    .or_else(|| elab_nat_cases_proof(body, expected_raw, &mut Vec::new()))
-                    .or_else(|| elab_rfl_proof(body, expected_raw, &mut Vec::new()))
-                    .unwrap_or_else(|| elab_term(body, &mut Vec::new()))
+                let body = elab_proof(body, expected_raw, &mut Vec::new())
                     .map_err(|e| ctx_err(tag, e))?;
                 env.push_def(name.clone(), ty, body).map_err(|e| ctx_err(tag, e))?;
                 log.push(format!("{tag}: ok def {name}"));
             }
             RawDecl::Check { term, ty } => {
-                let term = elab_induction_proof(term, ty, &mut Vec::new())
-                    .or_else(|| elab_nat_cases_proof(term, ty, &mut Vec::new()))
-                    .or_else(|| elab_rfl_proof(term, ty, &mut Vec::new()))
-                    .unwrap_or_else(|| elab_term(term, &mut Vec::new()))
+                let term = elab_proof(term, ty, &mut Vec::new())
                     .map_err(|e| ctx_err(tag, e))?;
                 let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
                 let mut fuel = 100_000u64;
@@ -989,6 +1037,26 @@ mod tests {
     fn rfl_proof_sugar_requires_equality_expected_type() {
         let error = elaborate_source("(check rfl Nat)").unwrap_err();
         assert!(error.contains("expects an equality goal"), "{error}");
+    }
+
+    #[test]
+    fn intro_proof_sugar_expands_against_pi_goal() {
+        let declarations = parse_file("(check (intro rfl) (pi (n : Nat) (Eq Nat n n)))").unwrap();
+        let RawDecl::Check { term, ty } = &declarations[0] else {
+            panic!("expected check declaration")
+        };
+        let actual = elab_proof(term, ty, &mut Vec::new()).unwrap();
+        let direct_declarations = parse_file("(check (lam (n : Nat) (refl Nat n)) (pi (n : Nat) (Eq Nat n n)))").unwrap();
+        let RawDecl::Check { term, .. } = &direct_declarations[0] else {
+            panic!("expected direct check declaration")
+        };
+        assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap());
+    }
+
+    #[test]
+    fn intro_proof_sugar_requires_pi_expected_type() {
+        let error = elaborate_source("(check (intro zero) Nat)").unwrap_err();
+        assert!(error.contains("intro expects a universal Pi goal"), "{error}");
     }
 
     #[test]

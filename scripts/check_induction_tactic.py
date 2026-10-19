@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guard the matched Rust/C# top-level Nat induction proof expansion."""
+"""Guard matched Rust/C# proof-sugar expansions."""
 
 from pathlib import Path
 import sys
@@ -20,44 +20,56 @@ def require(label: str, source: str, *markers: str) -> None:
 require("Rust induction expansion", rust,
         "fn elab_induction_proof(", 'if head != "induction"',
         'h == "pi" || h == "Prop.Forall"', "Term::NatRec(", "Term::Bound(0)",
-        "elab_induction_proof(body, expected_raw", "elab_induction_proof(term, ty")
+        "shift(&elab_term(&args[0], scope)?, 0, 1)?",
+        "shift(&elab_term(&args[1], scope)?, 0, 1)?")
 require("C# induction expansion", csharp,
         "private static Term? ElabInductionProof(", 'Atom("induction")',
         '"pi" or "Prop.Forall"', "new Term.NatRec(", "new Term.Bound(0)",
-        "ElabInductionProof(bodyRaw, tyRaw)", "ElabInductionProof(termRaw, tyRaw)")
+        "Kernel.Shift(ElabTerm(items[1], scope), 0, 1)",
+        "Kernel.Shift(ElabTerm(items[2], scope), 0, 1)")
 require("Rust Nat cases expansion", rust,
-        "fn elab_nat_cases_proof(", 'if head != "cases"', "shift(&motive, 0, 1)",
-        "Box::new(Term::Bound(0))", "shift(&successor_case, 0, 2)?",
+        "fn elab_nat_cases_proof(", 'if head != "cases"', "shift(&motive, 0, 1)?",
+        "Box::new(Term::Bound(0))",
         "Box::new(Term::Bound(1))", "Term::NatRec(",
-        "elab_nat_cases_proof(body, expected_raw", "elab_nat_cases_proof(term, ty")
+        "shift(&successor_case, 0, 3)?")
 require("C# Nat cases expansion", csharp,
         "private static Term? ElabNatCasesProof(", 'Atom("cases")',
         "Kernel.Shift(motive, 0, 1)", "new Term.Bound(0)",
-        "Kernel.Shift(successorCase, 0, 2)", "new Term.Bound(1)",
-        "new Term.NatRec(", "ElabNatCasesProof(bodyRaw, tyRaw)",
-        "ElabNatCasesProof(termRaw, tyRaw)")
+        "Kernel.Shift(successorCase, 0, 3)", "new Term.Bound(1)",
+        "new Term.NatRec(")
 require("Rust rfl expansion", rust,
         "fn elab_rfl_proof(", 'name == "rfl"', 'head == "Eq"',
-        "Term::Refl(", "elab_rfl_proof(body, expected_raw", "elab_rfl_proof(term, ty")
+        "Term::Refl(", "fn elab_proof(", "elab_rfl_proof(raw, expected, scope)")
 require("C# rfl expansion", csharp,
         "private static Term? ElabRflProof(", 'Atom("rfl")', 'Atom("Eq")',
-        "new Term.Refl(", "ElabRflProof(bodyRaw, tyRaw)", "ElabRflProof(termRaw, tyRaw)")
+        "new Term.Refl(")
+require("Rust recursive intro", rust,
+        "fn elab_intro_proof(", 'head == "intro"', "elab_proof(body, body_type, scope)",
+        "fn elab_proof(", "elab_intro_proof(raw, expected, scope)")
+require("C# recursive intro", csharp,
+        "ElabIntroProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        'Atom("intro")', "ElabProof(items[1], expectedItems[2], scope)",
+        "ElabProof(RawTerm raw, RawTerm expected, List<string> scope)")
 require("Shared induction regression", example,
         "(induction", "(def addZeroLeft", "(succCong", "(app addZeroLeft 5)")
 require("Shared cases regression", example,
         "(cases", "(Prop.Forall (n : Nat) (Eq Nat n n))")
 require("Shared rfl regression", example, "(check rfl", "(Eq Nat (app (app add one) one) two)")
+require("Nested binder regressions", example,
+        "(intro", "diagonalByInduction", "diagonalByCases", "(Eq Nat n n)")
 require("Exact Rust induction expansion regression", rust,
         "induction_proof_sugar_expands_to_natrec", "assert_eq!(actual, direct)")
 require("Exact Rust cases expansion regression", rust,
         "cases_proof_sugar_expands_to_natrec", "assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap())")
 require("Exact Rust rfl expansion regression", rust,
         "rfl_proof_sugar_uses_expected_equality", "assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap())")
+require("Exact Rust intro regression", rust,
+        "intro_proof_sugar_expands_against_pi_goal", "elab_proof(term, ty, &mut Vec::new())")
 
 if errors:
     print("Induction-sugar parity guard failed:", file=sys.stderr)
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust and C# expand rfl, Nat induction, and cases to checked core terms.")
+print("Proof-sugar guard passed: Rust and C# expand intro, rfl, Nat induction, and cases to core terms.")
 print("This source guard and shared example are regression evidence, not a proof of arbitrary parser refinement.")

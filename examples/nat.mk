@@ -57,6 +57,23 @@
     (lam (k : Nat) (refl Nat (succ k))))
   (Prop.Forall (n : Nat) (Eq Nat n n)))
 
+; Nested intro checks binder lifting when induction and cases use an outer n.
+(def diagonalByInduction
+  (pi (n : Nat) (pi (m : Nat) (Eq Nat n n)))
+  (intro
+    (induction
+      (refl Nat n)
+      (lam (k : Nat)
+        (lam (ih : (Eq Nat n n)) (refl Nat n))))))
+(def diagonalByCases
+  (pi (n : Nat) (pi (m : Nat) (Eq Nat n n)))
+  (intro
+    (cases
+      (refl Nat n)
+      (lam (k : Nat) (refl Nat n)))))
+(check (app (app diagonalByInduction 3) 2) (Eq Nat 3 3))
+(check (app (app diagonalByCases 3) 2) (Eq Nat 3 3))
+
 ; Sanity: application is well-typed before we prove anything about it.
 (check (app (app add one) one) Nat)
 

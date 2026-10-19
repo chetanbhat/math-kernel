@@ -54,9 +54,13 @@ Global declarations are closed and checked against the preceding environment
 before insertion. Names are unique; axioms add an explicitly trusted
 assumption. Definitions are non-recursive and unfold by delta reduction.
 
-The surface proof forms `(induction BASE STEP)` and
-`(cases ZERO_CASE SUCCESSOR_CASE)` are available only as declaration bodies
-with an expected outer `Pi`/`Prop.Forall` over `Nat`. The induction form builds
+The surface proof form `(intro BODY)` recursively elaborates against an
+expected `Pi`/`Prop.Forall`: it introduces that type's binder, checks `BODY`
+against the codomain, and constructs an ordinary lambda. The forms
+`(induction BASE STEP)` and
+`(cases ZERO_CASE SUCCESSOR_CASE)` require an expected outer
+`Pi`/`Prop.Forall` over `Nat`; they can also appear inside recursively
+elaborated `intro` bodies. The induction form builds
 the lambda binder, motive, and `NatRec` target from that expected type. The
 cases form supplies a zero proof and a function proving the successor case;
 its expansion inserts and ignores the `NatRec` induction-hypothesis binder.
@@ -65,7 +69,7 @@ ordinary checker still verifies `lhs` and `rhs` by definitional equality. The
 ordinary checker validates every generated term. These macros are untrusted
 syntax sugar and add no typing rule or trusted kernel operation. Nested tactic
 blocks, automatic goal solving, and induction over other datatypes are not
-provided.
+provided. The introduction form can nest; it adds no new typing rule.
 
 ## Built-in type rules
 

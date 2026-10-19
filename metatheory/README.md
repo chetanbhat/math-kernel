@@ -139,12 +139,12 @@ field shifts. A source guard checks the matching elaborator branches. This is
 independent expansion evidence; it does not prove that the parsers or
 elaborators refine the Lean model for arbitrary source input.
 
-Rust and C# now accept top-level `(induction BASE STEP)` and
-`(cases ZERO_CASE SUCCESSOR_CASE)` proof bodies for universal Nat goals, plus
-`rfl` for a syntactically explicit equality goal. The Nat forms elaborate to
-lambda and `NatRec` terms; `rfl` elaborates to `Refl`, leaving endpoint
-conversion to the checker. `examples/nat.mk` uses the induction hypothesis to
-prove `0 + n = n`. This leaves the trusted calculus and Lean metatheory
+Rust and C# now accept recursive `(intro BODY)` proofs for Pi goals, plus
+`(induction BASE STEP)`, `(cases ZERO_CASE SUCCESSOR_CASE)`, and `rfl` proof
+forms. They elaborate to ordinary lambda, `NatRec`, and `Refl` terms; the
+kernel checks all generated terms and still decides endpoint conversion.
+`examples/nat.mk` proves `0 + n = n` and checks nested binder lifting for
+induction and cases. This leaves the trusted calculus and Lean metatheory
 unchanged. Shared fixtures, exact Rust AST regressions, and a source guard
 check these expansions, but arbitrary source-to-AST refinement remains open.
 
