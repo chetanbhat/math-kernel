@@ -8120,12 +8120,12 @@ It follows the executable order for application: infer the function, WHNF its
 type, infer the argument, then run definitional equality on the argument type
 and Pi domain. Inference itself remains the current unmetered reference
 function; WHNF and comparison use their audited fuelled models. -/
-def rustInferPrimitiveSumTreeApplicationFuelled (maxLevel whnfFuel comparisonFuel : Nat)
+def rustInferPrimitiveSumTreeApplicationFuelled (maxLevel fuel : Nat)
     (fn arg : RustTerm) : Option RustTerm :=
   match rustInferPrimitiveSumTree maxLevel [] fn with
   | none => none
   | some fnType =>
-      match rustWhnfFuel [] [] whnfFuel fnType with
+      match rustWhnfFuel [] [] fuel fnType with
       | none => none
       | some whnfResult =>
           match whnfResult.term with
@@ -8133,7 +8133,7 @@ def rustInferPrimitiveSumTreeApplicationFuelled (maxLevel whnfFuel comparisonFue
               match rustInferPrimitiveSumTree maxLevel [] arg with
               | none => none
               | some argType =>
-                  match rustDefeqFuel [] [] comparisonFuel argType domain with
+                  match rustDefeqFuel [] [] whnfResult.remaining.val argType domain with
                   | none => none
                   | some comparison =>
                       if comparison.equal then some (substTop arg codomain) else none
@@ -8152,7 +8152,7 @@ def rustApplicationConvertibleNatFunction : RustTerm :=
 #guard rustInferPrimitiveSumTree 8 []
   (.app rustApplicationConvertibleNatFunction .zero) = none
 
-#guard rustInferPrimitiveSumTreeApplicationFuelled 8 10 100
+#guard rustInferPrimitiveSumTreeApplicationFuelled 8 100
   rustApplicationConvertibleNatFunction .zero =
     some rustApplicationConvertibleNatDomain
 
@@ -8161,18 +8161,18 @@ typing. The premises expose each operation result so this theorem also serves
 as a compositional, kernel-checked rule bridge for the model's evaluation
 order. -/
 theorem rustInferPrimitiveSumTreeApplicationFuelled_sound
-    {maxLevel whnfFuel comparisonFuel : Nat}
+    {maxLevel fuel : Nat}
     {fn arg fnType argType domain codomain : RustTerm} {name : String}
-    {whnfResult : WhnfFuelResult whnfFuel}
-    {comparison : RustDefeqFuelResult comparisonFuel}
+    {whnfResult : WhnfFuelResult fuel}
+    {comparison : RustDefeqFuelResult whnfResult.remaining.val}
     (hfunction : rustInferPrimitiveSumTree maxLevel [] fn = some fnType)
-    (hwhnf : rustWhnfFuel [] [] whnfFuel fnType = some whnfResult)
+    (hwhnf : rustWhnfFuel [] [] fuel fnType = some whnfResult)
     (hshape : whnfResult.term = .pi name domain codomain)
     (hargument : rustInferPrimitiveSumTree maxLevel [] arg = some argType)
-    (hcompare : rustDefeqFuel [] [] comparisonFuel argType domain = some comparison)
+    (hcompare : rustDefeqFuel [] [] whnfResult.remaining.val argType domain = some comparison)
     (hequal : comparison.equal = true) :
     ∃ inferred,
-      rustInferPrimitiveSumTreeApplicationFuelled maxLevel whnfFuel comparisonFuel
+      rustInferPrimitiveSumTreeApplicationFuelled maxLevel fuel
         fn arg = some inferred ∧
       MiniKernel.DependentPi.HasTypeSum [] (erase (.app fn arg)) (erase inferred) := by
   let hcontext : MiniKernel.DependentPi.ContextOKSum
@@ -8184,13 +8184,13 @@ theorem rustInferPrimitiveSumTreeApplicationFuelled_sound
   have hfunctionScoped : MiniKernel.Scoped 0 (erase fnType) :=
     (MiniKernel.DependentPi.HasTypeSum.scoped hfunctionTyped
       MiniKernel.DependentPi.ContextScoped.nil).2
-  have hwhnfTrace := rustWhnfFuel_sound [] [] whnfFuel fnType hwhnf
+  have hwhnfTrace := rustWhnfFuel_sound [] [] fuel fnType hwhnf
   have henvWhnfTrace := hwhnfTrace.noValues_toEnv (by intro index; rfl)
   have hwhnfResultScoped := henvWhnfTrace.empty_preserves_scope 0 hfunctionScoped
   have hshapeScoped : MiniKernel.Scoped 0 (erase (.pi name domain codomain)) := by
     simpa [hshape] using hwhnfResultScoped
   have hfunctionShape := rustWhnfFuel_toScopedConversion_sum []
-    (by intro index; rfl) (target := .pi name domain codomain) whnfFuel
+    (by intro index; rfl) (target := .pi name domain codomain) fuel
     hfunctionScoped hshapeScoped hwhnf hshape
   have hdomainScoped : MiniKernel.Scoped 0 (erase domain) := by
     simpa [erase, MiniKernel.Scoped] using hshapeScoped.1

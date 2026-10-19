@@ -420,7 +420,7 @@ if "#print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveSumTree_succes
 for marker in (
     "def rustInferPrimitiveSumTreeApplicationFuelled",
     "theorem rustInferPrimitiveSumTreeApplicationFuelled_sound",
-    "#guard rustInferPrimitiveSumTreeApplicationFuelled 8 10 100",
+    "#guard rustInferPrimitiveSumTreeApplicationFuelled 8 100",
 ):
     if marker not in defeq_lean:
         errors.append(f"Conversion-aware root application model is missing: {marker}")

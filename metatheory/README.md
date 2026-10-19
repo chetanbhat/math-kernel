@@ -860,9 +860,9 @@ fuelled WHNF, argument inference, then fuelled domain comparison. Its soundness
 theorem derives the declarative application rule, and a beta-domain regression
 demonstrates the old exact-shape tree rejects the case while the new model
 accepts it. Recursive inference of the function and argument still uses the
-older reference function, and the separate stage budgets do not yet model the
-executable's shared fuel counter. This is an explicit first slice, not full
-recursive inference correspondence.
+older unmetered reference function. WHNF and comparison share one budget: the
+comparison receives exactly the remainder from function-type WHNF. This is an
+explicit first slice, not full recursive inference correspondence.
 
 ## Cross-implementation verification record
 
