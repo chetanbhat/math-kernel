@@ -1006,6 +1006,18 @@ inductive RustDefeqFieldConversions (context : RustRuntimeContext)
       RustDefeqFieldConversions context contextDepth rest →
       RustDefeqFieldConversions context contextDepth ((left, right) :: rest)
 
+/-- Pointwise scope evidence for the terms visited by the ordered comparator
+field fold. Keeping this premise explicit makes the mutual soundness invariant
+valid even though exact-syntax comparison itself accepts unscoped terms. -/
+inductive RustDefeqFieldsScoped (context : RustRuntimeContext)
+    (contextDepth : Nat) : List (RustTerm × RustTerm) → Prop where
+  | nil : RustDefeqFieldsScoped context contextDepth []
+  | cons {left right : RustTerm} {rest : List (RustTerm × RustTerm)} :
+      MiniKernel.Scoped contextDepth (instantiateRuntimeTerm context (erase left)) →
+      MiniKernel.Scoped contextDepth (instantiateRuntimeTerm context (erase right)) →
+      RustDefeqFieldsScoped context contextDepth rest →
+      RustDefeqFieldsScoped context contextDepth ((left, right) :: rest)
+
 /-- Unscoped conversion evidence for the ordered field fold. This is the
 induction invariant used to prove comparator soundness before adding the
 top-level scope obligations. -/
@@ -1197,6 +1209,47 @@ theorem rustDefeqFields_true_scopedConv_of_boundedIH
         Nat.le_of_lt_succ firstResult.remaining.isLt
       exact .cons hfirstConv
         (ih (Nat.le_trans hfirstRemainingBound hcurrentFuel) hrest hrestTrue hih)
+
+/-- Scoped field-fold induction step. Each recursive comparison is invoked
+only after obtaining scope evidence for its two terms from the corresponding
+field entry. -/
+theorem rustDefeqFields_true_scopedConv_of_boundedScopedIH
+    (context : RustRuntimeContext) (environment : RustEnvironment)
+    {contextDepth baseFuel currentFuel : Nat}
+    {fields : List (RustTerm × RustTerm)}
+    {result : RustDefeqFuelResult currentFuel}
+    (hcurrentFuel : currentFuel ≤ baseFuel)
+    (hfieldsScoped : RustDefeqFieldsScoped context contextDepth fields)
+    (hfields : rustDefeqFields context environment currentFuel fields = some result)
+    (hresult : result.equal = true)
+    (hih : ∀ {subFuel : Nat} {left right : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      subFuel ≤ baseFuel →
+      rustDefeqFuel context environment subFuel left right = some subResult →
+      subResult.equal = true →
+      MiniKernel.Scoped contextDepth (instantiateRuntimeTerm context (erase left)) →
+      MiniKernel.Scoped contextDepth (instantiateRuntimeTerm context (erase right)) →
+      MiniKernel.DependentPi.ScopedConv contextDepth
+        (instantiateRuntimeTerm context (erase left))
+        (instantiateRuntimeTerm context (erase right))) :
+    RustDefeqFieldConversions context contextDepth fields := by
+  induction fields generalizing currentFuel result hih with
+  | nil => exact .nil
+  | cons field rest ih =>
+      cases field with
+      | mk left right =>
+          cases hfieldsScoped with
+          | cons hleftScoped hrightScoped hrestScoped =>
+              obtain ⟨firstResult, restResult, hfirst, hfirstTrue,
+                hrest, hrestTrue⟩ :=
+                  rustDefeqFields_true_cons_decompose context environment hfields hresult
+              have hfirstConv := hih hcurrentFuel hfirst hfirstTrue
+                hleftScoped hrightScoped
+              have hfirstRemainingBound : firstResult.remaining.val ≤ currentFuel :=
+                Nat.le_of_lt_succ firstResult.remaining.isLt
+              exact .cons hfirstConv
+                (ih (Nat.le_trans hfirstRemainingBound hcurrentFuel) hrestScoped
+                  hrest hrestTrue hih)
 
 /-- Application branch induction step: soundness for strictly smaller fuel
 calls supplies the function and argument conversions required by the
