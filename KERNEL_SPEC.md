@@ -1328,6 +1328,7 @@ the scrutinee typing when a let-chain reduces the left summand type.
 preserves its inferred universe level.
 `inlType_sound` lifts let-chain reductions through both components of an
 injection annotation, converting the payload and resulting Sum typings.
+`inrType_sound` proves the symmetric result for right injections.
 `unitRecTarget_sound` proves the corresponding dependent result transport for
 the Unit recursor. `unitRecProof_sound` handles let-chain reductions in its
 proof field without changing the result type. `unitRecMotive_sound` transports

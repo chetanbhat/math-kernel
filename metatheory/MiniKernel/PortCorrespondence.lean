@@ -8881,6 +8881,82 @@ theorem RustLetChainInferFragment.inlType_sound {maxLevel : Nat}
     exact hsteps
   · simpa [erase] using hinjectionTyped'
 
+/-- Let-chains in both summands of an inr annotation reduce beneath the
+injection. The payload type and inferred Sum type are transported. -/
+theorem RustLetChainInferFragment.inrType_sound {maxLevel : Nat}
+    {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {left right value : RustTerm} {leftLevel rightLevel : Nat}
+    (hleft : RustLetChainInferFragment maxLevel context left (.sort leftLevel))
+    (hright : RustLetChainInferFragment maxLevel context right (.sort rightLevel))
+    (hvalue : RustSumInferFragment maxLevel context value right) :
+    ∃ reducedLeft reducedRight,
+      MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase (.inr (.sum left right) value))
+        (.inr (.sum reducedLeft reducedRight) (erase value)) ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase)
+        (.inr (.sum reducedLeft reducedRight) (erase value))
+        (.sum (erase left) (erase right)) := by
+  obtain ⟨reducedLeft, hleftSteps, hleftTyping⟩ := hleft.sound hcontext
+  obtain ⟨reducedRight, hrightSteps, hrightTyping⟩ := hright.sound hcontext
+  have hleftReducedTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      reducedLeft (.sort leftLevel) := by simpa [erase] using hleftTyping
+  have hrightReducedTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      reducedRight (.sort rightLevel) := by simpa [erase] using hrightTyping
+  have hrightSourceScope : MiniKernel.Scoped (context.map erase).length
+      (erase right) := by simpa using hright.source_scoped hcontext
+  have hrightReducedScope :=
+    MiniKernel.DependentPi.HasTypeSum.scoped hrightReducedTyped hcontext.scoped
+  have hrightConversion : MiniKernel.DependentPi.Conv (erase right) reducedRight :=
+    hrightSteps.toCompatibleConv.toConv
+  have hrightScopedConversion : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length (erase right) reducedRight :=
+    ⟨hrightConversion, hrightSourceScope, hrightReducedScope.1⟩
+  have hleftSourceScope : MiniKernel.Scoped (context.map erase).length
+      (erase left) := by simpa using hleft.source_scoped hcontext
+  have hleftReducedScope :=
+    MiniKernel.DependentPi.HasTypeSum.scoped hleftReducedTyped hcontext.scoped
+  have hleftConversion : MiniKernel.DependentPi.Conv (erase left) reducedLeft :=
+    hleftSteps.toCompatibleConv.toConv
+  have hsumSourceScope : MiniKernel.Scoped (context.map erase).length
+      (.sum (erase left) (erase right)) := ⟨hleftSourceScope, hrightSourceScope⟩
+  have hsumReducedTyped := MiniKernel.DependentPi.HasTypeSum.sum
+    hleftReducedTyped hrightReducedTyped
+  have hsumReducedScope :=
+    MiniKernel.DependentPi.HasTypeSum.scoped hsumReducedTyped hcontext.scoped
+  have hsumConversion : MiniKernel.DependentPi.Conv
+      (.sum (erase left) (erase right)) (.sum reducedLeft reducedRight) :=
+    .sum hleftConversion hrightConversion
+  have hsumScopedConversion : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length
+      (.sum (erase left) (erase right)) (.sum reducedLeft reducedRight) :=
+    ⟨hsumConversion, hsumSourceScope, hsumReducedScope.1⟩
+  have hsumScopedConversion' : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length
+      (.sum reducedLeft reducedRight) (.sum (erase left) (erase right)) :=
+    ⟨hsumConversion.symm, hsumReducedScope.1, hsumSourceScope⟩
+  have hvalueTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase value) (erase right) := by simpa [erase] using hvalue.sound
+  have hvalueTyped' := MiniKernel.DependentPi.HasTypeSum.convert hvalueTyped
+    hrightScopedConversion
+  have hinjectionTyped := MiniKernel.DependentPi.HasTypeSum.inr
+    hleftReducedTyped hrightReducedTyped hvalueTyped'
+  have hinjectionTyped' := MiniKernel.DependentPi.HasTypeSum.convert hinjectionTyped
+    hsumScopedConversion'
+  have hleftSteps' := hleftSteps.map
+    (fun next => .inr (.sum next (erase right)) (erase value))
+    (by intro a b hab; exact .inrType (.sumLeft hab))
+  have hrightSteps' := hrightSteps.map
+    (fun next => .inr (.sum reducedLeft next) (erase value))
+    (by intro a b hab; exact .inrType (.sumRight hab))
+  have hsteps := hleftSteps'.trans hrightSteps'
+  refine ⟨reducedLeft, reducedRight, ?_, ?_⟩
+  · change MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+      (.inr (.sum (erase left) (erase right)) (erase value))
+      (.inr (.sum reducedLeft reducedRight) (erase value))
+    exact hsteps
+  · simpa [erase] using hinjectionTyped'
+
 /-- A recursive let-chain in the operand of first projection reduces under
 `fst`; a scoped Sigma conversion supplies the projection's typing rule. -/
 theorem RustLetChainInferFragment.firstProjection_sound {maxLevel : Nat}
