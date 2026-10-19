@@ -3881,6 +3881,9 @@ mod tests {
         let unsupported = format!("{source}\n(check (norm_num) (Eq Nat 1 2))");
         let error = elaborate_source(&unsupported).unwrap_err();
         assert!(error.contains("unequal Nat values"), "{error}");
+        let over_bound = format!("{source}\n(check (norm_num) (Eq Nat 10001 10001))");
+        let error = elaborate_source(&over_bound).unwrap_err();
+        assert!(error.contains("closed Nat expressions up to 10000"), "{error}");
     }
 
     #[test]

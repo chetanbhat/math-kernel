@@ -632,7 +632,10 @@
   (app (app Le 1) 6))
 (check (norm_num) (Eq Nat (app (app add 23) 19) 42))
 (check (norm_num) (Eq Nat (app (app mul 6) 7) 42))
+(check (norm_num) (Eq Nat (app (app pow 2) 5) 32))
 (check (norm_num) (app (app Le 23) 42))
+(check (norm_num)
+  (app (app Le (app (app add 2) 3)) (app (app mul 4) 2)))
 (def leAntisymm
   (pi (a : Nat) (pi (b : Nat)
     (pi (ab : (app (app Le a) b))
@@ -762,6 +765,8 @@
 (def Lt (pi (a : Nat) (pi (b : Nat) (Type 0)))
   (lam (a : Nat) (lam (b : Nat) (app (app Le (succ a)) b))))
 (check (norm_num) (app (app Lt 23) 42))
+(check (norm_num)
+  (app (app Lt (app (app mul 2) 3)) (app (app pow 2) 4)))
 (def ltIrrefl
   (pi (a : Nat) (pi (h : (app (app Lt a) a)) Empty))
   (intro (intro

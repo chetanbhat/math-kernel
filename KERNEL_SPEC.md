@@ -142,8 +142,9 @@ The Rust and C# elaborators accept `(norm_num)` for closed Nat equalities and
 with a computed Nat witness. False and unsupported goals fail elaboration.
 This bounded evaluator is untrusted certificate construction: it changes no
 kernel rule, and the kernel checks the resulting proof term. Shared examples
-cover addition, multiplication, non-strict and strict order; regressions reject
-false order and equality goals.
+cover addition, multiplication, exponentiation, compound operands, and
+non-strict and strict order; regressions reject false goals and values above
+the bound.
 The Rust and C# surface elaborators accept `(calc (step MID PROOF)...
 (done PROOF))`, lowering an equality chain to nested checked transitivity.
 For a binary relation, `(calc (via TRANSITIVITY)... )` accepts the same step
