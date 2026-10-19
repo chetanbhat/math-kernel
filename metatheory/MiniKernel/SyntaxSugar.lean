@@ -9,6 +9,8 @@ they introduce the anonymous core binder used by the kernel encoding.
 
 namespace MiniKernel.PortCorrespondence
 
+open MiniKernel.DependentPi
+
 /-- `Prop.True` is encoded as the unique function from Empty to Empty. -/
 def propTrueExpansion : RustTerm := .pi "_true" .empty .empty
 
@@ -78,6 +80,132 @@ theorem propForallExpansion_erases (name : String) (domain body : RustTerm) :
 theorem propExistsExpansion_erases (domain body : RustTerm) :
     erase (propExistsExpansion domain body) =
       .sigma (erase domain) (erase body) := rfl
+
+/-- The `Prop.True` expansion is a proposition in every context. -/
+theorem propTrueExpansion_isProp (context : List CoreTerm) :
+    HasTypeSum context (erase propTrueExpansion) (.sort 0) := by
+  change HasTypeSum context (.pi .empty .empty) (.sort 0)
+  have hdomain : HasTypeSum context .empty (.sort 0) := .empty context
+  have hbody : HasTypeSum (.empty :: context) .empty (.sort 0) := .empty (.empty :: context)
+  simpa [MiniKernel.DependentPi.piLevel] using HasTypeSum.pi hdomain hbody
+
+/-- `Prop.False` is the core proposition Empty. -/
+theorem propFalseExpansion_isProp (context : List CoreTerm) :
+    HasTypeSum context (erase propFalseExpansion) (.sort 0) := by
+  exact .empty context
+
+/-- If both inputs are propositions, their dependent-pair conjunction is a
+proposition. The weakening premise accounts for the anonymous witness binder. -/
+theorem propAndExpansion_isProp {context : RustContext}
+    (hcontext : ContextOKSum (context.map erase))
+    {left right : RustTerm}
+    (hleft : HasTypeSum (context.map erase) (erase left) (.sort 0))
+    (hright : HasTypeSum (context.map erase) (erase right) (.sort 0)) :
+    HasTypeSum (context.map erase) (erase (propAndExpansion left right)) (.sort 0) := by
+  change HasTypeSum (context.map erase)
+    (.sigma (erase left) (erase (lift right 0 1))) (.sort 0)
+  rw [erase_lift]
+  have hbodyContext : ContextOKSum (erase left :: context.map erase) :=
+    .extend hcontext hleft
+  have hright' : HasTypeSum (erase left :: context.map erase)
+      (MiniKernel.liftBy 1 0 (erase right)) (.sort 0) := by
+    simpa [insertContextAt, MiniKernel.liftBy] using
+      (HasTypeSum.weaken_insert (cutoff := 0) hcontext (Nat.zero_le _)
+        (by simpa [insertContextAt] using hbodyContext) hright)
+  have hresult := HasTypeSum.sigma hleft hright'
+  simpa [MiniKernel.DependentPi.sigmaLevel] using hresult
+
+/-- If both inputs are propositions, their nondependent implication is a
+proposition. Its codomain is weakened under the generated Pi binder. -/
+theorem propImpExpansion_isProp {context : RustContext}
+    (hcontext : ContextOKSum (context.map erase))
+    {domain codomain : RustTerm}
+    (hdomain : HasTypeSum (context.map erase) (erase domain) (.sort 0))
+    (hcodomain : HasTypeSum (context.map erase) (erase codomain) (.sort 0)) :
+    HasTypeSum (context.map erase) (erase (propImpExpansion domain codomain)) (.sort 0) := by
+  change HasTypeSum (context.map erase)
+    (.pi (erase domain) (erase (lift codomain 0 1))) (.sort 0)
+  rw [erase_lift]
+  have hbodyContext : ContextOKSum (erase domain :: context.map erase) :=
+    .extend hcontext hdomain
+  have hcodomain' : HasTypeSum (erase domain :: context.map erase)
+      (MiniKernel.liftBy 1 0 (erase codomain)) (.sort 0) := by
+    simpa [insertContextAt, MiniKernel.liftBy] using
+      (HasTypeSum.weaken_insert (cutoff := 0) hcontext (Nat.zero_le _)
+        (by simpa [insertContextAt] using hbodyContext) hcodomain)
+  have hresult := HasTypeSum.pi hdomain hcodomain'
+  simpa [MiniKernel.DependentPi.piLevel] using hresult
+
+/-- Equivalence of propositions is the dependent pair of two propositions;
+the reverse implication is weakened beneath the outer Sigma binder. -/
+theorem propIffExpansion_isProp {context : RustContext}
+    (hcontext : ContextOKSum (context.map erase))
+    {left right : RustTerm}
+    (hleft : HasTypeSum (context.map erase) (erase left) (.sort 0))
+    (hright : HasTypeSum (context.map erase) (erase right) (.sort 0)) :
+    HasTypeSum (context.map erase) (erase (propIffExpansion left right)) (.sort 0) := by
+  have hforward := propImpExpansion_isProp hcontext hleft hright
+  have hbackward := propImpExpansion_isProp hcontext hright hleft
+  change HasTypeSum (context.map erase)
+    (.sigma (erase (propImpExpansion left right))
+      (erase (lift (propImpExpansion right left) 0 1))) (.sort 0)
+  rw [erase_lift]
+  have hbodyContext :
+      ContextOKSum (erase (propImpExpansion left right) :: context.map erase) :=
+    .extend hcontext hforward
+  have hbackward' : HasTypeSum
+      (erase (propImpExpansion left right) :: context.map erase)
+      (MiniKernel.liftBy 1 0 (erase (propImpExpansion right left))) (.sort 0) := by
+    simpa [insertContextAt, MiniKernel.liftBy] using
+      (HasTypeSum.weaken_insert (cutoff := 0) hcontext (Nat.zero_le _)
+        (by simpa [insertContextAt] using hbodyContext) hbackward)
+  have hresult := HasTypeSum.sigma hforward hbackward'
+  simpa [MiniKernel.DependentPi.sigmaLevel] using hresult
+
+/-- Disjunction of two propositions is a proposition under the core's
+proof-relevant sum rule. -/
+theorem propOrExpansion_isProp {context : RustContext}
+    {left right : RustTerm}
+    (hleft : HasTypeSum (context.map erase) (erase left) (.sort 0))
+    (hright : HasTypeSum (context.map erase) (erase right) (.sort 0)) :
+    HasTypeSum (context.map erase) (erase (propOrExpansion left right)) (.sort 0) := by
+  change HasTypeSum (context.map erase) (.sum (erase left) (erase right)) (.sort 0)
+  simpa using HasTypeSum.sum hleft hright
+
+/-- Negating a proposition with implication into Empty remains a proposition. -/
+theorem propNotExpansion_isProp {context : RustContext}
+    {proposition : RustTerm}
+    (hproposition : HasTypeSum (context.map erase) (erase proposition) (.sort 0)) :
+    HasTypeSum (context.map erase) (erase (propNotExpansion proposition)) (.sort 0) := by
+  change HasTypeSum (context.map erase)
+    (.pi (erase proposition) .empty) (.sort 0)
+  have hempty : HasTypeSum (erase proposition :: context.map erase) .empty (.sort 0) :=
+    .empty (erase proposition :: context.map erase)
+  simpa [MiniKernel.DependentPi.piLevel] using HasTypeSum.pi hproposition hempty
+
+/-- Universal aliases are propositions when the domain is a type and the
+body is a proposition in the extended context; Pi is impredicative at Prop. -/
+theorem propForallExpansion_isProp {context : RustContext}
+    {name : String} {domain body : RustTerm} {domainLevel : Nat}
+    (hdomain : HasTypeSum (context.map erase) (erase domain) (.sort domainLevel))
+    (hbody : HasTypeSum (erase domain :: context.map erase) (erase body) (.sort 0)) :
+    HasTypeSum (context.map erase)
+      (erase (propForallExpansion name domain body)) (.sort 0) := by
+  change HasTypeSum (context.map erase)
+    (.pi (erase domain) (erase body)) (.sort 0)
+  simpa [MiniKernel.DependentPi.piLevel] using HasTypeSum.pi hdomain hbody
+
+/-- Existential aliases are propositions when both their domain and body are
+propositions in the appropriate contexts. -/
+theorem propExistsExpansion_isProp {context : RustContext}
+    {domain body : RustTerm}
+    (hdomain : HasTypeSum (context.map erase) (erase domain) (.sort 0))
+    (hbody : HasTypeSum (erase domain :: context.map erase) (erase body) (.sort 0)) :
+    HasTypeSum (context.map erase)
+      (erase (propExistsExpansion domain body)) (.sort 0) := by
+  change HasTypeSum (context.map erase)
+    (.sigma (erase domain) (erase body)) (.sort 0)
+  simpa [MiniKernel.DependentPi.sigmaLevel] using HasTypeSum.sigma hdomain hbody
 
 /-- The nondependent aliases shift outer local indices under their generated
 binders. This concrete theorem matches the Rust/C# binder-shift regression. -/

@@ -130,7 +130,10 @@ also remains a separate system-level obligation.
 The proposition aliases now have a separate Lean `SyntaxSugar` model. It
 specifies the core `Pi`, `Sigma`, `Sum`, and `Empty` expansions, including the
 lift under generated anonymous binders, with erasure equations and exact And
-and Iff shift theorems in the audited set. Existing Rust and C# regression
+and Iff shift theorems in the audited set. It also proves the expansions are
+propositions from the corresponding input typing premises; universal
+quantification supports domains in any universe, while existential
+quantification requires a proposition domain. Existing Rust and C# regression
 tests exercise nonempty scopes, anonymous-name collision avoidance, and Iff
 field shifts. A source guard checks the matching elaborator branches. This is
 independent expansion evidence; it does not prove that the parsers or

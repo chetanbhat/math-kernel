@@ -507,6 +507,15 @@ import MiniKernel.SyntaxSugar
 #print axioms MiniKernel.PortCorrespondence.propNotExpansion_erases
 #print axioms MiniKernel.PortCorrespondence.propForallExpansion_erases
 #print axioms MiniKernel.PortCorrespondence.propExistsExpansion_erases
+#print axioms MiniKernel.PortCorrespondence.propTrueExpansion_isProp
+#print axioms MiniKernel.PortCorrespondence.propFalseExpansion_isProp
+#print axioms MiniKernel.PortCorrespondence.propAndExpansion_isProp
+#print axioms MiniKernel.PortCorrespondence.propImpExpansion_isProp
+#print axioms MiniKernel.PortCorrespondence.propIffExpansion_isProp
+#print axioms MiniKernel.PortCorrespondence.propOrExpansion_isProp
+#print axioms MiniKernel.PortCorrespondence.propNotExpansion_isProp
+#print axioms MiniKernel.PortCorrespondence.propForallExpansion_isProp
+#print axioms MiniKernel.PortCorrespondence.propExistsExpansion_isProp
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_eqFamilyBeta
 #print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveSumTree_typed
 #print axioms MiniKernel.PortCorrespondence.RustSumInferFragment.sumRec_ofFuelledMotive

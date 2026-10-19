@@ -8,6 +8,7 @@ refinement.
 """
 
 from pathlib import Path
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,13 +53,13 @@ require("Lean expansion model", lean,
         "def propTrueExpansion", "def propFalseExpansion", "def propAndExpansion",
         "def propImpExpansion", "def propIffExpansion", "def propOrExpansion",
         "def propNotExpansion", "def propForallExpansion", "def propExistsExpansion",
-        "propAnd_outerBound_shift", "propIff_two_outerBounds_shift")
-for theorem in ("propTrueExpansion_erases", "propFalseExpansion_erases",
-                "propAndExpansion_erases", "propImpExpansion_erases",
-                "propIffExpansion_erases", "propOrExpansion_erases",
-                "propNotExpansion_erases", "propForallExpansion_erases",
-                "propExistsExpansion_erases", "propAnd_outerBound_shift",
-                "propIff_two_outerBounds_shift"):
+        "propAnd_outerBound_shift", "propIff_two_outerBounds_shift",
+        "propTrueExpansion_isProp", "propFalseExpansion_isProp",
+        "propAndExpansion_isProp", "propImpExpansion_isProp",
+        "propIffExpansion_isProp", "propOrExpansion_isProp",
+        "propNotExpansion_isProp", "propForallExpansion_isProp",
+        "propExistsExpansion_isProp")
+for theorem in re.findall(r"^theorem\s+(\w+)", lean, re.M):
     require("AxiomAudit", audit, f"#print axioms MiniKernel.PortCorrespondence.{theorem}")
 
 require("Rust binder-shift regression", rust_tests,

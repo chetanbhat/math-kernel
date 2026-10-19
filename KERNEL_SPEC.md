@@ -104,9 +104,12 @@ to the pair of implications in both directions; `Prop.Or A B` to `Sum A B`;
 and `Prop.Not A` to `Pi (_ : A), Empty`. Named `Prop.Forall` and
 `Prop.Exists` expand to `Pi` and `Sigma`, respectively. The Lean
 `SyntaxSugar` model proves erasure equations for these encodings and exact
-outer-index shift examples for conjunction and equivalence. Rust and C# have
-matching binder regression tests and a source guard, but proof that either
-surface elaborator implements the model remains open.
+outer-index shift examples for conjunction and equivalence. It also proves
+these expansions inhabit `Prop` from the corresponding input typing premises:
+universal quantification supports domains in any universe, while existential
+quantification requires a proposition domain. Rust and C# have matching
+elaboration AST regression tests and an integrated source guard, but proof
+that either surface elaborator implements the model remains open.
 
 ## Conversion
 
