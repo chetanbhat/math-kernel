@@ -238,6 +238,8 @@ if "theorem RustAppInfer.successfulCheck_empty" not in lean:
     errors.append("Lean application bridge lacks its successful-check contract")
 if "theorem RustSumAppInfer.successfulCheck_empty" not in lean:
     errors.append("Lean Sum application bridge lacks its successful-check contract")
+if "theorem RustRuntimeWhnfMultiStep.empty_instantiated_scopedConv" not in lean:
+    errors.append("Lean runtime WHNF bridge lacks scoped conversion after local instantiation")
 if "def rustInferPrimitiveSum" not in lean or "theorem rustInferPrimitiveSum_sound" not in lean:
     errors.append("Lean exact Sum formation reference lacks its soundness proof")
 for injection in ("Inl", "Inr"):

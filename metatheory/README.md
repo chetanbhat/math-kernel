@@ -149,6 +149,9 @@ successful-check packaging, preserving coverage when recursive inference uses
 Sum formation or injections. The complete fuelled application slice now also
 composes through the Sum-extended fragment, with argument and result
 conversions still explicit.
+Separately, typed runtime WHNF traces with local definitions now produce
+scoped conversion after instantiating the runtime context; value unfolding
+stutters while compatible computation supplies the conversion path.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes

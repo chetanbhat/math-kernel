@@ -11013,6 +11013,29 @@ theorem RustRuntimeWhnfMultiStep.empty_instantiated_preserves_typing
   exact HasTypeSum.compatibleSteps_preserves_typing
     hinstantiatedContext htyping' htrace.empty_instantiated_toCompatibleMulti
 
+/-- A typed runtime WHNF trace yields scoped conversion after instantiating
+its local definitions. Unlike the all-variable bridge, this covers let-valued
+runtime contexts: unfolding a local value becomes a stutter after
+instantiation, while every remaining evaluator step is compatible reduction. -/
+theorem RustRuntimeWhnfMultiStep.empty_instantiated_scopedConv
+    {context : RustRuntimeContext} (hcontext : RustRuntimeContextOK context)
+    {source target : RustTerm} {ty : MiniKernel.Term}
+    (htyping : MiniKernel.DependentPi.HasTypeSum
+      (eraseRuntimeContextTypes context) (erase source) ty)
+    (htrace : RustRuntimeWhnfMultiStep context [] source target) :
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase source))
+      (instantiateRuntimeTerm context (erase target)) := by
+  have hsourceTyped := hcontext.instantiation_preserves_typing htyping
+  have htargetTyped := htrace.empty_instantiated_preserves_typing hcontext htyping
+  have hctx := hcontext.instantiated_contextOK
+  have hsourceScoped := (MiniKernel.DependentPi.HasTypeSum.scoped
+    hsourceTyped hctx.scoped).1
+  have htargetScoped := (MiniKernel.DependentPi.HasTypeSum.scoped
+    htargetTyped hctx.scoped).1
+  have hsteps := htrace.empty_instantiated_toCompatibleMulti
+  exact ⟨hsteps.toCompatibleConv.toConv, hsourceScoped, htargetScoped⟩
+
 /-- Mixed local/global WHNF traces preserve typing once their resolved
 combined runtime context is known to be well formed. -/
 theorem SuccessfulValidationTrace.runtimeWhnfMultiStep_preserves_typing_underLocals

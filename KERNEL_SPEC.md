@@ -906,8 +906,14 @@ including expected-type validation. It still assumes modeled conversion
 witnesses rather than deriving them from executable comparisons.
 `RustSumInferFragment.application_fuelled_successfulCheck_empty` composes
 Sum-extended function and argument inference, fuelled WHNF to Pi, those
-conversion witnesses, and expected-type validation into one result. Certified
-global delta endpoints now also preserve arbitrary
+conversion witnesses, and expected-type validation into one result. Runtime
+WHNF traces in the no-global model now also yield scoped conversion
+after instantiating any well-formed runtime context, including let-valued
+entries. Local-value unfolding becomes a stutter in the instantiated terms;
+the other trace steps become compatible reduction, and typing preservation
+supplies endpoint scope. This removes the all-variable-context restriction
+for this evaluator-to-conversion bridge. Certified global delta endpoints
+now also preserve arbitrary
 conversion-wrapped constant typings under a well-formed local prefix, after
 aligning the requested type with the actual variable lookup type. This proves
 the typed delta step. A certified named delta step is now identified with the
