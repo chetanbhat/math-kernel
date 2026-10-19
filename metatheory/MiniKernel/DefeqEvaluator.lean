@@ -1060,6 +1060,29 @@ theorem rustDefeqFields_true_conv_of_boundedIH
       exact .cons hfirstConv
         (ih (Nat.le_trans hfirstRemainingBound hcurrentFuel) hrest hrestTrue hih)
 
+/-- Zero-fuel base case for the mutual field-fold soundness invariant. Every
+successful comparison in the fold is exact syntax, so the whole fold yields
+pointwise unscoped conversions. -/
+theorem rustDefeqFields_zero_true_conv
+    (context : RustRuntimeContext) (environment : RustEnvironment)
+    {fields : List (RustTerm × RustTerm)}
+    {result : RustDefeqFuelResult 0}
+    (hfields : rustDefeqFields context environment 0 fields = some result)
+    (hresult : result.equal = true) :
+    RustDefeqFieldConvs context fields := by
+  apply rustDefeqFields_true_conv_of_boundedIH context environment
+    (baseFuel := 0) (currentFuel := 0) (result := result)
+    (Nat.le_refl _) hfields hresult
+  intro subFuel left right subResult hbound hrun htrue
+  have hzero : subFuel = 0 := by omega
+  subst subFuel
+  have hsyntax : left = right := by
+    by_cases hbeq : left == right
+    · exact beq_iff_eq.mp hbeq
+    · simp [rustDefeqFuel.eq_1, hbeq] at hrun
+  subst right
+  exact MiniKernel.DependentPi.Conv.refl _
+
 theorem rustDefeqFieldConversions_three
     (context : RustRuntimeContext) (contextDepth : Nat)
     {left₁ right₁ left₂ right₂ left₃ right₃ : RustTerm}
