@@ -179,10 +179,10 @@ require("C# equality rewriting", csharp,
         '"rewrite" or "rewrite-rhs"', "ReplaceRewriteRaw(", "FreshAnonymousName(seed, scope)",
         "ElabTerm(motiveGoal, scope)", "int? selected = equalityGoal", "new Term.EqRec(")
 require("Rust rewrite chains", rust,
-        "fn elab_rw_chain_proof(", 'h == "rw"', 'RawTerm::Atom("rewrite".into())',
+        "fn elab_rw_chain_proof(", 'h == "rw" || h == "rw-rhs"', '"rewrite-rhs" } else { "rewrite"',
         "elab_proof(&expanded, expected, scope, facts)")
 require("C# rewrite chains", csharp,
-        "ElabRwChainProof(", 'Atom("rw")', 'Atom("rewrite")',
+        "ElabRwChainProof(", '"rw" or "rw-rhs"', 'rightSide ? "rewrite-rhs" : "rewrite"',
         "ElabProof(expanded, expected, scope, facts)")
 require("Lean equality symmetry expansion model", lean,
         "def proofSymmMotive", "def proofSymmExpansion",
@@ -282,7 +282,9 @@ require("Shared equality-rewrite regressions", example,
 require("Shared arbitrary-goal rewrite regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "rewritePredicate", "(rewrite (Eq Nat x y) h hy)")
 require("Shared multi-step rewrite regression", logic_example,
-        "rewriteChain", "(rw ((Eq Nat x y) hxy) ((Eq Nat y z) hyz) rfl)")
+        "rewriteChain", "rewriteChainRight",
+        "(rw ((Eq Nat x y) hxy) ((Eq Nat y z) hyz) rfl)",
+        "(rw-rhs ((Eq Nat x y) hxy) ((Eq Nat y z) hyz) rfl)")
 require("Shared conjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(split hp hp)", "andSplit", "Prop.And")
 require("Shared disjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),

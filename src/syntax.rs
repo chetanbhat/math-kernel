@@ -1778,13 +1778,19 @@ fn elab_rw_chain_proof(
     scope: &mut Vec<String>,
     facts: &mut Vec<LocalFact>,
 ) -> Option<Result<Term, String>> {
-    let items = match raw {
-        RawTerm::List(items) if !items.is_empty() && matches!(&items[0], RawTerm::Atom(h) if h == "rw") => items,
+    let (items, right_side) = match raw {
+        RawTerm::List(items)
+            if !items.is_empty()
+                && matches!(&items[0], RawTerm::Atom(h) if h == "rw" || h == "rw-rhs") =>
+        {
+            (items, matches!(&items[0], RawTerm::Atom(h) if h == "rw-rhs"))
+        }
         _ => return None,
     };
     Some((|| {
         if items.len() < 3 {
-            return Err("usage: (rw ((Eq B FROM TO) EQUALITY_PROOF)... BODY)".into());
+            let direction = if right_side { "rw-rhs" } else { "rw" };
+            return Err(format!("usage: ({direction} ((Eq B FROM TO) EQUALITY_PROOF)... BODY)"));
         }
         let mut expanded = items.last().unwrap().clone();
         for step in items[1..items.len() - 1].iter().rev() {
@@ -1796,7 +1802,7 @@ fn elab_rw_chain_proof(
                 return Err("rw step expects an explicit `(Eq B FROM TO)` type".into());
             }
             expanded = RawTerm::List(vec![
-                RawTerm::Atom("rewrite".into()),
+                RawTerm::Atom(if right_side { "rewrite-rhs" } else { "rewrite" }.into()),
                 pair[0].clone(),
                 pair[1].clone(),
                 expanded,
@@ -2630,6 +2636,9 @@ mod tests {
         let malformed = elaborate_source("(check (rw nope rfl) (Eq Nat zero zero))")
             .unwrap_err();
         assert!(malformed.contains("rw steps must be"), "{malformed}");
+        let malformed_rhs =
+            elaborate_source("(check (rw-rhs nope rfl) (Eq Nat zero zero))").unwrap_err();
+        assert!(malformed_rhs.contains("rw steps must be"), "{malformed_rhs}");
     }
 
     #[test]

@@ -191,6 +191,8 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (rewrite (Eq Nat zero zero) rfl zero) Nat)"));
         ExpectFail("rw_rejects_malformed_step", () =>
             Syntax.ElaborateSource("(check (rw nope rfl) (Eq Nat zero zero)"));
+        ExpectFail("rw_rhs_rejects_malformed_step", () =>
+            Syntax.ElaborateSource("(check (rw-rhs nope rfl) (Eq Nat zero zero)"));
 
         ExpectOk("identity_types", () =>
         {

@@ -132,8 +132,9 @@ conservative capture check. These are elaborator conveniences,
 not additions to the trusted typing rules, and their Rust/C# source
 correspondence is covered by shared examples and parity checks rather than a
 formal refinement theorem.
-The `(rw ((Eq B FROM TO) PROOF)... BODY)` form accepts one or more explicit
-rewrite-step pairs and expands them left to right into nested `rewrite` forms.
+The `(rw ((Eq B FROM TO) PROOF)... BODY)` and `rw-rhs` forms accept one or more
+explicit rewrite-step pairs and expand them left to right into nested `rewrite`
+or `rewrite-rhs` forms respectively.
 Each intermediate goal is checked independently, and each step emits its own
 kernel-checked `EqRec`; a malformed step or an unmatched occurrence fails
 elaboration.

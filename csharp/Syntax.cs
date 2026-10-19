@@ -1005,9 +1005,10 @@ public static class Syntax
     private static Term? ElabRwChainProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
-            || items[0] is not RawTerm.Atom("rw")) return null;
+            || items[0] is not RawTerm.Atom(var head) || head is not ("rw" or "rw-rhs")) return null;
+        bool rightSide = head == "rw-rhs";
         if (items.Length < 3)
-            throw new KernelException("usage: (rw ((Eq B FROM TO) EQUALITY_PROOF)... BODY)");
+            throw new KernelException($"usage: ({head} ((Eq B FROM TO) EQUALITY_PROOF)... BODY)");
         RawTerm expanded = items[^1];
         for (int i = items.Length - 2; i >= 1; i--)
         {
@@ -1015,7 +1016,7 @@ public static class Syntax
                 throw new KernelException("rw steps must be `((Eq B FROM TO) EQUALITY_PROOF)`");
             if (pair[0] is not RawTerm.Seq(var eq) || eq.Length != 4 || eq[0] is not RawTerm.Atom("Eq"))
                 throw new KernelException("rw step expects an explicit `(Eq B FROM TO)` type");
-            expanded = new RawTerm.Seq([new RawTerm.Atom("rewrite"), pair[0], pair[1], expanded]);
+            expanded = new RawTerm.Seq([new RawTerm.Atom(rightSide ? "rewrite-rhs" : "rewrite"), pair[0], pair[1], expanded]);
         }
         return ElabProof(expanded, expected, scope, facts);
     }
