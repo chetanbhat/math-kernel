@@ -109,10 +109,11 @@ require("Equality symmetry expansion audit", audit,
         "#print axioms MiniKernel.PortCorrespondence.proofSymmExpansion_hasType")
 require("Lean equality transitivity expansion model", lean,
         "def proofTransMotive", "def proofTransExpansion",
-        "proofTransExpansion_erases", "proofTransEqRec_hasType",
-        "proofTransExpansion_hasType", "hconversion : ScopedConv")
+        "proofTransExpansion_erases", "proofTransMotive_application_conv",
+        "proofTransEqRec_hasType", "proofTransExpansion_hasType")
 require("Equality transitivity expansion audit", audit,
         "#print axioms MiniKernel.PortCorrespondence.proofTransExpansion_erases",
+        "#print axioms MiniKernel.PortCorrespondence.proofTransMotive_application_conv",
         "#print axioms MiniKernel.PortCorrespondence.proofTransEqRec_hasType",
         "#print axioms MiniKernel.PortCorrespondence.proofTransExpansion_hasType")
 require("Rust conjunction split expansion", rust,

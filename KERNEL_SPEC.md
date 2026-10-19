@@ -92,10 +92,9 @@ models whose erasure equations specify the dependent `EqRec` motives and
 transitivity's final application. These equations establish the modeled
 core-term shapes; typing for these expansions and parser refinement remain
 open. The symmetry model additionally has a typing theorem from the existing
-`EqRec` premises. Transitivity's full expansion has a compositional typing
-theorem given a scoped conversion from the transported motive to the function
-type consumed by the right proof; proving this conversion directly from the
-modeled beta steps remains open.
+`EqRec` premises. The transitivity model proves the transported motive's
+scoped conversion by its two beta steps, then types the full expansion using
+the existing `EqRec` and application rules.
 
 ## Built-in type rules
 

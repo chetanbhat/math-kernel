@@ -167,10 +167,10 @@ core-term shapes; they do not yet establish typing for those models or general
 Rust/C# source-to-AST refinement. The symmetry model now also has a typing
 theorem derived from the existing `EqRec` rule when its motive, reflexive
 case, and endpoints satisfy that rule's premises. A corresponding typing
-theorem for transitivity now composes `EqRec` typing and application, given a
-scoped conversion exposing the transported result as the required function
-type. Proving that conversion from the modeled motive's beta steps remains
-open.
+theorem for transitivity now proves the motive's scoped conversion by
+contracting its two beta steps and accounting for the dependent lifts. It then
+composes the existing `EqRec` typing and application rules; no conversion
+premise is assumed for the macro expansion.
 
 ## Gate for broadening the foundation
 

@@ -130,6 +130,76 @@ theorem proofTransExpansion_erases
           (erase midpoint) (erase proofLeft))
         (erase proofRight) := rfl
 
+/-- Applying the transitivity motive to the left equality proof exposes the
+dependent function consumed by the right equality proof. -/
+theorem proofTransMotive_application_conv
+    (type left midpoint right proofLeft : RustTerm) :
+    Conv
+      (.app (.app (erase (proofTransMotive type left right)) (erase midpoint))
+        (erase proofLeft))
+      (.pi (.eq (erase type) (erase midpoint) (erase right))
+        (.eq (MiniKernel.liftBy 1 0 (erase type))
+          (MiniKernel.liftBy 1 0 (erase left))
+          (MiniKernel.liftBy 1 0 (erase right)))) := by
+  let motiveBody : RustTerm := .lam "_trans_left"
+    (.eq (lift type 0 1) (lift left 0 1) (.bound 0))
+    (.pi "_trans_right"
+      (.eq (lift type 0 2) (.bound 1) (lift right 0 2))
+      (.eq (lift type 0 3) (lift left 0 3) (lift right 0 3)))
+  let piBody : RustTerm := .pi "_trans_right"
+    (.eq (lift type 0 2) (.bound 1) (lift right 0 2))
+    (.eq (lift type 0 3) (lift left 0 3) (lift right 0 3))
+  have hfirst : Conv
+      (.app (.app (MiniKernel.Term.lam (erase type) (erase motiveBody)) (erase midpoint))
+        (erase proofLeft))
+      (.app (MiniKernel.substTop (erase midpoint) (erase motiveBody)) (erase proofLeft)) := by
+    exact .step (.appFunction (.beta (erase type) (erase motiveBody) (erase midpoint)))
+  have hsecond : Conv
+      (.app (MiniKernel.substTop (erase midpoint) (erase motiveBody)) (erase proofLeft))
+      (MiniKernel.substTop (erase proofLeft)
+        (MiniKernel.substAt (erase midpoint) 1 (erase piBody))) := by
+    change Conv
+      (.app (MiniKernel.Term.lam
+        (MiniKernel.substAt (erase midpoint) 0
+          (erase (.eq (lift type 0 1) (lift left 0 1) (.bound 0))))
+        (MiniKernel.substAt (erase midpoint) 1 (erase piBody)))
+        (erase proofLeft)) _
+    exact .step (.beta _ _ (erase proofLeft))
+  have cancelLift (replacement term : CoreTerm) (depth : Nat) :
+      MiniKernel.substAt replacement depth
+        (MiniKernel.liftBy (depth + 1) 0 term) = MiniKernel.liftBy depth 0 term := by
+    rw [← MiniKernel.liftBy_comp_after_lift 1 depth depth 0 term (Nat.le_refl _)]
+    exact MiniKernel.substAt_liftBy_one_cancel replacement depth
+      (MiniKernel.liftBy depth 0 term)
+  have hnormalize : MiniKernel.substTop (erase proofLeft)
+      (MiniKernel.substAt (erase midpoint) 1 (erase piBody)) =
+      .pi (.eq (erase type) (erase midpoint) (erase right))
+        (.eq (MiniKernel.liftBy 1 0 (erase type))
+          (MiniKernel.liftBy 1 0 (erase left))
+          (MiniKernel.liftBy 1 0 (erase right))) := by
+    simp only [piBody, erase, erase_lift]
+    change MiniKernel.Term.pi
+      (MiniKernel.substAt (erase proofLeft) 0
+        (MiniKernel.substAt (erase midpoint) 1
+          (MiniKernel.Term.eq (MiniKernel.liftBy 2 0 (erase type))
+            (.var 1) (MiniKernel.liftBy 2 0 (erase right)))))
+      (MiniKernel.substAt (erase proofLeft) 1
+        (MiniKernel.substAt (erase midpoint) 2
+          (MiniKernel.Term.eq (MiniKernel.liftBy 3 0 (erase type))
+            (MiniKernel.liftBy 3 0 (erase left))
+            (MiniKernel.liftBy 3 0 (erase right))))) = _
+    simp [MiniKernel.substAt, MiniKernel.liftBy, cancelLift,
+      MiniKernel.substAt_liftBy_one_cancel, MiniKernel.liftBy_zero]
+  have hsource : Conv
+      (.app (.app (erase (proofTransMotive type left right)) (erase midpoint))
+        (erase proofLeft))
+      (.app (.app (MiniKernel.Term.lam (erase type) (erase motiveBody))
+        (erase midpoint)) (erase proofLeft)) := by
+    simp only [proofTransMotive, motiveBody, erase, erase_lift]
+    exact .refl _
+  rw [hnormalize] at hsecond
+  exact hsource.trans (hfirst.trans hsecond)
+
 /-- The EqRec stage of transitivity is typed by the existing eliminator rule. -/
 theorem proofTransEqRec_hasType
     {context : List CoreTerm} {type left midpoint right proofLeft : RustTerm}
@@ -160,6 +230,7 @@ transported result is known to be the function consumed by the right proof. -/
 theorem proofTransExpansion_hasType
     {context : List CoreTerm} {type left midpoint right proofLeft proofRight : RustTerm}
     {level motiveLevel : Nat}
+    (hcontext : ContextScoped context)
     (htype : HasTypeSum context (erase type) (.sort level))
     (hleft : HasTypeSum context (erase left) (erase type))
     (hmotive : HasTypeSum context (erase (proofTransMotive type left right))
@@ -174,18 +245,46 @@ theorem proofTransExpansion_hasType
     (hmidpoint : HasTypeSum context (erase midpoint) (erase type))
     (hproofLeft : HasTypeSum context (erase proofLeft)
       (.eq (erase type) (erase left) (erase midpoint)))
-    (hconversion : ScopedConv context.length
-      (.app (.app (erase (proofTransMotive type left right)) (erase midpoint))
-        (erase proofLeft))
-      (.pi (.eq (erase type) (erase midpoint) (erase right))
-        (.eq (MiniKernel.liftBy 1 0 (erase type))
-          (MiniKernel.liftBy 1 0 (erase left))
-          (MiniKernel.liftBy 1 0 (erase right)))))
     (hproofRight : HasTypeSum context (erase proofRight)
       (.eq (erase type) (erase midpoint) (erase right))) :
     HasTypeSum context (erase (proofTransExpansion type left midpoint right proofLeft proofRight))
       (.eq (erase type) (erase left) (erase right)) := by
   have hrec := proofTransEqRec_hasType htype hleft hmotive hbase hmidpoint hproofLeft
+  have hconversion : ScopedConv context.length
+      (.app (.app (erase (proofTransMotive type left right)) (erase midpoint))
+        (erase proofLeft))
+      (.pi (.eq (erase type) (erase midpoint) (erase right))
+        (.eq (MiniKernel.liftBy 1 0 (erase type))
+          (MiniKernel.liftBy 1 0 (erase left))
+          (MiniKernel.liftBy 1 0 (erase right)))) := by
+    have htypeScope := (HasTypeSum.scoped htype hcontext).1
+    have hmidpointScope := (HasTypeSum.scoped hmidpoint hcontext).1
+    have hleftScope := (HasTypeSum.scoped hleft hcontext).1
+    have hrightTypeScope := (HasTypeSum.scoped hproofRight hcontext).2
+    simp only [MiniKernel.Scoped] at hrightTypeScope
+    rcases hrightTypeScope with ⟨_, _, hrightScope⟩
+    have hdomainScope : MiniKernel.Scoped context.length
+        (.eq (erase type) (erase midpoint) (erase right)) := by
+      simp [MiniKernel.Scoped, htypeScope, hmidpointScope, hrightScope]
+    have hcodomainScope : MiniKernel.Scoped (context.length + 1)
+        (.eq (MiniKernel.liftBy 1 0 (erase type))
+          (MiniKernel.liftBy 1 0 (erase left))
+          (MiniKernel.liftBy 1 0 (erase right))) := by
+      simp only [MiniKernel.Scoped]
+      exact ⟨MiniKernel.liftBy_preserves_scoped 1 context.length 0
+          (erase type) htypeScope,
+        MiniKernel.liftBy_preserves_scoped 1 context.length 0
+          (erase left) hleftScope,
+        MiniKernel.liftBy_preserves_scoped 1 context.length 0
+          (erase right) hrightScope⟩
+    have hpiScope : MiniKernel.Scoped context.length
+        (.pi (.eq (erase type) (erase midpoint) (erase right))
+          (.eq (MiniKernel.liftBy 1 0 (erase type))
+            (MiniKernel.liftBy 1 0 (erase left))
+            (MiniKernel.liftBy 1 0 (erase right)))) := by
+      exact ⟨hdomainScope, hcodomainScope⟩
+    exact ⟨proofTransMotive_application_conv type left midpoint right proofLeft,
+      (HasTypeSum.scoped hrec hcontext).2, hpiScope⟩
   have hfunction := HasTypeSum.convert hrec hconversion
   have happ := HasTypeSum.app hfunction hproofRight
   have hresultType : MiniKernel.substTop (erase proofRight)
