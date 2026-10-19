@@ -152,8 +152,10 @@ and Sum cases. The audited erasure equations connect each model expression to
 the expected core constructors, including the target-binder lifts for Sum
 cases. Audited typing theorems also establish that the generated And pair,
 Or injections, and Empty elimination are well typed from their component
-typing premises. These statements concern the modeled expansions; arbitrary
-Rust/C# parser-to-AST refinement remains open. Shared examples, AST tests, and
+typing premises. A further Sum-cases typing theorem applies the dependent
+`SumRec` rule to the generated lambda when the motive, lifted branches, and
+target satisfy its premises in the target-extended context. These statements
+concern the modeled expansions; arbitrary Rust/C# parser-to-AST refinement remains open. Shared examples, AST tests, and
 source guards provide additional regression evidence only.
 
 A total Lean `rustDefeqFuel` model now mirrors Rust's shared comparison fuel,
