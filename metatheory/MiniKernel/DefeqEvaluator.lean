@@ -3366,6 +3366,17 @@ theorem rustDefeqFuel_syntax_fastPath (context : RustRuntimeContext)
 
 /-- Base case for fuel induction: a successful comparison at zero fuel can
 only be the exact-syntax fast path, so its semantic conversion is reflexive. -/
+theorem rustDefeqFuel_zero_success_result
+    (context : RustRuntimeContext) (environment : RustEnvironment)
+    {left right : RustTerm} {result : RustDefeqFuelResult 0}
+    (heval : rustDefeqFuel context environment 0 left right = some result) :
+    result.equal = true ∧ result.remaining.val = 0 := by
+  by_cases hsyntax : left == right
+  · simp [rustDefeqFuel.eq_1, hsyntax] at heval
+    cases heval
+    simp
+  · simp [rustDefeqFuel.eq_1, hsyntax] at heval
+
 theorem rustDefeqFuel_zero_true_conv
     (context : RustRuntimeContext) (environment : RustEnvironment)
     {left right : RustTerm} {result : RustDefeqFuelResult 0}
@@ -3393,6 +3404,7 @@ theorem rustDefeqFuel_zero_true_scopedConv
     MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
       (instantiateRuntimeTerm context (erase left))
       (instantiateRuntimeTerm context (erase right)) := by
+  have ⟨_, _⟩ := rustDefeqFuel_zero_success_result context environment heval
   have hsyntax : left = right := by
     by_cases hbeq : left == right
     · exact beq_iff_eq.mp hbeq
