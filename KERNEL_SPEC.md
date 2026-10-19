@@ -429,10 +429,12 @@ flow now mirrors shared fuel, sequential WHNF, numeral value checking,
 short-circuit field order, and binder context extension. Behavioral fixtures
 exercise representative cases. The bounded numeral recognizer has a
 kernel-checked theorems connecting recognized values to canonical Lean
-numeral conversion and same-value scoped conversion. The syntax-equality fast path now has
-kernel-checked theorems that it succeeds without consuming fuel and that the
-successful comparison denotes reflexive conversion after runtime local
-definitions are instantiated. The theorem that successful modeled
+numeral conversion and same-value scoped conversion. The syntax-equality
+fast path now has kernel-checked theorems that it succeeds without consuming
+fuel and that the successful comparison denotes reflexive conversion after runtime local
+definitions are instantiated. A separate theorem proves that the modeled
+bounded numeric branch returns true and yields scoped conversion under its
+WHNF and numeral-recognition premises. The theorem that successful modeled
 comparisons imply Lean conversion remains open; it must cover successful
 WHNF and recursive constructor branches. This is metatheory work and does not
 change the executable kernel's trusted checker.

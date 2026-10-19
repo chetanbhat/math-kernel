@@ -309,6 +309,60 @@ decreasing_by
 
 end
 
+/-- The modeled numeric branch returns true when both successful WHNFs are
+recognized as the same bounded numeral value. This connects comparator
+control flow to the scoped-conversion lemma above. -/
+theorem rustDefeqFuel_numericFastPath
+    (context : RustRuntimeContext) (environment : RustEnvironment)
+    {fuel : Nat} {left right : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {value : Nat}
+    (hsyntax : left ≠ right)
+    (hleftWhnf : rustWhnfFuel context environment fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context environment leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = left)
+    (hrightShape : rightResult.term = right)
+    (hleftValue : rustNatValueU64 left = some value)
+    (hrightValue : rustNatValueU64 right = some value) :
+    rustDefeqFuel context environment (fuel + 1) left right =
+      some ⟨true, ⟨rightResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        omega⟩⟩ := by
+  rw [rustDefeqFuel.eq_2]
+  simp [beq_iff_eq, hsyntax, hleftWhnf, hrightWhnf,
+    hleftShape, hrightShape, hleftValue, hrightValue]
+
+/-- On scoped terms, the modeled numeric branch both returns true and proves
+scoped conversion of its inputs. -/
+theorem rustDefeqFuel_numericFastPath_sound
+    (context : RustRuntimeContext) (environment : RustEnvironment)
+    {fuel : Nat} {left right : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {value : Nat}
+    (hsyntax : left ≠ right)
+    (hleftWhnf : rustWhnfFuel context environment fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context environment leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = left)
+    (hrightShape : rightResult.term = right)
+    (hleftValue : rustNatValueU64 left = some value)
+    (hrightValue : rustNatValueU64 right = some value)
+    (hleftScoped : MiniKernel.Scoped context.length (erase left))
+    (hrightScoped : MiniKernel.Scoped context.length (erase right)) :
+    (rustDefeqFuel context environment (fuel + 1) left right =
+      some ⟨true, ⟨rightResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        omega⟩⟩) ∧
+    MiniKernel.DependentPi.ScopedConv context.length (erase left) (erase right) := by
+  exact ⟨rustDefeqFuel_numericFastPath context environment hsyntax hleftWhnf
+    hrightWhnf hleftShape hrightShape hleftValue hrightValue,
+    rustNatValueU64_sameValue_scopedConv hleftValue hrightValue hleftScoped hrightScoped⟩
+
 /-- Exact syntax is accepted before consulting fuel, leaving the budget intact. -/
 theorem rustDefeqFuel_syntax_fastPath (context : RustRuntimeContext)
     (environment : RustEnvironment) (fuel : Nat) (term : RustTerm) :

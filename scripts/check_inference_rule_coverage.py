@@ -290,6 +290,8 @@ for marker in (
 for theorem in (
     "theorem rustNatValueU64_toConv",
     "theorem rustNatValueU64_sameValue_scopedConv",
+    "theorem rustDefeqFuel_numericFastPath",
+    "theorem rustDefeqFuel_numericFastPath_sound",
     "theorem rustDefeqFuel_syntax_fastPath",
     "theorem rustDefeqFuel_syntax_fastPath_sound",
 ):

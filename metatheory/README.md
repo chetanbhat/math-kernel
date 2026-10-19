@@ -134,7 +134,9 @@ fixtures and paired Rust unit tests cover exact syntax, beta, alpha-equivalent
 binders, mixed numerals, and mismatch, including exact remaining-fuel values.
 The bounded numeral recognizer is connected by kernel-checked theorems to
 the existing numeral-to-conversion proof, including a scoped-convertibility
-result for two recognized terms with the same value.
+result for two recognized terms with the same value. The comparator model's
+numeric branch is now proved to return true and yield that scoped conversion
+when its two successful WHNF results are recognized as the same value.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.
