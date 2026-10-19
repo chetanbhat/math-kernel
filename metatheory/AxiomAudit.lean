@@ -70,8 +70,10 @@ import MiniKernel.DefeqEvaluator
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_sigmaBranch_control
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_eqBranch_control
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_eqBranch_inductionStep
+#print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_eqBranch_success_sound
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_reflBranch_control
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_reflBranch_inductionStep
+#print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_reflBranch_success_sound
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFieldConversions_four
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFieldConversions_six
 #print axioms MiniKernel.PortCorrespondence.RustDefeqFieldConvs
