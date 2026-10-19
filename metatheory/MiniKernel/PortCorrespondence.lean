@@ -7245,6 +7245,19 @@ example : rustInferPrimitiveInr 8 [] .unit .natTy .zero =
     some (.sum .unit .natTy) := by decide
 example : rustInferPrimitiveInl 8 [] .unit .empty .zero = none := by decide
 
+example :
+    let sumTy := RustTerm.sum .natTy .empty
+    let motiveType := RustTerm.pi "s" sumTy (.sort 1)
+    let leftCaseType := RustTerm.pi "a" .natTy
+      (.app (.bound 1) (.inl (lift sumTy 0 1) (.bound 0)))
+    let rightCaseType := RustTerm.pi "b" .empty
+      (.app (.bound 2) (.inr (lift sumTy 0 1) (.bound 0)))
+    let context := [sumTy, rightCaseType, leftCaseType, motiveType]
+    rustInferPrimitiveSumRec 8 context .natTy .empty
+      (.bound 3) (.bound 2) (.bound 1) (.bound 0) =
+      some (.app (.bound 3) (.bound 0)) := by
+  decide
+
 /-- Exact-annotation let inference, modeled at Rust's root-zeta result type.
 The value's inferred type must equal the annotation syntactically; conversion
 and WHNF cases are handled by the separate `RustLetInfer` relation. -/

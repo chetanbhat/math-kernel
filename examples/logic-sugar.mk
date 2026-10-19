@@ -22,3 +22,19 @@
 (check (lam (P : Prop) (pair (Prop.Iff P P)
   (lam (hp : P) hp) (lam (hp : P) hp)))
   (Prop.Forall (P : Prop) (Prop.Iff P P)))
+
+; Disjunction elimination uses the dependent SumRec kernel rule.
+(check
+  (lam (P : Prop)
+    (lam (Q : Prop)
+      (lam (R : Prop)
+        (lam (hP : (Prop.Imp P R))
+          (lam (hQ : (Prop.Imp Q R))
+            (lam (hOr : (Prop.Or P Q))
+              (sumRec (lam (s : (Prop.Or P Q)) R) hP hQ hOr)))))))
+  (Prop.Forall (P : Prop)
+    (Prop.Forall (Q : Prop)
+      (Prop.Forall (R : Prop)
+        (Prop.Forall (hP : (Prop.Imp P R))
+          (Prop.Forall (hQ : (Prop.Imp Q R))
+            (Prop.Forall (hOr : (Prop.Or P Q)) R)))))))
