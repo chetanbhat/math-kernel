@@ -98,6 +98,38 @@ fn beta_defeq() {
 }
 
 #[test]
+fn application_accepts_convertible_domain_and_result_types() {
+    let env = Env::new();
+    let convertible_nat = Term::App(
+        Box::new(Term::Lam(
+            "A".into(),
+            Box::new(Term::Sort(1)),
+            Box::new(Term::Bound(0)),
+        )),
+        Box::new(Term::NatTy),
+    );
+    let identity = Term::Lam(
+        "n".into(),
+        Box::new(convertible_nat),
+        Box::new(Term::Bound(0)),
+    );
+    let applied = Term::App(Box::new(identity), Box::new(Term::Zero));
+
+    let mut remaining = fuel();
+    let inferred = infer(&env, &Ctx::default(), &applied, &mut remaining).unwrap();
+    let mut remaining = fuel();
+    assert!(defeq(
+        &env,
+        &Ctx::default(),
+        &inferred,
+        &Term::NatTy,
+        &mut remaining,
+    )
+    .unwrap());
+    check_closed(&env, &applied, &Term::NatTy).unwrap();
+}
+
+#[test]
 fn defeq_shared_fuel_model_fixtures() {
     let env = Env::new();
     let context = Ctx::default();

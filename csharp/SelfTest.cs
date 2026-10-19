@@ -170,6 +170,19 @@ public static class SelfTest
             }
         });
 
+        ExpectOk("application_accepts_convertible_domain_and_result_types", () =>
+        {
+            Term convertibleNat = new Term.App(
+                new Term.Lam("A", new Term.Sort(1), new Term.Bound(0)),
+                new Term.NatTy());
+            Term identity = new Term.Lam("n", convertibleNat, new Term.Bound(0));
+            Term applied = new Term.App(identity, new Term.Zero());
+            Term inferred = Typer.Infer(env, Ctx.Empty, applied, Fuel.Fresh());
+            if (!Kernel.Defeq(env, Ctx.Empty, inferred, new Term.NatTy(), Fuel.Fresh()))
+                throw new KernelException("application result type was not convertible to Nat");
+            Typer.CheckClosed(env, applied, new Term.NatTy());
+        });
+
         ExpectOk("defeq_shared_fuel_model_fixtures", () =>
         {
             bool Compare(Term left, Term right, long budget) =>

@@ -111,6 +111,15 @@ quantification requires a proposition domain. Rust and C# have matching
 elaboration AST regression tests and an integrated source guard, but proof
 that either surface elaborator implements the model remains open.
 
+Rust and C# application regressions also pin conversion at both application
+boundaries: a function may declare a domain beta-equivalent to `Nat`, accept
+`zero` through conversion, and produce a result type that checks against
+`Nat` through conversion. The Lean `RustInferFragment.application_ofFuelledFunctionType`
+and `RustSumInferFragment.application_fuelled_successfulCheck_empty` theorems
+model this application rule with explicit successful WHNF and conversion
+premises. These port tests exercise the executable implementations; they do
+not prove those implementations satisfy the Lean model.
+
 ## Conversion
 
 Conversion is alpha-insensitive structural comparison after weak-head

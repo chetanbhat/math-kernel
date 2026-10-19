@@ -127,6 +127,11 @@ rules = {
 }
 
 errors = []
+application_conversion_fixture = "application_accepts_convertible_domain_and_result_types"
+if application_conversion_fixture not in rust_tests:
+    errors.append("Rust lacks the conversion-driven application regression")
+if application_conversion_fixture not in (ROOT / "csharp/SelfTest.cs").read_text():
+    errors.append("C# lacks the matching conversion-driven application regression")
 if rust_variants != set(rules):
     errors.append(
         "rule map does not exactly cover the Rust AST: "
