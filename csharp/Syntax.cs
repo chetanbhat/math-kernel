@@ -733,6 +733,55 @@ public static class Syntax
             new Term.EmptyRec(motiveBody, new Term.Bound(0)));
     }
 
+    /// <summary>Eliminate a local equality by kernel-checked path induction.</summary>
+    private static Term? ElabEqualityCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length != 3 || items[0] is not RawTerm.Atom("cases")
+            || items[1] is not RawTerm.Atom(var factName)) return null;
+        if (items[1] is RawTerm.Atom("zero" or "succ" or "inl" or "inr")) return null;
+        if (expected is not RawTerm.Seq(var expectedShape) || expectedShape.Length == 0
+            || expectedShape[0] is not RawTerm.Atom("Eq" or "pi" or "Prop.Forall")) return null;
+        LocalFact? fact = facts.LastOrDefault(candidate => candidate.Name == factName);
+        if (fact is null) throw new KernelException($"cases equality `{factName}` is not a local fact");
+        if (fact.Depth <= 0 || fact.Depth > scope.Count
+            || scope[fact.Depth - 1] != fact.Name || scope.Skip(fact.Depth).Contains(fact.Name))
+            throw new KernelException($"cases equality `{factName}` is shadowed or not local");
+        RawTerm equalityRaw = fact.RawType
+            ?? throw new KernelException($"cases equality `{factName}` needs an explicit type");
+        if (scope.Skip(fact.Depth).Any(name => RawContainsFreeAtom(equalityRaw, name)))
+            throw new KernelException($"cases equality `{factName}` is shadowed; use an unshadowed binder");
+        if (equalityRaw is not RawTerm.Seq(var equalityItems) || equalityItems.Length != 4
+            || equalityItems[0] is not RawTerm.Atom("Eq"))
+            throw new KernelException($"cases expects an equality fact, got `{factName}`");
+
+        RawTerm typeRaw = equalityItems[1], lhsRaw = equalityItems[2], rhsRaw = equalityItems[3];
+        Term type = ElabTerm(typeRaw, scope), lhs = ElabTerm(lhsRaw, scope), target = ElabTerm(rhsRaw, scope);
+        var seed = new RawTerm.Seq([expected, equalityRaw, items[2]]);
+        string targetName = FreshAnonymousName(seed, scope);
+        var targetRaw = new RawTerm.Atom(targetName);
+        RawTerm motiveRaw = ReplaceRewriteRaw(expected, rhsRaw, targetRaw, scope).Item1;
+        scope.Add(targetName);
+        string proofName;
+        try { proofName = FreshAnonymousName(seed, scope); }
+        finally { scope.RemoveAt(scope.Count - 1); }
+        motiveRaw = SubstituteRawName(motiveRaw, factName, new RawTerm.Atom(proofName));
+        RawTerm reflRaw = new RawTerm.Seq([new RawTerm.Atom("refl"), typeRaw, lhsRaw]);
+        RawTerm baseGoal = SubstituteRawName(expected, factName, reflRaw);
+        baseGoal = ReplaceRewriteRaw(baseGoal, rhsRaw, lhsRaw, scope).Item1;
+
+        Term motiveBody;
+        scope.Add(targetName);
+        scope.Add(proofName);
+        try { motiveBody = ElabTerm(motiveRaw, scope); }
+        finally { scope.RemoveRange(scope.Count - 2, 2); }
+        Term equalityDomain = new Term.Eq(Kernel.Shift(type, 0, 1), Kernel.Shift(lhs, 0, 1), new Term.Bound(0));
+        Term motive = new Term.Lam(targetName, type,
+            new Term.Lam(proofName, equalityDomain, motiveBody));
+        Term baseProof = ElabProof(items[2], baseGoal, scope, facts);
+        int delta = scope.Count - fact.Depth;
+        return new Term.EqRec(type, lhs, motive, baseProof, target, new Term.Bound(delta));
+    }
+
     /// Elaborate Nat cases from a universal goal. The successor case is a
     /// function proving P (succ n); its motive-typed induction-hypothesis
     /// argument is introduced by the expansion and ignored.
@@ -743,12 +792,20 @@ public static class Syntax
         {
             return null;
         }
-        if (items.Length != 3)
-            throw new KernelException("usage: (cases ZERO_CASE SUCCESSOR_CASE)");
         if (expected is not RawTerm.Seq(var expectedItems) || expectedItems.Length != 3
             || expectedItems[0] is not RawTerm.Atom(var expectedHead)
             || expectedHead is not ("pi" or "Prop.Forall"))
-            throw new KernelException("cases proof expects an outer `(pi (n : Nat) MOTIVE)` goal");
+        {
+            if (expected is RawTerm.Atom("Nat"))
+                throw new KernelException("cases proof expects an outer `(pi (n : Nat) MOTIVE)` goal");
+            return null;
+        }
+
+        if (expectedItems[1] is not RawTerm.Seq(var binderShape) || binderShape.Length < 3
+            || binderShape[2] is not RawTerm.Atom("Nat"))
+            return null;
+        if (items.Length != 3)
+            throw new KernelException("usage: (cases ZERO_CASE SUCCESSOR_CASE)");
 
         RawTerm motiveRaw = expectedItems[2];
         var (name, domain, value) = ElabBinder(expectedItems[1], scope);
@@ -1311,6 +1368,7 @@ public static class Syntax
             ?? ElabEmptyCasesProof(raw, expected, scope)
             ?? ElabInductionProof(raw, expected, scope, facts)
             ?? ElabNatCasesProof(raw, expected, scope, facts)
+            ?? ElabEqualityCasesProof(raw, expected, scope, facts)
             ?? ElabRflProof(raw, expected, scope, facts)
             ?? ElabSymmProof(raw, expected, scope, facts)
             ?? ElabTransProof(raw, expected, scope, facts)

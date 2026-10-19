@@ -181,6 +181,16 @@
 (check (cases (refl Unit star))
   (Prop.Forall (u : Unit) (Eq Unit u star)))
 (check (cases) (pi (e : Empty) Nat))
+(def equalityCases
+  (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x y))))
+  (intro (intro (intro (cases h rfl)))))
+(def equalityCasesProofDependent
+  (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y))
+    (Eq (Eq Nat x y) h h))))
+  (intro (intro (intro (cases h rfl)))))
+(check (app (app (app equalityCases 1) 1) (refl Nat 1)) (Eq Nat 1 1))
+(check (app (app (app equalityCasesProofDependent 1) 1) (refl Nat 1))
+  (Eq (Eq Nat 1 1) (refl Nat 1) (refl Nat 1)))
 
 ; Empty elimination is available as proof sugar for any expected proposition.
 (def falseElim

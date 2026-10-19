@@ -948,6 +948,8 @@ fn elab_sum_cases_proof(
         {
             (&items[1], &items[2])
         }
+        _ if matches!(expected, RawTerm::Atom(name) if name == "Nat") => return Some(Err("cases proof expects an outer `(pi (n : Nat) MOTIVE)` goal".to_string())),
+        _ if matches!(expected, RawTerm::Atom(name) if name == "Nat") => return Some(Err("cases proof expects an outer `(pi (n : Nat) MOTIVE)` goal".to_string())),
         _ => return None,
     };
     let binder_items = match binder {
@@ -1135,6 +1137,106 @@ fn elab_empty_cases_proof(
     })())
 }
 
+/// Eliminate a local equality by path induction, checking the refl branch at
+/// the goal with both endpoints and the proof substituted.
+fn elab_equality_cases_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    let args = match raw {
+        RawTerm::List(items)
+            if !items.is_empty() && matches!(&items[0], RawTerm::Atom(head) if head == "cases") =>
+        {
+            &items[1..]
+        }
+        _ => return None,
+    };
+    if args.len() != 2 || !matches!(args[0], RawTerm::Atom(_)) {
+        return None;
+    }
+    if !matches!(expected, RawTerm::List(items) if items.first().is_some_and(|head| matches!(head, RawTerm::Atom(name) if name == "Eq" || name == "Prop.Forall" || name == "pi"))) {
+        return None;
+    }
+    if matches!(&args[0], RawTerm::Atom(name) if name == "zero" || name == "succ" || name == "inl" || name == "inr") {
+        return None;
+    }
+    Some((|| {
+        let fact_name = match &args[0] {
+            RawTerm::Atom(name) => name,
+            _ => unreachable!(),
+        };
+        let fact = facts.iter().rev().find(|fact| fact.name == *fact_name).cloned()
+            .ok_or_else(|| format!("cases equality `{fact_name}` is not a local fact"))?;
+        if fact.depth == 0 || fact.depth > scope.len()
+            || scope[fact.depth - 1] != fact.name
+            || scope[fact.depth..].iter().any(|name| name == &fact.name)
+        {
+            return Err(format!("cases equality `{fact_name}` is shadowed or not local"));
+        }
+        let equality_raw = fact.raw_ty.as_ref()
+            .ok_or_else(|| format!("cases equality `{fact_name}` needs an explicit type"))?;
+        if scope[fact.depth..].iter().any(|name| raw_contains_free_atom(equality_raw, name)) {
+            return Err(format!("cases equality `{fact_name}` is shadowed; use an unshadowed binder"));
+        }
+        let (ty_raw, lhs_raw, rhs_raw) = match equality_raw {
+            RawTerm::List(items) if items.len() == 4 && matches!(&items[0], RawTerm::Atom(head) if head == "Eq") =>
+                (&items[1], &items[2], &items[3]),
+            _ => return Err(format!("cases expects an equality fact, got `{fact_name}`")),
+        };
+        let ty = elab_term(ty_raw, scope)?;
+        let lhs = elab_term(lhs_raw, scope)?;
+        let target = elab_term(rhs_raw, scope)?;
+        let seed = RawTerm::List(vec![expected.clone(), equality_raw.clone(), args[1].clone()]);
+        let target_name = fresh_anonymous_name(&seed, scope);
+        let target_raw = RawTerm::Atom(target_name.clone());
+        let (mut motive_raw, _) = replace_rewrite_raw(expected, rhs_raw, &target_raw, scope)?;
+        let proof_name = {
+            scope.push(target_name.clone());
+            let name = fresh_anonymous_name(&seed, scope);
+            scope.pop();
+            name
+        };
+        motive_raw = substitute_raw_name(&motive_raw, fact_name, &RawTerm::Atom(proof_name.clone()))?;
+        let refl_raw = RawTerm::List(vec![
+            RawTerm::Atom("refl".into()),
+            ty_raw.clone(),
+            lhs_raw.clone(),
+        ]);
+        let mut base_goal = substitute_raw_name(expected, fact_name, &refl_raw)?;
+        base_goal = replace_rewrite_raw(&base_goal, rhs_raw, lhs_raw, scope)?.0;
+
+        scope.push(target_name.clone());
+        scope.push(proof_name.clone());
+        let motive_body = elab_term(&motive_raw, scope);
+        scope.pop();
+        scope.pop();
+        let motive_body = motive_body?;
+        let equality_domain = Term::Eq(
+            Box::new(shift(&ty, 0, 1)?),
+            Box::new(shift(&lhs, 0, 1)?),
+            Box::new(Term::Bound(0)),
+        );
+        let motive = Term::Lam(
+            target_name,
+            Box::new(ty),
+            Box::new(Term::Lam(proof_name, Box::new(equality_domain), Box::new(motive_body))),
+        );
+        let base = elab_proof(&args[1], &base_goal, scope, facts)?;
+        let delta = scope.len() - fact.depth;
+        let proof = Term::Bound(delta);
+        Ok(Term::EqRec(
+            Box::new(elab_term(ty_raw, scope)?),
+            Box::new(lhs),
+            Box::new(motive),
+            Box::new(base),
+            Box::new(target),
+            Box::new(proof),
+        ))
+    })())
+}
+
 /// Elaborate a Nat case split from its expected universal type. `SUCCESSOR`
 /// proves `P (succ n)`; the generated NatRec step receives and ignores the
 /// induction hypothesis, so the ordinary kernel checks the branch result.
@@ -1154,21 +1256,22 @@ fn elab_nat_cases_proof(
     if head != "cases" {
         return None;
     }
+    let (binder, motive_body) = match expected {
+        RawTerm::List(items)
+            if items.len() == 3
+                && matches!(&items[0], RawTerm::Atom(h) if h == "pi" || h == "Prop.Forall") =>
+        {
+            (&items[1], &items[2])
+        }
+        _ => return None,
+    };
+    if !matches!(binder, RawTerm::List(xs) if xs.len() >= 3 && matches!(&xs[2], RawTerm::Atom(name) if name == "Nat")) {
+        return None;
+    }
     Some((|| {
         if args.len() != 2 {
             return Err("usage: (cases ZERO_CASE SUCCESSOR_CASE)".to_string());
         }
-        let (binder, motive_body) = match expected {
-            RawTerm::List(items)
-                if items.len() == 3
-                    && matches!(&items[0], RawTerm::Atom(h) if h == "pi" || h == "Prop.Forall") =>
-            {
-                (&items[1], &items[2])
-            }
-            _ => {
-                return Err("cases proof expects an outer `(pi (n : Nat) MOTIVE)` goal".to_string())
-            }
-        };
         let motive_raw = motive_body.clone();
         let (name, domain, value) = elab_binder(binder, scope, false)?;
         if value.is_some() {
@@ -2361,6 +2464,9 @@ fn elab_proof(
     if let Some(result) = elab_nat_cases_proof(raw, expected, scope, facts) {
         return result;
     }
+    if let Some(result) = elab_equality_cases_proof(raw, expected, scope, facts) {
+        return result;
+    }
     if let Some(result) = elab_rfl_proof(raw, expected, scope, facts) {
         return result;
     }
@@ -2828,6 +2934,13 @@ mod tests {
         elaborate_source("(check (cases) (pi (e : Empty) Nat))").unwrap();
         let wrong_arity = elaborate_source("(check (cases rfl) (pi (e : Empty) Nat))").unwrap_err();
         assert!(wrong_arity.contains("usage: (cases) for an Empty goal"), "{wrong_arity}");
+    }
+
+    #[test]
+    fn equality_cases_lowers_to_checked_eqrec() {
+        elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
+        let absent = elaborate_source("(check (cases missing rfl) (Eq Nat zero zero))").unwrap_err();
+        assert!(absent.contains("not a local fact"), "{absent}");
     }
 
     #[test]

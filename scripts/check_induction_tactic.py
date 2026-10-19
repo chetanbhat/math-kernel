@@ -72,6 +72,10 @@ require("Rust Empty cases expansion", rust,
         "fn elab_empty_cases_proof(", 'head == "Empty"', "Term::EmptyRec(")
 require("C# Empty cases expansion", csharp,
         "ElabEmptyCasesProof(", 'Atom("Empty")', "new Term.EmptyRec(")
+require("Rust equality cases expansion", rust,
+        "fn elab_equality_cases_proof(", "Term::EqRec(")
+require("C# equality cases expansion", csharp,
+        "ElabEqualityCasesProof(", "new Term.EqRec(")
 require("C# Nat cases expansion", csharp,
         "private static Term? ElabNatCasesProof(", 'Atom("cases")',
         "Kernel.Shift(motive, 0, 1)", "new Term.Bound(0)",
@@ -266,6 +270,8 @@ require("Shared cases regression", example,
         "(cases", "(Prop.Forall (n : Nat) (Eq Nat n n))")
 require("Shared Unit and Empty cases regressions", logic_example,
         "(cases (refl Unit star))", "(check (cases) (pi (e : Empty) Nat))")
+require("Shared equality cases regressions", logic_example,
+        "equalityCasesProofDependent", "(cases h rfl)")
 require("Shared rfl regression", example, "(check rfl", "(Eq Nat (app (app add one) one) two)")
 require("Shared symmetry regression", example, "(symm h)", "symmetricByIntro")
 require("Shared transitivity regression", example,
