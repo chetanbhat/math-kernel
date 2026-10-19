@@ -27,6 +27,22 @@ def rustNatValueU64 (term : RustTerm) : Option Nat := do
   let value ← rustNatValue term
   if value ≤ 18446744073709551615 then some value else none
 
+/-- Values accepted by Rust's bounded numeral fast path denote the matching
+canonical Lean numeral. The machine bound affects acceptance, not meaning. -/
+theorem rustNatValueU64_toConv {term : RustTerm} {value : Nat}
+    (hvalue : rustNatValueU64 term = some value) :
+    MiniKernel.DependentPi.Conv (erase term)
+      (MiniKernel.DependentPi.unaryNumeral value) := by
+  unfold rustNatValueU64 at hvalue
+  cases hnat : rustNatValue term with
+  | none => simp [hnat] at hvalue
+  | some number =>
+      by_cases hbound : number ≤ 18446744073709551615
+      · simp [hnat, hbound] at hvalue
+        cases hvalue
+        exact rustNatValue_toConv hnat
+      · simp [hnat, hbound] at hvalue
+
 mutual
 
 /-- Run the ordered recursive field comparisons with one shared fuel budget.

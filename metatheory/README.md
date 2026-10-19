@@ -132,6 +132,8 @@ sequential WHNF calls, numeral fast path (including the `u64` bound),
 short-circuit field order, and binder-context extension. Compiled `#guard`
 fixtures and paired Rust unit tests cover exact syntax, beta, alpha-equivalent
 binders, mixed numerals, and mismatch, including exact remaining-fuel values.
+The bounded numeral recognizer is connected by a kernel-checked theorem to
+the existing numeral-to-conversion proof.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.

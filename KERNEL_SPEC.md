@@ -427,7 +427,9 @@ The current roadmap stage is formal correspondence between Lean and the Rust
 and C# implementations. A total Lean model of Rust's fuelled `defeq` control
 flow now mirrors shared fuel, sequential WHNF, numeral value checking,
 short-circuit field order, and binder context extension. Behavioral fixtures
-exercise representative cases. The syntax-equality fast path now has
+exercise representative cases. The bounded numeral recognizer has a
+kernel-checked theorem connecting recognized values to canonical Lean numeral
+conversion. The syntax-equality fast path now has
 kernel-checked theorems that it succeeds without consuming fuel and that the
 successful comparison denotes reflexive conversion after runtime local
 definitions are instantiated. The theorem that successful modeled

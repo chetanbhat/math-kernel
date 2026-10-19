@@ -288,6 +288,7 @@ for marker in (
     if marker not in defeq_lean:
         errors.append(f"Lean executable defeq model is missing marker: {marker}")
 for theorem in (
+    "theorem rustNatValueU64_toConv",
     "theorem rustDefeqFuel_syntax_fastPath",
     "theorem rustDefeqFuel_syntax_fastPath_sound",
 ):
