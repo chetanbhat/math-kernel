@@ -147,6 +147,57 @@
 (check (app (app (app addAssoc 1) 2) 3)
   (Eq Nat (app (app add (app (app add 1) 2)) 3)
     (app (app add 1) (app (app add 2) 3))))
+(def mulSuccLeft
+  (pi (a : Nat) (pi (b : Nat)
+    (Eq Nat (app (app mul (succ a)) b)
+      (app (app add (app (app mul a) b)) b))))
+  (intro
+    (induction
+      rfl
+      (intro
+        (intro
+          (trans
+            (app (app add (succ a)) (app (app mul (succ a)) b))
+            rfl
+            (trans
+            (app (app add (succ a)) (app (app add (app (app mul a) b)) b))
+            (apply congr Nat Nat
+              (lam (x : Nat) (app (app add (succ a)) x))
+              (app (app mul (succ a)) b)
+              (app (app add (app (app mul a) b)) b)
+              ih)
+            (trans
+              (succ (app (app add a) (app (app add (app (app mul a) b)) b)))
+              (apply addSuccLeft a (app (app add (app (app mul a) b)) b))
+              (have (h : (Eq Nat
+                  (app (app add a) (app (app add (app (app mul a) b)) b))
+                  (app (app add (app (app add a) (app (app mul a) b)) b))))
+                (symm (apply addAssoc a (app (app mul a) b) b))
+                (apply succCong
+                  (app (app add a) (app (app add (app (app mul a) b)) b))
+                  (app (app add (app (app add a) (app (app mul a) b)) b))
+                  h))))))))))
+(def mulComm
+  (pi (a : Nat) (pi (b : Nat)
+    (Eq Nat (app (app mul a) b) (app (app mul b) a))))
+  (intro
+    (induction
+      (symm (apply mulZeroLeft a))
+      (intro
+        (intro
+          (trans
+            (app (app add a) (app (app mul b) a))
+            (apply congr Nat Nat
+              (lam (x : Nat) (app (app add a) x))
+              (app (app mul a) b)
+              (app (app mul b) a)
+              ih)
+            (trans
+              (app (app add (app (app mul b) a)) a)
+              (apply addComm a (app (app mul b) a))
+              (symm (apply mulSuccLeft b a)))))))))
+(check (app (app mulComm 2) 3)
+  (Eq Nat (app (app mul 2) 3) (app (app mul 3) 2)))
 
 (check (app addZeroLeft 5) (Eq Nat (app (app add zero) 5) 5))
 

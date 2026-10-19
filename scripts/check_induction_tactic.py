@@ -215,6 +215,7 @@ require("Shared induction regression", example,
         "(def addAssoc", "(def mul", "(def mulZeroLeft", "(def mulOneLeft",
         "(def mulSuccRight", "(app (app mulSuccRight 2) 3)",
         "(def mulOneRight", "(app mulOneRight 6)",
+        "(def mulSuccLeft", "(def mulComm", "(app (app mulComm 2) 3)",
         "(apply succCong", "(apply addSuccLeft n m)",
         "(app addZeroLeft 5)", "(app (app addComm 2) 3)",
         "(app (app (app addAssoc 1) 2) 3)", "(app (app mul 2) 3) 6")
