@@ -1603,6 +1603,77 @@ theorem rustDefeqFuel_pairBranch_inductionStep
         (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
     hleftScoped, hrightScoped⟩⟩
 
+/-- The dependent-pair branch consumes the three scoped conversions produced
+by the field-fold invariant and closes both evaluator control flow and
+semantic conversion. -/
+theorem rustDefeqFuel_pairBranch_sound_of_fieldConversions
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right sigmaLeft firstLeft secondLeft sigmaRight firstRight secondRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {fieldResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = .pair sigmaLeft firstLeft secondLeft)
+    (hrightShape : rightResult.term = .pair sigmaRight firstRight secondRight)
+    (hfields : rustDefeqFields context [] rightResult.remaining.val
+      [(sigmaLeft, sigmaRight), (firstLeft, firstRight), (secondLeft, secondRight)] =
+      some fieldResult)
+    (hfieldsEqual : fieldResult.equal = true)
+    (hfieldConversions : RustDefeqFieldConversions context
+      (instantiatedRuntimeContext context).length
+      [(sigmaLeft, sigmaRight), (firstLeft, firstRight), (secondLeft, secondRight)]) :
+    (rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨fieldResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        have hfieldsBound := fieldResult.remaining.isLt
+        omega⟩⟩) ∧
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  obtain ⟨hsigmaConv, hfirstConv, hsecondConv⟩ :=
+    rustDefeqFieldConversions_three context (instantiatedRuntimeContext context).length
+      hfieldConversions
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left
+      (.pair sigmaLeft firstLeft secondLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right
+      (.pair sigmaRight firstRight secondRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound context [] leftResult.remaining.val right
+      hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightOuter := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  have hleftOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left))
+      (.pair (instantiateRuntimeTerm context (erase sigmaLeft))
+        (instantiateRuntimeTerm context (erase firstLeft))
+        (instantiateRuntimeTerm context (erase secondLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_pair] using hleftOuter.1
+  have hrightOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right))
+      (.pair (instantiateRuntimeTerm context (erase sigmaRight))
+        (instantiateRuntimeTerm context (erase firstRight))
+        (instantiateRuntimeTerm context (erase secondRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_pair] using hrightOuter.1
+  have hpairConv := MiniKernel.DependentPi.Conv.pair
+    hsigmaConv.1 hfirstConv.1 hsecondConv.1
+  have hcontrol := rustDefeqFuel_pairBranch_control context hsyntax hpostSyntax
+    hleftWhnf hrightWhnf hleftShape hrightShape hfields hfieldsEqual
+  exact ⟨hcontrol, ⟨MiniKernel.DependentPi.Conv.trans hleftOuterConv
+      (MiniKernel.DependentPi.Conv.trans hpairConv
+        (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
+    hleftScoped, hrightScoped⟩⟩
+
 /-- Control-flow proof for the binary sum type branch. -/
 theorem rustDefeqFuel_sumBranch_control
     (context : RustRuntimeContext)
