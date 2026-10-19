@@ -671,8 +671,14 @@ fn whnf_root_reduction_cases_match_the_model() {
     assert_eq!(whnf(&env, &context, &natrec_literal_succ, &mut short_literal_fuel).unwrap_err(), "reduction fuel exhausted");
     assert_eq!(short_literal_fuel, 0);
     assert_eq!(evaluate(natrec_literal_succ), expected_literal_succ);
-    assert_eq!(evaluate(Term::EmptyRec(Box::new(opaque("m")), Box::new(opaque("p")))),
-        Term::EmptyRec(Box::new(opaque("m")), Box::new(opaque("p"))));
+    let empty_rec_neutral = Term::EmptyRec(Box::new(opaque("m")), Box::new(opaque("p")));
+    let mut exact_emptyrec_fuel = 2;
+    assert_eq!(whnf(&env, &context, &empty_rec_neutral, &mut exact_emptyrec_fuel).unwrap(), empty_rec_neutral);
+    assert_eq!(exact_emptyrec_fuel, 0);
+    let mut short_emptyrec_fuel = 1;
+    assert_eq!(whnf(&env, &context, &empty_rec_neutral, &mut short_emptyrec_fuel).unwrap_err(), "reduction fuel exhausted");
+    assert_eq!(short_emptyrec_fuel, 0);
+    assert_eq!(evaluate(empty_rec_neutral), Term::EmptyRec(Box::new(opaque("m")), Box::new(opaque("p"))));
 }
 
 #[test]

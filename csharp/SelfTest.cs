@@ -418,8 +418,18 @@ public static class SelfTest
                 if (e.Message != "reduction fuel exhausted") throw;
             }
             Equal(expectedLiteralSucc, Eval(natRecLiteralSucc));
-            Equal(new Term.EmptyRec(Opaque("m"), Opaque("p")),
-                Eval(new Term.EmptyRec(Opaque("m"), Opaque("p"))));
+            var emptyRecNeutral = new Term.EmptyRec(Opaque("m"), Opaque("p"));
+            Equal(emptyRecNeutral, Kernel.Whnf(env, Ctx.Empty, emptyRecNeutral, new Fuel(2)));
+            try
+            {
+                Kernel.Whnf(env, Ctx.Empty, emptyRecNeutral, new Fuel(1));
+                throw new KernelException("insufficient EmptyRec neutral-proof fuel was accepted");
+            }
+            catch (KernelException e) when (e.Message != "insufficient EmptyRec neutral-proof fuel was accepted")
+            {
+                if (e.Message != "reduction fuel exhausted") throw;
+            }
+            Equal(emptyRecNeutral, Eval(emptyRecNeutral));
         });
 
         ExpectFail("rejects_ill_typed_app", () =>

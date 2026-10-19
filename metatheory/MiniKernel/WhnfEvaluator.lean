@@ -1017,6 +1017,15 @@ theorem rustWhnfFuel_sumRecInjections_exactBoundary :
   · simp [rustWhnfFuel, rightTarget, rightTargetResult, rightHandler,
       deltaValue, lookupDeclaration]
 
+/-- EmptyRec has no proof constructor to eliminate: a neutral proof remains
+inside the recursor after normalization. -/
+theorem rustWhnfFuel_emptyRecNeutral_exactBoundary :
+    rustWhnfFuel [] [] 2 (.emptyRec (.const "m") (.const "p")) =
+      some (⟨.emptyRec (.const "m") (.const "p"), ⟨0, by omega⟩⟩ : WhnfFuelResult 2) ∧
+    rustWhnfFuel [] [] 1 (.emptyRec (.const "m") (.const "p")) = none := by
+  constructor <;> simp [rustWhnfFuel, deltaValue, lookupDeclaration,
+    WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm]
+
 /-- UnitRec on star returns and evaluates its proof using the shared
 remaining budget. -/
 theorem rustWhnfFuel_unitRecStarBranch (context : RustRuntimeContext)

@@ -788,8 +788,9 @@ and exhaust at fuel 2; the model and both ports check both boundaries. UnitRec
 on `star` likewise returns its selected base at fuel 3 and exhausts at fuel 2,
 with an exact theorem and Rust/C# tests. SumRec on either injection applies
 only its selected opaque handler: fuel 4 returns the handler application and
-fuel 3 exhausts, with exact model and port checks. Let substitution and global
-definition unfolding
+fuel 3 exhausts, with exact model and port checks. EmptyRec with a neutral
+proof preserves the recursor at fuel 2 and exhausts at fuel 1; Lean and both
+ports check the boundary. Let substitution and global definition unfolding
 compose their contraction or delta step with a continuation sequence; axioms
 are proved to remain stuck. EqRec-on-reflexivity, projections, SumRec injections,
 and UnitRec-on-star also have target-normalize/contract/continue sequence

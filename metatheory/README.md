@@ -494,6 +494,8 @@ outcome.
 SumRec on the left and right injections now has exact model boundaries too:
 fuel four returns the selected opaque handler application and fuel three
 exhausts. Rust and C# assert both handler selection and both fuel outcomes.
+EmptyRec with a neutral proof is also pinned: fuel two preserves the recursor
+and fuel one exhausts, with a Lean theorem and corresponding Rust/C# tests.
 For every positive compact numeral, the model proves the same exact boundary:
 fuel five returns the generated application over its predecessor literal,
 while fuel four exhausts. Rust and C# tests pin the numeral-one instance and
