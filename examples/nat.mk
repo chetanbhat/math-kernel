@@ -272,6 +272,28 @@
 (check (app (app (app mulDistribLeft 2) 3) 4)
   (Eq Nat (app (app mul (app (app add 2) 3)) 4)
     (app (app add (app (app mul 2) 4)) (app (app mul 3) 4))))
+(def mulAssoc
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (Eq Nat (app (app mul (app (app mul a) b)) c)
+      (app (app mul a) (app (app mul b) c))))))
+  (intro
+    (intro
+      (induction
+        rfl
+        (intro
+          (intro
+            (trans
+              (app (app add (app (app mul a) b))
+                (app (app mul a) (app (app mul b) c)))
+              (apply congr Nat Nat
+                (lam (x : Nat) (app (app add (app (app mul a) b)) x))
+                (app (app mul (app (app mul a) b)) c)
+                (app (app mul a) (app (app mul b) c))
+                ih)
+              (symm (apply mulDistribRight a b (app (app mul b) c))))))))))
+(check (app (app (app mulAssoc 2) 3) 4)
+  (Eq Nat (app (app mul (app (app mul 2) 3)) 4)
+    (app (app mul 2) (app (app mul 3) 4))))
 
 (check (app addZeroLeft 5) (Eq Nat (app (app add zero) 5) 5))
 

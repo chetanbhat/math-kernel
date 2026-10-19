@@ -104,7 +104,9 @@ elaboration, and the kernel never sees them again.
   by recursion and checks its left and right one identities plus its successor
   equation by definitional equality. It also proves multiplication commutative
   and both distributive laws by induction and checked theorem composition,
-  using addition associativity, commutativity, and congruence.
+  using addition associativity, commutativity, and congruence. It proves
+  multiplication associativity from the induction hypothesis and
+  distributivity.
   It proves `0 + n = n` and exercises nested binder lifting in induction and
   cases expansions.
 - [`arithmetic/README.md`](arithmetic/README.md) — the proof map and
