@@ -371,7 +371,8 @@ require("Shared multi-step rewrite regression", logic_example,
         "rewriteByLocalName", "rewriteRhsByLocalName", "(rw h rfl)", "(rw-rhs h h)")
 require("Shared checked simp regressions", logic_example,
         "simpRewriteChain", "simpRewriteByAssumption", "simpByAssumption",
-        "simpUsesLocalRewrite", "(simp hxy hyz)", "(simp h)",
+        "simpUsesLocalRewrite", "simpCombinesExplicitAndLocalRewrites",
+        "(simp hxy hyz)", "(simp h)",
         "(check (simp) (Eq Nat")
 require("Shared conjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(split hp hp)", "andSplit", "Prop.And")

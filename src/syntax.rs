@@ -2415,11 +2415,22 @@ fn elab_simp_proof(
         if let Ok(proof) = elab_proof(&expand("rfl"), expected, &mut refl_scope, &mut refl_facts) {
             return Ok(proof);
         }
-        if items.len() == 1 {
+        {
             let mut goal = expected.clone();
-            let mut steps = Vec::new();
-            let equality_goal = matches!(&goal, RawTerm::List(xs) if xs.len() == 4 && matches!(&xs[0], RawTerm::Atom(h) if h == "Eq"));
+            let mut steps = items[1..].to_vec();
+            let mut used_names = Vec::new();
+            let mut can_extend = true;
+            for step in &items[1..] {
+                let RawTerm::Atom(name) = step else { can_extend = false; break; };
+                let Some(fact) = facts.iter().rev().find(|fact| &fact.name == name) else { can_extend = false; break; };
+                let Some(RawTerm::List(eq)) = &fact.raw_ty else { can_extend = false; break; };
+                if eq.len() != 4 || !matches!(&eq[0], RawTerm::Atom(h) if h == "Eq") { can_extend = false; break; }
+                used_names.push(name.clone());
+                if let Some(next) = simp_rewrite_goal(&goal, eq, scope)? { goal = next; }
+            }
+            if can_extend {
             for fact in facts.iter().rev() {
+                if used_names.contains(&fact.name) { continue; }
                 if fact.depth == 0 {
                     if scope.iter().any(|name| name == &fact.name) { continue; }
                 } else if fact.depth > scope.len() || scope[fact.depth - 1] != fact.name
@@ -2427,16 +2438,11 @@ fn elab_simp_proof(
                     || fact.raw_ty.as_ref().is_some_and(|ty| scope[fact.depth..].iter().any(|name| raw_contains_free_atom(ty, name))) { continue; }
                 let Some(RawTerm::List(eq)) = &fact.raw_ty else { continue; };
                 if eq.len() != 4 || !matches!(&eq[0], RawTerm::Atom(h) if h == "Eq") { continue; }
-                let mut local_scope = scope.clone();
-                let (rewritten, found) = if equality_goal {
-                    let mut parts = match &goal { RawTerm::List(xs) => xs.clone(), _ => unreachable!() };
-                    let (lhs, found) = replace_rewrite_raw(&parts[2], &eq[2], &eq[3], &mut local_scope)?;
-                    if found { parts[2] = lhs; }
-                    (RawTerm::List(parts), found)
-                } else {
-                    replace_rewrite_raw(&goal, &eq[2], &eq[3], &mut local_scope)?
-                };
-                if found { goal = rewritten; steps.push(RawTerm::Atom(fact.name.clone())); }
+                if let Some(rewritten) = simp_rewrite_goal(&goal, eq, scope)? {
+                    goal = rewritten;
+                    steps.push(RawTerm::Atom(fact.name.clone()));
+                }
+            }
             }
             if !steps.is_empty() {
                 let mut chain = vec![RawTerm::Atom("rw".into())];
@@ -2453,6 +2459,20 @@ fn elab_simp_proof(
         }
         elab_proof(&expand("rfl"), expected, &mut scope.clone(), &mut facts.clone())
     })())
+}
+
+fn simp_rewrite_goal(goal: &RawTerm, equality: &[RawTerm], scope: &[String]) -> Result<Option<RawTerm>, String> {
+    let equality_goal = matches!(goal, RawTerm::List(xs) if xs.len() == 4 && matches!(&xs[0], RawTerm::Atom(h) if h == "Eq"));
+    let mut local_scope = scope.to_vec();
+    let (rewritten, found) = if equality_goal {
+        let mut parts = match goal { RawTerm::List(xs) => xs.clone(), _ => unreachable!() };
+        let (lhs, found) = replace_rewrite_raw(&parts[2], &equality[2], &equality[3], &mut local_scope)?;
+        if found { parts[2] = lhs; }
+        (RawTerm::List(parts), found)
+    } else {
+        replace_rewrite_raw(goal, &equality[2], &equality[3], &mut local_scope)?
+    };
+    Ok(found.then_some(rewritten))
 }
 
 fn elab_rewrite_proof(

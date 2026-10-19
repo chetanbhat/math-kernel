@@ -1391,13 +1391,23 @@ public static class Syntax
         catch (KernelException) { }
         try { return ElabProof(Expand("rfl"), expected, new List<string>(scope), new List<LocalFact>(facts)); }
         catch (KernelException) { }
-        if (items.Length == 1)
         {
             RawTerm goal = expected;
-            var steps = new List<RawTerm>();
-            bool equalityGoal = goal is RawTerm.Seq(var goalParts) && goalParts.Length == 4 && goalParts[0] is RawTerm.Atom("Eq");
-            foreach (LocalFact fact in facts.AsEnumerable().Reverse())
+            var steps = items[1..].ToList();
+            var usedNames = new HashSet<string>();
+            bool canExtend = true;
+            foreach (RawTerm step in items[1..])
             {
+                if (step is not RawTerm.Atom(var name)) { canExtend = false; break; }
+                LocalFact? explicitFact = facts.LastOrDefault(fact => fact.Name == name);
+                if (explicitFact?.RawType is not RawTerm.Seq(var explicitEq) || explicitEq.Length != 4 || explicitEq[0] is not RawTerm.Atom("Eq"))
+                { canExtend = false; break; }
+                usedNames.Add(name);
+                if (TrySimpRewriteGoal(goal, explicitEq, scope, out RawTerm afterExplicit)) goal = afterExplicit;
+            }
+            if (canExtend) foreach (LocalFact fact in facts.AsEnumerable().Reverse())
+            {
+                if (usedNames.Contains(fact.Name)) continue;
                 if (fact.Depth == 0)
                 {
                     if (scope.Contains(fact.Name)) continue;
@@ -1405,16 +1415,8 @@ public static class Syntax
                 else if (fact.Depth > scope.Count || scope[fact.Depth - 1] != fact.Name || scope.Skip(fact.Depth).Contains(fact.Name)
                     || fact.RawType is not null && scope.Skip(fact.Depth).Any(newName => RawContainsFreeAtom(fact.RawType, newName))) continue;
                 if (fact.RawType is not RawTerm.Seq(var eq) || eq.Length != 4 || eq[0] is not RawTerm.Atom("Eq")) continue;
-                RawTerm next;
-                bool found;
-                if (equalityGoal && goal is RawTerm.Seq(var parts))
-                {
-                    var (lhs, hit) = ReplaceRewriteRaw(parts[2], eq[2], eq[3], new List<string>(scope));
-                    found = hit;
-                    next = hit ? new RawTerm.Seq([parts[0], parts[1], lhs, parts[3]]) : goal;
-                }
-                else (next, found) = ReplaceRewriteRaw(goal, eq[2], eq[3], new List<string>(scope));
-                if (found) { goal = next; steps.Add(new RawTerm.Atom(fact.Name)); }
+                if (TrySimpRewriteGoal(goal, eq, scope, out RawTerm next))
+                { goal = next; steps.Add(new RawTerm.Atom(fact.Name)); }
             }
             if (steps.Count > 0)
             {
@@ -1429,6 +1431,20 @@ public static class Syntax
             }
         }
         return ElabProof(Expand("rfl"), expected, new List<string>(scope), new List<LocalFact>(facts));
+    }
+
+    private static bool TrySimpRewriteGoal(RawTerm goal, RawTerm[] equality, List<string> scope, out RawTerm rewritten)
+    {
+        bool equalityGoal = goal is RawTerm.Seq(var goalParts) && goalParts.Length == 4 && goalParts[0] is RawTerm.Atom("Eq");
+        if (equalityGoal && goal is RawTerm.Seq(var parts))
+        {
+            var (lhs, found) = ReplaceRewriteRaw(parts[2], equality[2], equality[3], new List<string>(scope));
+            rewritten = found ? new RawTerm.Seq([parts[0], parts[1], lhs, parts[3]]) : goal;
+            return found;
+        }
+        var (result, hit) = ReplaceRewriteRaw(goal, equality[2], equality[3], new List<string>(scope));
+        rewritten = result;
+        return hit;
     }
 
     private static Term? ElabRwChainProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)

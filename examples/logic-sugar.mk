@@ -220,6 +220,12 @@
     (pi (x : Nat) (pi (y : Nat) (pi (hxy : (Eq Nat x y))
       (pi (hy : (app P y)) (app P x))))))
   (intro (intro (intro (intro (intro (simp)))))))
+(def simpCombinesExplicitAndLocalRewrites
+  (pi (P : (pi (n : Nat) Prop))
+    (pi (x : Nat) (pi (y : Nat) (pi (z : Nat)
+      (pi (hxy : (Eq Nat x y)) (pi (hyz : (Eq Nat y z))
+        (pi (hz : (app P z)) (app P x))))))))
+  (intro (intro (intro (intro (intro (intro (intro (simp hxy)))))))))
 (def natNoZeroSucc
   (pi (n : Nat) (pi (h : (Eq Nat zero (succ n))) Empty))
   (intro (intro

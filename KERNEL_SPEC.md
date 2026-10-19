@@ -176,8 +176,10 @@ elaboration.
 
 The `(simp H...)` form expands each named local equality to a checked rewrite
 step, then tries local assumption search and reflexivity in that order. Bare
-`(simp)` also scans visible local equality facts and uses those whose left
-endpoint occurs in the goal, in context order, before trying the same closers.
+Bare `(simp)` also scans visible local equality facts; with explicit hints it
+continues from those rewrites and uses other applicable local equalities. It
+uses a fact only when its left endpoint occurs in the current goal, in context
+order, before trying the same closers.
 The generated term uses only `EqRec`, local bound variables, and `Refl`; the
 kernel checks it at the requested goal.
 
