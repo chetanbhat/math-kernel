@@ -360,6 +360,14 @@
   (intro (intro (intro
     (induction n (generalize h k) (intro (intro rfl))
       (intro (intro (intro (intro rfl)))))))))
+(def nestedSigmaObtain
+  (pi (p : (Sigma (x : Nat) (Sigma (y : Nat) (Eq Nat x y))))
+    (Eq Nat (fst p) (fst (snd p))))
+  (intro (obtain (x : Nat) (y : Nat) (h : (Eq Nat x y)) p h)))
+(def tripleNestedSigmaObtain
+  (pi (p : (Sigma (x : Nat) (Sigma (y : Nat) (Sigma (z : Nat) (Eq Nat y z)))))
+    (Eq Nat (fst (snd p)) (fst (snd (snd p)))))
+  (intro (obtain (x : Nat) (y : Nat) (z : Nat) (h : (Eq Nat y z)) p h)))
 (check (cases) (pi (e : Empty) Nat))
 (def equalityCases
   (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x y))))

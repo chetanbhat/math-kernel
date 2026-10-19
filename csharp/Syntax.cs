@@ -1206,7 +1206,28 @@ public static class Syntax
     private static Term? ElabObtainProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0 || items[0] is not RawTerm.Atom("obtain")) return null;
-        if (items.Length != 5) throw new KernelException("usage: (obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)");
+        if (items.Length < 5) throw new KernelException("usage: (obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)");
+        if (items.Length > 5)
+        {
+            RawTerm[] binders = items[1..^2];
+            if (binders[^1] is not RawTerm.Seq(var finalBinder) || finalBinder.Length != 3
+                || finalBinder[1] is not RawTerm.Atom(":"))
+                throw new KernelException("obtain evidence binder must be `(NAME : BODY)`");
+            RawTerm nestedType = finalBinder[2];
+            for (int i = binders.Length - 2; i >= 1; i--)
+                nestedType = new RawTerm.Seq([new RawTerm.Atom("Sigma"), binders[i], nestedType]);
+            RawTerm seed = new RawTerm.Seq([raw, expected]);
+            string restName = FreshAnonymousName(seed, scope);
+            RawTerm restBinder = new RawTerm.Seq([new RawTerm.Atom(restName), new RawTerm.Atom(":"), nestedType]);
+            var innerItems = new List<RawTerm> { new RawTerm.Atom("obtain") };
+            innerItems.AddRange(items[2..^2]);
+            innerItems.Add(new RawTerm.Atom(restName));
+            innerItems.Add(items[^1]);
+            RawTerm inner = new RawTerm.Seq(innerItems.ToArray());
+            RawTerm expanded = new RawTerm.Seq([new RawTerm.Atom("obtain"), items[1], restBinder, items[^2], inner]);
+            return ElabObtainProof(expanded, expected, scope, facts)
+                ?? throw new KernelException("internal nested obtain expansion error");
+        }
         static (string Name, RawTerm Type) Binder(RawTerm raw, string role)
         {
             if (raw is not RawTerm.Seq(var xs) || xs.Length != 3 || xs[1] is not RawTerm.Atom(":" ) || xs[0] is not RawTerm.Atom(var name))

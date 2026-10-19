@@ -211,6 +211,11 @@ The proof form `(obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)` checks
 `PAIR` at the dependent-pair type `(Sigma (WITNESS : TYPE) BODY)`, then binds
 its first and second projections using existing `Let`, `fst`, and `snd` terms.
 The evidence type and continuation are elaborated with the witness in scope.
+For nested dependent pairs, additional witness binders may be listed before
+the final evidence binder, for example
+`(obtain (x : A) (y : B x) (h : C x y) PAIR BODY)`. This form expands
+recursively into the same checked projection-and-`Let` elimination, preserving
+the dependent order of witnesses.
 Binder names must be distinct, must not shadow active names, and must not occur
 in the outer goal; these restrictions keep the generated local bindings from
 capturing names in the expected type. No kernel rule is added. Shared Rust/C#

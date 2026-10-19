@@ -1951,6 +1951,29 @@ fn elab_obtain_proof(
         _ => return None,
     };
     Some((|| {
+        if args.len() < 4 {
+            return Err("usage: (obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)".into());
+        }
+        if args.len() > 4 {
+            let binders = &args[..args.len() - 2];
+            let mut nested_type = match binders.last().unwrap() {
+                RawTerm::List(parts) if parts.len() == 3 && matches!(&parts[1], RawTerm::Atom(colon) if colon == ":") => parts[2].clone(),
+                _ => return Err("obtain evidence binder must be `(NAME : BODY)`".into()),
+            };
+            for binder in binders[1..binders.len() - 1].iter().rev() {
+                nested_type = RawTerm::List(vec![RawTerm::Atom("Sigma".into()), binder.clone(), nested_type]);
+            }
+            let seed = RawTerm::List(vec![raw.clone(), expected.clone()]);
+            let rest_name = fresh_anonymous_name(&seed, scope);
+            let rest_binder = RawTerm::List(vec![RawTerm::Atom(rest_name.clone()), RawTerm::Atom(":".into()), nested_type]);
+            let inner = RawTerm::List(std::iter::once(RawTerm::Atom("obtain".into()))
+                .chain(args[1..args.len() - 2].iter().cloned())
+                .chain([RawTerm::Atom(rest_name), args.last().unwrap().clone()]).collect());
+            let expanded = RawTerm::List(vec![RawTerm::Atom("obtain".into()), args[0].clone(), rest_binder,
+                args[args.len() - 2].clone(), inner]);
+            return elab_obtain_proof(&expanded, expected, scope, facts)
+                .ok_or_else(|| "internal nested obtain expansion error".to_string())?;
+        }
         if args.len() != 4 {
             return Err("usage: (obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)".into());
         }

@@ -155,11 +155,11 @@ require("C# checked specialize sugar", csharp, "ElabSpecializeProof(",
         'Atom("specialize")', "SubstituteRawName(items[^1], name", "ElabHaveProof(new RawTerm.Seq")
 require("Rust dependent-pair elimination", rust,
         "fn elab_obtain_proof(", 'h == "obtain"', "Term::Fst(", "Term::Snd(",
-        "obtain binders must be distinct")
+        "obtain binders must be distinct", "if args.len() > 4", "internal nested obtain expansion error")
 require("C# dependent-pair elimination", csharp,
         "ElabObtainProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
         'Atom("obtain")', "new Term.Fst(", "new Term.Snd(",
-        "obtain binders must be distinct")
+        "obtain binders must be distinct", "if (items.Length > 5)", "internal nested obtain expansion error")
 require("Rust convertible goal change", rust,
         "fn elab_change_proof(", 'h == "change"', '"_change_goal"',
         "Box::new(Term::Bound(0))")
@@ -369,7 +369,9 @@ require("Shared Sigma constructor regression", (ROOT / "examples/logic-sugar.mk"
         "(Prop.And Prop.True Prop.True)")
 require("Shared dependent-pair regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "andLeftByObtain", "existsRepackByObtain", "(obtain (hp : p) (hq : q)",
-        "(obtain (w : Nat)")
+        "(obtain (w : Nat)", "nestedSigmaObtain", "tripleNestedSigmaObtain",
+        "(obtain (x : Nat) (y : Nat) (h : (Eq Nat x y)) p h)",
+        "(obtain (x : Nat) (y : Nat) (z : Nat)")
 require("Shared explicit-application regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "andLeftByExplicitApply", "(apply andLeftByObtain p q h)")
 require("Shared convertible-goal regression", (ROOT / "examples/logic-sugar.mk").read_text(),
