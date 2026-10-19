@@ -693,6 +693,48 @@
         (app (app leAddRight 2) 1))
         (app (app leAddRight 3) 3))
   (app (app Lt 1) 6))
+(def ltAddRightMono
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (hab : (app (app Lt a) b))
+      (app (app Lt (app (app add a) c)) (app (app add b) c))))))
+  (intro
+    (intro
+      (intro
+        (intro
+          (obtain (x : Nat)
+            (hx : (Eq Nat (app (app add (succ a)) x) b)) hab
+            (change (Prop.Exists (k : Nat)
+                (Eq Nat (app (app add (succ (app (app add a) c))) k)
+                  (app (app add b) c)))
+              (have (hshift : (Eq Nat (succ (app (app add a) c))
+                  (app (app add (succ a)) c)))
+                (symm (apply addSuccLeft a c))
+                (have (hcx : (Eq Nat (app (app add c) x) (app (app add x) c)))
+                  (apply addComm c x)
+                  (exists x
+                    (calc
+                      (step (app (app add (app (app add (succ a)) c)) x)
+                        (apply congr Nat Nat
+                          (lam (z : Nat) (app (app add z) x))
+                          (succ (app (app add a) c))
+                          (app (app add (succ a)) c)
+                          hshift))
+                      (step (app (app add (succ a)) (app (app add c) x))
+                        (apply addAssoc (succ a) c x))
+                      (step (app (app add (succ a)) (app (app add x) c))
+                        (apply congr Nat Nat
+                          (lam (z : Nat) (app (app add (succ a)) z))
+                          (app (app add c) x)
+                          (app (app add x) c)
+                          hcx))
+                      (step (app (app add (app (app add (succ a)) x)) c)
+                        (symm (apply addAssoc (succ a) x c)))
+                      (done (apply congr Nat Nat
+                        (lam (z : Nat) (app (app add z) c))
+                        (app (app add (succ a)) x) b hx)))))))))))))
+(check (app (app (app (app ltAddRightMono 1) 3) 4)
+        (app (app leAddRight 2) 1))
+  (app (app Lt (app (app add 1) 4)) (app (app add 3) 4)))
 
 (check (app addZeroLeft 5) (Eq Nat (app (app add zero) 5) 5))
 

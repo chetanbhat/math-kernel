@@ -117,7 +117,8 @@ elaboration, and the kernel never sees them again.
   addition monotonicity, and multiplication monotonicity in both arguments
   using `obtain`, `have`, and `calc`. It also defines strict order from the
   witness relation and checks successor strictness plus the mixed and strict
-  transitivity laws.
+  transitivity laws, and proves that adding a common right summand preserves
+  strict order.
   It proves `0 + n = n` and exercises nested binder lifting in induction and
   cases expansions.
 - [`arithmetic/README.md`](arithmetic/README.md) — the proof map and
