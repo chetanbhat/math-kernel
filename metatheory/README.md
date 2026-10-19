@@ -281,6 +281,11 @@ under the corresponding local contexts, and records that fuel 16 succeeds
 with zero fuel remaining. These theorems prove the result of the Lean
 `rustDefeqFuel` model and are included in `AxiomAudit.lean`; they do not yet
 prove that either executable port returns the same result on those inputs.
+The matching syntax-level positive fixture is in
+`tests/soundness/accept.mk`, and the negative variant whose step returns
+equality at `n` instead of `succ n` is in
+`tests/soundness/reject/natrec-dependent-bad-step.mk`. `scripts/check_ports.py`
+includes both fixtures in its Rust/C# differential run.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes
