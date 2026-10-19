@@ -768,7 +768,9 @@ normalization for a lambda, or return of the application with a normalized
 non-lambda head. Source checks verify the executable branch shapes. An exact
 beta identity fixture proves the Lean model succeeds with three shared fuel
 units and fails with two; Rust runtime tests exercise both bounds, and the C#
-self-test mirrors the fixture. A second exact boundary is now proved for
+self-test mirrors the fixture. Let/zeta on a bound variable returns its value
+at fuel 2 and exhausts at fuel 1, with the same model and port assertions. A
+second exact boundary is now proved for
 NatRec's zero branch: fuel 3 evaluates the recursor, target, and base to the
 base value, while fuel 2 returns exhaustion. The unary-successor branch now
 also has an exact boundary: fuel 5 returns the generated step application

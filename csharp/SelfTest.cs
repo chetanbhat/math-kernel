@@ -290,6 +290,18 @@ public static class SelfTest
             }
 
             Equal(new Term.Zero(), Eval(new Term.App(LamIdNat(), new Term.Zero())));
+            var letZeta = new Term.Let("x", new Term.NatTy(), new Term.Zero(), new Term.Bound(0));
+            Equal(new Term.Zero(), Kernel.Whnf(env, Ctx.Empty, letZeta, new Fuel(2)));
+            try
+            {
+                Kernel.Whnf(env, Ctx.Empty, letZeta, new Fuel(1));
+                throw new KernelException("insufficient let zeta fuel was accepted");
+            }
+            catch (KernelException e) when (e.Message != "insufficient let zeta fuel was accepted")
+            {
+                if (e.Message != "reduction fuel exhausted") throw;
+            }
+            Equal(new Term.Zero(), Eval(letZeta));
             Equal(One(), Eval(new Term.Let("x", new Term.NatTy(), One(), new Term.Bound(0))));
             var eqRecRefl = new Term.EqRec(new Term.NatTy(), new Term.Zero(), Opaque("m"),
                 new Term.NatLit(7), new Term.Zero(), new Term.Refl(new Term.NatTy(), new Term.Zero()));

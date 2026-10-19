@@ -570,6 +570,14 @@ fn whnf_root_reduction_cases_match_the_model() {
     assert_eq!(short_natrec_fuel, 0);
 
     assert_eq!(evaluate(Term::App(Box::new(lam_id_nat()), Box::new(Term::Zero))), Term::Zero);
+    let let_zeta = Term::Let("x".into(), Box::new(Term::NatTy), Box::new(Term::Zero), Box::new(Term::Bound(0)));
+    let mut exact_let_fuel = 2;
+    assert_eq!(whnf(&env, &context, &let_zeta, &mut exact_let_fuel).unwrap(), Term::Zero);
+    assert_eq!(exact_let_fuel, 0);
+    let mut short_let_fuel = 1;
+    assert_eq!(whnf(&env, &context, &let_zeta, &mut short_let_fuel).unwrap_err(), "reduction fuel exhausted");
+    assert_eq!(short_let_fuel, 0);
+    assert_eq!(evaluate(let_zeta), Term::Zero);
     assert_eq!(evaluate(Term::Let(
         "x".into(), Box::new(Term::NatTy), Box::new(Term::Succ(Box::new(Term::Zero))),
         Box::new(Term::Bound(0)))), Term::Succ(Box::new(Term::Zero)));

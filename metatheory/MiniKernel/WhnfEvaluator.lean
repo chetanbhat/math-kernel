@@ -403,6 +403,15 @@ theorem rustWhnfFuel_natRecZero_exactBoundary :
       (.natRec (.const "m") (.natLit 9) (.const "step") .zero) = none := by
   constructor <;> simp [rustWhnfFuel, WhnfFuelResult.weakenTo]
 
+/-- Let/zeta uses one unit for the let node and the residual budget for the
+substituted body. -/
+theorem rustWhnfFuel_letZeta_exactBoundary :
+    rustWhnfFuel [] [] 2 (.letE "x" .natTy .zero (.bound 0)) =
+      some (⟨.zero, ⟨0, by omega⟩⟩ : WhnfFuelResult 2) ∧
+    rustWhnfFuel [] [] 1 (.letE "x" .natTy .zero (.bound 0)) = none := by
+  constructor <;> simp [rustWhnfFuel, substTop, substAt, mapVars, lift,
+    WhnfFuelResult.weakenTo]
+
 /-- The beta identity example consumes three shared fuel units: the outer
 application, normalization of its lambda head, and normalization of the
 substituted zero. This is the exact-fuel fixture mirrored by both ports. -/

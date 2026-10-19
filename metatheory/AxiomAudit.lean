@@ -4,6 +4,7 @@ import MiniKernel.DefeqEvaluator
 
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_beta_identity_three_steps
+#print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_letZeta_exactBoundary
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_beta_identity_three_steps_remaining
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_beta_identity_two_steps_exhausts
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_value_sound
