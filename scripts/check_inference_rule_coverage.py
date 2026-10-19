@@ -148,6 +148,17 @@ if "theorem rustInferPrimitive_sound" not in lean:
     errors.append("Lean primitive inference model lacks its fragment soundness proof")
 if "theorem rustInferPrimitive_typed" not in lean:
     errors.append("Lean primitive inference model lacks its typing corollary")
+if "def rustInferPrimitiveApplication" not in lean:
+    errors.append("Lean primitive application reference function is missing")
+if "theorem rustInferPrimitiveApplication_typed" not in lean:
+    errors.append("Lean primitive application reference lacks its typing proof")
+for marker in (
+    "match rustInferPrimitive maxLevel context fn with",
+    "| some (.pi _ domain codomain) =>",
+    "if argType == domain then some (substTop arg codomain) else none",
+):
+    if marker not in lean:
+        errors.append(f"Lean primitive application model is missing operation: {marker}")
 for marker in (
     "Term::Sort(l) => Ok(Term::Sort(level_successor(*l)?))",
     "Term::Bound(i) => match ctx.bound_entry(*i)",
@@ -158,6 +169,8 @@ for marker in (
     "Term::Pi(_, a, b) => {",
     "Term::Lam(x, d, b) => {",
     "Term::Sigma(a, b) => {",
+    "let fty = whnf(env, ctx, &infer(env, ctx, f, fuel)?, fuel)?;",
+    "check_known_type(env, ctx, a, &dom, fuel)?;",
 ):
     if marker not in rust_infer:
         errors.append(f"Rust primitive inference source branch changed: {marker}")

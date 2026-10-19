@@ -6499,6 +6499,86 @@ theorem rustInferPrimitive_typed {maxLevel : Nat} {context : RustContext}
       (erase term) (erase inferred) :=
   (rustInferPrimitive_sound hresult).sound
 
+/-- Exact-shape application case for the primitive reference model. It only
+accepts a function whose modeled type is syntactically Pi and an argument
+whose modeled type is syntactically the Pi domain. -/
+def rustInferPrimitiveApplication (maxLevel : Nat) (context : RustContext)
+    (fn arg : RustTerm) : Option RustTerm :=
+  match rustInferPrimitive maxLevel context fn with
+  | some (.pi _ domain codomain) =>
+      match rustInferPrimitive maxLevel context arg with
+      | some argType =>
+          if argType == domain then some (substTop arg codomain) else none
+      | none => none
+  | _ => none
+
+example : rustInferPrimitiveApplication 8 []
+    (.lam "x" .natTy (.bound 0)) (.natLit 5) = some .natTy := rfl
+
+example : rustInferPrimitiveApplication 8 []
+    (.lam "x" .natTy (.bound 0)) .natTy = none := rfl
+
+/-- Successful exact-shape reference application produces a typed dependent
+application. This theorem deliberately leaves WHNF and definitional equality
+to the separate modeled-conversion bridge. -/
+theorem rustInferPrimitiveApplication_typed {maxLevel : Nat}
+    {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {fn arg inferred : RustTerm}
+    (hresult : rustInferPrimitiveApplication maxLevel context fn arg =
+      some inferred) :
+    MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase (.app fn arg)) (erase inferred) := by
+  unfold rustInferPrimitiveApplication at hresult
+  cases hfnResult : rustInferPrimitive maxLevel context fn with
+  | none => simp [hfnResult] at hresult
+  | some fnType =>
+      cases fnType with
+      | pi name domain codomain =>
+          cases hargResult : rustInferPrimitive maxLevel context arg with
+          | none => simp [hfnResult, hargResult] at hresult
+          | some argType =>
+              by_cases hdomain : argType == domain
+              · have hdomainEq : argType = domain := beq_iff_eq.mp hdomain
+                simp [hfnResult, hargResult, hdomain] at hresult
+                cases hresult
+                have hfnFragment := rustInferPrimitive_sound hfnResult
+                have hargFragment := rustInferPrimitive_sound hargResult
+                have hfnTyped := hfnFragment.sound
+                have hargTyped := hargFragment.sound
+                have hfnScope :=
+                  (MiniKernel.DependentPi.HasTypeSum.scoped hfnTyped
+                    hcontext.scoped).2
+                have hpiScope : MiniKernel.Scoped (context.map erase).length
+                    (.pi (erase domain) (erase codomain)) := by
+                  simpa [erase] using hfnScope
+                have hfnConv : MiniKernel.DependentPi.ScopedConv
+                    (context.map erase).length
+                    (erase (.pi name domain codomain))
+                    (.pi (erase domain) (erase codomain)) := by
+                  exact ⟨.refl _, by simpa [erase] using hpiScope, hpiScope⟩
+                have hdomainScope : MiniKernel.Scoped (context.map erase).length
+                    (erase domain) := hpiScope.1
+                have hargScope :=
+                  (MiniKernel.DependentPi.HasTypeSum.scoped hargTyped
+                    hcontext.scoped).2
+                have hargConv : MiniKernel.DependentPi.ScopedConv
+                    (context.map erase).length (erase argType) (erase domain) := by
+                  subst argType
+                  exact ⟨.refl _, hargScope, hdomainScope⟩
+                have hfnAsPi :=
+                  MiniKernel.DependentPi.HasTypeSum.convert hfnTyped hfnConv
+                have hargAsDomain :=
+                  MiniKernel.DependentPi.HasTypeSum.convert hargTyped hargConv
+                rw [erase_substTop]
+                change MiniKernel.DependentPi.HasTypeSum (context.map erase)
+                  (.app (erase fn) (erase arg))
+                  (MiniKernel.substTop (erase arg) (erase codomain))
+                exact erased_application_rule_sum context fn arg domain codomain
+                  hfnAsPi hargAsDomain
+              · simp [hfnResult, hargResult, hdomain] at hresult
+      | _ => simp [hfnResult] at hresult
+
 /-- For a top-level executable-shaped let inference, the inferred result type
 is valid for the source after its WHNF zeta step. This is the precise bridge
 available while the declarative judgment still excludes raw let subjects. -/

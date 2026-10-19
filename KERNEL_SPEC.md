@@ -797,7 +797,12 @@ primitive inputs. The cross-language source guard checks the corresponding
 Rust branches. This gives a small executable reference model, but the source
 guard does not prove Rust execution equals that model; fuel, errors, globals,
 conversion, and the remaining constructors still need an operational
-correspondence proof.
+correspondence proof. The reference model now also includes an exact-shape
+application slice: the modeled function type must be syntactically Pi and the
+modeled argument type must exactly equal its domain. Successful results are
+proved to satisfy the existing dependent application typing rule. This slice
+does not model WHNF or definitional equality and therefore excludes valid
+applications accepted through conversion.
 One conversion path is now connected: a finite modeled Rust WHNF sequence in
 an empty global environment yields Lean `ScopedConv` when both endpoints are
 scoped, and the sequence preserves scope from its source. `RustAppInfer` now
