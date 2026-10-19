@@ -6167,6 +6167,12 @@ inductive RustInferFragment (maxLevel : Nat) :
   | zero (context : RustContext) : RustInferFragment maxLevel context .zero .natTy
   | literal (context : RustContext) (value : Nat) :
       RustInferFragment maxLevel context (.natLit value) .natTy
+  | emptyType (context : RustContext) :
+      RustInferFragment maxLevel context .empty (.sort 0)
+  | unitType (context : RustContext) :
+      RustInferFragment maxLevel context .unit (.sort 1)
+  | star (context : RustContext) :
+      RustInferFragment maxLevel context .star .unit
   | successor {context : RustContext} {number : RustTerm} {inferred : RustTerm} :
       RustInferFragment maxLevel context number .natTy →
       RustInferFragment maxLevel context (.succ number) .natTy
@@ -6236,9 +6242,10 @@ inductive RustInferFragment (maxLevel : Nat) :
       RustInferFragment maxLevel context motive (.sort level) →
       RustInferFragment maxLevel context proof .empty →
       RustInferFragment maxLevel context (.emptyRec motive proof) motive
-  | unitRec {context : RustContext} {motive base target : RustTerm} {level : Nat} :
+  | unitRec {context : RustContext} {motive base target : RustTerm}
+      {level : Nat} {motiveName : String} :
       RustInferFragment maxLevel context motive
-        (.pi "u" .unit (.sort level)) →
+        (.pi motiveName .unit (.sort level)) →
       RustInferFragment maxLevel context base (.app motive .star) →
       RustInferFragment maxLevel context target .unit →
       RustInferFragment maxLevel context (.unitRec motive base target)
@@ -6291,6 +6298,9 @@ theorem RustInferFragment.sound {maxLevel : Nat} {context : RustContext}
   | natType => simpa [erase] using erased_nat_type_rule context
   | zero => exact erased_nat_zero_rule context
   | literal _ value => exact erased_nat_literal_rule context value
+  | emptyType => exact .base (.exact (.empty (context.map erase)))
+  | unitType => exact .base (.exact (.unit (context.map erase)))
+  | star => exact .base (.exact (.star (context.map erase)))
   | successor hnumber => exact erased_nat_successor_rule context _ (hnumber.sound)
   | pi hdomain hcodomain =>
       simpa [erase, MiniKernel.DependentPi.piLevel] using
@@ -6440,6 +6450,25 @@ def rustInferPrimitive (maxLevel : Nat) (context : RustContext) :
             else none
           else none
       | _ => none
+  | .empty => some (.sort 0)
+  | .emptyRec motive proof =>
+      match rustInferPrimitive maxLevel context motive with
+      | some (.sort _) =>
+          if rustInferPrimitive maxLevel context proof == some .empty then
+            some motive
+          else none
+      | _ => none
+  | .unit => some (.sort 1)
+  | .star => some .unit
+  | .unitRec motive base target =>
+      match rustInferPrimitive maxLevel context motive with
+      | some (.pi _ .unit (.sort _)) =>
+          if rustInferPrimitive maxLevel context base == some (.app motive .star) then
+            if rustInferPrimitive maxLevel context target == some .unit then
+              some (.app motive target)
+            else none
+          else none
+      | _ => none
   | .fst pair =>
       match rustInferPrimitive maxLevel context pair with
       | some (.sigma domain _) => some domain
@@ -6487,6 +6516,16 @@ example : rustInferPrimitive 8
       .pi "n" .natTy (.sort 1)]
     (.natRec (.bound 3) (.bound 2) (.bound 1) (.bound 0)) =
     some (.app (.bound 3) (.bound 0)) := by
+  decide
+
+example : rustInferPrimitive 8 [.empty, .sort 1]
+    (.emptyRec (.bound 1) (.bound 0)) = some (.bound 1) := by
+  decide
+
+example : rustInferPrimitive 8
+    [.unit, .app (.bound 0) .star, .pi "u" .unit (.sort 1)]
+    (.unitRec (.bound 2) (.bound 1) (.bound 0)) =
+    some (.app (.bound 2) (.bound 0)) := by
   decide
 
 /-- Every successful result of the primitive executable reference model
@@ -6633,6 +6672,59 @@ theorem rustInferPrimitive_sound {maxLevel : Nat} {context : RustContext}
               cases hresult
               exact .sndExact (ihPair hpair)
           | _ => simp [hpair] at hresult
+  | empty =>
+      simp only [rustInferPrimitive, Option.some.injEq] at hresult
+      cases hresult
+      exact .emptyType context
+  | emptyRec motive proof ihMotive ihProof =>
+      unfold rustInferPrimitive at hresult
+      cases hmotive : rustInferPrimitive maxLevel context motive with
+      | none => simp [hmotive] at hresult
+      | some motiveType =>
+          cases motiveType with
+          | sort level =>
+              by_cases hproof : rustInferPrimitive maxLevel context proof == some .empty
+              · have hproof' : rustInferPrimitive maxLevel context proof = some .empty :=
+                  beq_iff_eq.mp hproof
+                simp [hmotive, hproof] at hresult
+                cases hresult
+                exact .emptyRec (ihMotive hmotive) (ihProof hproof')
+              · simp [hmotive, hproof] at hresult
+          | _ => simp [hmotive] at hresult
+  | unit =>
+      simp only [rustInferPrimitive, Option.some.injEq] at hresult
+      cases hresult
+      exact .unitType context
+  | star =>
+      simp only [rustInferPrimitive, Option.some.injEq] at hresult
+      cases hresult
+      exact .star context
+  | unitRec motive base target ihMotive ihBase ihTarget =>
+      unfold rustInferPrimitive at hresult
+      cases hmotive : rustInferPrimitive maxLevel context motive with
+      | none => simp [hmotive] at hresult
+      | some motiveType =>
+          cases motiveType with
+          | pi name domain codomain =>
+              cases domain with
+              | unit =>
+                  cases codomain with
+                  | sort level =>
+                      by_cases hbase : rustInferPrimitive maxLevel context base ==
+                          some (.app motive .star)
+                      · have hbase' : rustInferPrimitive maxLevel context base =
+                            some (.app motive .star) := beq_iff_eq.mp hbase
+                        by_cases htarget : rustInferPrimitive maxLevel context target == some .unit
+                        · have htarget' : rustInferPrimitive maxLevel context target =
+                              some .unit := beq_iff_eq.mp htarget
+                          simp [hmotive, hbase, htarget] at hresult
+                          cases hresult
+                          exact .unitRec (ihMotive hmotive) (ihBase hbase') (ihTarget htarget')
+                        · simp [hmotive, hbase, htarget] at hresult
+                      · simp [hmotive, hbase] at hresult
+                  | _ => simp [hmotive] at hresult
+              | _ => simp [hmotive] at hresult
+          | _ => simp [hmotive] at hresult
   | natRec motive base step target ihMotive ihBase ihStep ihTarget =>
       unfold rustInferPrimitive at hresult
       cases hmotive : rustInferPrimitive maxLevel context motive with
@@ -6826,6 +6918,9 @@ theorem RustInferFragment.soundConv {maxLevel : Nat} {context : RustContext}
   | natType => exact .exact (.natTy (context.map erase))
   | zero => exact .exact (.zero (context.map erase))
   | literal _ value => exact .exact (.natLit (context.map erase) value)
+  | emptyType => exact .exact (.empty (context.map erase))
+  | unitType => exact .exact (.unit (context.map erase))
+  | star => exact .exact (.star (context.map erase))
   | successor hnumber => exact .succ hnumber.soundConv
   | pi hdomain hcodomain => exact .pi hdomain.soundConv hcodomain.soundConv
   | lam hdomain hbody => exact .lam hdomain.soundConv hbody.soundConv

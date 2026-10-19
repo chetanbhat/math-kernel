@@ -817,7 +817,11 @@ outside the model. A first NatRec slice is also modeled: the motive must infer
 to a Nat-indexed sort, and base, step, and target types must exactly match the
 recursor's substituted premises. Successful outputs build the existing NatRec
 inference fragment and are therefore typed after erasure. Cases whose premises
-require conversion or reduction remain outside the model.
+require conversion or reduction remain outside the model. Empty and Unit
+introduction and elimination now have exact-shape reference cases as well:
+EmptyRec checks a sort-valued motive and an Empty proof, while UnitRec checks a
+Unit-indexed motive, its base case, and a Unit target. Their results are proved
+through the existing inference fragment.
 One conversion path is now connected: a finite modeled Rust WHNF sequence in
 an empty global environment yields Lean `ScopedConv` when both endpoints are
 scoped, and the sequence preserves scope from its source. `RustAppInfer` now
