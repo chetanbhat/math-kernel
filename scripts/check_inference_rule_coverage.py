@@ -314,6 +314,7 @@ for theorem in (
     "theorem rustDefeqFuel_inlBranch_inductionStep",
     "theorem rustDefeqFuel_inrBranch_control",
     "theorem rustDefeqFuel_inrBranch_inductionStep",
+    "theorem rustDefeqFuel_lambdaBranch_inductionStep_conv",
     "theorem rustDefeqFuel_eqBranch_control",
     "theorem rustDefeqFuel_eqBranch_inductionStep",
     "theorem rustDefeqFuel_reflBranch_control",

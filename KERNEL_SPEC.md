@@ -471,6 +471,8 @@ The `inl` and `inr` branches compose their sum type and payload fields through
 An unscoped runtime WHNF trace also gives `Conv` after local instantiation.
 This separates recursive conversion reasoning from the scope obligations in
 the final successful-comparison theorem.
+The lambda branch now composes its domain and pushed-context body conversions
+through `Conv.lam`, conditional on the smaller-fuel hypothesis.
 This is metatheory work and does not
 change the executable kernel's trusted checker.
 

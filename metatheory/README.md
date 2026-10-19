@@ -183,6 +183,9 @@ then use the matching conversion congruence under the same hypothesis.
 For assembling the mutual induction, runtime WHNF traces now expose an
 unscoped `Conv` bridge; scope is needed only for the outer theorem's
 `ScopedConv` conclusion, not for recursive branch conversions.
+The lambda branch conversion step now uses this bridge and the pushed-assumption
+instantiation lemma; its remaining obligation is the mutual smaller-fuel
+induction hypothesis.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.
