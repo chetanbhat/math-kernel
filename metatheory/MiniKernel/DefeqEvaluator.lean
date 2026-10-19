@@ -293,11 +293,13 @@ runtime local definitions are instantiated. -/
 theorem rustDefeqFuel_syntax_fastPath_sound (context : RustRuntimeContext)
     (environment : RustEnvironment) (fuel : Nat) (term : RustTerm)
     (_hresult : rustDefeqFuel context environment fuel term term =
-      some ⟨true, ⟨fuel, by omega⟩⟩) :
-    MiniKernel.DependentPi.Conv
+      some ⟨true, ⟨fuel, by omega⟩⟩)
+    (hscoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase term))) :
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
       (instantiateRuntimeTerm context (erase term))
       (instantiateRuntimeTerm context (erase term)) := by
-  exact MiniKernel.DependentPi.Conv.refl _
+  exact ⟨MiniKernel.DependentPi.Conv.refl _, hscoped, hscoped⟩
 
 /- Behavioral fixtures pin down the fast path, shared WHNF budget,
    alpha-insensitive binders, mixed numerals, and a value mismatch. These
