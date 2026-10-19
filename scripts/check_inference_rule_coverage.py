@@ -201,6 +201,10 @@ if "theorem rustInferPrimitive_typed" not in lean:
     errors.append("Lean primitive inference model lacks its typing corollary")
 if "def rustInferPrimitiveSum" not in lean or "theorem rustInferPrimitiveSum_sound" not in lean:
     errors.append("Lean exact Sum formation reference lacks its soundness proof")
+for injection in ("Inl", "Inr"):
+    if (f"def rustInferPrimitive{injection}" not in lean
+            or f"theorem rustInferPrimitive{injection}_sound" not in lean):
+        errors.append(f"Lean exact {injection} reference lacks its soundness proof")
 for marker in (
     "some (.sort (max leftLevel rightLevel))",
     "RustSumInferFragment maxLevel context (.sum left right)",
@@ -303,6 +307,20 @@ rust_arm_contracts = {
         "let i = sort_of(env, ctx, a, fuel)?;",
         "let j = sort_of(env, ctx, b, fuel)?;",
         "Ok(Term::Sort(i.max(j)))",
+    ),
+    "Term::Inl(s, a)": (
+        "sort_of(env, ctx, s, fuel)?;",
+        "let sw = whnf(env, ctx, s, fuel)?;",
+        "Term::Sum(dom, _) => {",
+        "check_known_type(env, ctx, a, &dom, fuel)?;",
+        "Ok((**s).clone())",
+    ),
+    "Term::Inr(s, b)": (
+        "sort_of(env, ctx, s, fuel)?;",
+        "let sw = whnf(env, ctx, s, fuel)?;",
+        "Term::Sum(_, cod) => {",
+        "check_known_type(env, ctx, b, &cod, fuel)?;",
+        "Ok((**s).clone())",
     ),
 }
 for header, markers in rust_arm_contracts.items():

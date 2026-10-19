@@ -6968,6 +6968,38 @@ def rustInferPrimitiveSum (maxLevel : Nat) (context : RustContext)
 example : rustInferPrimitiveSum 8 [] .unit .empty = some (.sort 1) := rfl
 example : rustInferPrimitiveSum 8 [] .natTy .natTy = some (.sort 1) := rfl
 
+/-- Exact syntactic Sum annotation and payload case for the left injection. -/
+def rustInferPrimitiveInl (maxLevel : Nat) (context : RustContext)
+    (left right value : RustTerm) : Option RustTerm :=
+  match rustInferPrimitive maxLevel context left with
+  | some (.sort _) =>
+      match rustInferPrimitive maxLevel context right with
+      | some (.sort _) =>
+          if rustInferPrimitive maxLevel context value == some left then
+            some (.sum left right)
+          else none
+      | _ => none
+  | _ => none
+
+/-- Exact syntactic Sum annotation and payload case for the right injection. -/
+def rustInferPrimitiveInr (maxLevel : Nat) (context : RustContext)
+    (left right value : RustTerm) : Option RustTerm :=
+  match rustInferPrimitive maxLevel context left with
+  | some (.sort _) =>
+      match rustInferPrimitive maxLevel context right with
+      | some (.sort _) =>
+          if rustInferPrimitive maxLevel context value == some right then
+            some (.sum left right)
+          else none
+      | _ => none
+  | _ => none
+
+example : rustInferPrimitiveInl 8 [] .unit .empty .star =
+    some (.sum .unit .empty) := by decide
+example : rustInferPrimitiveInr 8 [] .unit .natTy .zero =
+    some (.sum .unit .natTy) := by decide
+example : rustInferPrimitiveInl 8 [] .unit .empty .zero = none := by decide
+
 /-- Exact-annotation let inference, modeled at Rust's root-zeta result type.
 The value's inferred type must equal the annotation syntactically; conversion
 and WHNF cases are handled by the separate `RustLetInfer` relation. -/
@@ -7313,6 +7345,62 @@ theorem rustInferPrimitiveSum_sound {maxLevel : Nat} {context : RustContext}
                   cases hresult
                   exact .sum (.core (rustInferPrimitive_sound hleft))
                     (.core (rustInferPrimitive_sound hright))
+              | _ => simp [hleft, hright] at hresult
+      | _ => simp [hleft] at hresult
+
+/-- Exact left injection reference results are typed by the audited Sum rule. -/
+theorem rustInferPrimitiveInl_sound {maxLevel : Nat} {context : RustContext}
+    {left right value inferred : RustTerm}
+    (hresult : rustInferPrimitiveInl maxLevel context left right value = some inferred) :
+    RustSumInferFragment maxLevel context (.inl (.sum left right) value) inferred := by
+  unfold rustInferPrimitiveInl at hresult
+  cases hleft : rustInferPrimitive maxLevel context left with
+  | none => simp [hleft] at hresult
+  | some leftType =>
+      cases leftType with
+      | sort leftLevel =>
+          cases hright : rustInferPrimitive maxLevel context right with
+          | none => simp [hleft, hright] at hresult
+          | some rightType =>
+              cases rightType with
+              | sort rightLevel =>
+                  by_cases hvalue : rustInferPrimitive maxLevel context value == some left
+                  · have hvalue' : rustInferPrimitive maxLevel context value = some left :=
+                      beq_iff_eq.mp hvalue
+                    simp [hleft, hright, hvalue] at hresult
+                    cases hresult
+                    exact .inl (.core (rustInferPrimitive_sound hleft))
+                      (.core (rustInferPrimitive_sound hright))
+                      (.core (rustInferPrimitive_sound hvalue'))
+                  · simp [hleft, hright, hvalue] at hresult
+              | _ => simp [hleft, hright] at hresult
+      | _ => simp [hleft] at hresult
+
+/-- Exact right injection reference results are typed by the audited Sum rule. -/
+theorem rustInferPrimitiveInr_sound {maxLevel : Nat} {context : RustContext}
+    {left right value inferred : RustTerm}
+    (hresult : rustInferPrimitiveInr maxLevel context left right value = some inferred) :
+    RustSumInferFragment maxLevel context (.inr (.sum left right) value) inferred := by
+  unfold rustInferPrimitiveInr at hresult
+  cases hleft : rustInferPrimitive maxLevel context left with
+  | none => simp [hleft] at hresult
+  | some leftType =>
+      cases leftType with
+      | sort leftLevel =>
+          cases hright : rustInferPrimitive maxLevel context right with
+          | none => simp [hleft, hright] at hresult
+          | some rightType =>
+              cases rightType with
+              | sort rightLevel =>
+                  by_cases hvalue : rustInferPrimitive maxLevel context value == some right
+                  · have hvalue' : rustInferPrimitive maxLevel context value = some right :=
+                      beq_iff_eq.mp hvalue
+                    simp [hleft, hright, hvalue] at hresult
+                    cases hresult
+                    exact .inr (.core (rustInferPrimitive_sound hleft))
+                      (.core (rustInferPrimitive_sound hright))
+                      (.core (rustInferPrimitive_sound hvalue'))
+                  · simp [hleft, hright, hvalue] at hresult
               | _ => simp [hleft, hright] at hresult
       | _ => simp [hleft] at hresult
 

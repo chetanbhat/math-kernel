@@ -792,7 +792,11 @@ soundness into `HasTypeSum`. Sum formation now uses `max(leftLevel,
 rightLevel)`, matching Rust and predicative universe formation; it no longer
 reuses the Pi-specific impredicative level function. An exact root Sum
 reference helper now composes successful core sort inferences and has a
-machine-checked soundness theorem into the Sum fragment.
+machine-checked soundness theorem into the Sum fragment. Exact annotated `inl`
+and `inr` reference helpers now require both components to infer to sorts and
+the payload type to match its selected side exactly; each success has a
+machine-checked soundness theorem into the Sum fragment. WHNF and conversion
+annotations remain outside these helpers.
 The primitive inference slice now also has a total Lean reference function for
 sorts, local-variable lookup, Nat constructors, Pi, lambda, and Sigma, with a
 theorem that every successful result builds `RustInferFragment` evidence and

@@ -246,6 +246,23 @@ fn sum_universe_uses_max_not_impredicative_pi_level() {
 }
 
 #[test]
+fn exact_sum_injections_infer_their_annotations() {
+    let env = Env::new();
+    let left = Term::Inl(
+        Box::new(Term::Sum(Box::new(Term::Unit), Box::new(Term::Empty))),
+        Box::new(Term::Star),
+    );
+    let right = Term::Inr(
+        Box::new(Term::Sum(Box::new(Term::Unit), Box::new(Term::NatTy))),
+        Box::new(Term::Zero),
+    );
+    assert_eq!(infer(&env, &Ctx::default(), &left, &mut fuel()).unwrap(),
+        Term::Sum(Box::new(Term::Unit), Box::new(Term::Empty)));
+    assert_eq!(infer(&env, &Ctx::default(), &right, &mut fuel()).unwrap(),
+        Term::Sum(Box::new(Term::Unit), Box::new(Term::NatTy)));
+}
+
+#[test]
 fn universe_successor_does_not_wrap() {
     let env = Env::new();
     let ctx = Ctx::default();
