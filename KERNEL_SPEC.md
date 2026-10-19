@@ -1006,7 +1006,10 @@ The three concrete comparison results are now composed through
 `rustSumInferNatRec_ofFuelledDefeq` into one `RustSumInferFragment` derivation
 for the closed fixture. Its recursively inferred motive and children are
 Lean-model evidence; the theorem does not assert that executable Rust/C# runs
-produce those exact inferred values or fuel traces.
+produce those exact inferred values or fuel traces. Rust and C# now also test
+the exact step-type comparison directly: it succeeds with fuel 16 and
+exhausts with 15 in both ports. This pins the modeled resource boundary in
+the implementations but does not itself prove evaluator simulation.
 This is a Lean
 reference-model theorem, not yet a proof that Rust or C# execution follows
 the model. The shared executable corpus now pins a genuinely dependent NatRec

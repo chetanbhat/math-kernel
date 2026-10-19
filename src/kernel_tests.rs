@@ -168,6 +168,52 @@ fn defeq_shared_fuel_model_fixtures() {
     assert_eq!(remaining, 0);
     let mut remaining = 8;
     assert!(defeq(&env, &context, &pair_left, &pair_right, &mut remaining).is_err());
+
+    // The dependent NatRec step-type comparison audited in Lean succeeds at
+    // exactly its modeled 16-unit budget, including the two motive lifts.
+    let motive = Term::Lam(
+        "n".into(),
+        Box::new(Term::NatTy),
+        Box::new(Term::Eq(
+            Box::new(Term::NatTy),
+            Box::new(Term::Bound(0)),
+            Box::new(Term::Bound(0)),
+        )),
+    );
+    let eq_n = Term::Eq(
+        Box::new(Term::NatTy),
+        Box::new(Term::Bound(0)),
+        Box::new(Term::Bound(0)),
+    );
+    let eq_succ_n = Term::Eq(
+        Box::new(Term::NatTy),
+        Box::new(Term::Succ(Box::new(Term::Bound(1)))),
+        Box::new(Term::Succ(Box::new(Term::Bound(1)))),
+    );
+    let left_step_type = Term::Pi(
+        "n".into(),
+        Box::new(Term::NatTy),
+        Box::new(Term::Pi("ih".into(), Box::new(eq_n), Box::new(eq_succ_n))),
+    );
+    let motive_at_one = shift(&motive, 0, 1).unwrap();
+    let motive_at_two = shift(&motive, 0, 2).unwrap();
+    let right_step_type = Term::Pi(
+        "n".into(),
+        Box::new(Term::NatTy),
+        Box::new(Term::Pi(
+            "ih".into(),
+            Box::new(Term::App(Box::new(motive_at_one), Box::new(Term::Bound(0)))),
+            Box::new(Term::App(
+                Box::new(motive_at_two),
+                Box::new(Term::Succ(Box::new(Term::Bound(1)))),
+            )),
+        )),
+    );
+    let mut remaining = 16;
+    assert!(defeq(&env, &context, &left_step_type, &right_step_type, &mut remaining).unwrap());
+    assert_eq!(remaining, 0);
+    let mut remaining = 15;
+    assert!(defeq(&env, &context, &left_step_type, &right_step_type, &mut remaining).is_err());
 }
 
 #[test]

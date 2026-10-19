@@ -674,6 +674,10 @@ The concrete base, step, and target results are now composed through
 `rustSumInferNatRec_ofFuelledDefeq` to derive recursive inference evidence for
 the whole closed fixture. Child inference and the fuelled comparisons are
 Lean-model results; executable-port simulation remains open.
+Rust and C# now also run the exact lifted step-type comparison directly,
+asserting success at fuel 16 and exhaustion at 15. This verifies the resource
+boundary in both implementations for this input while leaving general
+evaluator simulation open.
 The recursive reference evaluator now also has an exact-shape `sumRec` case.
 Its premise-extraction theorem exposes the precise motive, branch, and target
 inference results required by `RustSumInferFragment.sumRec`; the tree

@@ -230,6 +230,24 @@ public static class SelfTest
             if (!Compare(pairLeft, pairRight, 9))
                 throw new KernelException("ordered field comparisons did not share fuel");
             MustExhaust(pairLeft, pairRight, 8);
+
+            // This is the dependent NatRec step-type comparison audited in
+            // Lean, including the one- and two-binder motive lifts.
+            var motive = new Term.Lam("n", new Term.NatTy(),
+                new Term.Eq(new Term.NatTy(), new Term.Bound(0), new Term.Bound(0)));
+            var eqN = new Term.Eq(new Term.NatTy(), new Term.Bound(0), new Term.Bound(0));
+            var eqSuccN = new Term.Eq(new Term.NatTy(),
+                new Term.Succ(new Term.Bound(1)), new Term.Succ(new Term.Bound(1)));
+            var leftStepType = new Term.Pi("n", new Term.NatTy(),
+                new Term.Pi("ih", eqN, eqSuccN));
+            var rightStepType = new Term.Pi("n", new Term.NatTy(),
+                new Term.Pi("ih",
+                    new Term.App(Kernel.Shift(motive, 0, 1), new Term.Bound(0)),
+                    new Term.App(Kernel.Shift(motive, 0, 2),
+                        new Term.Succ(new Term.Bound(1)))));
+            if (!Compare(leftStepType, rightStepType, 16))
+                throw new KernelException("dependent NatRec step comparison exceeded modeled fuel");
+            MustExhaust(leftStepType, rightStepType, 15);
         });
 
         ExpectOk("whnf_root_reduction_cases_match_the_model", () =>
