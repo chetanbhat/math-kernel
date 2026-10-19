@@ -964,11 +964,20 @@ public static class Syntax
     /// <summary>Eliminate a local equality by kernel-checked path induction.</summary>
     private static Term? ElabEqualityCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
-        if (raw is not RawTerm.Seq(var items) || items.Length != 3
+        if (raw is not RawTerm.Seq(var items) || items.Length is not (3 or 4)
             || items[0] is not RawTerm.Atom("cases" or "casesEq")
             || items[1] is not RawTerm.Atom(var factName)) return null;
         if (items[1] is RawTerm.Atom("zero" or "succ" or "inl" or "inr")) return null;
         bool explicitEqualityCases = items[0] is RawTerm.Atom("casesEq");
+        var generalizedNames = new List<string>();
+        RawTerm baseRaw = items[^1];
+        if (items.Length == 4)
+        {
+            if (items[2] is not RawTerm.Seq(var generalize) || generalize.Length < 2
+                || generalize[0] is not RawTerm.Atom("generalize") || generalize.Skip(1).Any(item => item is not RawTerm.Atom))
+                throw new KernelException("usage: (cases[Eq] EQUALITY_FACT (generalize LOCAL_FACT...) BASE)");
+            generalizedNames.AddRange(generalize.Skip(1).Cast<RawTerm.Atom>().Select(atom => atom.Text));
+        }
         bool datatypeGoal = expected is RawTerm.Seq(var goal) && goal.Length == 3
             && goal[0] is RawTerm.Atom("pi" or "Prop.Forall")
             && goal[1] is RawTerm.Seq(var binder) && binder.Length >= 3
@@ -993,10 +1002,25 @@ public static class Syntax
         if (equalityRaw is not RawTerm.Seq(var equalityItems) || equalityItems.Length != 4
             || equalityItems[0] is not RawTerm.Atom("Eq"))
             throw new KernelException($"cases expects an equality fact, got `{factName}`");
+        var generalizedFacts = new List<LocalFact>();
+        foreach (string generalizedName in generalizedNames)
+        {
+            LocalFact? generalizedFact = facts.LastOrDefault(candidate => candidate.Name == generalizedName);
+            if (generalizedFact?.RawType is null)
+                throw new KernelException($"cannot generalize local fact `{generalizedName}` without its source type");
+            generalizedFacts.Add(generalizedFact);
+        }
+        if (generalizedFacts.Zip(generalizedFacts.Skip(1)).Any(pair => pair.First.Depth >= pair.Second.Depth))
+            throw new KernelException("generalized local facts must be unique and listed in context order");
+        foreach (LocalFact generalizedFact in generalizedFacts)
+            if (generalizedFact.Depth <= 0 || generalizedFact.Depth > scope.Count
+                || scope[generalizedFact.Depth - 1] != generalizedFact.Name || scope.Skip(generalizedFact.Depth).Contains(generalizedFact.Name)
+                || generalizedFact.Name == factName || generalizedFact.Depth <= fact.Depth)
+                throw new KernelException($"generalized fact `{generalizedFact.Name}` is shadowed or not local");
 
         RawTerm typeRaw = equalityItems[1], lhsRaw = equalityItems[2], rhsRaw = equalityItems[3];
         Term type = ElabTerm(typeRaw, scope), lhs = ElabTerm(lhsRaw, scope), target = ElabTerm(rhsRaw, scope);
-        var seed = new RawTerm.Seq([expected, equalityRaw, items[2]]);
+        RawTerm seed = new RawTerm.Seq(new[] { expected, equalityRaw, baseRaw }.Concat(generalizedFacts.Select(item => item.RawType!)).ToArray());
         string targetName = FreshAnonymousName(seed, scope);
         var targetRaw = new RawTerm.Atom(targetName);
         RawTerm motiveRaw = ReplaceRewriteRaw(expected, rhsRaw, targetRaw, scope).Item1;
@@ -1005,9 +1029,23 @@ public static class Syntax
         try { proofName = FreshAnonymousName(seed, scope); }
         finally { scope.RemoveAt(scope.Count - 1); }
         motiveRaw = SubstituteRawName(motiveRaw, factName, new RawTerm.Atom(proofName));
+        foreach (LocalFact generalizedFact in generalizedFacts.AsEnumerable().Reverse())
+        {
+            RawTerm factType = ReplaceRewriteRaw(generalizedFact.RawType!, rhsRaw, targetRaw, scope).Item1;
+            factType = SubstituteRawName(factType, factName, new RawTerm.Atom(proofName));
+            motiveRaw = new RawTerm.Seq([new RawTerm.Atom("pi"),
+                new RawTerm.Seq([new RawTerm.Atom(generalizedFact.Name), new RawTerm.Atom(":"), factType]), motiveRaw]);
+        }
         RawTerm reflRaw = new RawTerm.Seq([new RawTerm.Atom("refl"), typeRaw, lhsRaw]);
         RawTerm baseGoal = SubstituteRawName(expected, factName, reflRaw);
         baseGoal = ReplaceRewriteRaw(baseGoal, rhsRaw, lhsRaw, scope).Item1;
+        foreach (LocalFact generalizedFact in generalizedFacts.AsEnumerable().Reverse())
+        {
+            RawTerm factType = SubstituteRawName(generalizedFact.RawType!, factName, reflRaw);
+            factType = ReplaceRewriteRaw(factType, rhsRaw, lhsRaw, scope).Item1;
+            baseGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
+                new RawTerm.Seq([new RawTerm.Atom(generalizedFact.Name), new RawTerm.Atom(":"), factType]), baseGoal]);
+        }
 
         Term motiveBody;
         scope.Add(targetName);
@@ -1017,9 +1055,12 @@ public static class Syntax
         Term equalityDomain = new Term.Eq(Kernel.Shift(type, 0, 1), Kernel.Shift(lhs, 0, 1), new Term.Bound(0));
         Term motive = new Term.Lam(targetName, type,
             new Term.Lam(proofName, equalityDomain, motiveBody));
-        Term baseProof = ElabProof(items[2], baseGoal, scope, facts);
+        Term baseProof = ElabProof(baseRaw, baseGoal, scope, facts);
         int delta = scope.Count - fact.Depth;
-        return new Term.EqRec(type, lhs, motive, baseProof, target, new Term.Bound(delta));
+        Term result = new Term.EqRec(type, lhs, motive, baseProof, target, new Term.Bound(delta));
+        foreach (LocalFact generalizedFact in generalizedFacts)
+            result = new Term.App(result, new Term.Bound(scope.Count - generalizedFact.Depth));
+        return result;
     }
 
     /// Elaborate Nat cases from a universal goal. The successor case is a

@@ -392,6 +392,10 @@
   (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y))
     (Eq (Eq Nat x y) h h))))
   (intro (intro (intro (cases h rfl)))))
+(def equalityCasesGeneralizesDependentFact
+  (pi (x : Nat) (pi (y : Nat)
+    (pi (h : (Eq Nat x y)) (pi (k : (Eq Nat y y)) (Eq (Eq Nat y y) k k)))) )
+  (intro (intro (intro (intro (casesEq h (generalize k) (intro rfl)))))))
 (def equalityCasesIntoNat
   (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) Nat)))
   (intro (intro (intro (cases h zero)))))

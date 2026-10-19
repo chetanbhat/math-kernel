@@ -98,7 +98,12 @@ the existing `EqRec`, checking `BASE` after substituting reflexivity and the
 common endpoint into the expected goal. The expected goal may have any type;
 the elaborator adds no equality-specific typing rule. Where that syntax would
 overlap with an outer datatype `cases` goal, `(casesEq EQUALITY_FACT BASE)`
-selects equality elimination explicitly.
+selects equality elimination explicitly. Both forms also accept
+`(casesEq EQUALITY_FACT (generalize LOCAL_FACT...) BASE)` (or the unambiguous
+`cases` spelling): the `EqRec`
+motive quantifies over typed local bindings in context order and preserves
+their dependencies through substitution. The resulting transport is applied
+to their original values.
 `(symm PROOF)` constructs symmetry through `EqRec`. `(trans MID LEFT RIGHT)`
 checks the two equality proofs around an explicit midpoint and composes them
 through `EqRec`. `(split LEFT RIGHT)` accepts an expected `(Prop.And P Q)` and

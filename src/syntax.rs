@@ -1431,7 +1431,7 @@ fn elab_equality_cases_proof(
         },
         _ => return None,
     };
-    if args.len() != 2 || !matches!(args[0], RawTerm::Atom(_)) {
+    if (args.len() != 2 && args.len() != 3) || !matches!(args[0], RawTerm::Atom(_)) {
         return None;
     }
     let datatype_goal = matches!(expected, RawTerm::List(items)
@@ -1445,6 +1445,14 @@ fn elab_equality_cases_proof(
     if matches!(&args[0], RawTerm::Atom(name) if name == "zero" || name == "succ" || name == "inl" || name == "inr") {
         return None;
     }
+    let (generalized_names, base_raw) = if args.len() == 3 {
+        let names = match &args[1] {
+            RawTerm::List(parts) if parts.len() >= 2 && matches!(&parts[0], RawTerm::Atom(h) if h == "generalize") =>
+                parts[1..].iter().map(|part| match part { RawTerm::Atom(n) => Some(n.clone()), _ => None }).collect::<Option<Vec<_>>>(),
+            _ => None,
+        }?;
+        (names, &args[2])
+    } else { (Vec::new(), &args[1]) };
     let fact_name = match &args[0] { RawTerm::Atom(name) => name, _ => unreachable!() };
     let fact = match facts.iter().rev().find(|fact| fact.name == *fact_name).cloned() {
         Some(fact) => fact,
@@ -1453,6 +1461,13 @@ fn elab_equality_cases_proof(
     };
     if !matches!(fact.raw_ty, Some(RawTerm::List(ref items)) if items.len() == 4 && matches!(&items[0], RawTerm::Atom(head) if head == "Eq")) {
         return None;
+    }
+    let mut generalized_facts = Vec::new();
+    for name in &generalized_names {
+        generalized_facts.push(facts.iter().rev().find(|fact| fact.name == *name).cloned().filter(|fact| fact.raw_ty.is_some())?);
+    }
+    if generalized_facts.windows(2).any(|pair| pair[0].depth >= pair[1].depth) {
+        return Some(Err("generalized local facts must be unique and listed in context order".into()));
     }
     Some((|| {
         if fact.depth == 0 || fact.depth > scope.len()
@@ -1466,6 +1481,12 @@ fn elab_equality_cases_proof(
         if scope[fact.depth..].iter().any(|name| raw_contains_free_atom(equality_raw, name)) {
             return Err(format!("cases equality `{fact_name}` is shadowed; use an unshadowed binder"));
         }
+        for gfact in &generalized_facts {
+            if gfact.depth == 0 || gfact.depth > scope.len() || scope[gfact.depth - 1] != gfact.name
+                || scope[gfact.depth..].contains(&gfact.name) || gfact.name == *fact_name || gfact.depth <= fact.depth {
+                return Err(format!("generalized fact `{}` is shadowed or not local", gfact.name));
+            }
+        }
         let (ty_raw, lhs_raw, rhs_raw) = match equality_raw {
             RawTerm::List(items) if items.len() == 4 && matches!(&items[0], RawTerm::Atom(head) if head == "Eq") =>
                 (&items[1], &items[2], &items[3]),
@@ -1474,7 +1495,9 @@ fn elab_equality_cases_proof(
         let ty = elab_term(ty_raw, scope)?;
         let lhs = elab_term(lhs_raw, scope)?;
         let target = elab_term(rhs_raw, scope)?;
-        let seed = RawTerm::List(vec![expected.clone(), equality_raw.clone(), args[1].clone()]);
+        let mut seed_items = vec![expected.clone(), equality_raw.clone(), base_raw.clone()];
+        seed_items.extend(generalized_facts.iter().filter_map(|fact| fact.raw_ty.clone()));
+        let seed = RawTerm::List(seed_items);
         let target_name = fresh_anonymous_name(&seed, scope);
         let target_raw = RawTerm::Atom(target_name.clone());
         let (mut motive_raw, _) = replace_rewrite_raw(expected, rhs_raw, &target_raw, scope)?;
@@ -1485,6 +1508,12 @@ fn elab_equality_cases_proof(
             name
         };
         motive_raw = substitute_raw_name(&motive_raw, fact_name, &RawTerm::Atom(proof_name.clone()))?;
+        for gfact in generalized_facts.iter().rev() {
+            let mut fact_ty = replace_rewrite_raw(gfact.raw_ty.as_ref().unwrap(), rhs_raw, &target_raw, scope)?.0;
+            fact_ty = substitute_raw_name(&fact_ty, fact_name, &RawTerm::Atom(proof_name.clone()))?;
+            motive_raw = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+                RawTerm::List(vec![RawTerm::Atom(gfact.name.clone()), RawTerm::Atom(":".into()), fact_ty]), motive_raw]);
+        }
         let refl_raw = RawTerm::List(vec![
             RawTerm::Atom("refl".into()),
             ty_raw.clone(),
@@ -1492,6 +1521,12 @@ fn elab_equality_cases_proof(
         ]);
         let mut base_goal = substitute_raw_name(expected, fact_name, &refl_raw)?;
         base_goal = replace_rewrite_raw(&base_goal, rhs_raw, lhs_raw, scope)?.0;
+        for gfact in generalized_facts.iter().rev() {
+            let mut fact_ty = substitute_raw_name(gfact.raw_ty.as_ref().unwrap(), fact_name, &refl_raw)?;
+            fact_ty = replace_rewrite_raw(&fact_ty, rhs_raw, lhs_raw, scope)?.0;
+            base_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+                RawTerm::List(vec![RawTerm::Atom(gfact.name.clone()), RawTerm::Atom(":".into()), fact_ty]), base_goal]);
+        }
 
         scope.push(target_name.clone());
         scope.push(proof_name.clone());
@@ -1509,17 +1544,21 @@ fn elab_equality_cases_proof(
             Box::new(ty),
             Box::new(Term::Lam(proof_name, Box::new(equality_domain), Box::new(motive_body))),
         );
-        let base = elab_proof(&args[1], &base_goal, scope, facts)?;
+        let base = elab_proof(base_raw, &base_goal, scope, facts)?;
         let delta = scope.len() - fact.depth;
         let proof = Term::Bound(delta);
-        Ok(Term::EqRec(
+        let mut result = Term::EqRec(
             Box::new(elab_term(ty_raw, scope)?),
             Box::new(lhs),
             Box::new(motive),
             Box::new(base),
             Box::new(target),
             Box::new(proof),
-        ))
+        );
+        for gfact in generalized_facts {
+            result = Term::App(Box::new(result), Box::new(Term::Bound(scope.len() - gfact.depth)));
+        }
+        Ok(result)
     })())
 }
 

@@ -77,9 +77,9 @@ require("Rust Empty cases expansion", rust,
 require("C# Empty cases expansion", csharp,
         "ElabEmptyCasesProof(", 'Atom("Empty")', "new Term.EmptyRec(")
 require("Rust equality cases expansion", rust,
-        "fn elab_equality_cases_proof(", 'head == "casesEq"', "Term::EqRec(")
+        "fn elab_equality_cases_proof(", 'head == "casesEq"', "Term::EqRec(", "let mut generalized_facts")
 require("C# equality cases expansion", csharp,
-        "ElabEqualityCasesProof(", 'Atom("casesEq")', "new Term.EqRec(")
+        "ElabEqualityCasesProof(", 'Atom("casesEq")', "new Term.EqRec(", "var generalizedFacts")
 require("Rust local Sum cases expansion", rust,
         "fn elab_sum_fact_cases_proof(", "Term::SumRec(", "let mut generalized_facts")
 require("C# local Sum cases expansion", csharp,
@@ -416,6 +416,8 @@ require("Shared generalized local Nat cases regression", logic_example,
         "casesGeneralizesObtainedSigmaFacts", "(cases n (generalize p m h)")
 require("Shared generalized local Sum cases regression", logic_example,
         "sumCasesGeneralizesDependentFact", "(cases s (generalize h)")
+require("Shared generalized local equality cases regression", logic_example,
+        "equalityCasesGeneralizesDependentFact", "(casesEq h (generalize k)")
 require("Exact Rust induction expansion regression", rust,
         "induction_proof_sugar_expands_to_natrec", "assert_eq!(actual, direct)")
 require("Exact Rust cases expansion regression", rust,
