@@ -8034,6 +8034,41 @@ theorem RustSumInferFragment.application_fuelled_defeq_successfulCheck_empty
   exact RustSumInferFragment.application_fuelled_successfulCheck_empty
     hfn harg hwhnf hshape hshapeScoped hargDomain hresultConv hexpected
 
+/-- End-to-end empty-context application check from successful recursive
+Sum-aware inference results. This removes the inference-fragment premises of
+the preceding theorem: function, argument, and expected-type derivations are
+all obtained from the executable-shaped recursive inference function. The
+remaining WHNF and equality premises are successful runs of their fuelled
+models. -/
+theorem rustInferPrimitiveSumTree_application_fuelled_successfulCheck_empty
+    {maxLevel : Nat} {fn arg fnType argType domain codomain expected : RustTerm}
+    {name : String} {inferenceLevel whnfFuel argFuel resultFuel : Nat}
+    {whnfResult : WhnfFuelResult whnfFuel}
+    {argResult : RustDefeqFuelResult argFuel}
+    {resultResult : RustDefeqFuelResult resultFuel}
+    (hfn : rustInferPrimitiveSumTree maxLevel [] fn = some fnType)
+    (harg : rustInferPrimitiveSumTree maxLevel [] arg = some argType)
+    (hwhnf : rustWhnfFuel [] [] whnfFuel fnType = some whnfResult)
+    (hshape : whnfResult.term = .pi name domain codomain)
+    (hshapeScoped : MiniKernel.Scoped 0 (erase (.pi name domain codomain)))
+    (hargCompare : rustDefeqFuel [] [] argFuel argType domain = some argResult)
+    (hargEqual : argResult.equal = true)
+    (hresultCompare : rustDefeqFuel [] [] resultFuel
+      (substTop arg codomain) expected = some resultResult)
+    (hresultEqual : resultResult.equal = true)
+    (hexpected : rustInferPrimitiveSumTree maxLevel [] expected =
+      some (.sort inferenceLevel)) :
+    SuccessfulCheck [] (.app fn arg) expected := by
+  have hcontext : MiniKernel.DependentPi.ContextOKSum
+      (([] : RustContext).map erase) :=
+    .base MiniKernel.DependentPi.ContextOKConv.nil
+  have hfnFragment := rustInferPrimitiveSumTree_sound hcontext hfn
+  have hargFragment := rustInferPrimitiveSumTree_sound hcontext harg
+  have hexpectedFragment := rustInferPrimitiveSumTree_sound hcontext hexpected
+  exact RustSumInferFragment.application_fuelled_defeq_successfulCheck_empty
+    hfnFragment hargFragment hwhnf hshape hshapeScoped hargCompare hargEqual
+    hresultCompare hresultEqual hexpectedFragment.sound
+
 /-- Connect the NatRec relation's conversion premises to successful fuelled
 Rust definitional-equality checks. The child inference derivations and scope
 proofs remain explicit; each equality result is obtained from the evaluator

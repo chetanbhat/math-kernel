@@ -409,6 +409,10 @@ if "theorem RustSumInferFragment.application_fuelled_defeq_successfulCheck_empty
     errors.append("Lean application check contract does not consume fuelled comparison results")
 if "#print axioms MiniKernel.PortCorrespondence.RustSumInferFragment.application_fuelled_defeq_successfulCheck_empty" not in audit:
     errors.append("Fuelled application check contract is missing from the axiom audit")
+if "theorem rustInferPrimitiveSumTree_application_fuelled_successfulCheck_empty" not in defeq_lean:
+    errors.append("Recursive inference does not compose to the fuelled application check contract")
+if "#print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveSumTree_application_fuelled_successfulCheck_empty" not in audit:
+    errors.append("Recursive fuelled application check contract is missing from the axiom audit")
 for marker in (
     "theorem rustWhnfFuel_resolvedGlobals_preserves_typing_sum",
     "hvalidated.certifiedEnvironment.resolvedContext_trace_preserves_typing",

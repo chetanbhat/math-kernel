@@ -840,14 +840,15 @@ simulation or fuel accounting.
 `Quot.sound`, and, for scope preservation, `Classical.choice` axioms introduced
 through core automation. The metatheory project declares no axioms of its own.
 
-The Sum application bridge now composes successful fuelled WHNF of the
-inferred function type and successful fuelled definitional-equality model
-results for both the argument/domain comparison and the requested result
-type. Its public contract also validates the expected type at a sort. The
+The Sum application bridge now composes successful recursive inference of
+the function, argument, and expected type; successful fuelled WHNF of the
+inferred function type; and successful fuelled definitional-equality model
+results for both the argument/domain comparison and requested result type.
+The resulting public contract includes expected-type sort validation. The
 theorem is included in `AxiomAudit.lean` and guarded by
-`check_inference_rule_coverage.py`. This closes a modeling gap in the Lean
-checker contract; it still does not establish that either executable port
-follows the model.
+`check_inference_rule_coverage.py`. This closes a composition gap in the Lean
+checker model; it still does not establish that either executable port follows
+the model.
 
 ## Cross-implementation verification record
 
