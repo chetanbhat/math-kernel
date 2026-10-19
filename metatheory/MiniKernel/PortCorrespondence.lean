@@ -3104,6 +3104,20 @@ theorem instantiateRuntimeTermAux_refl (context : RustRuntimeContext) (cutoff : 
       cases hvalue : entry.value <;>
         simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
 
+/-- Runtime instantiation preserves the annotation and both components of a
+dependent pair. -/
+theorem instantiateRuntimeTermAux_pair (context : RustRuntimeContext) (cutoff : Nat)
+    (sigma first second : MiniKernel.Term) :
+    instantiateRuntimeTermAux context cutoff (.pair sigma first second) =
+      .pair (instantiateRuntimeTermAux context cutoff sigma)
+        (instantiateRuntimeTermAux context cutoff first)
+        (instantiateRuntimeTermAux context cutoff second) := by
+  induction context generalizing cutoff sigma first second with
+  | nil => rfl
+  | cons entry older ih =>
+      cases hvalue : entry.value <;>
+        simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
+
 theorem instantiateRuntimeTermAux_fst (context : RustRuntimeContext) (cutoff : Nat)
     (pair : MiniKernel.Term) :
     instantiateRuntimeTermAux context cutoff (.fst pair) =

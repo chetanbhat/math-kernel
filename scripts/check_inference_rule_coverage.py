@@ -272,6 +272,8 @@ if "theorem rustDefeq_eq_afterFuelledWhnf" not in whnf_lean:
     errors.append("Lean definitional-comparison model lacks equality constructor congruence")
 if "theorem rustDefeq_refl_afterFuelledWhnf" not in whnf_lean:
     errors.append("Lean definitional-comparison model lacks reflexivity constructor congruence")
+if "theorem rustDefeq_pair_afterFuelledWhnf" not in whnf_lean:
+    errors.append("Lean definitional-comparison model lacks pair constructor congruence")
 if "def rustInferPrimitiveSum" not in lean or "theorem rustInferPrimitiveSum_sound" not in lean:
     errors.append("Lean exact Sum formation reference lacks its soundness proof")
 for injection in ("Inl", "Inr"):
