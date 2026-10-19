@@ -8332,6 +8332,52 @@ theorem globalDefinitionApplicationContext_ok :
     cases hstored
     exact hvalue
 
+/-- The older stored `NatAlias` unfolds a bound variable to `Nat` in any
+runtime fuel budget large enough for the variable and its value. -/
+theorem globalDefinitionApplicationContext_natAlias_whnf (fuel : Nat)
+    (hfuel : 2 ≤ fuel) :
+    ∃ result,
+      rustWhnfFuel globalDefinitionApplicationContext [] fuel (.bound 1) = some result ∧
+      result.term = .natTy ∧ 2 + result.remaining.val = fuel := by
+  cases fuel with
+  | zero => omega
+  | succ fuel =>
+    cases fuel with
+    | zero => omega
+    | succ fuel =>
+      simp [rustWhnfFuel, liftedRuntimeValue, lookupRuntimeValue,
+        globalDefinitionApplicationContext, lift, mapVars,
+        WhnfFuelResult.weakenTo]
+      omega
+
+/-- The application regression's Nat alias comparison succeeds uniformly
+above its small fuel boundary. This keeps the proof independent of a single
+large evaluator reduction and gives the soundness theorem an ordinary Nat
+fuel premise. -/
+theorem globalDefinitionApplicationContext_natAlias_defeq (fuel : Nat)
+    (hfuel : 4 ≤ fuel) :
+    ∃ result,
+      rustDefeqFuel globalDefinitionApplicationContext [] fuel .natTy (.bound 1) =
+        some result ∧ result.equal = true := by
+  cases fuel with
+  | zero => omega
+  | succ fuel =>
+    let leftResult : WhnfFuelResult fuel :=
+      ⟨.natTy, ⟨fuel - 1, by omega⟩⟩
+    have hleft : rustWhnfFuel globalDefinitionApplicationContext [] fuel .natTy =
+        some leftResult := by
+      cases fuel with
+      | zero => simp at hfuel
+      | succ fuel => simp [leftResult, rustWhnfFuel]
+    have hleftTerm : leftResult.term = .natTy := rfl
+    have hrightFuel : 2 ≤ leftResult.remaining.val := by
+      change 2 ≤ fuel - 1
+      omega
+    obtain ⟨rightResult, hright, hrightTerm, hrightRemaining⟩ :=
+      globalDefinitionApplicationContext_natAlias_whnf leftResult.remaining.val hrightFuel
+    refine ⟨⟨true, ⟨rightResult.remaining.val, by omega⟩⟩, ?_, rfl⟩
+    simp [rustDefeqFuel, hleft, hright, hleftTerm, hrightTerm]
+
 #guard rustInferPrimitiveSumTreeApplicationRuntimeFuelled 8 100
   globalDefinitionApplicationContext (.bound 0) .zero = some (.bound 1)
 
@@ -8446,6 +8492,46 @@ theorem rustInferPrimitiveSumTreeApplicationRuntimeFuelled_sound_noValues
   rw [instantiateRuntimeTerm_of_noValues hvalues,
     instantiateRuntimeTerm_of_noValues hvalues,
     instantiateRuntimeTermAux_of_noValues hvalues, erase_substTop]
+
+/-- The shared definition-valued application regression is type preserving
+after runtime instantiation. The comparison success is supplied by the
+uniform fuel theorem above rather than an untrusted evaluator shortcut. -/
+theorem globalDefinitionApplicationRuntime_sound :
+    ∃ inferred,
+      rustInferPrimitiveSumTreeApplicationRuntimeFuelled 8 100
+        globalDefinitionApplicationContext (.bound 0) .zero = some inferred ∧
+      MiniKernel.DependentPi.HasTypeSum
+        (instantiatedRuntimeContext globalDefinitionApplicationContext)
+        (instantiateRuntimeTerm globalDefinitionApplicationContext
+          (erase (.app (.bound 0) .zero)))
+        (instantiateRuntimeTerm globalDefinitionApplicationContext (erase inferred)) := by
+  let fnType : RustTerm := .pi "n" (.bound 1) (.bound 2)
+  let whnfResult : WhnfFuelResult 100 := ⟨fnType, ⟨99, by omega⟩⟩
+  have hfunction : rustInferPrimitiveSumTree 8
+      (contextTypes globalDefinitionApplicationContext) (.bound 0) = some fnType := by
+    decide
+  have hwhnf : rustWhnfFuel globalDefinitionApplicationContext [] 100 fnType =
+      some whnfResult := by
+    simp [whnfResult, fnType, rustWhnfFuel]
+  have hargument : rustInferPrimitiveSumTree 8
+      (contextTypes globalDefinitionApplicationContext) .zero = some .natTy := by
+    decide
+  have hsubst : instantiateRuntimeTerm globalDefinitionApplicationContext
+      (erase (substTop .zero (.bound 2))) =
+      MiniKernel.substTop
+        (instantiateRuntimeTerm globalDefinitionApplicationContext (erase .zero))
+        (instantiateRuntimeTermAux globalDefinitionApplicationContext 1
+          (erase (.bound 2))) := by
+    decide
+  have hcompareFuel : 4 ≤ whnfResult.remaining.val := by
+    change 4 ≤ 99
+    omega
+  obtain ⟨comparison, hcompare, hequal⟩ :=
+    globalDefinitionApplicationContext_natAlias_defeq whnfResult.remaining.val hcompareFuel
+  exact rustInferPrimitiveSumTreeApplicationRuntimeFuelled_sound_instantiated
+    globalDefinitionApplicationContext_ok hfunction hwhnf rfl hargument
+    hcompare hequal hsubst
+
 
 /-- Regression input whose function domain computes to `Nat` by beta. The
 older recursive reference application branch rejects this exact case because

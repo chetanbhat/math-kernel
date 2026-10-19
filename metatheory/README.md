@@ -881,11 +881,13 @@ theorem derives declarative application typing after runtime-context
 instantiation, assuming an explicit commutation law for runtime instantiation
 and dependent substitution. That law is now discharged when the runtime
 context has no stored values, yielding a closed soundness theorem for the
-assumption-only case. The concrete alias regression's context invariant is
-also proved. A closed theorem for the definition-valued regression is not yet
-established: the fuel-indexed conversion result and substitution-commutation
-instance still need to be connected to the generic theorem. These
-kernel-checked results do not establish executable-port correspondence.
+assumption-only case. The concrete alias regression now also has a closed
+soundness theorem. A uniform evaluator lemma establishes that its stored Nat
+alias compares successfully above the required fuel boundary; this ordinary
+Nat-indexed contract avoids an untrusted evaluation shortcut. The proof then
+discharges the concrete fuel result and substitution-commutation instance in
+the generic bridge. These kernel-checked results do not establish
+executable-port correspondence.
 
 ## Cross-implementation verification record
 
