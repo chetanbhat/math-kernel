@@ -5,6 +5,7 @@
 (check (lam (f : Prop.False) (emptyRec Nat f)) (Prop.Forall (f : Prop.False) Nat))
 
 ; Forall and Exists elaborate to dependent Pi and Sigma.
+(check (intro assumption) (pi (h : Nat) Nat))
 (check (lam (n : Nat) (refl Nat n))
   (Prop.Forall (n : Nat) (Eq Nat n n)))
 (check (exists 2 (refl Nat 2))

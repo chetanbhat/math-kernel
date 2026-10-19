@@ -754,7 +754,10 @@ public static class Syntax
         Term body;
         try
         {
-            body = ElabProof(items[1], expectedItems[2], scope);
+            // The final kernel check validates the innermost bound variable at the goal type.
+            body = items[1] is RawTerm.Atom("assumption")
+                ? new Term.Bound(0)
+                : ElabProof(items[1], expectedItems[2], scope);
         }
         finally
         {

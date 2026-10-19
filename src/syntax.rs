@@ -1022,7 +1022,11 @@ fn elab_intro_proof(
             scope.pop();
             return Err("intro goal binder takes no value".to_string());
         }
-        let body_term = elab_proof(body, body_type, scope);
+        let body_term = if matches!(body, RawTerm::Atom(name) if name == "assumption") {
+            Ok(Term::Bound(0))
+        } else {
+            elab_proof(body, body_type, scope)
+        };
         scope.pop();
         Ok(Term::Lam(name, Box::new(domain), Box::new(body_term?)))
     })())
@@ -1722,6 +1726,8 @@ mod tests {
 
     #[test]
     fn intro_proof_sugar_expands_against_pi_goal() {
+        elaborate_source("(check (intro assumption) (pi (h : Nat) Nat))").unwrap();
+        assert!(elaborate_source("(check (intro assumption) (pi (h : Nat) (Eq Nat h h)))").is_err());
         let declarations = parse_file("(check (intro rfl) (pi (n : Nat) (Eq Nat n n)))").unwrap();
         let RawDecl::Check { term, ty } = &declarations[0] else {
             panic!("expected check declaration")
