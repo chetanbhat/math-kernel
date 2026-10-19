@@ -87,6 +87,19 @@ witness. A further theorem types the Sum-cases lambda from the dependent
 extended context. These are theorems about the model expansions; arbitrary
 Rust/C# source-to-AST refinement remains open.
 
+The Rust and C# surface elaborators also accept `(calc (step MID PROOF)...
+(done PROOF))`, lowering an equality chain to nested checked transitivity,
+and `(have (NAME : TYPE) PROOF BODY)`, lowering a checked local fact to the
+existing `Let` term. Equality rewriting uses
+`(rewrite FROM TO EQUALITY_PROOF BODY)`: it checks the explicit equality and
+the goal after replacing every occurrence of `FROM` in the left equality
+endpoint with `TO`, then constructs an `EqRec` transport. Replacement traverses
+nonbinding term constructors, including applications; it does not descend
+through lambda, Pi, let, or Sigma binders. These are elaborator conveniences,
+not additions to the trusted typing rules, and their Rust/C# source
+correspondence is covered by shared examples and parity checks rather than a
+formal refinement theorem.
+
 Equality symmetry and transitivity also have independent Lean expansion
 models whose erasure equations specify the dependent `EqRec` motives and
 transitivity's final application. These equations establish the modeled

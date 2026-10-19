@@ -121,5 +121,7 @@
 
 ; Rewrite transports a proof of y = rhs back to x = rhs using h : x = y.
 (def rewriteLeft
-  (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x y))))
-  (intro (intro (intro (rewrite x y h rfl)))))
+  (pi (f : (pi (n : Nat) Nat))
+    (pi (x : Nat) (pi (y : Nat)
+      (pi (h : (Eq Nat x y)) (Eq Nat (app f x) (app f y))))))
+  (intro (intro (intro (intro (rewrite x y h rfl))))))

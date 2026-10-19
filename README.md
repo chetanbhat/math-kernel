@@ -97,7 +97,7 @@ elaboration, and the kernel never sees them again.
 - [`examples/nat.mk`](examples/nat.mk) — addition by recursion, with
   `1 + 1 = 2` proved by computation (`rfl` after reduction), plus checked
   `intro`, Nat induction and cases, reflexivity, equality symmetry, and
-  transitivity and `calc` equality chains, local proof facts with `have`, left-endpoint equality rewriting, conjunction split, disjunction introduction, Sum cases, and
+  transitivity and `calc` equality chains, local proof facts with `have`, equality rewriting inside application endpoints, conjunction split, disjunction introduction, Sum cases, and
   empty elimination.
   It proves `0 + n = n` and exercises nested binder lifting in induction and
   cases expansions.
