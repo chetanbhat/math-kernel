@@ -802,7 +802,9 @@ branches compose target normalization, contraction, and subsequent normalization
 at the sequence level. Context-dependent let-value unfolding now joins the unified recursive WHNF
 relation, and both single steps and finite sequences erase to the Lean-side
 relation. Core WHNF sequences separately erase to Lean `HeadStep` sequences
-and preserve `HasTypeSum`. UnitRec with a neutral target also preserves the
+and preserve `HasTypeSum`. EqRec with a neutral equation preserves its
+recursor at fuel 2 and exhausts at fuel 1, complementing the reflexivity case.
+UnitRec with a neutral target also preserves the
 recursor at fuel 2 and exhausts at fuel 1; Lean and both ports assert this
 complementary stuck case. SumRec with a neutral target has the same fuel-2
 preservation and fuel-1 exhaustion boundary, complementing the injection cases.

@@ -329,6 +329,19 @@ public static class SelfTest
                 if (e.Message != "reduction fuel exhausted") throw;
             }
             Equal(new Term.NatLit(7), Eval(eqRecRefl));
+            var eqRecNeutral = new Term.EqRec(new Term.NatTy(), new Term.Zero(), Opaque("m"),
+                new Term.NatLit(7), new Term.Zero(), Opaque("h"));
+            Equal(eqRecNeutral, Kernel.Whnf(env, Ctx.Empty, eqRecNeutral, new Fuel(2)));
+            try
+            {
+                Kernel.Whnf(env, Ctx.Empty, eqRecNeutral, new Fuel(1));
+                throw new KernelException("insufficient EqRec neutral-equation fuel was accepted");
+            }
+            catch (KernelException e) when (e.Message != "insufficient EqRec neutral-equation fuel was accepted")
+            {
+                if (e.Message != "reduction fuel exhausted") throw;
+            }
+            Equal(eqRecNeutral, Eval(eqRecNeutral));
             var pair = new Term.Pair(Opaque("S"), new Term.Zero(), new Term.Star());
             var fstPair = new Term.Fst(pair);
             Equal(new Term.Zero(), Kernel.Whnf(env, Ctx.Empty, fstPair, new Fuel(3)));

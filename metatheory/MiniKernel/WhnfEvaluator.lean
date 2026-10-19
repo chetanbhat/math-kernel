@@ -857,6 +857,17 @@ theorem rustWhnfFuel_eqRecRefl_exactBoundary :
         (.refl .natTy .zero)) = none := by
   constructor <;> simp [rustWhnfFuel, WhnfFuelResult.weakenTo]
 
+/-- EqRec with a neutral equation preserves the recursor after equation
+normalization, with the same shared-fuel boundary as the executable ports. -/
+theorem rustWhnfFuel_eqRecNeutral_exactBoundary :
+    rustWhnfFuel [] [] 2
+      (.eqRec .natTy .zero (.const "m") (.natLit 7) .zero (.const "h")) =
+      some (⟨.eqRec .natTy .zero (.const "m") (.natLit 7) .zero (.const "h"), ⟨0, by omega⟩⟩ : WhnfFuelResult 2) ∧
+    rustWhnfFuel [] [] 1
+      (.eqRec .natTy .zero (.const "m") (.natLit 7) .zero (.const "h")) = none := by
+  constructor <;> simp [rustWhnfFuel, deltaValue, lookupDeclaration,
+    WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm]
+
 /-- Exact boundaries for projections from an already constructed dependent
 pair. The selected field is evaluated with the residual shared fuel. -/
 theorem rustWhnfFuel_pairProjections_exactBoundary :

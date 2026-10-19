@@ -601,6 +601,16 @@ fn whnf_root_reduction_cases_match_the_model() {
     assert_eq!(whnf(&env, &context, &eqrec_refl, &mut short_eqrec_fuel).unwrap_err(), "reduction fuel exhausted");
     assert_eq!(short_eqrec_fuel, 0);
     assert_eq!(evaluate(eqrec_refl), Term::NatLit(7));
+    let eqrec_neutral = Term::EqRec(
+        Box::new(Term::NatTy), Box::new(Term::Zero), Box::new(opaque("m")),
+        Box::new(Term::NatLit(7)), Box::new(Term::Zero), Box::new(opaque("h")));
+    let mut exact_eqrec_neutral_fuel = 2;
+    assert_eq!(whnf(&env, &context, &eqrec_neutral, &mut exact_eqrec_neutral_fuel).unwrap(), eqrec_neutral);
+    assert_eq!(exact_eqrec_neutral_fuel, 0);
+    let mut short_eqrec_neutral_fuel = 1;
+    assert_eq!(whnf(&env, &context, &eqrec_neutral, &mut short_eqrec_neutral_fuel).unwrap_err(), "reduction fuel exhausted");
+    assert_eq!(short_eqrec_neutral_fuel, 0);
+    assert_eq!(evaluate(eqrec_neutral.clone()), eqrec_neutral);
     let pair = Term::Pair(Box::new(opaque("S")), Box::new(Term::Zero), Box::new(Term::Star));
     let fst_pair = Term::Fst(Box::new(pair.clone()));
     let mut exact_fst_fuel = 3;

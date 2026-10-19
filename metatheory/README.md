@@ -485,6 +485,8 @@ zero and a nonzero predecessor against that boundary.
 EqRec on reflexivity now has a concrete exact-boundary theorem: fuel three
 normalizes the equation, evaluates the selected proof, and returns its value;
 fuel two exhausts. Rust and C# tests assert the same result and bounds.
+EqRec with a neutral equation complements that computation case: fuel two
+preserves the recursor and fuel one exhausts in the model and both ports.
 First and second projections from a constructed pair also have exact-boundary
 theorems: fuel three returns the selected component and fuel two exhausts.
 Both ports assert these outcomes for the same dependent-pair fixture.
