@@ -4590,4 +4590,21 @@ theorem rustDefeqFuel_syntax_fastPath_sound (context : RustRuntimeContext)
 #guard (rustDefeqFuel [] [] 3 .zero (.natLit 1)).map (·.equal) = some false
 #guard (rustDefeqFuel [] [] 3 .zero (.natLit 1)).map (·.remaining.val) = some 0
 
+#guard
+  let expensiveLeft := .app (.app .zero .zero) .zero
+  let expensiveRight := .app (.app .zero .unit) .zero
+  rustDefeqFuel [] [] 3 expensiveLeft expensiveRight = none
+
+#guard
+  let expensiveLeft := .app (.app .zero .zero) .zero
+  let expensiveRight := .app (.app .zero .unit) .zero
+  (rustDefeqFuel [] [] 6 (.sum .natTy expensiveLeft)
+    (.sum .unit expensiveRight)).map (·.equal) = some false
+
+#guard
+  let expensiveLeft := .app (.app .zero .zero) .zero
+  let expensiveRight := .app (.app .zero .unit) .zero
+  (rustDefeqFuel [] [] 6 (.sum .natTy expensiveLeft)
+    (.sum .unit expensiveRight)).map (·.remaining.val) = some 0
+
 end MiniKernel.PortCorrespondence

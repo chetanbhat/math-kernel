@@ -135,6 +135,24 @@ fn defeq_shared_fuel_model_fixtures() {
     let mut remaining = 3;
     assert!(!defeq(&env, &context, &Term::Zero, &Term::NatLit(1), &mut remaining).unwrap());
     assert_eq!(remaining, 0);
+
+    // A false first Sum field short-circuits before the second field's
+    // deliberately fuel-expensive nested application comparison.
+    let expensive_left = Term::App(
+        Box::new(Term::App(Box::new(Term::Zero), Box::new(Term::Zero))),
+        Box::new(Term::Zero),
+    );
+    let expensive_right = Term::App(
+        Box::new(Term::App(Box::new(Term::Zero), Box::new(Term::Unit))),
+        Box::new(Term::Zero),
+    );
+    let mut too_little = 3;
+    assert!(defeq(&env, &context, &expensive_left, &expensive_right, &mut too_little).is_err());
+    let left = Term::Sum(Box::new(Term::NatTy), Box::new(expensive_left));
+    let right = Term::Sum(Box::new(Term::Unit), Box::new(expensive_right));
+    let mut remaining = 6;
+    assert!(!defeq(&env, &context, &left, &right, &mut remaining).unwrap());
+    assert_eq!(remaining, 0);
 }
 
 #[test]

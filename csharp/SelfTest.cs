@@ -211,6 +211,18 @@ public static class SelfTest
             if (Compare(new Term.Zero(), new Term.NatLit(1), 3))
                 throw new KernelException("different numerals compared equal");
             MustExhaust(new Term.Zero(), new Term.NatLit(1), 2);
+
+            // A false first Sum field skips a second field that would exhaust
+            // the shared budget if the evaluator visited it.
+            var expensiveLeft = new Term.App(
+                new Term.App(new Term.Zero(), new Term.Zero()), new Term.Zero());
+            var expensiveRight = new Term.App(
+                new Term.App(new Term.Zero(), new Term.Unit()), new Term.Zero());
+            MustExhaust(expensiveLeft, expensiveRight, 3);
+            var leftSum = new Term.Sum(new Term.NatTy(), expensiveLeft);
+            var rightSum = new Term.Sum(new Term.Unit(), expensiveRight);
+            if (Compare(leftSum, rightSum, 6))
+                throw new KernelException("first-field mismatch was lost");
         });
 
         ExpectOk("whnf_root_reduction_cases_match_the_model", () =>
