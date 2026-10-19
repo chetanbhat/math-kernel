@@ -189,6 +189,8 @@ indexed left endpoint, motive, proof, value, and equation premises to the
 reduced carrier. This completes the let-chain field cases for EqRec in the
 fragment. Other nested-let positions and correspondence to executable Rust/C#
 inference remain open.
+The separate `natRecBase_sound` result lifts a let-chain in NatRec's base case
+under the recursor while keeping its inferred result type unchanged.
 
 ## Gate for broadening the foundation
 

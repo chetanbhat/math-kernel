@@ -1308,6 +1308,8 @@ codomain, using the domain's inferred sort to validate that extended context.
 Sigma-universe level. `natRecTarget_sound` lifts let-chain reduction through
 the target of natural-number elimination and transports its dependent result
 type along that reduction.
+`natRecBase_sound` handles let-chain reduction in the base case while keeping
+the NatRec result type fixed.
 `unitRecTarget_sound` proves the corresponding dependent result transport for
 the Unit recursor. `emptyRecProof_sound` lifts proof-term reductions under
 empty elimination while retaining the motive as its result type.
