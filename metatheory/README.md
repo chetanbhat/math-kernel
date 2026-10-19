@@ -178,6 +178,11 @@ For the exact-shape root-let operation in the Lean reference inference model,
 let-chain reduction theorem. This connects a modeled inference result to the
 declarative typing judgment after zeta reduction; the executable Rust and C#
 branches are still not proved to refine this model.
+Separately, the general `RustLetInfer` contract now consumes successful
+fuelled definitional-equality evidence for a value type convertible to its
+annotation, producing a typed zeta reduct without assuming syntactic equality.
+This is a Lean-model result and does not yet connect the executable let branch
+to that comparison model.
 
 The let-aware inference model now also covers recursive let-chains in the
 equation field of `EqRec`. Its audited theorem reduces that source field under

@@ -7982,6 +7982,57 @@ theorem rustDefeqFuel_success_scopedConv
       (instantiateRuntimeTerm context (erase right)) :=
   (rustDefeqFuel_scopedSound context fuel left right) heval htrue hleftScoped hrightScoped
 
+/-- A successful fuelled definitional-equality comparison between a let value's
+inferred type and its annotation supplies the conversion premise required by
+the general let-inference contract. This composes checker-shaped comparison
+evidence with the declarative let rule in the empty runtime context. -/
+theorem RustLetInfer.ofFuelledValueComparison {maxLevel fuel : Nat}
+    {name : String} {type value valueType body bodyType : RustTerm} {level : Nat}
+    {comparison : RustDefeqFuelResult fuel}
+    (htype : RustInferFragment maxLevel [] type (.sort level))
+    (hvalue : RustInferFragment maxLevel [] value valueType)
+    (hcompare : rustDefeqFuel [] [] fuel valueType type = some comparison)
+    (hequal : comparison.equal = true)
+    (hbody : RustInferFragment maxLevel (type :: []) body bodyType) :
+    RustLetInfer maxLevel [] (.letE name type value body)
+      (substTop value bodyType) := by
+  have hvalueScope := MiniKernel.DependentPi.HasTypeConv.scoped
+    hvalue.soundConv MiniKernel.DependentPi.ContextScoped.nil
+  have htypeScope := MiniKernel.DependentPi.HasTypeConv.scoped
+    htype.soundConv MiniKernel.DependentPi.ContextScoped.nil
+  have hconversion : MiniKernel.DependentPi.ScopedConv 0
+      (erase valueType) (erase type) := by
+    simpa [instantiateRuntimeTerm, instantiatedRuntimeContext,
+      instantiateRuntimeTermAux, instantiateRuntimeTypesAux,
+      eraseRuntimeContextTypes] using
+      rustDefeqFuel_success_scopedConv [] hcompare hequal
+        (by simpa [instantiateRuntimeTerm, instantiatedRuntimeContext,
+          instantiateRuntimeTermAux, instantiateRuntimeTypesAux,
+          eraseRuntimeContextTypes] using hvalueScope.2)
+        (by simpa [instantiateRuntimeTerm, instantiatedRuntimeContext,
+          instantiateRuntimeTermAux, instantiateRuntimeTypesAux,
+          eraseRuntimeContextTypes] using htypeScope.1)
+  exact .letE htype hvalue hconversion hbody
+
+/-- Let inference whose value type is justified by the audited fuelled
+comparison has a typed zeta reduct at its substituted result type. -/
+theorem RustLetInfer.fuelledValueComparison_contract {maxLevel fuel : Nat}
+    {type value valueType body bodyType : RustTerm} {level : Nat}
+    {comparison : RustDefeqFuelResult fuel}
+    (hcontext : MiniKernel.DependentPi.ContextOKConv ([] : List MiniKernel.Term))
+    (htype : RustInferFragment maxLevel [] type (.sort level))
+    (hvalue : RustInferFragment maxLevel [] value valueType)
+    (hcompare : rustDefeqFuel [] [] fuel valueType type = some comparison)
+    (hequal : comparison.equal = true)
+    (hbody : RustInferFragment maxLevel (type :: []) body bodyType) :
+    MiniKernel.DependentPi.HasTypeConv []
+      (erase (substTop value body)) (erase (substTop value bodyType)) := by
+  have hinfer : RustLetInfer maxLevel [] (.letE "" type value body)
+      (substTop value bodyType) :=
+    RustLetInfer.ofFuelledValueComparison (name := "")
+      htype hvalue hcompare hequal hbody
+  exact RustLetInfer.sound_contracts (context := ([] : RustContext)) hcontext hinfer
+
 /-- The empty-context Sum application contract can consume the successful
 results of the fuelled definitional-equality model directly. This composes
 the function-type WHNF path, both conversion checks performed around

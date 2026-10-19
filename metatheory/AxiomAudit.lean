@@ -557,6 +557,8 @@ import MiniKernel.SyntaxSugar
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_commonTarget_instantiated_scopedConv
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_application_ofCommonCheckWhnf
 #print axioms MiniKernel.PortCorrespondence.RustLetInfer.sound_contracts
+#print axioms MiniKernel.PortCorrespondence.RustLetInfer.ofFuelledValueComparison
+#print axioms MiniKernel.PortCorrespondence.RustLetInfer.fuelledValueComparison_contract
 #print axioms MiniKernel.PortCorrespondence.resolveGlobalNames_nil
 #print axioms MiniKernel.PortCorrespondence.LeanEnvWhnfStep.empty_toHeadStep
 #print axioms MiniKernel.PortCorrespondence.RustEnvWhnfMultiStep.empty_toConv
