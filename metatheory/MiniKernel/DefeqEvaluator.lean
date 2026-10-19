@@ -362,6 +362,26 @@ decreasing_by
 
 end
 
+/-- Transfer soundness from an exact branch result to any successful result
+record for the same deterministic evaluator call. -/
+theorem rustDefeqFuel_actualResult_of_soundStep
+    (context : RustRuntimeContext) (environment : RustEnvironment)
+    {fuel : Nat} {left right : RustTerm}
+    {expected actual : RustDefeqFuelResult fuel}
+    {contextDepth : Nat}
+    (heval : rustDefeqFuel context environment fuel left right = some actual)
+    (hstep : rustDefeqFuel context environment fuel left right = some expected ∧
+      MiniKernel.DependentPi.ScopedConv contextDepth
+        (instantiateRuntimeTerm context (erase left))
+        (instantiateRuntimeTerm context (erase right)))
+    (hexpected : expected.equal = true) :
+    actual.equal = true ∧
+      MiniKernel.DependentPi.ScopedConv contextDepth
+        (instantiateRuntimeTerm context (erase left))
+        (instantiateRuntimeTerm context (erase right)) := by
+  have hrecord := Option.some.inj (heval.symm.trans hstep.1)
+  exact ⟨by rw [hrecord]; exact hexpected, hstep.2⟩
+
 /-- The modeled numeric branch returns true when both successful WHNFs are
 recognized as the same bounded numeral value. This connects comparator
 control flow to the scoped-conversion lemma above. -/
@@ -546,7 +566,10 @@ theorem rustDefeqFuel_commonWhnfTarget_success_sound
     hleftWhnf hrightWhnf hleftShape hrightShape heval
   have hconversion := rustWhnfFuel_commonTarget_instantiated_scopedConv
     context hleftScoped hrightScoped hleftWhnf hrightWhnf hleftShape hrightShape
-  exact ⟨by rw [hrecord], hconversion⟩
+  have hmodel := rustDefeqFuel_commonWhnfTarget context hsyntax
+    hleftWhnf hrightWhnf hleftShape hrightShape
+  exact rustDefeqFuel_actualResult_of_soundStep context [] heval
+    ⟨hmodel, hconversion⟩ rfl
 
 /-- The post-WHNF syntax fast path is sound for scoped inputs: its true result
 and the evaluator traces to the common target jointly establish ScopedConv. -/
@@ -1612,8 +1635,7 @@ theorem rustDefeqFuel_successorBranch_success_sound
     hsyntax hpostSyntax hleftScoped hrightScoped hleftWhnf hrightWhnf
     hleftValue hrightValue hleftShape hrightShape hpredecessor
     hpredecessorEqual hih
-  have hrecord := Option.some.inj (heval.symm.trans hstep.1)
-  exact ⟨by rw [hrecord], hstep.2⟩
+  exact rustDefeqFuel_actualResult_of_soundStep context [] heval hstep rfl
 
 /-- Control-flow proof for the pair constructor branch with its three ordered
 fields. -/
@@ -3649,8 +3671,7 @@ theorem rustDefeqFuel_numericFastPath_success_sound
   have hmodel := rustDefeqFuel_numericFastPath_normalized_sound context
     hsyntax hnormalSyntax hleftWhnf hrightWhnf hleftValue hrightValue
     hleftScoped hrightScoped hleftResultScoped hrightResultScoped
-  have hrecord := Option.some.inj (heval.symm.trans hmodel.1)
-  exact ⟨by rw [hrecord], hmodel.2⟩
+  exact rustDefeqFuel_actualResult_of_soundStep context [] heval hmodel rfl
 
 /-- A successful exact-syntax comparison denotes reflexive conversion after
 runtime local definitions are instantiated. The evaluator result is abstract,
