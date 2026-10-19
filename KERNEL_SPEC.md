@@ -143,7 +143,8 @@ whose type must compose the relation proofs at the stated endpoints. For
 example, `TRANSITIVITY` may have type `Pi a b c, R a b -> R b c -> R a c`.
 The expected goal must be a direct binary relation application; the ordinary
 kernel checks the resulting term and each relation step. This adds no kernel
-rule. Both ports exercise the feature with the natural-number `Le` relation.
+rule. Both ports exercise the feature with natural-number `Le` and `Lt`
+relations, and reject a chain whose supplied proof does not match its midpoint.
 The elaborators also accept `(have (NAME : TYPE) PROOF BODY)`, lowering a checked local fact to the
 existing `Let` term. `(have (NAME := TERM) BODY)` uses kernel inference to
 synthesize `TERM`'s type in the current context before lowering through the

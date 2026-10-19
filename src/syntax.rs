@@ -3757,6 +3757,17 @@ mod tests {
     }
 
     #[test]
+    fn relational_calc_requires_every_step_to_match_its_midpoint() {
+        let source = include_str!("../examples/nat.mk");
+        elaborate_source(source).unwrap();
+        let invalid = format!(
+            "{source}\n(check (calc (via leTrans) (step 4 (app (app leAddRight 1) 2)) (done (app (app leAddRight 3) 3))) (app (app Le 1) 6))"
+        );
+        let error = elaborate_source(&invalid).unwrap_err();
+        assert!(error.contains("type mismatch"), "{error}");
+    }
+
+    #[test]
     fn have_proof_sugar_checks_local_fact_and_restores_scope() {
         elaborate_source("(check (have (h : (Eq Nat 4 4)) rfl h) (Eq Nat 4 4))").unwrap();
         elaborate_source("(check (have (h : (Eq Nat 4 4)) rfl assumption) (Eq Nat 4 4))").unwrap();

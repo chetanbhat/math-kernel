@@ -858,6 +858,11 @@
                   (have (hbc' : (app (app Le b) c))
                     (apply lePredLeft b c hbc)
                     (apply leTrans (succ a) b c hab hbc'))))))))
+(check
+  (calc (via ltTrans)
+    (step 3 (app ltSucc 2))
+    (done (app ltSucc 3)))
+  (app (app Lt 2) 4))
 (def orElimMixed
   (pi (P : (Type 0)) (pi (Q : Prop) (pi (R : (Type 0))
     (pi (f : (pi (p : P) R)) (pi (g : (pi (q : Q) R))
