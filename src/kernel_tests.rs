@@ -98,6 +98,46 @@ fn beta_defeq() {
 }
 
 #[test]
+fn defeq_shared_fuel_model_fixtures() {
+    let env = Env::new();
+    let context = Ctx::default();
+
+    // The syntax-equality fast path succeeds even when no fuel is available.
+    let mut remaining = 0;
+    assert!(defeq(&env, &context, &Term::Zero, &Term::Zero, &mut remaining).unwrap());
+    assert_eq!(remaining, 0);
+
+    // Comparator debit, beta WHNF, and right WHNF share exactly five units.
+    let applied = Term::App(Box::new(lam_id_nat()), Box::new(Term::Zero));
+    let mut remaining = 5;
+    assert!(defeq(&env, &context, &applied, &Term::Zero, &mut remaining).unwrap());
+    assert_eq!(remaining, 0);
+
+    // Binder hints are ignored after WHNF and recursive calls share the rest.
+    let left = Term::Lam("x".into(), Box::new(Term::NatTy), Box::new(Term::Bound(0)));
+    let right = Term::Lam("y".into(), Box::new(Term::NatTy), Box::new(Term::Bound(0)));
+    let mut remaining = 4;
+    assert!(defeq(&env, &context, &left, &right, &mut remaining).unwrap());
+    assert_eq!(remaining, 1);
+
+    // Compact literals and successor spines compare by value after both WHNFs.
+    let mut remaining = 3;
+    assert!(defeq(
+        &env,
+        &context,
+        &Term::Succ(Box::new(Term::Zero)),
+        &Term::NatLit(1),
+        &mut remaining,
+    )
+    .unwrap());
+    assert_eq!(remaining, 0);
+
+    let mut remaining = 3;
+    assert!(!defeq(&env, &context, &Term::Zero, &Term::NatLit(1), &mut remaining).unwrap());
+    assert_eq!(remaining, 0);
+}
+
+#[test]
 fn rejects_ill_typed_app() {
     let env = Env::new();
     let mut f = fuel();

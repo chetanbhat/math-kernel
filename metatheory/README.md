@@ -127,6 +127,15 @@ tests do not prove that either executable checker implements the Lean typing
 rules. Resource and termination behavior for arbitrary API-constructed terms
 also remains a separate system-level obligation.
 
+A total Lean `rustDefeqFuel` model now mirrors Rust's shared comparison fuel,
+sequential WHNF calls, numeral fast path (including the `u64` bound),
+short-circuit field order, and binder-context extension. Compiled `#guard`
+fixtures and paired Rust unit tests cover exact syntax, beta, alpha-equivalent
+binders, mixed numerals, and mismatch, including exact remaining-fuel values.
+The model is audited and source-guarded, but the theorem that
+its successful outcomes imply Lean conversion is the next proof obligation;
+the guards are executable checks, not kernel proofs.
+
 Fuelled evaluator traces over a successfully validated global environment now
 preserve Sum-extended typing after resolving global names into the runtime
 context. This composes the modeled evaluator trace with certified context

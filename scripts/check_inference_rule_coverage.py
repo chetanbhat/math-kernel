@@ -11,9 +11,11 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 rust = (ROOT / "src/kernel.rs").read_text()
+rust_tests = (ROOT / "src/kernel_tests.rs").read_text()
 csharp = (ROOT / "csharp/Typer.cs").read_text()
 lean = (ROOT / "metatheory/MiniKernel/PortCorrespondence.lean").read_text()
 whnf_lean = (ROOT / "metatheory/MiniKernel/WhnfEvaluator.lean").read_text()
+defeq_lean = (ROOT / "metatheory/MiniKernel/DefeqEvaluator.lean").read_text()
 rust_infer = rust.split("pub fn infer(", 1)[1].split("pub fn check(", 1)[0]
 rust_terms = rust.split("pub enum Term {", 1)[1].split("\n}", 1)[0]
 rust_variants = set(re.findall(r"^\s{4}([A-Z][A-Za-z0-9]*)\s*(?:\(|,)", rust_terms, re.M))
@@ -274,6 +276,31 @@ if "theorem rustDefeq_refl_afterFuelledWhnf" not in whnf_lean:
     errors.append("Lean definitional-comparison model lacks reflexivity constructor congruence")
 if "theorem rustDefeq_pair_afterFuelledWhnf" not in whnf_lean:
     errors.append("Lean definitional-comparison model lacks pair constructor congruence")
+for marker in (
+    "def rustDefeqFuel",
+    "def rustDefeqFields",
+    "rustWhnfFuel context environment",
+    "rustNatValueU64 leftResult.term",
+    "remaining : Fin (fuel + 1)",
+    "#guard (rustDefeqFuel [] [] 5",
+    "#guard (rustDefeqFuel [] [] 4",
+):
+    if marker not in defeq_lean:
+        errors.append(f"Lean executable defeq model is missing marker: {marker}")
+if "fn defeq_shared_fuel_model_fixtures" not in rust_tests:
+    errors.append("Rust executable lacks shared-fuel fixtures paired with the Lean defeq model")
+for constructor in (
+    ".app f1 a1, .app f2 a2",
+    ".lam _ domain1 body1, .lam _ domain2 body2",
+    ".pi _ domain1 body1, .pi _ domain2 body2",
+    ".sigma domain1 codomain1, .sigma domain2 codomain2",
+    ".sum a1 b1, .sum a2 b2",
+    ".pair s1 a1 b1, .pair s2 a2 b2",
+    ".eqRec a1 l1 m1 h1 x1 e1, .eqRec a2 l2 m2 h2 x2 e2",
+    ".sumRec m1 l1 r1 s1, .sumRec m2 l2 r2 s2",
+):
+    if constructor not in defeq_lean:
+        errors.append(f"Lean executable defeq model lacks constructor case: {constructor}")
 if "def rustInferPrimitiveSum" not in lean or "theorem rustInferPrimitiveSum_sound" not in lean:
     errors.append("Lean exact Sum formation reference lacks its soundness proof")
 for injection in ("Inl", "Inr"):

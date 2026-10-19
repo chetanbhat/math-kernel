@@ -1,5 +1,6 @@
 import MiniKernel
 import MiniKernel.Sum
+import MiniKernel.DefeqEvaluator
 
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_beta_identity_three_steps
@@ -8,6 +9,9 @@ import MiniKernel.Sum
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_value_sound
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_sound
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_sound_terminal
+#print axioms MiniKernel.PortCorrespondence.rustDefeqFuel
+#print axioms MiniKernel.PortCorrespondence.rustDefeqFields
+#print axioms MiniKernel.PortCorrespondence.rustNatValueU64
 #print axioms MiniKernel.PortCorrespondence.rustDefeq_application_afterFuelledWhnf
 #print axioms MiniKernel.PortCorrespondence.rustDefeq_successor_afterFuelledWhnf
 #print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTermAux_succ

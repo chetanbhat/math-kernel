@@ -1,0 +1,298 @@
+import MiniKernel.WhnfEvaluator
+
+/-!
+A total Lean model of Rust's definitional comparison on index-safe inputs. It
+models successful and fuel-exhausted runs, and carries remaining shared fuel
+so sequential recursive calls follow Rust's mutable-fuel behavior. Rust API
+errors caused by machine-index arithmetic are outside this comparison model.
+-/
+
+namespace MiniKernel.PortCorrespondence
+
+structure RustDefeqFuelResult (fuel : Nat) where
+  equal : Bool
+  remaining : Fin (fuel + 1)
+
+namespace RustDefeqFuelResult
+
+def weakenTo {fuel targetFuel : Nat} (result : RustDefeqFuelResult fuel)
+    (hbound : fuel ≤ targetFuel) : RustDefeqFuelResult targetFuel :=
+  ⟨result.equal, ⟨result.remaining.val, by omega⟩⟩
+
+end RustDefeqFuelResult
+
+/-- Rust's iterative numeral recognizer, including the `u64` overflow bound.
+The unbounded mathematical interpretation remains `rustNatValue`. -/
+def rustNatValueU64 (term : RustTerm) : Option Nat := do
+  let value ← rustNatValue term
+  if value ≤ 18446744073709551615 then some value else none
+
+mutual
+
+/-- Run the ordered recursive field comparisons with one shared fuel budget.
+An empty field list succeeds without consuming fuel, just like sequential
+short-circuit conjunction after all fields have matched. -/
+def rustDefeqFields (context : RustRuntimeContext) (environment : RustEnvironment) :
+    (fuel : Nat) → List (RustTerm × RustTerm) → Option (RustDefeqFuelResult fuel)
+  | fuel, [] => some ⟨true, ⟨fuel, by omega⟩⟩
+  | fuel, (left, right) :: rest =>
+      match rustDefeqFuel context environment fuel left right with
+      | none => none
+      | some firstResult =>
+          if firstResult.equal then
+            match rustDefeqFields context environment firstResult.remaining.val rest with
+            | none => none
+            | some restResult =>
+                some (RustDefeqFuelResult.weakenTo restResult (by
+                  have hfirst := firstResult.remaining.isLt
+                  have hrest := restResult.remaining.isLt
+                  omega))
+          else
+            some firstResult
+termination_by fuel fields => (fuel, 1, fields.length)
+decreasing_by
+  · exact Prod.Lex.right fuel (Prod.Lex.left 0 (rest.length + 1) (by omega))
+  · have hfirst := firstResult.remaining.isLt
+    by_cases hlt : firstResult.remaining.val < fuel
+    · simp only [List.length_cons]
+      exact Prod.Lex.left (1, rest.length) (1, rest.length + 1) hlt
+    · have heq : firstResult.remaining.val = fuel := by omega
+      rw [heq]
+      simp only [List.length_cons]
+      exact Prod.Lex.right fuel (Prod.Lex.right 1 (by simp))
+
+/-- Fuelled counterpart of Rust `defeq`. Exact syntax succeeds before the
+fuel check. Otherwise it spends one unit, runs both WHNFs sequentially, applies
+the numeral fast paths, then compares matching constructors recursively. -/
+def rustDefeqFuel (context : RustRuntimeContext) (environment : RustEnvironment) :
+    (fuel : Nat) → RustTerm → RustTerm → Option (RustDefeqFuelResult fuel)
+  | fuel, left, right =>
+      if left == right then
+        some ⟨true, ⟨fuel, by omega⟩⟩
+      else
+        match fuel with
+        | 0 => none
+        | fuel + 1 =>
+            match rustWhnfFuel context environment fuel left with
+            | none => none
+            | some leftResult =>
+                match rustWhnfFuel context environment leftResult.remaining.val right with
+                | none => none
+                | some rightResult =>
+                    let remaining := rightResult.remaining.val
+                    if leftResult.term == rightResult.term then
+                      some ⟨true, ⟨remaining, by
+                        have hleft := leftResult.remaining.isLt
+                        have hright := rightResult.remaining.isLt
+                        omega⟩⟩
+                    else
+                      match rustNatValueU64 leftResult.term, rustNatValueU64 rightResult.term with
+                      | some leftValue, some rightValue =>
+                          some ⟨leftValue == rightValue, ⟨remaining, by
+                            have hleft := leftResult.remaining.isLt
+                            have hright := rightResult.remaining.isLt
+                            omega⟩⟩
+                      | _, _ =>
+                          match leftResult.term, rightResult.term with
+                          | .succ predecessor, .natLit number =>
+                              if number == 0 then
+                                some ⟨false, ⟨remaining, by
+                                  have hleft := leftResult.remaining.isLt
+                                  have hright := rightResult.remaining.isLt
+                                  omega⟩⟩
+                              else
+                                match rustDefeqFuel context environment remaining predecessor
+                                    (.natLit (number - 1)) with
+                                | none => none
+                                | some result =>
+                                    some (RustDefeqFuelResult.weakenTo result (by
+                                      have hleft := leftResult.remaining.isLt
+                                      have hright := rightResult.remaining.isLt
+                                      omega))
+                          | .natLit number, .succ predecessor =>
+                              if number == 0 then
+                                some ⟨false, ⟨remaining, by
+                                  have hleft := leftResult.remaining.isLt
+                                  have hright := rightResult.remaining.isLt
+                                  omega⟩⟩
+                              else
+                                match rustDefeqFuel context environment remaining
+                                    (.natLit (number - 1)) predecessor with
+                                | none => none
+                                | some result =>
+                                    some (RustDefeqFuelResult.weakenTo result (by
+                                      have hleft := leftResult.remaining.isLt
+                                      have hright := rightResult.remaining.isLt
+                                      omega))
+                          | .app f1 a1, .app f2 a2 =>
+                              match rustDefeqFields context environment remaining
+                                  [(f1, f2), (a1, a2)] with
+                              | none => none
+                              | some result =>
+                                  some (RustDefeqFuelResult.weakenTo result (by
+                                    have hleft := leftResult.remaining.isLt
+                                    have hright := rightResult.remaining.isLt
+                                    omega))
+                          | .lam _ domain1 body1, .lam _ domain2 body2
+                          | .pi _ domain1 body1, .pi _ domain2 body2 =>
+                              match rustDefeqFuel context environment remaining domain1 domain2 with
+                              | none => none
+                              | some domainResult =>
+                                  if domainResult.equal then
+                                    match rustDefeqFuel
+                                      ({ ty := domain1, value := none } :: context) environment
+                                      domainResult.remaining.val body1 body2 with
+                                    | none => none
+                                    | some bodyResult =>
+                                        some (RustDefeqFuelResult.weakenTo bodyResult (by
+                                          have hleft := leftResult.remaining.isLt
+                                          have hright := rightResult.remaining.isLt
+                                          have hdomain := domainResult.remaining.isLt
+                                          have hbody := bodyResult.remaining.isLt
+                                          omega))
+                                  else
+                                    some (RustDefeqFuelResult.weakenTo domainResult (by
+                                      have hleft := leftResult.remaining.isLt
+                                      have hright := rightResult.remaining.isLt
+                                      omega))
+                          | .succ number1, .succ number2
+                          | .fst number1, .fst number2
+                          | .snd number1, .snd number2 =>
+                              match rustDefeqFuel context environment remaining number1 number2 with
+                              | none => none
+                              | some result =>
+                                  some (RustDefeqFuelResult.weakenTo result (by
+                                    have hleft := leftResult.remaining.isLt
+                                    have hright := rightResult.remaining.isLt
+                                    omega))
+                          | .sigma domain1 codomain1, .sigma domain2 codomain2 =>
+                              match rustDefeqFuel context environment remaining domain1 domain2 with
+                              | none => none
+                              | some domainResult =>
+                                  if domainResult.equal then
+                                    match rustDefeqFuel
+                                      ({ ty := domain1, value := none } :: context) environment
+                                      domainResult.remaining.val codomain1 codomain2 with
+                                    | none => none
+                                    | some codomainResult =>
+                                        some (RustDefeqFuelResult.weakenTo codomainResult (by
+                                          have hleft := leftResult.remaining.isLt
+                                          have hright := rightResult.remaining.isLt
+                                          have hdomain := domainResult.remaining.isLt
+                                          have hcodomain := codomainResult.remaining.isLt
+                                          omega))
+                                  else
+                                    some (RustDefeqFuelResult.weakenTo domainResult (by
+                                      have hleft := leftResult.remaining.isLt
+                                      have hright := rightResult.remaining.isLt
+                                      omega))
+                          | .natRec m1 z1 s1 n1, .natRec m2 z2 s2 n2 =>
+                              match rustDefeqFields context environment remaining [(m1,m2),(z1,z2),(s1,s2),(n1,n2)] with
+                              | none => none
+                              | some result =>
+                                  some (RustDefeqFuelResult.weakenTo result (by
+                                    have hleft := leftResult.remaining.isLt
+                                    have hright := rightResult.remaining.isLt
+                                    omega))
+                          | .eq a1 x1 y1, .eq a2 x2 y2 =>
+                              match rustDefeqFields context environment remaining [(a1,a2),(x1,x2),(y1,y2)] with
+                              | none => none
+                              | some result =>
+                                  some (RustDefeqFuelResult.weakenTo result (by
+                                    have hleft := leftResult.remaining.isLt
+                                    have hright := rightResult.remaining.isLt
+                                    omega))
+                          | .refl a1 x1, .refl a2 x2 =>
+                              match rustDefeqFields context environment remaining [(a1,a2),(x1,x2)] with
+                              | none => none
+                              | some result =>
+                                  some (RustDefeqFuelResult.weakenTo result (by
+                                    have hleft := leftResult.remaining.isLt
+                                    have hright := rightResult.remaining.isLt
+                                    omega))
+                          | .eqRec a1 l1 m1 h1 x1 e1, .eqRec a2 l2 m2 h2 x2 e2 =>
+                              match rustDefeqFields context environment remaining [(a1,a2),(l1,l2),(m1,m2),(h1,h2),(x1,x2),(e1,e2)] with
+                              | none => none
+                              | some result =>
+                                  some (RustDefeqFuelResult.weakenTo result (by
+                                    have hleft := leftResult.remaining.isLt
+                                    have hright := rightResult.remaining.isLt
+                                    omega))
+                          | .emptyRec m1 h1, .emptyRec m2 h2 =>
+                              match rustDefeqFields context environment remaining [(m1,m2),(h1,h2)] with
+                              | none => none
+                              | some result =>
+                                  some (RustDefeqFuelResult.weakenTo result (by
+                                    have hleft := leftResult.remaining.isLt
+                                    have hright := rightResult.remaining.isLt
+                                    omega))
+                          | .unitRec m1 h1 u1, .unitRec m2 h2 u2 =>
+                              match rustDefeqFields context environment remaining [(m1,m2),(h1,h2),(u1,u2)] with
+                              | none => none
+                              | some result =>
+                                  some (RustDefeqFuelResult.weakenTo result (by
+                                    have hleft := leftResult.remaining.isLt
+                                    have hright := rightResult.remaining.isLt
+                                    omega))
+                          | .sum a1 b1, .sum a2 b2 =>
+                              match rustDefeqFields context environment remaining [(a1,a2),(b1,b2)] with
+                              | none => none
+                              | some result =>
+                                  some (RustDefeqFuelResult.weakenTo result (by
+                                    have hleft := leftResult.remaining.isLt
+                                    have hright := rightResult.remaining.isLt
+                                    omega))
+                          | .pair s1 a1 b1, .pair s2 a2 b2 =>
+                              match rustDefeqFields context environment remaining [(s1,s2),(a1,a2),(b1,b2)] with
+                              | none => none
+                              | some result =>
+                                  some (RustDefeqFuelResult.weakenTo result (by
+                                    have hleft := leftResult.remaining.isLt
+                                    have hright := rightResult.remaining.isLt
+                                    omega))
+                          | .inl s1 a1, .inl s2 a2
+                          | .inr s1 a1, .inr s2 a2 =>
+                              match rustDefeqFields context environment remaining [(s1,s2),(a1,a2)] with
+                              | none => none
+                              | some result =>
+                                  some (RustDefeqFuelResult.weakenTo result (by
+                                    have hleft := leftResult.remaining.isLt
+                                    have hright := rightResult.remaining.isLt
+                                    omega))
+                          | .sumRec m1 l1 r1 s1, .sumRec m2 l2 r2 s2 =>
+                              match rustDefeqFields context environment remaining [(m1,m2),(l1,l2),(r1,r2),(s1,s2)] with
+                              | none => none
+                              | some result =>
+                                  some (RustDefeqFuelResult.weakenTo result (by
+                                    have hleft := leftResult.remaining.isLt
+                                    have hright := rightResult.remaining.isLt
+                                    omega))
+                          | _, _ => some ⟨false, ⟨remaining, by
+                              have hleft := leftResult.remaining.isLt
+                              have hright := rightResult.remaining.isLt
+                              omega⟩⟩
+termination_by fuel _ _ => (fuel, 0, 0)
+decreasing_by
+  all_goals
+    simp_wf
+    omega
+
+end
+
+/- Behavioral fixtures pin down the fast path, shared WHNF budget,
+   alpha-insensitive binders, mixed numerals, and a value mismatch. These
+   `#guard`s exercise compiled code and are not kernel proofs. -/
+#guard (rustDefeqFuel [] [] 0 .zero .zero).map (·.equal) = some true
+
+#guard (rustDefeqFuel [] [] 5
+  (.app (.lam "x" .natTy (.bound 0)) .zero) .zero).map (·.equal) = some true
+
+#guard (rustDefeqFuel [] [] 4
+  (.lam "x" .natTy (.bound 0))
+  (.lam "y" .natTy (.bound 0))).map (·.equal) = some true
+
+#guard (rustDefeqFuel [] [] 3 (.succ .zero) (.natLit 1)).map (·.equal) = some true
+
+#guard (rustDefeqFuel [] [] 3 .zero (.natLit 1)).map (·.equal) = some false
+
+end MiniKernel.PortCorrespondence
