@@ -173,6 +173,8 @@ The SumRec branch composes its motive, two handlers, and target through
 The UnitRec branch composes its motive, proof, and target through
 `Conv.unitRec`; like the other branch induction steps, its soundness statement
 still assumes the smaller-fuel induction hypothesis.
+The EmptyRec branch similarly composes motive and proof conversions through
+`Conv.emptyRec` under the same induction-hypothesis condition.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.
