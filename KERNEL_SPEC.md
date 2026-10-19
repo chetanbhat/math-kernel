@@ -972,10 +972,13 @@ application of a function over Sum. Other term constructors delegate to the
 earlier core primitive model, except dependent pairs: pair inference recurses
 through its Sigma annotation and both components, checking the second
 component against the codomain after substituting the first. Fixtures cover
-a pair whose dependent Sigma codomain is a Sum. Other nested Sum inside
-recursor subterms and conversion/WHNF-driven cases remain outside this slice.
-This is a Lean reference-model theorem, not yet a proof that Rust or C#
-execution follows the model.
+a pair whose dependent Sigma codomain is a Sum. First and second projections
+also recurse through pair inference; `snd` returns the codomain with the
+first projection substituted, matching the executable rule. A dependent
+equality pair fixture covers this result. Other nested Sum inside recursor
+subterms and conversion/WHNF-driven cases remain outside this slice. This is a
+Lean reference-model theorem, not yet a proof that Rust or C# execution
+follows the model.
 An exact-annotation let reference case now covers the Rust rule's root-zeta
 result: it infers the annotation and value, requires an exact value-type match,
 infers the body under the extended type context, and substitutes the value into

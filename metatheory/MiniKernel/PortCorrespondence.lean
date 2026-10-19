@@ -7532,6 +7532,13 @@ inductive RustSumInferFragment (maxLevel : Nat) :
       RustSumInferFragment maxLevel context second (substTop first codomain) →
       RustSumInferFragment maxLevel context (.pair (.sigma domain codomain) first second)
         (.sigma domain codomain)
+  | fst {context : RustContext} {pair domain codomain : RustTerm} :
+      RustSumInferFragment maxLevel context pair (.sigma domain codomain) →
+      RustSumInferFragment maxLevel context (.fst pair) domain
+  | snd {context : RustContext} {pair domain codomain : RustTerm} :
+      RustSumInferFragment maxLevel context pair (.sigma domain codomain) →
+      RustSumInferFragment maxLevel context (.snd pair)
+        (substTop (.fst pair) codomain)
   | pi {context : RustContext} {name : String} {domain codomain : RustTerm}
       {i j : Nat} :
       RustSumInferFragment maxLevel context domain (.sort i) →
@@ -7592,6 +7599,10 @@ theorem RustSumInferFragment.sound {maxLevel : Nat} {context : RustContext}
   | pair hdomain hcodomain hfirst hsecond ihdomain ihcodomain ihfirst ihsecond =>
       refine MiniKernel.DependentPi.HasTypeSum.pair ihdomain ihcodomain ihfirst ?_
       simpa only [erase, erase_substTop] using ihsecond
+  | fst hpair ihpair => exact MiniKernel.DependentPi.HasTypeSum.fst ihpair
+  | snd hpair ihpair =>
+      simpa only [erase, erase_substTop] using
+        (MiniKernel.DependentPi.HasTypeSum.snd ihpair)
   | pi hdomain hcodomain ihdomain ihcodomain => exact .pi ihdomain ihcodomain
   | sigma hdomain hcodomain ihdomain ihcodomain => exact .sigma ihdomain ihcodomain
   | sum hleft hright ihleft ihright => exact .sum ihleft ihright
@@ -7893,6 +7904,15 @@ def rustInferPrimitiveSumTree (maxLevel : Nat) (context : RustContext) :
             else none
           else none
       | _ => none
+  | .fst pair =>
+      match rustInferPrimitiveSumTree maxLevel context pair with
+      | some (.sigma domain _) => some domain
+      | _ => none
+  | .snd pair =>
+      match rustInferPrimitiveSumTree maxLevel context pair with
+      | some (.sigma domain codomain) =>
+          some (substTop (.fst pair) codomain)
+      | _ => none
   | .pi name domain codomain =>
       match rustInferPrimitiveSumTree maxLevel context domain with
       | some (.sort domainLevel) =>
@@ -7978,6 +7998,19 @@ example :
     rustInferPrimitiveSumTree 8 []
       (.pair (.sigma .natTy sumTy) (.natLit 2) (.inl sumTy .star)) =
       some (.sigma .natTy sumTy) := by
+  decide
+
+example :
+    let pairTy := RustTerm.sigma .natTy (.eq .natTy (.bound 0) (.bound 0))
+    let pair := RustTerm.pair pairTy (.natLit 2) (.refl .natTy (.natLit 2))
+    rustInferPrimitiveSumTree 8 [] (.fst pair) = some .natTy := by
+  decide
+
+example :
+    let pairTy := RustTerm.sigma .natTy (.eq .natTy (.bound 0) (.bound 0))
+    let pair := RustTerm.pair pairTy (.natLit 2) (.refl .natTy (.natLit 2))
+    rustInferPrimitiveSumTree 8 [] (.snd pair) =
+      some (.eq .natTy (.fst pair) (.fst pair)) := by
   decide
 
 example :
@@ -8070,6 +8103,28 @@ theorem rustInferPrimitiveSumTree_sound {maxLevel : Nat} {context : RustContext}
               | _ => simp [hannotation] at hresult
       | _ =>
           simp [rustInferPrimitiveSumTree, rustInferPrimitive] at hresult
+  | fst pair ihPair =>
+      unfold rustInferPrimitiveSumTree at hresult
+      cases hpair : rustInferPrimitiveSumTree maxLevel context pair with
+      | none => simp [hpair] at hresult
+      | some pairType =>
+          cases pairType with
+          | sigma domain codomain =>
+              simp [hpair] at hresult
+              cases hresult
+              exact .fst (ihPair hcontext hpair)
+          | _ => simp [hpair] at hresult
+  | snd pair ihPair =>
+      unfold rustInferPrimitiveSumTree at hresult
+      cases hpair : rustInferPrimitiveSumTree maxLevel context pair with
+      | none => simp [hpair] at hresult
+      | some pairType =>
+          cases pairType with
+          | sigma domain codomain =>
+              simp [hpair] at hresult
+              cases hresult
+              exact .snd (ihPair hcontext hpair)
+          | _ => simp [hpair] at hresult
   | pi name domain codomain ihDomain ihCodomain =>
       unfold rustInferPrimitiveSumTree at hresult
       cases hdomain : rustInferPrimitiveSumTree maxLevel context domain with
