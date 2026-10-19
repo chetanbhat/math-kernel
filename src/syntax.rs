@@ -32,6 +32,8 @@
 //! Empty | (emptyRec M H) | Unit | star | (unitRec M H U)
 //! (Sigma (X : A) B) | (pair S A B) | (fst P) | (snd P)
 //! (Sum A B) | (inl S A) | (inr S B) | (sumRec M L R S)
+//! Prop aliases: Prop.True, Prop.False, (Prop.And A B), (Prop.Or A B),
+//! (Prop.Not A), (Prop.Forall (X : A) B), and (Prop.Exists (X : A) B)
 //! ```
 //!
 //! A list headed by anything else, e.g. `(add x y)`, is left-nested
@@ -292,12 +294,109 @@ fn elab_binder(
     Ok((name, ty, val))
 }
 
+fn raw_contains_atom(raw: &RawTerm, name: &str) -> bool {
+    match raw {
+        RawTerm::Atom(atom) => atom == name,
+        RawTerm::List(items) => items.iter().any(|item| raw_contains_atom(item, name)),
+    }
+}
+
+fn fresh_anonymous_name(raw: &RawTerm, scope: &[String]) -> String {
+    let mut index = 0usize;
+    loop {
+        let candidate = format!("__mini_kernel_anon_{index}");
+        if !scope.iter().any(|name| name == &candidate)
+            && !raw_contains_atom(raw, &candidate)
+        {
+            return candidate;
+        }
+        index += 1;
+    }
+}
+
+/// Elaborate a nondependent second component under Sigma's binder. The fresh
+/// inaccessible name makes outer variables resolve one index farther out,
+/// while guaranteeing that source text cannot accidentally depend on it.
+fn elab_under_anonymous_binder(raw: &RawTerm, scope: &mut Vec<String>) -> Result<Term, String> {
+    if scope.len() >= MAX_BINDER_DEPTH {
+        return Err("maximum nesting depth exceeded".to_string());
+    }
+    let name = fresh_anonymous_name(raw, scope);
+    scope.push(name);
+    let result = elab_term(raw, scope);
+    scope.pop();
+    result
+}
+
+/// Keep optional surface aliases out of the main recursive elaboration match.
+/// This limits the stack frame used by deeply nested core syntax.
+fn elab_prop_alias(
+    head: &str,
+    args: &[RawTerm],
+    scope: &mut Vec<String>,
+) -> Option<Result<Term, String>> {
+    Some(match head {
+        "Prop.Forall" | "Prop.Exists" => {
+            if args.len() != 2 {
+                return Some(Err(format!("usage: ({head} (X : A) B)")));
+            }
+            let (name, a, val) = match elab_binder(&args[0], scope, false) {
+                Ok(binder) => binder,
+                Err(error) => return Some(Err(error)),
+            };
+            if val.is_some() {
+                scope.pop();
+                return Some(Err(format!("{head} binder takes no value")));
+            }
+            let b = elab_term(&args[1], scope);
+            scope.pop();
+            match b {
+                Ok(b) if head == "Prop.Forall" => Ok(Term::Pi(name, Box::new(a), Box::new(b))),
+                Ok(b) => Ok(Term::Sigma(Box::new(a), Box::new(b))),
+                Err(error) => Err(error),
+            }
+        }
+        "Prop.And" => {
+            if args.len() != 2 {
+                return Some(Err("usage: (Prop.And A B)".to_string()));
+            }
+            let a = match elab_term(&args[0], scope) {
+                Ok(a) => a,
+                Err(error) => return Some(Err(error)),
+            };
+            elab_under_anonymous_binder(&args[1], scope)
+                .map(|b| Term::Sigma(Box::new(a), Box::new(b)))
+        }
+        "Prop.Or" => {
+            if args.len() != 2 {
+                return Some(Err("usage: (Prop.Or A B)".to_string()));
+            }
+            match (elab_term(&args[0], scope), elab_term(&args[1], scope)) {
+                (Ok(a), Ok(b)) => Ok(Term::Sum(Box::new(a), Box::new(b))),
+                (Err(error), _) | (_, Err(error)) => Err(error),
+            }
+        }
+        "Prop.Not" => {
+            if args.len() != 1 {
+                return Some(Err("usage: (Prop.Not A)".to_string()));
+            }
+            elab_term(&args[0], scope).map(|a| {
+                Term::Pi("_not".to_string(), Box::new(a), Box::new(Term::Empty))
+            })
+        }
+        _ => return None,
+    })
+}
+
 fn elab_list(items: &[RawTerm], scope: &mut Vec<String>) -> Result<Term, String> {
     if items.is_empty() {
         return Err("empty `( )` is not a term".to_string());
     }
     if let RawTerm::Atom(head) = &items[0] {
         let args = &items[1..];
+        if let Some(result) = elab_prop_alias(head, args, scope) {
+            return result;
+        }
         let unary = |i: usize| {
             if args.len() != 1 {
                 return Err(format!("`{head}` expects exactly one argument"));
@@ -529,6 +628,12 @@ pub fn elab_term(raw: &RawTerm, scope: &mut Vec<String>) -> Result<Term, String>
             }
             match n.as_str() {
                 "Prop" => Ok(Term::Sort(0)),
+                "Prop.True" => Ok(Term::Pi(
+                    "_true".to_string(),
+                    Box::new(Term::Empty),
+                    Box::new(Term::Empty),
+                )),
+                "Prop.False" => Ok(Term::Empty),
                 "Nat" => Ok(Term::NatTy),
                 "zero" => Ok(Term::Zero),
                 "Empty" => Ok(Term::Empty),
@@ -610,6 +715,7 @@ mod tests {
     fn examples_pass() {
         for src in [
             include_str!("../examples/logic.mk"),
+            include_str!("../examples/logic-sugar.mk"),
             include_str!("../examples/nat.mk"),
             include_str!("../examples/prime-factorization.mk"),
         ] {
@@ -666,6 +772,32 @@ mod tests {
     fn nat_literals_work() {
         let ok = "(check 2 Nat)";
         assert!(elaborate_source(ok).is_ok());
+    }
+
+    #[test]
+    fn proposition_sugar_elaborates_to_core_with_correct_binder_shifts() {
+        let declarations = parse_file("(check (Prop.And P P) Prop)").unwrap();
+        let RawDecl::Check { term, .. } = &declarations[0] else { panic!() };
+        let mut scope = vec!["P".to_string(), "h".to_string()];
+        let elaborated = elab_term(term, &mut scope).unwrap();
+        assert_eq!(scope, ["P", "h"]);
+        assert_eq!(
+            elaborated,
+            Term::Sigma(Box::new(Term::Bound(1)), Box::new(Term::Bound(2)))
+        );
+
+        let collision = parse_file(
+            "(check (Prop.And P __mini_kernel_anon_0) Prop)",
+        ).unwrap();
+        let RawDecl::Check { term, .. } = &collision[0] else { panic!() };
+        let mut scope = vec!["P".to_string()];
+        assert_eq!(
+            elab_term(term, &mut scope).unwrap(),
+            Term::Sigma(
+                Box::new(Term::Bound(0)),
+                Box::new(Term::Const("__mini_kernel_anon_0".to_string()))
+            )
+        );
     }
 
     /// Deep-term tests bring their own stack: Rust test threads are 2 MiB.

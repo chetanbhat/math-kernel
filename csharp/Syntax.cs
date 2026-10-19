@@ -229,6 +229,44 @@ public static class Syntax
         return (name, ty, val);
     }
 
+    private static bool RawContainsAtom(RawTerm raw, string name) => raw switch
+    {
+        RawTerm.Atom(var atom) => atom == name,
+        RawTerm.Seq(var items) => items.Any(item => RawContainsAtom(item, name)),
+        _ => false,
+    };
+
+    private static string FreshAnonymousName(RawTerm raw, List<string> scope)
+    {
+        for (int index = 0; ; index++)
+        {
+            string candidate = $"__mini_kernel_anon_{index}";
+            if (!scope.Contains(candidate) && !RawContainsAtom(raw, candidate))
+            {
+                return candidate;
+            }
+        }
+    }
+
+    /// Elaborate an independent Sigma component beneath its anonymous binder
+    /// so references to surrounding locals receive the required index shift.
+    private static Term ElabUnderAnonymousBinder(RawTerm raw, List<string> scope)
+    {
+        if (scope.Count >= MaxBinderDepth)
+        {
+            throw new KernelException("maximum nesting depth exceeded");
+        }
+        scope.Add(FreshAnonymousName(raw, scope));
+        try
+        {
+            return ElabTerm(raw, scope);
+        }
+        finally
+        {
+            scope.RemoveAt(scope.Count - 1);
+        }
+    }
+
     private static Term ElabSeq(RawTerm[] items, List<string> scope)
     {
         if (items.Length == 0)
@@ -318,6 +356,40 @@ public static class Syntax
                     return new Term.UnitRec(Elab(0), Elab(1), Elab(2));
                 case "unitRec":
                     throw new KernelException("usage: (unitRec M H U)");
+                case "Prop.Forall" or "Prop.Exists" when args.Length == 2:
+                {
+                    var (name, a, val) = ElabBinder(args[0], scope);
+                    if (val is not null)
+                    {
+                        throw new KernelException($"{head} binder takes no value");
+                    }
+                    Term b;
+                    try
+                    {
+                        b = ElabTerm(args[1], scope);
+                    }
+                    finally
+                    {
+                        scope.RemoveAt(scope.Count - 1);
+                    }
+                    return head == "Prop.Forall"
+                        ? new Term.Pi(name, a, b)
+                        : new Term.Sigma(a, b);
+                }
+                case "Prop.Forall" or "Prop.Exists":
+                    throw new KernelException($"usage: ({head} (X : A) B)");
+                case "Prop.And" when args.Length == 2:
+                    return new Term.Sigma(Elab(0), ElabUnderAnonymousBinder(args[1], scope));
+                case "Prop.And":
+                    throw new KernelException("usage: (Prop.And A B)");
+                case "Prop.Or" when args.Length == 2:
+                    return new Term.Sum(Elab(0), Elab(1));
+                case "Prop.Or":
+                    throw new KernelException("usage: (Prop.Or A B)");
+                case "Prop.Not" when args.Length == 1:
+                    return new Term.Pi("_not", Elab(0), new Term.Empty());
+                case "Prop.Not":
+                    throw new KernelException("usage: (Prop.Not A)");
                 case "Sigma" when args.Length == 2:
                 {
                     var (_, a, val) = ElabBinder(args[0], scope);
@@ -393,6 +465,8 @@ public static class Syntax
             return n switch
             {
                 "Prop" => new Term.Sort(0),
+                "Prop.True" => new Term.Pi("_true", new Term.Empty(), new Term.Empty()),
+                "Prop.False" => new Term.Empty(),
                 "Nat" => new Term.NatTy(),
                 "zero" => new Term.Zero(),
                 "Empty" => new Term.Empty(),

@@ -92,6 +92,8 @@ elaboration, and the kernel never sees them again.
 - [`src/main.rs`](src/main.rs) — CLI front end and exit codes.
 - [`examples/logic.mk`](examples/logic.mk) — connectives from scratch,
   equality symmetry via path induction.
+- [`examples/logic-sugar.mk`](examples/logic-sugar.mk) — `Prop.*` proposition
+  notation elaborated to existing core types (`Pi`, `Sigma`, `Sum`, `Empty`).
 - [`examples/nat.mk`](examples/nat.mk) — addition by recursion, with
   `1 + 1 = 2` proved by computation (`refl` after reduction).
 - [`arithmetic/README.md`](arithmetic/README.md) — the proof map and

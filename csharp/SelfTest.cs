@@ -635,6 +635,24 @@ public static class SelfTest
         }
         else
         {
+            ExpectOk("logic_sugar_binder_shifts", () =>
+            {
+                var declaration = (RawDecl.Check)Syntax.ParseFile("(check (Prop.And P P) Prop)")[0];
+                var scope = new List<string> { "P", "h" };
+                Term actual = Syntax.ElabTerm(declaration.Term, scope);
+                var expected = new Term.Sigma(new Term.Bound(1), new Term.Bound(2));
+                if (!actual.Equals(expected) || !scope.SequenceEqual(new[] { "P", "h" }))
+                    throw new KernelException($"And expanded with incorrect scope: {Typer.Pp(actual)}");
+
+                var collision = (RawDecl.Check)Syntax.ParseFile(
+                    "(check (Prop.And P __mini_kernel_anon_0) Prop)")[0];
+                Term collisionTerm = Syntax.ElabTerm(collision.Term, new List<string> { "P" });
+                var collisionExpected = new Term.Sigma(new Term.Bound(0),
+                    new Term.Const("__mini_kernel_anon_0"));
+                if (!collisionTerm.Equals(collisionExpected))
+                    throw new KernelException("anonymous And binder captured a source name");
+            });
+
             ExpectOk("variable_operations_agree_with_name_resolution", () =>
             {
                 static Term Named(string source, params string[] scope)
@@ -677,7 +695,7 @@ public static class SelfTest
             foreach (string path in rejected.OrderBy(path => path))
                 ExpectFail("soundness_" + Path.GetFileNameWithoutExtension(path), () =>
                     Syntax.ElaborateSource(File.ReadAllText(path)));
-            foreach (string file in new[] { "logic.mk", "nat.mk", "prime-factorization.mk" })
+            foreach (string file in new[] { "logic.mk", "logic-sugar.mk", "nat.mk", "prime-factorization.mk" })
             {
                 string path = Path.Combine(examples, file);
                 ExpectOk($"example_{file}", () =>
