@@ -7507,8 +7507,8 @@ theorem RustInferFragment.soundConv {maxLevel : Nat} {context : RustContext}
         (by simpa [erase] using hequation.soundConv)
 
 /-- The Sum-extended inference slice reuses the established core fragment and
-adds algorithm-shaped formation and injection results in the stronger
-`HasTypeSum` judgment. -/
+adds recursive formation, introduction, elimination, and function/pair
+results in the stronger `HasTypeSum` judgment. -/
 inductive RustSumInferFragment (maxLevel : Nat) :
     RustContext → RustTerm → RustTerm → Prop where
   | core {context : RustContext} {term inferred : RustTerm} :
@@ -7539,6 +7539,13 @@ inductive RustSumInferFragment (maxLevel : Nat) :
       RustSumInferFragment maxLevel context pair (.sigma domain codomain) →
       RustSumInferFragment maxLevel context (.snd pair)
         (substTop (.fst pair) codomain)
+  | unitRec {context : RustContext} {motive base target : RustTerm}
+      {name : String} {level : Nat} :
+      RustSumInferFragment maxLevel context motive (.pi name .unit (.sort level)) →
+      RustSumInferFragment maxLevel context base (.app motive .star) →
+      RustSumInferFragment maxLevel context target .unit →
+      RustSumInferFragment maxLevel context (.unitRec motive base target)
+        (.app motive target)
   | pi {context : RustContext} {name : String} {domain codomain : RustTerm}
       {i j : Nat} :
       RustSumInferFragment maxLevel context domain (.sort i) →
@@ -7603,6 +7610,8 @@ theorem RustSumInferFragment.sound {maxLevel : Nat} {context : RustContext}
   | snd hpair ihpair =>
       simpa only [erase, erase_substTop] using
         (MiniKernel.DependentPi.HasTypeSum.snd ihpair)
+  | unitRec hmotive hbase htarget ihmotive ihbase ihtarget =>
+      exact MiniKernel.DependentPi.HasTypeSum.unitRec ihmotive ihbase ihtarget
   | pi hdomain hcodomain ihdomain ihcodomain => exact .pi ihdomain ihcodomain
   | sigma hdomain hcodomain ihdomain ihcodomain => exact .sigma ihdomain ihcodomain
   | sum hleft hright ihleft ihright => exact .sum ihleft ihright
@@ -7913,6 +7922,15 @@ def rustInferPrimitiveSumTree (maxLevel : Nat) (context : RustContext) :
       | some (.sigma domain codomain) =>
           some (substTop (.fst pair) codomain)
       | _ => none
+  | .unitRec motive base target =>
+      match rustInferPrimitiveSumTree maxLevel context motive with
+      | some (.pi _ .unit (.sort _)) =>
+          if rustInferPrimitiveSumTree maxLevel context base == some (.app motive .star) then
+            if rustInferPrimitiveSumTree maxLevel context target == some .unit then
+              some (.app motive target)
+            else none
+          else none
+      | _ => none
   | .pi name domain codomain =>
       match rustInferPrimitiveSumTree maxLevel context domain with
       | some (.sort domainLevel) =>
@@ -8011,6 +8029,15 @@ example :
     let pair := RustTerm.pair pairTy (.natLit 2) (.refl .natTy (.natLit 2))
     rustInferPrimitiveSumTree 8 [] (.snd pair) =
       some (.eq .natTy (.fst pair) (.fst pair)) := by
+  decide
+
+example :
+    let motiveType := RustTerm.pi "u" .unit (.sort 1)
+    let baseType := RustTerm.app (.bound 0) .star
+    let context := [baseType, motiveType]
+    rustInferPrimitiveSumTree 8 context
+      (.unitRec (.bound 1) (.bound 0) .star) =
+      some (.app (.bound 1) .star) := by
   decide
 
 example :
@@ -8125,6 +8152,48 @@ theorem rustInferPrimitiveSumTree_sound {maxLevel : Nat} {context : RustContext}
               cases hresult
               exact .snd (ihPair hcontext hpair)
           | _ => simp [hpair] at hresult
+  | unitRec motive base target ihMotive ihBase ihTarget =>
+      unfold rustInferPrimitiveSumTree at hresult
+      cases hmotive : rustInferPrimitiveSumTree maxLevel context motive with
+      | none => simp [hmotive] at hresult
+      | some motiveType =>
+          cases motiveType with
+          | pi name domain codomain =>
+              cases domain with
+              | unit =>
+                  cases codomain with
+                  | sort level =>
+                      by_cases hbase : rustInferPrimitiveSumTree maxLevel context base ==
+                          some (.app motive .star)
+                      · have hbase' : rustInferPrimitiveSumTree maxLevel context base =
+                            some (.app motive .star) := beq_iff_eq.mp hbase
+                        by_cases htarget : rustInferPrimitiveSumTree maxLevel context target ==
+                            some .unit
+                        · have htarget' : rustInferPrimitiveSumTree maxLevel context target =
+                              some .unit := beq_iff_eq.mp htarget
+                          simp [hmotive, hbase, htarget] at hresult
+                          cases hresult
+                          exact .unitRec (ihMotive hcontext hmotive)
+                            (ihBase hcontext hbase') (ihTarget hcontext htarget')
+                        · have htargetFalse :
+                              (rustInferPrimitiveSumTree maxLevel context target ==
+                                some .unit) = false := by
+                            cases hbool : rustInferPrimitiveSumTree maxLevel context target ==
+                                some .unit with
+                            | false => rfl
+                            | true => exact False.elim (htarget hbool)
+                          simp [hmotive, hbase, htargetFalse] at hresult
+                      · have hbaseFalse :
+                            (rustInferPrimitiveSumTree maxLevel context base ==
+                              some (.app motive .star)) = false := by
+                          cases hbool : rustInferPrimitiveSumTree maxLevel context base ==
+                              some (.app motive .star) with
+                          | false => rfl
+                          | true => exact False.elim (hbase hbool)
+                        simp [hmotive, hbaseFalse] at hresult
+                      | _ => simp [hmotive] at hresult
+              | _ => simp [hmotive] at hresult
+          | _ => simp [hmotive] at hresult
   | pi name domain codomain ihDomain ihCodomain =>
       unfold rustInferPrimitiveSumTree at hresult
       cases hdomain : rustInferPrimitiveSumTree maxLevel context domain with

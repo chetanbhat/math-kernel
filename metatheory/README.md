@@ -629,6 +629,10 @@ second component after dependent substitution; a fixture pairs a Nat witness
 with a disjunction proof. First and second projection cases now recurse through
 the pair, and `snd` preserves the codomain with the first projection
 substituted; a dependent equality fixture exercises that result.
+`unitRec` now traverses a recursive motive, base, and target and constructs
+the corresponding `HasTypeSum` rule. Its modeled checks remain exact syntax;
+conversion-driven acceptance is left to the source/runtime correspondence
+work.
 The recursive reference evaluator now also has an exact-shape `sumRec` case.
 Its premise-extraction theorem exposes the precise motive, branch, and target
 inference results required by `RustSumInferFragment.sumRec`; the tree
