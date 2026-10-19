@@ -56,15 +56,16 @@
   (lam (a : Nat) (lam (b : Nat) (lam (e : (Eq Nat a b))
     (congr Nat Nat (lam (n : Nat) (succ n)) a b e)))))
 
-; The expected Pi type supplies the motive and target binder to the induction
-; elaborator. The emitted NatRec term uses the induction hypothesis explicitly.
+; Local induction substitutes the motive at zero and successor. Its step
+; introduces both the predecessor and induction hypothesis explicitly.
 (def addZeroLeft
   (Prop.Forall (n : Nat) (Eq Nat (app (app add zero) n) n))
-  (induction
-    (refl Nat zero)
-    (intro
+  (intro
+    (induction n
+      (refl Nat zero)
       (intro
-        (apply succCong (app (app add zero) n) n ih)))))
+        (intro
+          (apply succCong (app (app add zero) n) n ih))))))
 
 ; A non-computational theorem exercises nested induction, dependent branch
 ; checking, explicit theorem application, and equality transitivity together.

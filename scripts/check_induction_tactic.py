@@ -294,6 +294,9 @@ require("Shared local Nat cases regression", logic_example,
 require("Shared local Nat induction regression", logic_example,
         "natFactInduction", "(induction n rfl (intro (intro (apply succCong n n ih))))",
         "succCong")
+require("Arithmetic proof uses local Nat induction", example,
+        "(def addZeroLeft", "(intro", "(induction n",
+        "(apply succCong (app (app add zero) n) n ih)")
 require("Shared equality cases regressions", logic_example,
         "equalityCasesProofDependent", "(cases h rfl)")
 require("Shared local Sum cases regression", logic_example,
