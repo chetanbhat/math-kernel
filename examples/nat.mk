@@ -55,6 +55,12 @@
     (pi (e : (Eq Nat a b)) (Eq Nat (succ a) (succ b)))))
   (lam (a : Nat) (lam (b : Nat) (lam (e : (Eq Nat a b))
     (congr Nat Nat (lam (n : Nat) (succ n)) a b e)))))
+(def eqSymm
+  (pi (A : (Type 0)) (pi (x : A) (pi (y : A)
+    (pi (e : (Eq A x y)) (Eq A y x)))))
+  (lam (A : (Type 0)) (lam (x : A) (lam (y : A) (lam (e : (Eq A x y))
+    (eqRec A x (lam (z : A) (lam (q : (Eq A x z)) (Eq A z x)))
+      (refl A x) y e))))))
 
 ; Local induction substitutes the motive at zero and successor. Its step
 ; introduces both the predecessor and induction hypothesis explicitly.
@@ -82,6 +88,41 @@
             (app (app add (succ a)) b)
             (succ (app (app add a) b))
             ih))))))
+(def addCongRight
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (e : (Eq Nat b c)) (Eq Nat (app (app add a) b) (app (app add a) c))))))
+  (intro (intro (intro (intro
+    (apply congr Nat Nat (lam (x : Nat) (app (app add a) x)) b c e))))))
+(def addCongLeft
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (e : (Eq Nat b c)) (Eq Nat (app (app add b) a) (app (app add c) a))))))
+  (intro (intro (intro (intro
+    (apply congr Nat Nat (lam (x : Nat) (app (app add x) a)) b c e))))))
+(def pred (pi (n : Nat) Nat)
+  (lam (n : Nat)
+    (natRec (lam (_ : Nat) Nat) zero
+      (lam (p : Nat) (lam (r : Nat) p)) n)))
+(def succInjective
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (e : (Eq Nat (succ a) (succ b))) (Eq Nat a b))))
+  (intro (intro (intro (apply congr Nat Nat pred (succ a) (succ b) e)))))
+(def transport
+  (pi (P : (pi (n : Nat) Prop)) (pi (a : Nat) (pi (b : Nat)
+    (pi (e : (Eq Nat a b)) (pi (h : (P a)) (P b))))))
+  (lam (P : (pi (n : Nat) Prop)) (lam (a : Nat) (lam (b : Nat)
+    (lam (e : (Eq Nat a b)) (lam (h : (P a))
+      (eqRec Nat a (lam (n : Nat) (lam (q : (Eq Nat a n)) (P n))) h b e)))))))
+(def zeroFamily (pi (n : Nat) Prop)
+  (lam (n : Nat)
+    (natRec (lam (_ : Nat) Prop) (Eq Nat zero zero)
+      (lam (p : Nat) (lam (r : Prop) Empty)) n)))
+(def zeroNotSucc
+  (pi (n : Nat) (pi (e : (Eq Nat zero (succ n))) Empty))
+  (intro (intro
+    (transport zeroFamily zero (succ n) e (refl Nat zero)))))
+(def succNotZero
+  (pi (n : Nat) (pi (e : (Eq Nat (succ n) zero)) Empty))
+  (intro (intro (apply zeroNotSucc n (eqSymm Nat (succ n) zero e)))))
 (def mulZeroLeft
   (pi (n : Nat) (Eq Nat (app (app mul zero) n) zero))
   (induction
@@ -657,7 +698,7 @@
     (induction
       (intro (left
         (change (Prop.Exists (k : Nat) (Eq Nat (app (app add zero) k) b))
-          (exists b (apply addZeroLeft b)))))
+          (exists b (addZeroLeft b)))))
       (intro
         (intro
           (cases
