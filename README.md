@@ -100,7 +100,9 @@ elaboration, and the kernel never sees them again.
   transitivity and equality `calc` chains, relational `calc` chains using an
   explicit transitivity theorem, and bounded `(norm_num)` certificates for
   closed Nat equality, order, and quotient-based divisibility goals. These tactics construct ordinary proof
-  terms that the kernel checks. It also covers local proof facts with `have`,
+  terms that the kernel checks. The checked `strongInduction` theorems cover
+  proposition and `Type 0` motives; `(strong_induction STEP)` selects by the
+  motive's sort and checks the all-smaller-numbers premise. It also covers local proof facts with `have`,
   left- and right-side equality rewriting inside application and lambda
   endpoints, multi-step `rw` and `rw-rhs` chains by explicit typed steps or
   local equality names, a local-equality `simp` chain that closes through

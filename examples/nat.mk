@@ -1106,6 +1106,26 @@
       (pi (smaller : (pi (j : Nat) (pi (hj : (app (app Lt j) n)) (app P j))))
         (app P n))))
       (pi (n : Nat) (app P n)))))
+(def strongInductionProp
+  (pi (P : (pi (n : Nat) Prop))
+    (pi (step : (pi (n : Nat) (pi (smaller : (pi (j : Nat) (pi (hj : (Lt j n)) (P j)))) (P n))))
+      (pi (n : Nat) (P n))))
+  (lam (P : (pi (n : Nat) Prop))
+    (lam
+      (step : (pi (n : Nat) (pi (smaller : (pi (j : Nat) (pi (hj : (Lt j n)) (P j)))) (P n))))
+      (lam (n : Nat)
+        ((natRec (lam (v : Nat) (pi (k : Nat) (pi (hk : (Le k v)) (P k)))) (lam (k : Nat) (lam (hk : (Le k zero)) (transport P zero k (eqSymm Nat k zero (leZeroEq k hk)) (step zero (lam (j : Nat) (lam (hj : (Lt j zero)) (emptyRec (P j) (notSuccLeZero j hj)))))))) (lam (p : Nat) (lam (ih : (pi (k : Nat) (pi (hk : (Le k p)) (P k)))) (lam (k : Nat) (lam (hk : (Le k (succ p))) (sumRec (lam (_case : (Sum (Le k p) (Eq Nat k (succ p)))) (P k)) (lam (kp : (Le k p)) (ih k kp)) (lam (ks : (Eq Nat k (succ p))) (transport P (succ p) k (eqSymm Nat k (succ p) ks) (step (succ p) (lam (j : Nat) (lam (hj : (Lt j (succ p))) (ih j (lePred j p hj))))))) (leSuccCases k p hk)))))) n)
+          n
+          (leRefl n))))))
+(check
+  (strong_induction (intro (intro (apply leRefl n))))
+  (pi (n : Nat) (app (app Le n) n)))
+(check
+  (strong_induction (intro (intro rfl)))
+  (pi (n : Nat) (Eq Nat n n)))
+(check
+  (intro (strong_induction (intro (intro (refl Nat x)))))
+  (pi (x : Nat) (pi (n : Nat) (Eq Nat x x))))
 (def leLtTrans
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (hab : (app (app Le a) b))

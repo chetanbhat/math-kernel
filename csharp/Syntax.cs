@@ -685,6 +685,55 @@ public static class Syntax
         return new Term.Lam(name, domain, induction);
     }
 
+    /// <summary>Apply the checked strongInduction theorem to a universal Nat goal.</summary>
+    private static Term? ElabStrongInductionProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0
+            || items[0] is not RawTerm.Atom("strong_induction")) return null;
+        if (items.Length != 2) throw new KernelException("usage: (strong_induction STEP)");
+        if (expected is not RawTerm.Seq(var goal) || goal.Length != 3
+            || goal[0] is not RawTerm.Atom(var head) || head is not ("pi" or "Prop.Forall"))
+            throw new KernelException("strong_induction expects a universal Nat goal");
+        var (name, domain, value) = ElabBinder(goal[1], scope);
+        scope.RemoveAt(scope.Count - 1);
+        if (value is not null || goal[1] is not RawTerm.Seq(var binder) || binder.Length < 3
+            || binder[2] is not RawTerm.Atom("Nat") || domain is not Term.NatTy)
+            throw new KernelException("strong_induction goal binder must have type Nat");
+
+        RawTerm family = new RawTerm.Seq([new RawTerm.Atom("lam"), goal[1], goal[2]]);
+        RawTerm seed = new RawTerm.Seq([expected, items[1]]);
+        string smallerName = FreshAnonymousName(seed, scope);
+        seed = new RawTerm.Seq([seed, new RawTerm.Atom(smallerName)]);
+        string indexName = FreshAnonymousName(seed, scope);
+        seed = new RawTerm.Seq([seed, new RawTerm.Atom(indexName)]);
+        string boundName = FreshAnonymousName(seed, scope);
+        RawTerm strictBound = new RawTerm.Seq([new RawTerm.Atom("app"),
+            new RawTerm.Seq([new RawTerm.Atom("app"), new RawTerm.Atom("Lt"), new RawTerm.Atom(indexName)]),
+            new RawTerm.Atom(name)]);
+        RawTerm smallerMotive = SubstituteRawName(goal[2], name, new RawTerm.Atom(indexName));
+        RawTerm smallerType = new RawTerm.Seq([new RawTerm.Atom("pi"),
+            new RawTerm.Seq([new RawTerm.Atom(indexName), new RawTerm.Atom(":"), new RawTerm.Atom("Nat")]),
+            new RawTerm.Seq([new RawTerm.Atom("pi"),
+                new RawTerm.Seq([new RawTerm.Atom(boundName), new RawTerm.Atom(":"), strictBound]), smallerMotive])]);
+        RawTerm stepGoal = new RawTerm.Seq([new RawTerm.Atom("pi"), goal[1],
+            new RawTerm.Seq([new RawTerm.Atom("pi"),
+                new RawTerm.Seq([new RawTerm.Atom(smallerName), new RawTerm.Atom(":"), smallerType]), goal[2]])]);
+        Term familyTerm = ElabTerm(family, scope);
+        Term step = ElabProof(items[1], stepGoal, scope, facts);
+        Env env = facts.AsEnumerable().Reverse().FirstOrDefault(fact => fact.Depth == 0 && fact.Environment is not null)?.Environment ?? new Env();
+        Ctx context = ProofSearchContext(scope, facts);
+        Term familyType = Typer.Infer(env, context, familyTerm, Fuel.Fresh());
+        Term propType = ElabTerm(new RawTerm.Seq([new RawTerm.Atom("pi"), goal[1], new RawTerm.Atom("Prop")]), scope);
+        Term dataType = ElabTerm(new RawTerm.Seq([new RawTerm.Atom("pi"), goal[1],
+            new RawTerm.Seq([new RawTerm.Atom("Type"), new RawTerm.Atom("0")])]), scope);
+        bool isProp = Kernel.Defeq(env, context, familyType, propType, Fuel.Fresh());
+        bool isData = Kernel.Defeq(env, context, familyType, dataType, Fuel.Fresh());
+        string theorem = isProp ? "strongInductionProp" : isData ? "strongInduction"
+            : throw new KernelException("strong_induction motive must return Prop or Type 0");
+        Term strong = ElabTerm(new RawTerm.Atom(theorem), scope);
+        return new Term.App(new Term.App(strong, familyTerm), step);
+    }
+
     /// Elaborate reflexivity from an explicit expected Eq type. Definitional
     /// equality of the endpoints is still checked by the trusted kernel.
     private const ulong NormNumMax = 10_000;
@@ -2293,6 +2342,7 @@ public static class Syntax
             ?? ElabEmptyCasesProof(raw, expected, scope)
             ?? ElabLocalInductionProof(raw, expected, scope, facts)
             ?? ElabInductionProof(raw, expected, scope, facts)
+            ?? ElabStrongInductionProof(raw, expected, scope, facts)
             ?? ElabNatCasesProof(raw, expected, scope, facts)
             ?? ElabNormNumProof(raw, expected, scope, facts)
             ?? ElabRflProof(raw, expected, scope, facts)

@@ -37,6 +37,7 @@
 //! (Prop.Forall (X : A) B), and (Prop.Exists (X : A) B)
 //! Proof sugar: `rfl` for equality goals, `(intro BODY)` for Pi goals,
 //! `(induction BASE STEP)`, `(cases ZERO_CASE SUCCESSOR_CASE)` for Nat,
+//! `(strong_induction STEP)` via the previously declared checked Nat theorem,
 //! and local dependent `(induction NAT_FACT BASE STEP)` with an `ih` binder;
 //! local Nat cases may name the predecessor with `(as PREDECESSOR)`
 //! after `(generalize LOCAL_FACT...)`,
@@ -910,6 +911,69 @@ fn elab_induction_proof(
             Box::new(Term::Bound(0)),
         );
         Ok(Term::Lam(name, Box::new(domain), Box::new(induction)))
+    })())
+}
+
+/// Use the previously checked `strongInduction` theorem for a universal Nat goal.
+/// The surface step is checked at the theorem's stronger, all-smaller-numbers type.
+fn elab_strong_induction_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    let items = match raw {
+        RawTerm::List(xs) if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "strong_induction") => xs,
+        _ => return None,
+    };
+    Some((|| {
+        if items.len() != 2 { return Err("usage: (strong_induction STEP)".into()); }
+        let (binder, motive_body) = match expected {
+            RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "pi" || h == "Prop.Forall") => (&xs[1], &xs[2]),
+            _ => return Err("strong_induction expects a universal Nat goal".into()),
+        };
+        let (name, domain, value) = elab_binder(binder, scope, false)?;
+        scope.pop();
+        if value.is_some() || !matches!(binder, RawTerm::List(xs) if xs.len() >= 3 && matches!(&xs[2], RawTerm::Atom(h) if h == "Nat")) {
+            return Err("strong_induction goal binder must have type Nat".into());
+        }
+        if domain != Term::NatTy { return Err("strong_induction goal binder must have type Nat".into()); }
+
+        let family = RawTerm::List(vec![RawTerm::Atom("lam".into()), binder.clone(), motive_body.clone()]);
+        let mut seed = RawTerm::List(vec![expected.clone(), items[1].clone()]);
+        let smaller_name = fresh_anonymous_name(&seed, scope);
+        seed = RawTerm::List(vec![seed, RawTerm::Atom(smaller_name.clone())]);
+        let index_name = fresh_anonymous_name(&seed, scope);
+        seed = RawTerm::List(vec![seed, RawTerm::Atom(index_name.clone())]);
+        let bound_name = fresh_anonymous_name(&seed, scope);
+        let strict_bound = RawTerm::List(vec![RawTerm::Atom("app".into()),
+            RawTerm::List(vec![RawTerm::Atom("app".into()), RawTerm::Atom("Lt".into()), RawTerm::Atom(index_name.clone())]),
+            RawTerm::Atom(name.clone())]);
+        let smaller_goal = substitute_raw_name(motive_body, &name, &RawTerm::Atom(index_name.clone()))?;
+        let smaller_type = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+            RawTerm::List(vec![RawTerm::Atom(index_name), RawTerm::Atom(":".into()), RawTerm::Atom("Nat".into())]),
+            RawTerm::List(vec![RawTerm::Atom("pi".into()),
+                RawTerm::List(vec![RawTerm::Atom(bound_name), RawTerm::Atom(":".into()), strict_bound]),
+                smaller_goal])]);
+        let step_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()), binder.clone(),
+            RawTerm::List(vec![RawTerm::Atom("pi".into()),
+                RawTerm::List(vec![RawTerm::Atom(smaller_name), RawTerm::Atom(":".into()), smaller_type]),
+                motive_body.clone()])]);
+        let family_term = elab_term(&family, scope)?;
+        let step_term = elab_proof(&items[1], &step_goal, scope, facts)?;
+        let env = facts.iter().rev().find_map(|fact| fact.environment.as_ref())
+            .map(|env| env.borrow().clone()).unwrap_or_default();
+        let ctx = proof_search_context(scope, facts);
+        let mut fuel = 100_000;
+        let family_type = infer(&env, &ctx, &family_term, &mut fuel)?;
+        let prop_type = elab_term(&RawTerm::List(vec![RawTerm::Atom("pi".into()), binder.clone(), RawTerm::Atom("Prop".into())]), scope)?;
+        let data_type = elab_term(&RawTerm::List(vec![RawTerm::Atom("pi".into()), binder.clone(), RawTerm::List(vec![RawTerm::Atom("Type".into()), RawTerm::Atom("0".into())])]), scope)?;
+        let is_prop = defeq(&env, &ctx, &family_type, &prop_type, &mut fuel)?;
+        let is_data = defeq(&env, &ctx, &family_type, &data_type, &mut fuel)?;
+        let strong_name = if is_prop { "strongInductionProp" } else if is_data { "strongInduction" }
+            else { return Err("strong_induction motive must return Prop or Type 0".into()); };
+        let strong = elab_term(&RawTerm::Atom(strong_name.into()), scope)?;
+        Ok(Term::App(Box::new(Term::App(Box::new(strong), Box::new(family_term))), Box::new(step_term)))
     })())
 }
 
@@ -3482,6 +3546,9 @@ fn elab_proof(
     if let Some(result) = elab_local_induction_proof(raw, expected, scope, facts) {
         return result;
     }
+    if let Some(result) = elab_strong_induction_proof(raw, expected, scope, facts) {
+        return result;
+    }
     if let Some(result) = elab_induction_proof(raw, expected, scope, facts) {
         return result;
     }
@@ -3902,6 +3969,17 @@ mod tests {
         let nondivisor = format!("{source}\n(check (norm_num) (app (app Divides 5) 12))");
         let error = elaborate_source(&nondivisor).unwrap_err();
         assert!(error.contains("does not divide"), "{error}");
+    }
+
+    #[test]
+    fn strong_induction_step_is_checked_at_all_smaller_numbers_type() {
+        let source = include_str!("../examples/nat.mk");
+        elaborate_source(source).unwrap();
+        let invalid = format!(
+            "{source}\n(check (strong_induction (intro (intro zero))) (pi (n : Nat) (app (app Le n) n)))"
+        );
+        let error = elaborate_source(&invalid).unwrap_err();
+        assert!(error.contains("type mismatch"), "{error}");
     }
 
     #[test]

@@ -7,6 +7,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 rust = (ROOT / "src/syntax.rs").read_text()
 csharp = (ROOT / "csharp/Syntax.cs").read_text()
+csharp_tests = (ROOT / "csharp/SelfTest.cs").read_text()
 example = (ROOT / "examples/nat.mk").read_text()
 logic_example = (ROOT / "examples/logic-sugar.mk").read_text()
 lean = (ROOT / "metatheory/MiniKernel/SyntaxSugar.lean").read_text()
@@ -155,6 +156,19 @@ require("C# bounded Nat arithmetic certificates", csharp,
         "ElabNormNumProof(RawTerm raw, RawTerm expected", "private const ulong NormNumMax = 10_000",
         "NatValue(", 'new RawTerm.Atom("leAddRight")', 'relation == "Divides"',
         'new RawTerm.Atom("mul")', "norm_num found the order goal false")
+require("Rust strong-induction application sugar", rust,
+        "fn elab_strong_induction_proof(", 'h == "strong_induction"',
+        'let strong_name = if is_prop', '"strongInductionProp"', '"strongInduction"',
+        "smaller_goal = substitute_raw_name")
+require("C# strong-induction application sugar", csharp,
+        "ElabStrongInductionProof(RawTerm raw", 'Atom("strong_induction")',
+        'string theorem = isProp', '"strongInductionProp"', '"strongInduction"',
+        "smallerMotive = SubstituteRawName")
+require("Strong-induction branch rejection regressions", rust,
+        "strong_induction_step_is_checked_at_all_smaller_numbers_type",
+        'error.contains("type mismatch")')
+require("C# strong-induction branch rejection regressions", csharp_tests,
+        "strong_induction_rejects_ill_typed_step")
 require("Rust local proof facts", rust,
         "fn elab_have_proof(", 'h == "have"', "Term::Let(",
         "have binder may not shadow an existing name", "proof_search_context(scope, facts)",
@@ -305,6 +319,9 @@ require("Shared induction regression", example,
         "(app (app Le (app (app add 2) 3)) (app (app mul 4) 2)",
         "(check (norm_num) (app (app Lt 23) 42))",
         "(app (app Lt (app (app mul 2) 3)) (app (app pow 2) 4)",
+        "(def strongInduction", "(def strongInductionProp",
+        "(strong_induction (intro (intro (apply leRefl n))))",
+        "(strong_induction (intro (intro rfl)))",
         "(def ltTrans", "(def leLtTrans", "(def ltLeTrans", "(def ltAddRightMono",
         "(obtain (x : Nat)", "(calc", "(app (app (app (app (app leTrans 2) 3) 5)",
         "(def mulSuccLeft", "(def mulComm", "(app (app mulComm 2) 3)",
@@ -462,5 +479,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust/C# goal-directed and local Nat induction, context-aware assumption/contradiction/apply search, goal and hypothesis simp/rewrite, bounded dependent apply search, Nat/Sum/Unit/equality elimination, equality and relational calc, bounded closed-Nat norm_num equality/order/divisibility certificates, have, specialize, obtain, change, Sigma construction, and capture-aware rewriting are covered by shared regressions.")
+print("Proof-sugar guard passed: Rust/C# goal-directed and local Nat induction including strong induction, context-aware assumption/contradiction/apply search, goal and hypothesis simp/rewrite, bounded dependent apply search, Nat/Sum/Unit/equality elimination, equality and relational calc, bounded closed-Nat norm_num equality/order/divisibility certificates, have, specialize, obtain, change, Sigma construction, and capture-aware rewriting are covered by shared regressions.")
 print("This source guard and shared examples are regression evidence, not a proof of arbitrary parser refinement.")

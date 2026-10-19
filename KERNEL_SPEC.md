@@ -82,6 +82,15 @@ dependencies between generalized bindings; the resulting recursor is applied to
 the original values in the same order. This adds no kernel rule, and branch
 proofs introduce the generalized bindings with `intro`. Bindings introduced
 by `obtain` retain their source types and can be included in this list.
+Once the checked library theorems `strongInduction` (for `Type 0` families) and
+`strongInductionProp` (for proposition families) are in scope,
+`(strong_induction STEP)` selects the theorem matching the motive's inferred
+sort and applies it to an expected universal Nat goal. `STEP`
+is checked at `Pi (n : Nat), Pi (smaller : Pi (j : Nat), Lt j n -> P j),
+P n`. The elaborator constructs the motive lambda and ordinary applications
+of the selected theorem; it adds no recursor or kernel rule. The shared Nat
+example exercises both a data-valued `Le` motive and a proposition-valued
+equality motive with this form, and both ports reject an ill-typed strong step.
 For Nat `cases`, `ZERO_CASE` is checked at the zero instance and
 `SUCCESSOR_CASE` at `Pi (n : Nat), P (succ n)`; the generated `NatRec` step
 ignores its induction-hypothesis argument. Both branches can use recursive
