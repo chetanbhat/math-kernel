@@ -8051,5 +8051,43 @@ theorem rustSumInferNatRec_ofFuelledDefeq
   exact RustSumInferFragment.natRecConverted (name := name) (level := level)
     hmotive hmotiveShape hbase hbaseConv' hstep hstepConv' htarget htargetConv'
 
+/-- Concrete evaluator evidence for the dependent NatRec fixture's base
+check. The expected type beta-reduces to the inferred equality type, so the
+fuelled comparator reaches the same WHNF on both sides and returns true. -/
+theorem dependentEqNatRecBase_fuelledDefeq :
+    rustDefeqFuel [] [] 6 (.eq .natTy .zero .zero)
+      (.app dependentEqNatMotive .zero) =
+      some ⟨true, ⟨1, by omega⟩⟩ := by
+  let baseType : RustTerm := .eq .natTy .zero .zero
+  let baseResult (fuel : Nat) : WhnfFuelResult (fuel + 1) :=
+    ⟨baseType, ⟨fuel, by omega⟩⟩
+  have hleft : rustWhnfFuel [] [] 5 baseType = some (baseResult 4) := by
+    simp [rustWhnfFuel, baseType, baseResult]
+  have hmotive : rustWhnfFuel [] [] 3 dependentEqNatMotive =
+      some ⟨dependentEqNatMotive, ⟨2, by omega⟩⟩ := by
+    simp [rustWhnfFuel, dependentEqNatMotive]
+  have hbody : rustWhnfFuel [] [] 2
+      (substTop .zero (.eq .natTy (.bound 0) (.bound 0))) =
+      some (baseResult 1) := by
+    simp [rustWhnfFuel, substTop, substAt, lift, mapVars, baseType, baseResult]
+  have hright : rustWhnfFuel [] [] 4 (.app dependentEqNatMotive .zero) =
+      some (⟨baseType, ⟨1, by omega⟩⟩ : WhnfFuelResult 4) := by
+    have hmotiveTrace := rustWhnfFuel_value_sound [] [] 2
+      (term := dependentEqNatMotive)
+      (RustWhnfValue.lam "n" .natTy (.eq .natTy (.bound 0) (.bound 0))) hmotive
+    have hbodyTrace := rustWhnfFuel_value_sound [] [] 1
+      (term := baseType) (RustWhnfValue.eq .natTy .zero .zero) hbody
+    have happ := rustWhnfFuel_appLambdaBranch [] [] 3
+      (fn := dependentEqNatMotive) (arg := .zero)
+      (functionResult := ⟨dependentEqNatMotive, ⟨2, by omega⟩⟩)
+      (name := "n") (domain := .natTy)
+      (body := .eq .natTy (.bound 0) (.bound 0))
+      (bodyResult := baseResult 1) hmotive rfl hbody hmotiveTrace hbodyTrace
+    simpa [WhnfFuelResult.weakenTo, baseResult, baseType] using happ.1
+  have hcommon := rustDefeqFuel_commonWhnfTarget []
+    (by decide : baseType ≠ .app dependentEqNatMotive .zero)
+    hleft hright rfl rfl
+  simpa [baseType] using hcommon
+
 
 end MiniKernel.PortCorrespondence

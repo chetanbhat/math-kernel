@@ -650,7 +650,9 @@ remain exact-shape obligations. `rustSumInferNatRec_ofFuelledDefeq` now connects
 relational rule to successful fuelled definitional-equality runs for the base,
 dependent step, and target, using the evaluator's audited scoped-conversion
 theorem. Relating those fuelled runs to executable Rust/C# results remains
-open.
+open. The dependent fixture's base comparison is now proved at fuel 6, with
+both WHNF runs reaching `Eq Nat zero zero` and one fuel unit remaining. A
+matching concrete run for the nested dependent step is still outstanding.
 The recursive reference evaluator now also has an exact-shape `sumRec` case.
 Its premise-extraction theorem exposes the precise motive, branch, and target
 inference results required by `RustSumInferFragment.sumRec`; the tree

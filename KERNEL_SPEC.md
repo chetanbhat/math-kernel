@@ -993,7 +993,10 @@ conversion-closed NatRec relation from successful fuelled definitional-equality
 model runs for the base, step, and target checks, provided their endpoints are
 scoped. The global evaluator-to-conversion soundness theorem supplies each
 premise; proving the fuelled model matches executable Rust/C# runs remains a
-separate obligation.
+separate obligation. The fixture's base check now has a concrete fuel-accounted
+proof: both WHNF runs reach `Eq Nat zero zero`, and `rustDefeqFuel` returns true
+at fuel 6 with one unit remaining. The corresponding nested dependent-step
+comparison still lacks a concrete fuel-result theorem.
 This is a Lean
 reference-model theorem, not yet a proof that Rust or C# execution follows
 the model. The shared executable corpus now pins a genuinely dependent NatRec
