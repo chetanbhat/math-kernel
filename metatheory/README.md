@@ -177,8 +177,9 @@ premises make that shift explicit. In assumption-only runtime contexts, the
 lambda theorem now derives both field conversions from successful fuelled
 WHNF runs, including a body run beneath the binder. Pi comparison now does the
 same for the domain and codomain, with the codomain run under a fresh
-assumption. These recursive binder-field results currently require an
-assumption-only runtime context.
+assumption. Both results support let-valued runtime contexts when the
+recursive fields are scoped in their instantiated contexts; they no longer
+require an assumption-only context.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes
