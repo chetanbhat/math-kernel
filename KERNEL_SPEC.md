@@ -923,8 +923,14 @@ bounded evaluator result with this application preservation result. When the
 argument type and Pi domain both successfully normalize to the same term, a
 second theorem derives their scoped conversion after instantiation and
 discharges that common-normal-form slice of the argument check. It does not
-cover all conversions accepted by the executable comparator. Certified global
-delta endpoints
+cover all conversions accepted by the executable comparator. The modeled
+conversion slice now also includes structural application
+congruence: function and argument subterms may each normalize to independent
+common targets, after which their application terms are convertible. The
+whole terms therefore need not normalize to an identical application. This
+remains a theorem about modeled successful fuelled-WHNF premises and does not
+prove those premises are supplied for every executable comparison. Certified
+global delta endpoints
 now also preserve arbitrary
 conversion-wrapped constant typings under a well-formed local prefix, after
 aligning the requested type with the actual variable lookup type. This proves

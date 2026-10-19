@@ -160,6 +160,12 @@ directly and derives its trace from the evaluator soundness theorem.
 If the argument type and domain each normalize to a common term, the model now
 derives their conversion after instantiation and completes the application
 typing proof for that computational check case.
+The conversion model now also has a structural application case: after each
+whole term reaches an application, independently established common WHNF
+targets for the function and argument fields combine through application
+congruence. This covers more than identical whole-term normal forms, while
+remaining a model theorem about successful evaluator runs rather than a proof
+that executable `defeq` always supplies those runs and premises.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes

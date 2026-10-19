@@ -1676,6 +1676,99 @@ theorem rustWhnfFuel_commonTarget_instantiated_scopedConv
       (MiniKernel.DependentPi.Conv.symm hrightConv.1),
     hleftConv.2.1, hrightConv.2.1⟩
 
+/-- Algorithm-shaped application case for definitional comparison. Each whole
+term WHNF reaches an application; the recursive function and argument
+comparisons may each normalize to their own common term. Congruence combines
+those results, so the two applications need not normalize to one identical
+whole term. -/
+theorem rustDefeq_application_afterFuelledWhnf
+    (runtimeContext : RustRuntimeContext)
+    {left right functionLeft argumentLeft functionRight argumentRight : RustTerm}
+    {leftFuel rightFuel functionLeftFuel functionRightFuel argumentLeftFuel argumentRightFuel : Nat}
+    {leftResult : WhnfFuelResult leftFuel} {rightResult : WhnfFuelResult rightFuel}
+    {functionLeftResult : WhnfFuelResult functionLeftFuel}
+    {functionRightResult : WhnfFuelResult functionRightFuel}
+    {argumentLeftResult : WhnfFuelResult argumentLeftFuel}
+    {argumentRightResult : WhnfFuelResult argumentRightFuel}
+    {functionCommon argumentCommon : RustTerm}
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase right)))
+    (hleftWhnf : rustWhnfFuel runtimeContext [] leftFuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel runtimeContext [] rightFuel right = some rightResult)
+    (hleftShape : leftResult.term = .app functionLeft argumentLeft)
+    (hrightShape : rightResult.term = .app functionRight argumentRight)
+    (hfunctionLeftWhnf : rustWhnfFuel runtimeContext [] functionLeftFuel functionLeft =
+      some functionLeftResult)
+    (hfunctionRightWhnf : rustWhnfFuel runtimeContext [] functionRightFuel functionRight =
+      some functionRightResult)
+    (hfunctionLeftShape : functionLeftResult.term = functionCommon)
+    (hfunctionRightShape : functionRightResult.term = functionCommon)
+    (hargumentLeftWhnf : rustWhnfFuel runtimeContext [] argumentLeftFuel argumentLeft =
+      some argumentLeftResult)
+    (hargumentRightWhnf : rustWhnfFuel runtimeContext [] argumentRightFuel argumentRight =
+      some argumentRightResult)
+    (hargumentLeftShape : argumentLeftResult.term = argumentCommon)
+    (hargumentRightShape : argumentRightResult.term = argumentCommon) :
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase left))
+      (instantiateRuntimeTerm runtimeContext (erase right)) := by
+  have hleftTrace : RustRuntimeWhnfMultiStep runtimeContext [] left
+      (.app functionLeft argumentLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound runtimeContext [] leftFuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep runtimeContext [] right
+      (.app functionRight argumentRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound runtimeContext [] rightFuel right hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightOuter := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  have hleftOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm runtimeContext (erase left))
+      (.app (instantiateRuntimeTerm runtimeContext (erase functionLeft))
+        (instantiateRuntimeTerm runtimeContext (erase argumentLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_app]
+      using hleftOuter.1
+  have hrightOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm runtimeContext (erase right))
+      (.app (instantiateRuntimeTerm runtimeContext (erase functionRight))
+        (instantiateRuntimeTerm runtimeContext (erase argumentRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_app]
+      using hrightOuter.1
+  have hleftAppScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (.app (instantiateRuntimeTerm runtimeContext (erase functionLeft))
+        (instantiateRuntimeTerm runtimeContext (erase argumentLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_app]
+      using hleftOuter.2.2
+  have hrightAppScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (.app (instantiateRuntimeTerm runtimeContext (erase functionRight))
+        (instantiateRuntimeTerm runtimeContext (erase argumentRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_app]
+      using hrightOuter.2.2
+  change MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase functionLeft)) ∧
+    MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase argumentLeft)) at hleftAppScoped
+  change MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase functionRight)) ∧
+    MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase argumentRight)) at hrightAppScoped
+  have hfunctionConv := rustWhnfFuel_commonTarget_instantiated_scopedConv runtimeContext
+    hleftAppScoped.1 hrightAppScoped.1 hfunctionLeftWhnf hfunctionRightWhnf
+      hfunctionLeftShape hfunctionRightShape
+  have hargumentConv := rustWhnfFuel_commonTarget_instantiated_scopedConv runtimeContext
+    hleftAppScoped.2 hrightAppScoped.2 hargumentLeftWhnf hargumentRightWhnf
+      hargumentLeftShape hargumentRightShape
+  have happConv : MiniKernel.DependentPi.Conv
+      (.app (instantiateRuntimeTerm runtimeContext (erase functionLeft))
+        (instantiateRuntimeTerm runtimeContext (erase argumentLeft)))
+      (.app (instantiateRuntimeTerm runtimeContext (erase functionRight))
+        (instantiateRuntimeTerm runtimeContext (erase argumentRight))) :=
+    MiniKernel.DependentPi.Conv.app hfunctionConv.1 hargumentConv.1
+  exact ⟨MiniKernel.DependentPi.Conv.trans hleftOuterConv
+      (MiniKernel.DependentPi.Conv.trans happConv
+        (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
+    hleftScoped, hrightScoped⟩
+
 /-- A successful fuelled Rust WHNF run on an inferred SumRec motive type
 establishes the scoped conversion premise used by the SumRec typing bridge.
 The branch and target checks remain exact-shape model premises. -/
