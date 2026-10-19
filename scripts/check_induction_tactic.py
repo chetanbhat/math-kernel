@@ -211,10 +211,12 @@ require("C# rewrite chains", csharp,
         "ElabRwChainProof(", '"rw" or "rw-rhs"', 'rightSide ? "rewrite-rhs" : "rewrite"',
         "ElabProof(expanded, expected, scope, facts)")
 require("Rust local-fact rewrite shorthand", rust,
-        "raw_ty: Option<RawTerm>", "rw equality `{name}` is not a local fact",
+        "raw_ty: Option<RawTerm>", "fn elab_rw_in_proof(", "neither equality endpoint occurs in the local fact type",
+        "rw equality `{name}` is not a local fact",
         "rw equality `{name}` is shadowed")
 require("C# local-fact rewrite shorthand", csharp,
-        "RawTerm? RawType", "rw equality `{name}` is not a local fact",
+        "RawTerm? RawType", "ElabRwInProof(", "neither equality endpoint occurs in the local fact type",
+        "rw equality `{name}` is not a local fact",
         "rw equality `{name}` is shadowed")
 require("Rust checked simp sugar", rust, "fn elab_simp_proof(", 'expand("assumption")',
         'expand("rfl")', 'RawTerm::Atom("rw".into())', 'fact.raw_ty')
@@ -369,6 +371,8 @@ require("Shared multi-step rewrite regression", logic_example,
         "(rw ((Eq Nat x y) hxy) ((Eq Nat y z) hyz) rfl)",
         "(rw-rhs ((Eq Nat x y) hxy) ((Eq Nat y z) hyz) rfl)",
         "rewriteByLocalName", "rewriteRhsByLocalName", "(rw h rfl)", "(rw-rhs h h)")
+require("Shared rewrite-in-hypothesis regression", logic_example,
+        "rwInHypothesis", "rwInHypothesisReverse", "(rw-in hy hxy assumption)", "(rw-in hx hxy assumption)")
 require("Shared checked simp regressions", logic_example,
         "simpRewriteChain", "simpRewriteByAssumption", "simpByAssumption",
         "simpUsesLocalRewrite", "simpRepeatsContextPasses", "simpReversesEqualityWhenNeeded",

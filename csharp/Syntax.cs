@@ -1774,6 +1774,56 @@ public static class Syntax
         throw new KernelException("no local contradiction proves Empty");
     }
 
+    private static Term? ElabRwInProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0 || items[0] is not RawTerm.Atom("rw-in")) return null;
+        if (items.Length != 4 || items[1] is not RawTerm.Atom(var targetName) || items[2] is not RawTerm.Atom(var eqName))
+            throw new KernelException("usage: (rw-in LOCAL_FACT EQUALITY_FACT BODY)");
+        if (RawContainsFreeAtom(expected, targetName))
+            throw new KernelException("rw-in cannot rewrite a fact used in the outer goal");
+        LocalFact? target = facts.LastOrDefault(fact => fact.Name == targetName && fact.Depth > 0
+            && fact.Depth <= scope.Count && scope[fact.Depth - 1] == fact.Name
+            && !scope.Skip(fact.Depth).Contains(fact.Name));
+        if (target is null) throw new KernelException($"rw-in target `{targetName}` is not a visible local fact");
+        RawTerm targetType = target.RawType ?? throw new KernelException("rw-in target needs a surface type");
+        LocalFact? equality = facts.LastOrDefault(fact => fact.Name == eqName
+            && (fact.Depth == 0 && !scope.Contains(fact.Name)
+                || fact.Depth > 0 && fact.Depth <= scope.Count && scope[fact.Depth - 1] == fact.Name
+                    && !scope.Skip(fact.Depth).Contains(fact.Name)));
+        if (equality?.RawType is not RawTerm.Seq(var eq) || eq.Length != 4 || eq[0] is not RawTerm.Atom("Eq"))
+            throw new KernelException("rw-in equality must be visible and have type `(Eq A FROM TO)`");
+        RawTerm newRawType;
+        RawTerm stepType;
+        RawTerm equalityProof;
+        var (forwardType, forwardFound) = ReplaceRewriteRaw(targetType, eq[2], eq[3], new List<string>(scope));
+        if (forwardFound)
+        {
+            newRawType = forwardType;
+            stepType = new RawTerm.Seq([eq[0], eq[1], eq[3], eq[2]]);
+            equalityProof = new RawTerm.Seq([new RawTerm.Atom("symm"), new RawTerm.Atom(eqName)]);
+        }
+        else
+        {
+            var (reverseType, reverseFound) = ReplaceRewriteRaw(targetType, eq[3], eq[2], new List<string>(scope));
+            if (!reverseFound) throw new KernelException("neither equality endpoint occurs in the local fact type");
+            newRawType = reverseType;
+            stepType = equality.RawType;
+            equalityProof = new RawTerm.Atom(eqName);
+        }
+        if (RawContainsFreeAtom(newRawType, targetName))
+            throw new KernelException("rw-in would capture the rewritten fact name");
+        var rewrite = new RawTerm.Seq([new RawTerm.Atom("rewrite"), stepType, equalityProof, new RawTerm.Atom(targetName)]);
+        Term proof = ElabProof(rewrite, newRawType, new List<string>(scope), new List<LocalFact>(facts));
+        Term newType = ElabTerm(newRawType, scope);
+        var bodyScope = new List<string>(scope) { targetName };
+        var bodyFacts = new List<LocalFact>(facts)
+        {
+            new LocalFact(targetName, Kernel.Shift(newType, 0, 1), bodyScope.Count, newRawType, Value: proof)
+        };
+        Term body = ElabProof(items[3], expected, bodyScope, bodyFacts);
+        return new Term.Let(targetName, newType, proof, body);
+    }
+
     private static Term ElabProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is RawTerm.Seq(var exactItems) && exactItems.Length > 0
@@ -1782,7 +1832,8 @@ public static class Syntax
             if (exactItems.Length != 2) throw new KernelException("usage: (exact TERM)");
             return ElabTerm(exactItems[1], scope);
         }
-        Term? elaborated = ElabContradictionProof(raw, expected, scope, facts)
+        Term? elaborated = ElabRwInProof(raw, expected, scope, facts)
+            ?? ElabContradictionProof(raw, expected, scope, facts)
             ?? ElabAssumptionProof(raw, expected, scope, facts)
             ?? ElabIntroProof(raw, expected, scope, facts)
             ?? ElabSumFactCasesProof(raw, expected, scope, facts)

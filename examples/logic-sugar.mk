@@ -240,6 +240,16 @@
 (def haveWithInferredType
   (pi (n : Nat) (Eq Nat n n))
   (intro (have (h := (refl Nat n)) assumption)))
+(def rwInHypothesis
+  (pi (P : (pi (n : Nat) Prop))
+    (pi (x : Nat) (pi (y : Nat) (pi (hxy : (Eq Nat x y))
+      (pi (hy : (app P y)) (app P x))))))
+  (intro (intro (intro (intro (intro (rw-in hy hxy assumption)))))))
+(def rwInHypothesisReverse
+  (pi (P : (pi (n : Nat) Prop))
+    (pi (x : Nat) (pi (y : Nat) (pi (hxy : (Eq Nat x y))
+      (pi (hx : (app P x)) (app P y))))))
+  (intro (intro (intro (intro (intro (rw-in hx hxy assumption)))))))
 (def natNoZeroSucc
   (pi (n : Nat) (pi (h : (Eq Nat zero (succ n))) Empty))
   (intro (intro

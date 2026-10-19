@@ -211,6 +211,8 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (intro (intro (intro (intro (rewrite (Eq Nat x y) h rfl))))) (pi (f : (pi (n : Nat) Nat)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat (app f x) (app f y)))))))"));
         ExpectOk("rewrite_proof_sugar_transports_right_endpoint", () =>
             Syntax.ElaborateSource("(check (intro (intro (intro (intro (rewrite-rhs (Eq Nat x y) h rfl))))) (pi (f : (pi (n : Nat) Nat)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat (app f y) (app f x)))))))"));
+        ExpectFail("rw_in_requires_visible_local_target", () =>
+            Syntax.ElaborateSource("(check (rw-in missing equality assumption) Nat)"));
         ExpectOk("rw_uses_local_equality_name", () =>
             Syntax.ElaborateSource("(check (intro (intro (intro (rw h rfl)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x y)))))"));
         ExpectOk("rw_rhs_uses_local_equality_name", () =>

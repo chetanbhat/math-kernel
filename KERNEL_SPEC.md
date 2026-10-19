@@ -169,6 +169,10 @@ conservative capture check. These are elaborator conveniences,
 not additions to the trusted typing rules, and their Rust/C# source
 correspondence is covered by shared examples and parity checks rather than a
 formal refinement theorem.
+The form `(rw-in LOCAL_FACT EQUALITY_FACT BODY)` similarly transports a local
+fact across either orientation of a visible equality, then shadows the fact
+name inside `BODY` with an ordinary `Let`. It rejects goals that mention the
+shadowed fact name, and the generated transport remains kernel checked.
 The `(rw ((Eq B FROM TO) PROOF)... BODY)` and `rw-rhs` forms accept one or more
 explicit rewrite-step pairs and expand them left to right into nested `rewrite`
 or `rewrite-rhs` forms respectively.

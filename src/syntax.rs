@@ -48,7 +48,8 @@
 //! checked theorem whose premises can be discharged,
 //! `(apply FUNCTION ARGUMENT...)`, or
 //! `(apply LOCAL_OR_GLOBAL_FUNCTION)` with bounded premise search,
-//! `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`, multi-step `(rw STEP...
+//! `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`, local `(rw-in FACT EQ BODY)`,
+//! multi-step `(rw STEP...
 //! BODY)` / `(rw-rhs STEP... BODY)` chains (a step may name a local equality
 //! fact or give an explicit `((Eq B FROM TO) PROOF)` pair), and `(symm PROOF)`
 //! for equality symmetry. `(simp H...)` applies named local equalities in order
@@ -2627,6 +2628,76 @@ fn elab_rewrite_proof(
     })())
 }
 
+/// Rewrite a visible local proposition and shadow it with the transported
+/// proof, encoded as an ordinary checked `Let`.
+fn elab_rw_in_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    let items = match raw {
+        RawTerm::List(items) if !items.is_empty() && matches!(&items[0], RawTerm::Atom(h) if h == "rw-in") => items,
+        _ => return None,
+    };
+    Some((|| {
+        if items.len() != 4 || !matches!(&items[1], RawTerm::Atom(_)) || !matches!(&items[2], RawTerm::Atom(_)) {
+            return Err("usage: (rw-in LOCAL_FACT EQUALITY_FACT BODY)".into());
+        }
+        let (RawTerm::Atom(target_name), RawTerm::Atom(eq_name)) = (&items[1], &items[2]) else { unreachable!() };
+        if raw_contains_free_atom(expected, target_name) {
+            return Err("rw-in cannot rewrite a fact used in the outer goal".into());
+        }
+        let target = facts.iter().rev().find(|fact| fact.name == *target_name && fact.depth > 0
+            && fact.depth <= scope.len() && scope[fact.depth - 1] == fact.name
+            && !scope[fact.depth..].iter().any(|name| name == &fact.name))
+            .ok_or_else(|| format!("rw-in target `{target_name}` is not a visible local fact"))?;
+        let target_ty = target.raw_ty.as_ref().ok_or_else(|| "rw-in target needs a surface type".to_string())?;
+        let equality = facts.iter().rev().find(|fact| fact.name == *eq_name
+            && (fact.depth == 0 && !scope.iter().any(|name| name == &fact.name)
+                || fact.depth > 0 && fact.depth <= scope.len() && scope[fact.depth - 1] == fact.name
+                    && !scope[fact.depth..].iter().any(|name| name == &fact.name)))
+            .ok_or_else(|| format!("rw-in equality `{eq_name}` is not visible"))?;
+        let eq_ty = equality.raw_ty.as_ref().ok_or_else(|| "rw-in equality needs a surface type".to_string())?;
+        let RawTerm::List(eq) = eq_ty else { return Err("rw-in equality must have type `(Eq A FROM TO)`".into()); };
+        if eq.len() != 4 || !matches!(&eq[0], RawTerm::Atom(h) if h == "Eq") {
+            return Err("rw-in equality must have type `(Eq A FROM TO)`".into());
+        }
+        let mut rewrite_scope = scope.clone();
+        let (new_raw_ty, step_ty, equality_proof) = match replace_rewrite_raw(target_ty, &eq[2], &eq[3], &mut rewrite_scope)? {
+            (new_ty, true) => (
+                new_ty,
+                RawTerm::List(vec![eq[0].clone(), eq[1].clone(), eq[3].clone(), eq[2].clone()]),
+                RawTerm::List(vec![RawTerm::Atom("symm".into()), RawTerm::Atom(eq_name.clone())]),
+            ),
+            (_, false) => {
+                let (new_ty, found) = replace_rewrite_raw(target_ty, &eq[3], &eq[2], &mut scope.clone())?;
+                if !found { return Err("neither equality endpoint occurs in the local fact type".into()); }
+                (new_ty, eq_ty.clone(), RawTerm::Atom(eq_name.clone()))
+            }
+        };
+        if raw_contains_free_atom(&new_raw_ty, target_name) {
+            return Err("rw-in would capture the rewritten fact name".into());
+        }
+        let rewrite = RawTerm::List(vec![RawTerm::Atom("rewrite".into()), step_ty, equality_proof, RawTerm::Atom(target_name.clone())]);
+        let proof = elab_proof(&rewrite, &new_raw_ty, &mut scope.clone(), &mut facts.clone())?;
+        let new_ty = elab_term(&new_raw_ty, scope)?;
+        let mut body_scope = scope.clone();
+        body_scope.push(target_name.clone());
+        let mut body_facts = facts.clone();
+        body_facts.push(LocalFact {
+            name: target_name.clone(),
+            ty: shift(&new_ty, 0, 1)?,
+            depth: body_scope.len(),
+            raw_ty: Some(new_raw_ty),
+            environment: None,
+            value: Some(proof.clone()),
+        });
+        let body = elab_proof(&items[3], expected, &mut body_scope, &mut body_facts)?;
+        Ok(Term::Let(target_name.clone(), Box::new(new_ty), Box::new(proof), Box::new(body)))
+    })())
+}
+
 /// Elaborate conjunction introduction from the encoded `Sigma` pair.
 fn elab_split_proof(
     raw: &RawTerm,
@@ -2928,6 +2999,9 @@ fn elab_proof(
             }
             return elab_term(&xs[1], scope);
         }
+    }
+    if let Some(result) = elab_rw_in_proof(raw, expected, scope, facts) {
+        return result;
     }
     if let Some(result) = elab_contradiction_proof(raw, expected, scope, facts) {
         return result;
@@ -3439,6 +3513,13 @@ mod tests {
     #[test]
     fn rewrite_proof_sugar_transports_the_right_endpoint() {
         elaborate_source("(check (intro (intro (intro (intro (rewrite-rhs (Eq Nat x y) h rfl))))) (pi (f : (pi (n : Nat) Nat)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat (app f y) (app f x)))))))").unwrap();
+    }
+
+    #[test]
+    fn rw_in_rewrites_local_facts_through_checked_transport() {
+        elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
+        let missing = elaborate_source("(check (rw-in missing equality assumption) Nat)").unwrap_err();
+        assert!(missing.contains("target `missing` is not a visible local fact"), "{missing}");
     }
 
     #[test]
