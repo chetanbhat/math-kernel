@@ -76,6 +76,23 @@
             (symm (apply addSuccLeft n m))))))))
 (check (app (app addComm 2) 3)
   (Eq Nat (app (app add 2) 3) (app (app add 3) 2)))
+(def addAssoc
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (Eq Nat (app (app add (app (app add a) b)) c)
+      (app (app add a) (app (app add b) c))))))
+  (intro
+    (intro
+      (induction
+        rfl
+        (intro
+          (intro
+            (apply succCong
+              (app (app add (app (app add a) b)) c)
+              (app (app add a) (app (app add b) c))
+              ih)))))))
+(check (app (app (app addAssoc 1) 2) 3)
+  (Eq Nat (app (app add (app (app add 1) 2)) 3)
+    (app (app add 1) (app (app add 2) 3))))
 
 (check (app addZeroLeft 5) (Eq Nat (app (app add zero) 5) 5))
 

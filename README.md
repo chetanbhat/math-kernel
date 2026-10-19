@@ -98,9 +98,9 @@ elaboration, and the kernel never sees them again.
   `1 + 1 = 2` proved by computation (`rfl` after reduction), plus checked
   `intro`, Nat induction and cases, reflexivity, equality symmetry, and
   transitivity and `calc` equality chains, local proof facts with `have`, left- and right-side equality rewriting inside application and lambda endpoints, conjunction split, disjunction introduction, Sum cases, and
-  empty elimination. It also proves the general successor-addition lemma and
-  commutativity of addition by induction, theorem application, congruence, and
-  equality transitivity.
+  empty elimination. It also proves the general successor-addition lemma,
+  commutativity, and associativity of addition by induction, theorem
+  application, congruence, and equality transitivity.
   It proves `0 + n = n` and exercises nested binder lifting in induction and
   cases expansions.
 - [`arithmetic/README.md`](arithmetic/README.md) — the proof map and
