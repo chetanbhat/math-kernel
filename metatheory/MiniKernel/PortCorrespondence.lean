@@ -7118,6 +7118,28 @@ theorem rustInferPrimitive_typed {maxLevel : Nat} {context : RustContext}
       (erase term) (erase inferred) :=
   (rustInferPrimitive_sound hresult).sound
 
+/-- A primitive inference result remains well typed after all validated global
+definitions are unfolded into the certified axiom context. This connects the
+algorithm-shaped inference evaluator not only to typing under resolved global
+indices, but also to the context in which definition bodies have been
+instantiated. -/
+theorem rustInferPrimitive_typed_afterGlobalInstantiation {maxLevel : Nat}
+    {environment : RustEnvironment} {term inferred : RustTerm}
+    (hcert : CertifiedGlobalEnvironment environment)
+    (hresult : rustInferPrimitive maxLevel
+      (contextTypes (resolvedRuntimeContext environment))
+      (resolveGlobalNames environment 0 term) = some inferred) :
+    MiniKernel.DependentPi.HasTypeSum
+      (instantiatedRuntimeContext (resolvedRuntimeContext environment))
+      (instantiateRuntimeTerm (resolvedRuntimeContext environment)
+        (erase (resolveGlobalNames environment 0 term)))
+      (instantiateRuntimeTerm (resolvedRuntimeContext environment) (erase inferred)) := by
+  have htyping : MiniKernel.DependentPi.HasTypeSum
+      (eraseRuntimeContextTypes (resolvedRuntimeContext environment))
+      (erase (resolveGlobalNames environment 0 term)) (erase inferred) := by
+    simpa [erase_contextTypes] using rustInferPrimitive_typed hresult
+  exact hcert.runtimeContextOK.instantiation_preserves_typing htyping
+
 /-- An application is typed when the inferred function type converts to a Pi
 and the inferred argument type converts to its domain. This exposes the
 conversion premises used by executable WHNF plus `check`, while keeping the

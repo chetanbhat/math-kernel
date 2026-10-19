@@ -606,6 +606,9 @@ take successful evaluator results into the resolved-global public sort/check
 contracts, avoiding an intermediate fragment witness. The check corollary
 still takes the expected-type result and conversion evidence explicitly; the
 Lean evaluator is not yet a model of all executable fuel and error behavior.
+Under a certified global environment, successful primitive inference also
+preserves typing after global definitions are instantiated into the axiom
+context, for both the subject and its inferred type.
 The semantic conversion premises are present, but correspondence of the
 executable WHNF and definitional-equality procedures, global resolution during
 checking, conversion-driven EqRec motive shapes, Sigma pair inference with
