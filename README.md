@@ -149,7 +149,7 @@ compare — with different redexes.
 ## Deliberate omissions
 
 Universe polymorphism, general (user-declared) inductives, quotient types,
-proof irrelevance, eta conversion, coercions, unification, implicits, nested
+proof irrelevance, eta conversion, coercions, general unification, implicits, nested
 tactic blocks, and induction over datatypes beyond `Nat`. Builtins are fully
 applied; there is no partial application of recursors. The top-level Nat
 induction form and local Nat induction both lower to `natRec`, which the kernel

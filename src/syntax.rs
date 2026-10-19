@@ -2041,6 +2041,43 @@ fn auto_apply_from(
     None
 }
 
+/// Infer a theorem's leading Pi arguments when its result is a first-order
+/// pattern in equality/application structure. The emitted applications remain
+/// ordinary terms and are checked by the kernel.
+fn infer_apply_arguments(function: Term, function_ty: &Term, target_ty: &Term) -> Option<Term> {
+    fn match_pattern(pattern: &Term, target: &Term, holes: &mut [(String, Option<Term>)]) -> bool {
+        if let Term::Const(name) = pattern {
+            if let Some((_, slot)) = holes.iter_mut().find(|(hole, _)| hole == name) {
+                return match slot { Some(value) => value == target, None => { *slot = Some(target.clone()); true } };
+            }
+        }
+        match (pattern, target) {
+            (Term::App(f, a), Term::App(g, b)) => match_pattern(f, g, holes) && match_pattern(a, b, holes),
+            (Term::Eq(a, l, r), Term::Eq(b, m, n)) => match_pattern(a, b, holes) && match_pattern(l, m, holes) && match_pattern(r, n, holes),
+            (Term::Succ(a), Term::Succ(b)) => match_pattern(a, b, holes),
+            (Term::Fst(a), Term::Fst(b)) | (Term::Snd(a), Term::Snd(b)) => match_pattern(a, b, holes),
+            _ => pattern == target,
+        }
+    }
+    let mut ty = function_ty.clone();
+    let mut holes = Vec::new();
+    while let Term::Pi(_, _, codomain) = ty {
+        let name = format!("$mini_apply_hole_{}", holes.len());
+        holes.push((name.clone(), None));
+        ty = subst_top(&Term::Const(name), &codomain).ok()?;
+    }
+    if holes.is_empty() || !match_pattern(&ty, target_ty, &mut holes) || holes.iter().any(|(_, v)| v.is_none()) { return None; }
+    let mut result = function;
+    let mut current_ty = function_ty.clone();
+    for (_, value) in holes {
+        let Term::Pi(_, _, codomain) = current_ty else { return None; };
+        let argument = value?;
+        current_ty = subst_top(&argument, &codomain).ok()?;
+        result = Term::App(Box::new(result), Box::new(argument));
+    }
+    (current_ty == *target_ty).then_some(result)
+}
+
 /// Apply a theorem explicitly, or solve its Pi premises from local facts.
 fn elab_apply_proof(
     raw: &RawTerm,
@@ -2089,7 +2126,8 @@ fn elab_apply_proof(
                 else { Term::Bound(function_index) };
             let target_ty = elab_term(expected, scope)?;
             let mut budget = 4096;
-            return auto_apply_from(function, function_ty, &target_ty, scope, facts, 0, &mut budget)
+            return infer_apply_arguments(function.clone(), &function_ty, &target_ty)
+                .or_else(|| auto_apply_from(function, function_ty, &target_ty, scope, facts, 0, &mut budget))
                 .ok_or_else(|| "automatic apply could not match all premises and the goal".into());
         }
         let mut application = args[0].clone();
@@ -3099,6 +3137,8 @@ mod tests {
         );
         let missing = elaborate_source("(check (apply zero) Nat)").unwrap_err();
         assert!(missing.contains("no local function"), "{missing}");
+        elaborate_source("(def reflNat (pi (n : Nat) (Eq Nat n n)) (lam (n : Nat) (refl Nat n))) (check (apply reflNat) (Eq Nat 4 4))").unwrap();
+        assert!(elaborate_source("(def reflNat (pi (n : Nat) (Eq Nat n n)) (lam (n : Nat) (refl Nat n))) (check (apply reflNat) (Eq Nat 4 5))").is_err());
     }
 
     #[test]

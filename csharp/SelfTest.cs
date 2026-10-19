@@ -183,6 +183,10 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (change Nat zero) (Eq Nat zero zero))"));
         ExpectOk("apply_builds_checked_explicit_application", () =>
             Syntax.ElaborateSource("(check (apply (lam (x : Nat) x) zero) Nat)"));
+        ExpectOk("apply_infers_arguments_from_equality_goal", () =>
+            Syntax.ElaborateSource("(def reflNat (pi (n : Nat) (Eq Nat n n)) (lam (n : Nat) (refl Nat n))) (check (apply reflNat) (Eq Nat 4 4))"));
+        ExpectFail("apply_rejects_inconsistent_inferred_arguments", () =>
+            Syntax.ElaborateSource("(def reflNat (pi (n : Nat) (Eq Nat n n)) (lam (n : Nat) (refl Nat n))) (check (apply reflNat) (Eq Nat 4 5))"));
         ExpectFail("apply_result_must_match_goal", () =>
             Syntax.ElaborateSource("(check (apply (lam (x : Nat) x) zero) (Eq Nat zero zero))"));
         ExpectFail("apply_requires_an_argument", () =>

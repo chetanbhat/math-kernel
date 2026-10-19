@@ -10,6 +10,11 @@
   (pi (P : Prop) (pi (hp : P) (pi (n : Nat) P))))
 (check (lam (n : Nat) (refl Nat n))
   (Prop.Forall (n : Nat) (Eq Nat n n)))
+(def reflexiveEquality
+  (Prop.Forall (n : Nat) (Eq Nat n n))
+  (lam (n : Nat) (refl Nat n)))
+; apply infers the parameter from the equality goal and emits a checked term.
+(check (apply reflexiveEquality) (Eq Nat 4 4))
 (check (exists 2 (refl Nat 2))
   (Prop.Exists (n : Nat) (Eq Nat n n)))
 (check (constructor 2 rfl)
