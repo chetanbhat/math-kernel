@@ -677,6 +677,52 @@ theorem rustWhnfFuel_natRecSuccBranch (context : RustRuntimeContext)
   · simpa [WhnfFuelResult.weakenTo] using
       (RustRuntimeWhnfMultiStep.natRecSuccBranch htargetTrace hcontinuationTrace)
 
+/-- Concrete unary-successor NatRec boundary with an opaque step: normalize
+the recursor and target, then normalize the generated application until its
+opaque function head is exposed. -/
+theorem rustWhnfFuel_natRecSucc_exactBoundary :
+    rustWhnfFuel [] [] 5
+      (.natRec (.const "m") (.natLit 9) (.const "step") (.succ .zero)) =
+        some (⟨.app (.app (.const "step") .zero)
+          (.natRec (.const "m") (.natLit 9) (.const "step") .zero),
+          ⟨0, by omega⟩⟩ : WhnfFuelResult 5) ∧
+    rustWhnfFuel [] [] 4
+      (.natRec (.const "m") (.natLit 9) (.const "step") (.succ .zero)) = none := by
+  let continuation : RustTerm :=
+    .app (.app (.const "step") .zero)
+      (.natRec (.const "m") (.natLit 9) (.const "step") .zero)
+  have hfunction : rustWhnfFuel [] [] 2 (.app (.const "step") .zero) =
+      some (⟨.app (.const "step") .zero, ⟨0, by omega⟩⟩ : WhnfFuelResult 2) := by
+    simp [rustWhnfFuel, deltaValue, lookupDeclaration, WhnfFuelResult.weakenTo,
+      WhnfFuelResult.mapTerm] <;> rfl
+  have hcontinuation : rustWhnfFuel [] [] 3 continuation =
+      some (⟨continuation, ⟨0, by omega⟩⟩ : WhnfFuelResult 3) := by
+    simp [continuation, rustWhnfFuel, hfunction, deltaValue, lookupDeclaration,
+      WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm]
+  let targetResult : WhnfFuelResult 4 := ⟨.succ .zero, ⟨3, by omega⟩⟩
+  have htargetEval : rustWhnfFuel [] [] 4 (.succ .zero) = some targetResult := by
+    simp [rustWhnfFuel, targetResult]
+  have htargetRemaining : targetResult.remaining.val = 3 := rfl
+  have hcontinuationEval : rustWhnfFuel [] [] targetResult.remaining.val continuation =
+      some (⟨continuation, ⟨0, by omega⟩⟩ : WhnfFuelResult targetResult.remaining.val) := by
+    cases htargetRemaining
+    exact hcontinuation
+  have hsuccess := rustWhnfFuel_natRecSuccBranch [] [] 4
+    (motive := .const "m") (base := .natLit 9) (step := .const "step")
+    (target := .succ .zero) (predecessor := .zero)
+    htargetEval (by simp [targetResult, Fin.val_mk]) hcontinuationEval (.refl _) (.refl _)
+  let shortTargetResult : WhnfFuelResult 3 := ⟨.succ .zero, ⟨2, by omega⟩⟩
+  have hshortTarget : rustWhnfFuel [] [] 3 (.succ .zero) = some shortTargetResult := by
+    simp [rustWhnfFuel, shortTargetResult]
+  have hshortContinuation : rustWhnfFuel [] [] shortTargetResult.remaining.val continuation = none := by
+    have hshortAtTwo : rustWhnfFuel [] [] 2 continuation = none := by
+      simp [continuation, rustWhnfFuel, deltaValue, lookupDeclaration]
+    simpa [shortTargetResult, Fin.val_mk] using hshortAtTwo
+  constructor
+  · simpa [continuation, targetResult, WhnfFuelResult.weakenTo,
+      WhnfFuelResult.mapTerm] using hsuccess.1
+  · simp [rustWhnfFuel, hshortTarget, shortTargetResult, hshortContinuation]
+
 /-- Compact positive numerals use the predecessor literal in both the
 generated step application and recursive NatRec call. -/
 theorem rustWhnfFuel_natRecNumeralSuccBranch (context : RustRuntimeContext)

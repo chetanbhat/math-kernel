@@ -306,7 +306,19 @@ public static class SelfTest
             Equal(baseCase, Eval(new Term.NatRec(motive, baseCase, step, new Term.NatLit(0))));
             Term expectedSucc = new Term.App(new Term.App(step, new Term.Zero()),
                 new Term.NatRec(motive, baseCase, step, new Term.Zero()));
-            Equal(expectedSucc, Eval(new Term.NatRec(motive, baseCase, step, new Term.Succ(new Term.Zero()))));
+            var natRecSucc = new Term.NatRec(motive, baseCase, step,
+                new Term.Succ(new Term.Zero()));
+            Equal(expectedSucc, Kernel.Whnf(env, Ctx.Empty, natRecSucc, new Fuel(5)));
+            try
+            {
+                Kernel.Whnf(env, Ctx.Empty, natRecSucc, new Fuel(4));
+                throw new KernelException("insufficient NatRec successor fuel was accepted");
+            }
+            catch (KernelException e) when (e.Message != "insufficient NatRec successor fuel was accepted")
+            {
+                if (e.Message != "reduction fuel exhausted") throw;
+            }
+            Equal(expectedSucc, Eval(natRecSucc));
             Term expectedLiteralSucc = new Term.App(new Term.App(step, new Term.NatLit(0)),
                 new Term.NatRec(motive, baseCase, step, new Term.NatLit(0)));
             Equal(expectedLiteralSucc, Eval(new Term.NatRec(motive, baseCase, step, new Term.NatLit(1))));

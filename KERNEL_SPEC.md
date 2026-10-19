@@ -770,9 +770,12 @@ beta identity fixture proves the Lean model succeeds with three shared fuel
 units and fails with two; Rust runtime tests exercise both bounds, and the C#
 self-test mirrors the fixture. A second exact boundary is now proved for
 NatRec's zero branch: fuel 3 evaluates the recursor, target, and base to the
-base value, while fuel 2 returns exhaustion. Rust and C# runtime tests assert
-the same result and boundary. These are concrete regression slices, not a
-general implementation proof. Proving that the Rust/C# fuel-driven functions implement the Lean evaluator
+base value, while fuel 2 returns exhaustion. The unary-successor branch now
+also has an exact boundary: fuel 5 returns the generated step application
+after exposing its opaque function head, while fuel 4 exhausts. Rust and C#
+runtime tests assert both results and boundaries. These are concrete
+regression slices, not a general implementation proof. Proving that the
+Rust/C# fuel-driven functions implement the Lean evaluator
 model, including bounded arithmetic, fallible substitution, and error outcomes,
 remains open. Let substitution and global definition unfolding
 compose their contraction or delta step with a continuation sequence; axioms

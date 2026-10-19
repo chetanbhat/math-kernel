@@ -478,6 +478,10 @@ normalizes the recursor, target, and base and returns the base value; fuel two
 exhausts. Rust and C# runtime tests assert the same boundary. This adds a
 recursor case to the concrete fuel-alignment evidence, without establishing
 general evaluator refinement.
+The unary-successor branch now has a matching exact theorem: fuel five
+normalizes the recursor and successor target, then the generated application
+to its opaque step head; fuel four exhausts. Rust and C# tests assert that
+result and boundary too.
 Exact fuel-aware branch theorems now connect successful model equations
 for lambda/non-lambda applications, definition and context-value unfolding,
 let substitution, EmptyRec proof normalization, all four unary/compact NatRec
