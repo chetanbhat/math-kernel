@@ -17,4 +17,7 @@ fi
 
 "$cargo_bin" test --manifest-path "$root_dir/Cargo.toml"
 "$dotnet_bin" run --project "$root_dir/csharp/MiniKernel.csproj" -- selftest
+"$cargo_bin" build --release --manifest-path "$root_dir/Cargo.toml"
+"$dotnet_bin" build "$root_dir/csharp/MiniKernel.csproj" -c Release
+python3 "$root_dir/scripts/check_ports.py" --cases 64
 "$root_dir/scripts/verify_metatheory.sh"
