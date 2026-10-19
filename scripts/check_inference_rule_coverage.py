@@ -250,6 +250,8 @@ if "theorem rustWhnfFuel_commonTarget_instantiated_scopedConv" not in whnf_lean:
     errors.append("Lean evaluator bridge lacks common-target conversion after instantiation")
 if "theorem rustDefeq_application_afterFuelledWhnf" not in whnf_lean:
     errors.append("Lean definitional-comparison model lacks compositional application conversion")
+if "theorem rustDefeq_successor_afterFuelledWhnf" not in whnf_lean:
+    errors.append("Lean definitional-comparison model lacks compositional successor conversion")
 if "def rustInferPrimitiveSum" not in lean or "theorem rustInferPrimitiveSum_sound" not in lean:
     errors.append("Lean exact Sum formation reference lacks its soundness proof")
 for injection in ("Inl", "Inr"):

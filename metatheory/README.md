@@ -166,6 +166,10 @@ targets for the function and argument fields combine through application
 congruence. This covers more than identical whole-term normal forms, while
 remaining a model theorem about successful evaluator runs rather than a proof
 that executable `defeq` always supplies those runs and premises.
+Successor comparison now has the same compositional treatment: after both
+whole terms reach successors, separately normalized fields combine through
+successor congruence. Runtime instantiation's preservation of successor shape
+is proved explicitly and included in the axiom audit.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes

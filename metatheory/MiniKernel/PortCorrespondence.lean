@@ -2996,6 +2996,17 @@ theorem instantiateRuntimeTermAux_pi (context : RustRuntimeContext) (cutoff : Na
       cases hvalue : entry.value <;>
         simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
 
+/-- Runtime instantiation preserves successor structure. -/
+theorem instantiateRuntimeTermAux_succ (context : RustRuntimeContext) (cutoff : Nat)
+    (number : MiniKernel.Term) :
+    instantiateRuntimeTermAux context cutoff (.succ number) =
+      .succ (instantiateRuntimeTermAux context cutoff number) := by
+  induction context generalizing cutoff number with
+  | nil => rfl
+  | cons entry older ih =>
+      cases hvalue : entry.value <;>
+        simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
+
 /-- Runtime local definitions cannot change a term scoped above the current
 context cutoff. -/
 theorem instantiateRuntimeTermAux_of_scoped

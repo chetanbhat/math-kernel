@@ -929,8 +929,11 @@ congruence: function and argument subterms may each normalize to independent
 common targets, after which their application terms are convertible. The
 whole terms therefore need not normalize to an identical application. This
 remains a theorem about modeled successful fuelled-WHNF premises and does not
-prove those premises are supplied for every executable comparison. Certified
-global delta endpoints
+prove those premises are supplied for every executable comparison. Successor
+terms also compare compositionally when both whole terms reach a successor
+and their fields each normalize to a common term. This proof uses an explicit
+theorem that runtime instantiation preserves successor shape. Certified global
+delta endpoints
 now also preserve arbitrary
 conversion-wrapped constant typings under a well-formed local prefix, after
 aligning the requested type with the actual variable lookup type. This proves

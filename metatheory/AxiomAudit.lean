@@ -9,6 +9,8 @@ import MiniKernel.Sum
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_sound
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_sound_terminal
 #print axioms MiniKernel.PortCorrespondence.rustDefeq_application_afterFuelledWhnf
+#print axioms MiniKernel.PortCorrespondence.rustDefeq_successor_afterFuelledWhnf
+#print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTermAux_succ
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_instantiated_trace
 #print axioms MiniKernel.PortCorrespondence.LeanWhnfValue.substAt
 #print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTermAux_preserves_LeanWhnfValue

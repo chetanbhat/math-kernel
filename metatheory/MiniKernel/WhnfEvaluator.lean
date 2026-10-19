@@ -1676,6 +1676,71 @@ theorem rustWhnfFuel_commonTarget_instantiated_scopedConv
       (MiniKernel.DependentPi.Conv.symm hrightConv.1),
     hleftConv.2.1, hrightConv.2.1⟩
 
+/-- Algorithm-shaped successor case: independently normalized numeric fields
+are combined by successor congruence after both whole terms reach successors. -/
+theorem rustDefeq_successor_afterFuelledWhnf
+    (runtimeContext : RustRuntimeContext)
+    {left right numberLeft numberRight : RustTerm}
+    {leftFuel rightFuel numberLeftFuel numberRightFuel : Nat}
+    {leftResult : WhnfFuelResult leftFuel} {rightResult : WhnfFuelResult rightFuel}
+    {numberLeftResult : WhnfFuelResult numberLeftFuel}
+    {numberRightResult : WhnfFuelResult numberRightFuel}
+    {numberCommon : RustTerm}
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase right)))
+    (hleftWhnf : rustWhnfFuel runtimeContext [] leftFuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel runtimeContext [] rightFuel right = some rightResult)
+    (hleftShape : leftResult.term = .succ numberLeft)
+    (hrightShape : rightResult.term = .succ numberRight)
+    (hnumberLeftWhnf : rustWhnfFuel runtimeContext [] numberLeftFuel numberLeft =
+      some numberLeftResult)
+    (hnumberRightWhnf : rustWhnfFuel runtimeContext [] numberRightFuel numberRight =
+      some numberRightResult)
+    (hnumberLeftShape : numberLeftResult.term = numberCommon)
+    (hnumberRightShape : numberRightResult.term = numberCommon) :
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase left))
+      (instantiateRuntimeTerm runtimeContext (erase right)) := by
+  have hleftTrace : RustRuntimeWhnfMultiStep runtimeContext [] left (.succ numberLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound runtimeContext [] leftFuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep runtimeContext [] right (.succ numberRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound runtimeContext [] rightFuel right hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightOuter := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  have hleftOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm runtimeContext (erase left))
+      (.succ (instantiateRuntimeTerm runtimeContext (erase numberLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_succ] using
+      hleftOuter.1
+  have hrightOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm runtimeContext (erase right))
+      (.succ (instantiateRuntimeTerm runtimeContext (erase numberRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_succ] using
+      hrightOuter.1
+  have hleftNumberScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase numberLeft)) := by
+    simpa [MiniKernel.Scoped, hleftShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_succ] using
+      hleftOuter.2.2
+  have hrightNumberScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase numberRight)) := by
+    simpa [MiniKernel.Scoped, hrightShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_succ] using
+      hrightOuter.2.2
+  have hnumberConv := rustWhnfFuel_commonTarget_instantiated_scopedConv runtimeContext
+    hleftNumberScoped hrightNumberScoped hnumberLeftWhnf hnumberRightWhnf
+      hnumberLeftShape hnumberRightShape
+  have hsuccConv : MiniKernel.DependentPi.Conv
+      (.succ (instantiateRuntimeTerm runtimeContext (erase numberLeft)))
+      (.succ (instantiateRuntimeTerm runtimeContext (erase numberRight))) :=
+    MiniKernel.DependentPi.Conv.succ hnumberConv.1
+  exact ⟨MiniKernel.DependentPi.Conv.trans hleftOuterConv
+      (MiniKernel.DependentPi.Conv.trans hsuccConv
+        (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
+    hleftScoped, hrightScoped⟩
+
 /-- Algorithm-shaped application case for definitional comparison. Each whole
 term WHNF reaches an application; the recursive function and argument
 comparisons may each normalize to their own common term. Congruence combines
