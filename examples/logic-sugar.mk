@@ -38,3 +38,10 @@
         (Prop.Forall (hP : (Prop.Imp P R))
           (Prop.Forall (hQ : (Prop.Imp Q R))
             (Prop.Forall (hOr : (Prop.Or P Q)) R)))))))
+
+; The split proof form builds the existing dependent pair for Prop.And.
+(def andSplit
+  (Prop.Forall (P : Prop) (Prop.Forall (hp : P) (Prop.And P P)))
+  (intro (intro (split hp hp))))
+(check (app (app andSplit Prop.True) (lam (e : Empty) e))
+  (Prop.And Prop.True Prop.True))

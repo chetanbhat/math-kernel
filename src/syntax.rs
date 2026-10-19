@@ -980,6 +980,33 @@ fn elab_trans_proof(
     })())
 }
 
+/// Elaborate conjunction introduction from the encoded `Sigma` pair.
+fn elab_split_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+) -> Option<Result<Term, String>> {
+    let args = match raw {
+        RawTerm::List(items) if !items.is_empty()
+            && matches!(&items[0], RawTerm::Atom(head) if head == "split") => &items[1..],
+        _ => return None,
+    };
+    Some((|| {
+        if args.len() != 2 {
+            return Err("usage: (split LEFT_PROOF RIGHT_PROOF)".to_string());
+        }
+        let parts = match expected {
+            RawTerm::List(items) if items.len() == 3
+                && matches!(&items[0], RawTerm::Atom(head) if head == "Prop.And") => items,
+            _ => return Err("split proof expects a `(Prop.And LEFT RIGHT)` goal".to_string()),
+        };
+        let sigma_ty = elab_term(expected, scope)?;
+        let left = elab_proof(&args[0], &parts[1], scope)?;
+        let right = elab_proof(&args[1], &parts[2], scope)?;
+        Ok(Term::Pair(Box::new(sigma_ty), Box::new(left), Box::new(right)))
+    })())
+}
+
 fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Result<Term, String> {
     if let Some(result) = elab_intro_proof(raw, expected, scope) {
         return result;
@@ -997,6 +1024,9 @@ fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Res
         return result;
     }
     if let Some(result) = elab_trans_proof(raw, expected, scope) {
+        return result;
+    }
+    if let Some(result) = elab_split_proof(raw, expected, scope) {
         return result;
     }
     elab_term(raw, scope)
@@ -1165,6 +1195,13 @@ mod tests {
             panic!("expected direct check declaration")
         };
         assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap());
+    }
+
+    #[test]
+    fn split_proof_sugar_checks_prop_and_pair() {
+        elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
+        let error = elaborate_source("(check (split zero zero) Prop)").unwrap_err();
+        assert!(error.contains("expects a `(Prop.And LEFT RIGHT)` goal"), "{error}");
     }
 
     #[test]

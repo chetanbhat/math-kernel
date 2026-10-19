@@ -63,6 +63,13 @@ require("C# transitivity expansion", csharp,
         "ElabTransProof(RawTerm raw, RawTerm expected, List<string> scope)",
         'Atom("trans")', "new Term.EqRec(", "_trans_right",
         "usage: (trans MIDPOINT LEFT_PROOF RIGHT_PROOF)")
+require("Rust conjunction split expansion", rust,
+        "fn elab_split_proof(", 'head == "split"', "Term::Pair(",
+        'head == "Prop.And"', "usage: (split LEFT_PROOF RIGHT_PROOF)")
+require("C# conjunction split expansion", csharp,
+        "ElabSplitProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        'Atom("split")', "new Term.Pair(", 'Atom("Prop.And")',
+        "usage: (split LEFT_PROOF RIGHT_PROOF)")
 require("Shared induction regression", example,
         "(induction", "(def addZeroLeft", "(succCong", "(app addZeroLeft 5)")
 require("Shared cases regression", example,
@@ -71,6 +78,8 @@ require("Shared rfl regression", example, "(check rfl", "(Eq Nat (app (app add o
 require("Shared symmetry regression", example, "(symm h)", "symmetricByIntro")
 require("Shared transitivity regression", example,
         "(trans y xy yz)", "transSurface", "(refl Nat 4)")
+require("Shared conjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
+        "(split hp hp)", "andSplit", "Prop.And")
 require("Nested binder regressions", example,
         "(intro", "diagonalByInduction", "diagonalByCases", "(Eq Nat n n)")
 require("Exact Rust induction expansion regression", rust,
@@ -87,5 +96,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust and C# expand intro, rfl, equality symmetry/transitivity, Nat induction, and cases to core terms.")
+print("Proof-sugar guard passed: Rust and C# expand intro, rfl, equality symmetry/transitivity, conjunction split, Nat induction, and cases to core terms.")
 print("This source guard and shared example are regression evidence, not a proof of arbitrary parser refinement.")

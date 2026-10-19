@@ -712,6 +712,23 @@ public static class Syntax
         return new Term.App(transported, right);
     }
 
+    /// <summary>Elaborate conjunction introduction through its Sigma encoding.</summary>
+    private static Term? ElabSplitProof(RawTerm raw, RawTerm expected, List<string> scope)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0
+            || items[0] is not RawTerm.Atom("split"))
+            return null;
+        if (items.Length != 3)
+            throw new KernelException("usage: (split LEFT_PROOF RIGHT_PROOF)");
+        if (expected is not RawTerm.Seq(var parts) || parts.Length != 3
+            || parts[0] is not RawTerm.Atom("Prop.And"))
+            throw new KernelException("split proof expects a `(Prop.And LEFT RIGHT)` goal");
+        Term sigmaTy = ElabTerm(expected, scope);
+        Term left = ElabProof(items[1], parts[1], scope);
+        Term right = ElabProof(items[2], parts[2], scope);
+        return new Term.Pair(sigmaTy, left, right);
+    }
+
     private static Term ElabProof(RawTerm raw, RawTerm expected, List<string> scope)
     {
         Term? elaborated = ElabIntroProof(raw, expected, scope)
@@ -719,7 +736,8 @@ public static class Syntax
             ?? ElabNatCasesProof(raw, expected, scope)
             ?? ElabRflProof(raw, expected, scope)
             ?? ElabSymmProof(raw, expected, scope)
-            ?? ElabTransProof(raw, expected, scope);
+            ?? ElabTransProof(raw, expected, scope)
+            ?? ElabSplitProof(raw, expected, scope);
         return elaborated ?? ElabTerm(raw, scope);
     }
 

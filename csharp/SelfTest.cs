@@ -664,6 +664,9 @@ public static class SelfTest
         ExpectFail("trans_requires_equality_expected_type", () =>
             Syntax.ElaborateSource("(check (trans zero rfl rfl) Nat)"));
 
+        ExpectFail("split_requires_and_expected_type", () =>
+            Syntax.ElaborateSource("(check (split zero zero) Prop)"));
+
         ExpectFail("rejects_unknown_const", () =>
             Syntax.ElaborateSource("(check nosuchthing Nat)"));
 

@@ -69,8 +69,10 @@ ordinary checker still verifies `lhs` and `rhs` by definitional equality.
 `(symm PROOF)` elaborates `PROOF` against `(Eq A rhs lhs)` and constructs the
 corresponding `EqRec` with motive `fun y e => Eq A y rhs`. `(trans MID LEFT
 RIGHT)` checks its subproofs against `(Eq A lhs MID)` and `(Eq A MID rhs)`,
-then composes them with an `EqRec` motive that retains the right proof. The
-kernel checks both dependent eliminations and supplied proofs. The ordinary checker validates
+then composes them with an `EqRec` motive that retains the right proof.
+`(split LEFT RIGHT)` accepts an expected `(Prop.And P Q)` and elaborates the
+two proofs to the existing `Sigma` pair constructor. The kernel checks the
+component types. These macros add no typing rule or trusted kernel operation. The ordinary checker validates
 every generated term. These macros are untrusted
 syntax sugar and add no typing rule or trusted kernel operation. Nested tactic
 blocks, automatic goal solving, and induction over other datatypes are not
