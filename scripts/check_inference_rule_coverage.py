@@ -417,6 +417,10 @@ if "theorem rustInferPrimitiveSumTree_successfulCheck_fuelled_empty" not in defe
     errors.append("Recursive inference lacks a general fuelled check contract")
 if "#print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveSumTree_successfulCheck_fuelled_empty" not in audit:
     errors.append("General fuelled check contract is missing from the axiom audit")
+if "theorem rustInferPrimitiveSumTree_successfulCheck_fuelled_resolvedAxioms" not in defeq_lean:
+    errors.append("Fuelled check contract does not cover certified assumption globals")
+if "#print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveSumTree_successfulCheck_fuelled_resolvedAxioms" not in audit:
+    errors.append("Certified-global fuelled check contract is missing from the axiom audit")
 for marker in (
     "def rustInferPrimitiveSumTreeApplicationFuelled",
     "theorem rustInferPrimitiveSumTreeApplicationFuelled_sound",

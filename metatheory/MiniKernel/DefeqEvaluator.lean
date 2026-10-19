@@ -8115,6 +8115,65 @@ theorem rustInferPrimitiveSumTree_successfulCheck_fuelled_empty
       runtimeEnvironmentContext, eraseRuntimeContextTypes] using
       (MiniKernel.DependentPi.HasTypeSum.convert hvalueTyped hconversion)
 
+/-- Fuelled recursive inference and comparison establish public `check` for
+certified environments whose resolved entries are assumptions. This supports
+global axioms while keeping declaration validation, source closure, and the
+expected type's sort check explicit. Let-valued global definitions require the
+separate instantiation bridge. -/
+theorem rustInferPrimitiveSumTree_successfulCheck_fuelled_resolvedAxioms
+    {maxLevel : Nat} {environment : RustEnvironment}
+    {term inferred expected : RustTerm} {level fuel : Nat}
+    {comparison : RustDefeqFuelResult fuel}
+    (hcert : CertifiedGlobalEnvironment environment)
+    (hvalues : ∀ entry ∈ resolvedRuntimeContext environment, entry.value = none)
+    (htermClosed : MiniKernel.Scoped 0 (erase term))
+    (hexpectedClosed : MiniKernel.Scoped 0 (erase expected))
+    (hvalue : rustInferPrimitiveSumTree maxLevel
+      (contextTypes (resolvedRuntimeContext environment))
+      (resolveGlobalNames environment 0 term) = some inferred)
+    (hcompare : rustDefeqFuel (resolvedRuntimeContext environment) [] fuel inferred
+      (resolveGlobalNames environment 0 expected) = some comparison)
+    (hequal : comparison.equal = true)
+    (hexpected : rustInferPrimitiveSumTree maxLevel
+      (contextTypes (resolvedRuntimeContext environment))
+      (resolveGlobalNames environment 0 expected) = some (.sort level)) :
+    SuccessfulCheck environment term expected := by
+  let runtimeContext := resolvedRuntimeContext environment
+  have hcontext : MiniKernel.DependentPi.ContextOKSum
+      ((contextTypes runtimeContext).map erase) := by
+    simpa [erase_contextTypes] using hcert.runtimeContextOK.toContextOKSum
+  have hvalueFragment := rustInferPrimitiveSumTree_sound hcontext hvalue
+  have hexpectedFragment := rustInferPrimitiveSumTree_sound hcontext hexpected
+  have hvalueTyped := hvalueFragment.sound
+  have hexpectedTyped := hexpectedFragment.sound
+  have hscopes := MiniKernel.DependentPi.HasTypeSum.scoped hvalueTyped hcontext.scoped
+  have hexpectedScopes := MiniKernel.DependentPi.HasTypeSum.scoped hexpectedTyped
+    hcontext.scoped
+  have hinferredScopeInst : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase inferred)) := by
+    rw [instantiateRuntimeTerm_of_noValues hvalues,
+      instantiatedRuntimeContext_of_noValues hvalues, ← erase_contextTypes]
+    exact hscopes.2
+  have hexpectedScopeInst : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext
+        (erase (resolveGlobalNames environment 0 expected))) := by
+    rw [instantiateRuntimeTerm_of_noValues hvalues,
+      instantiatedRuntimeContext_of_noValues hvalues, ← erase_contextTypes]
+    exact hexpectedScopes.1
+  have hconversionInst := rustDefeqFuel_success_scopedConv runtimeContext
+    hcompare hequal hinferredScopeInst hexpectedScopeInst
+  have hconversion : MiniKernel.DependentPi.ScopedConv
+      ((contextTypes runtimeContext).map erase).length
+      (erase inferred) (erase (resolveGlobalNames environment 0 expected)) := by
+    rw [instantiateRuntimeTerm_of_noValues hvalues,
+      instantiateRuntimeTerm_of_noValues hvalues,
+      instantiatedRuntimeContext_of_noValues hvalues, ← erase_contextTypes] at hconversionInst
+    exact hconversionInst
+  have hchecked := MiniKernel.DependentPi.HasTypeSum.convert hvalueTyped hconversion
+  refine SuccessfulCheck.returnsUnit (level := level) htermClosed hexpectedClosed ?_ ?_
+  · simpa [erase, erase_contextTypes] using hexpectedTyped
+  · simpa [erase, erase_contextTypes] using hchecked
+
 /-- A root-application model layered over the recursive inference reference.
 It follows the executable order for application: infer the function, WHNF its
 type, infer the argument, then run definitional equality on the argument type

@@ -851,7 +851,12 @@ checker model; it still does not establish that either executable port follows
 the model. A separate generic empty-environment `check` theorem now composes
 recursive inference with a successful fuelled comparison for the inferred
 type and expected type, covering every constructor implemented by that
-recursive reference function rather than only application.
+recursive reference function rather than only application. The same check
+contract now works in certified resolved environments when every global
+entry is an assumption: name resolution, recursive inference, fuelled
+comparison, and expected-type validation compose together. Environments with
+let-valued global definitions still need the conversion/typing instantiation
+bridge.
 
 To close the recursive model's exact-shape application gap without changing
 its established soundness proof, `rustInferPrimitiveSumTreeApplicationFuelled`
