@@ -141,6 +141,9 @@ the rule. The argument's check-conversion witness stays explicit. Executable
 `check` correspondence is still open. For the empty global environment, a
 conversion-aware application derivation now packages into the successful
 public-check contract, including expected-type validation.
+That contract now also composes with the fuelled application slice through
+explicit conversion witnesses for argument checking and the caller's expected
+type. The witnesses have not yet been derived from executable comparisons.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes

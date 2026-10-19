@@ -312,6 +312,7 @@ import MiniKernel.Sum
 #print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveSumRec_sound
 #print axioms MiniKernel.PortCorrespondence.RustSumInferFragment.sumRec_ofFuelledMotive
 #print axioms MiniKernel.PortCorrespondence.RustInferFragment.application_ofFuelledFunctionType
+#print axioms MiniKernel.PortCorrespondence.RustInferFragment.application_fuelled_successfulCheck_empty
 #print axioms MiniKernel.PortCorrespondence.RustAppInfer.sound
 #print axioms MiniKernel.PortCorrespondence.RustSumAppInfer.sound
 #print axioms MiniKernel.PortCorrespondence.HasTypeSum.compatibleSteps_preserves_typing
