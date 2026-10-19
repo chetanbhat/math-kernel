@@ -130,6 +130,81 @@ theorem proofTransExpansion_erases
           (erase midpoint) (erase proofLeft))
         (erase proofRight) := rfl
 
+/-- The EqRec stage of transitivity is typed by the existing eliminator rule. -/
+theorem proofTransEqRec_hasType
+    {context : List CoreTerm} {type left midpoint right proofLeft : RustTerm}
+    {level motiveLevel : Nat}
+    (htype : HasTypeSum context (erase type) (.sort level))
+    (hleft : HasTypeSum context (erase left) (erase type))
+    (hmotive : HasTypeSum context (erase (proofTransMotive type left right))
+      (.pi (erase type)
+        (.pi (.eq (MiniKernel.liftBy 1 0 (erase type))
+          (MiniKernel.liftBy 1 0 (erase left)) (.var 0))
+          (.sort motiveLevel))))
+    (hbase : HasTypeSum context
+      (.lam (.eq (erase type) (erase left) (erase right)) (.var 0))
+      (.app (.app (erase (proofTransMotive type left right)) (erase left))
+        (.refl (erase type) (erase left))))
+    (hmidpoint : HasTypeSum context (erase midpoint) (erase type))
+    (hproofLeft : HasTypeSum context (erase proofLeft)
+      (.eq (erase type) (erase left) (erase midpoint))) :
+    HasTypeSum context
+      (erase (.eqRec type left (proofTransMotive type left right)
+        (.lam "_trans_base" (.eq type left right) (.bound 0)) midpoint proofLeft))
+      (.app (.app (erase (proofTransMotive type left right)) (erase midpoint))
+        (erase proofLeft)) := by
+  exact .eqRec htype hleft hmotive hbase hmidpoint hproofLeft
+
+/-- The full transitivity expansion is typed by application once EqRec's
+transported result is known to be the function consumed by the right proof. -/
+theorem proofTransExpansion_hasType
+    {context : List CoreTerm} {type left midpoint right proofLeft proofRight : RustTerm}
+    {level motiveLevel : Nat}
+    (htype : HasTypeSum context (erase type) (.sort level))
+    (hleft : HasTypeSum context (erase left) (erase type))
+    (hmotive : HasTypeSum context (erase (proofTransMotive type left right))
+      (.pi (erase type)
+        (.pi (.eq (MiniKernel.liftBy 1 0 (erase type))
+          (MiniKernel.liftBy 1 0 (erase left)) (.var 0))
+          (.sort motiveLevel))))
+    (hbase : HasTypeSum context
+      (.lam (.eq (erase type) (erase left) (erase right)) (.var 0))
+      (.app (.app (erase (proofTransMotive type left right)) (erase left))
+        (.refl (erase type) (erase left))))
+    (hmidpoint : HasTypeSum context (erase midpoint) (erase type))
+    (hproofLeft : HasTypeSum context (erase proofLeft)
+      (.eq (erase type) (erase left) (erase midpoint)))
+    (hconversion : ScopedConv context.length
+      (.app (.app (erase (proofTransMotive type left right)) (erase midpoint))
+        (erase proofLeft))
+      (.pi (.eq (erase type) (erase midpoint) (erase right))
+        (.eq (MiniKernel.liftBy 1 0 (erase type))
+          (MiniKernel.liftBy 1 0 (erase left))
+          (MiniKernel.liftBy 1 0 (erase right)))))
+    (hproofRight : HasTypeSum context (erase proofRight)
+      (.eq (erase type) (erase midpoint) (erase right))) :
+    HasTypeSum context (erase (proofTransExpansion type left midpoint right proofLeft proofRight))
+      (.eq (erase type) (erase left) (erase right)) := by
+  have hrec := proofTransEqRec_hasType htype hleft hmotive hbase hmidpoint hproofLeft
+  have hfunction := HasTypeSum.convert hrec hconversion
+  have happ := HasTypeSum.app hfunction hproofRight
+  have hresultType : MiniKernel.substTop (erase proofRight)
+      (.eq (MiniKernel.liftBy 1 0 (erase type))
+        (MiniKernel.liftBy 1 0 (erase left))
+        (MiniKernel.liftBy 1 0 (erase right))) =
+      .eq (erase type) (erase left) (erase right) := by
+    change MiniKernel.Term.eq
+      (MiniKernel.substAt (erase proofRight) 0
+        (MiniKernel.liftBy 1 0 (erase type)))
+      (MiniKernel.substAt (erase proofRight) 0
+        (MiniKernel.liftBy 1 0 (erase left)))
+      (MiniKernel.substAt (erase proofRight) 0
+        (MiniKernel.liftBy 1 0 (erase right))) = _
+    rw [MiniKernel.substAt_liftBy_one_cancel,
+      MiniKernel.substAt_liftBy_one_cancel,
+      MiniKernel.substAt_liftBy_one_cancel]
+  simpa only [proofTransExpansion_erases, erase, hresultType] using happ
+
 /-- Empty elimination elaborates directly to the existing EmptyRec rule. -/
 def proofAbsurdExpansion (target proof : RustTerm) : RustTerm :=
   .emptyRec target proof

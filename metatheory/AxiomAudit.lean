@@ -1348,3 +1348,5 @@ import MiniKernel.SyntaxSugar
 #print axioms MiniKernel.PortCorrespondence.proofSymmExpansion_erases
 #print axioms MiniKernel.PortCorrespondence.proofSymmExpansion_hasType
 #print axioms MiniKernel.PortCorrespondence.proofTransExpansion_erases
+#print axioms MiniKernel.PortCorrespondence.proofTransEqRec_hasType
+#print axioms MiniKernel.PortCorrespondence.proofTransExpansion_hasType
