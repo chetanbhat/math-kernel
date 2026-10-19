@@ -496,6 +496,8 @@ fuel four returns the selected opaque handler application and fuel three
 exhausts. Rust and C# assert both handler selection and both fuel outcomes.
 EmptyRec with a neutral proof is also pinned: fuel two preserves the recursor
 and fuel one exhausts, with a Lean theorem and corresponding Rust/C# tests.
+UnitRec with a neutral target has the same complementary stuck boundary: fuel
+two preserves the recursor and fuel one exhausts in Lean, Rust, and C#.
 Let/zeta substitution has an exact boundary: a bound-variable body reduces to
 the stored value at fuel two and exhausts at fuel one in Lean, Rust, and C#.
 Global delta unfolding has the same two-unit boundary for a stored definition
