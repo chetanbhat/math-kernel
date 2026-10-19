@@ -1041,6 +1041,44 @@
                 (succInjective (app (app add a) pred) b hk))))))))))))
 (check (app (app (app leSuccCases 2) 3) (app (app leAddRight 2) 2))
   (Sum (app (app Le 2) 3) (Eq Nat 2 4)))
+(def lePred
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (h : (app (app Le (succ a)) (succ b))) (app (app Le a) b))))
+  (intro (intro (intro
+    (obtain (k : Nat) (hk : (Eq Nat (app (app add (succ a)) k) (succ b))) h
+      (change (Prop.Exists (j : Nat) (Eq Nat (app (app add a) j) b))
+        (have (heq : (Eq Nat (succ (app (app add a) k)) (succ b)))
+          (trans (app (app add (succ a)) k)
+            (symm (apply addSuccLeft a k))
+            hk)
+          (exists k (succInjective (app (app add a) k) b heq)))))))))
+(def notSuccLeZero
+  (pi (a : Nat) (pi (h : (app (app Le (succ a)) zero)) Empty))
+  (intro (intro
+    (have (heq : (Eq Nat (succ a) zero))
+      (apply leZeroEq (succ a) h)
+      (absurd (apply succNotZero a heq))))))
+; Strong induction is derived from natRec and the order lemmas above. At each
+; successor, split k <= succ p into k <= p or k = succ p. The first case uses
+; the induction hypothesis; the second invokes the strong step.
+(def strongInduction
+  (pi (P : (pi (n : Nat) (Type 0)))
+    (pi (step : (pi (n : Nat) (pi (smaller : (pi (j : Nat) (pi (hj : (Lt j n)) (P j)))) (P n))))
+      (pi (n : Nat) (P n))))
+  (lam (P : (pi (n : Nat) (Type 0)))
+    (lam
+      (step : (pi (n : Nat) (pi (smaller : (pi (j : Nat) (pi (hj : (Lt j n)) (P j)))) (P n))))
+      (lam (n : Nat)
+        ((natRec (lam (v : Nat) (pi (k : Nat) (pi (hk : (Le k v)) (P k)))) (lam (k : Nat) (lam (hk : (Le k zero)) (transportData P zero k (eqSymm Nat k zero (leZeroEq k hk)) (step zero (lam (j : Nat) (lam (hj : (Lt j zero)) (emptyRec (P j) (notSuccLeZero j hj)))))))) (lam (p : Nat) (lam (ih : (pi (k : Nat) (pi (hk : (Le k p)) (P k)))) (lam (k : Nat) (lam (hk : (Le k (succ p))) (sumRec (lam (_case : (Sum (Le k p) (Eq Nat k (succ p)))) (P k)) (lam (kp : (Le k p)) (ih k kp)) (lam (ks : (Eq Nat k (succ p))) (transportData P (succ p) k (eqSymm Nat k (succ p) ks) (step (succ p) (lam (j : Nat) (lam (hj : (Lt j (succ p))) (ih j (lePred j p hj))))))) (leSuccCases k p hk)))))) n)
+          n
+          (leRefl n))))))
+
+(check strongInduction
+  (pi (P : (pi (n : Nat) (Type 0)))
+    (pi (step : (pi (n : Nat)
+      (pi (smaller : (pi (j : Nat) (pi (hj : (app (app Lt j) n)) (app P j))))
+        (app P n))))
+      (pi (n : Nat) (app P n)))))
 (def leLtTrans
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (hab : (app (app Le a) b))
