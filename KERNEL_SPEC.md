@@ -61,7 +61,11 @@ STEP)` requires an expected outer `Pi`/`Prop.Forall` over `Nat`. `(cases LEFT
 RIGHT)` handles such Nat goals or an outer `Pi`/`Prop.Forall` over `Sum` or
 `Prop.Or`; for Nat, the successor branch ignores the generated induction
 hypothesis, while Sum branches are explicit functions and elaborate through
-`SumRec`. These forms can appear inside recursively elaborated `intro` bodies.
+`SumRec`. For `induction`, `BASE` is checked at the motive for zero and `STEP`
+at the dependent step type containing both the induction index and hypothesis.
+Both branch proofs are recursively elaborated, so tactics such as `intro`,
+`rfl`, and explicit `apply` can compose inside them. The expected outer binder
+name is used for the step index and `ih` for the induction hypothesis.
 
 For an expected equality `(Eq A lhs rhs)`, `rfl` constructs `refl A lhs`; the
 ordinary checker still verifies `lhs` and `rhs` by definitional equality.
@@ -75,8 +79,8 @@ validates the witness and proof at the substituted codomain. `(left PROOF)` and 
 `(absurd EMPTY_PROOF)` constructs `EmptyRec` at the expected goal type. The
 ordinary checker validates every generated term. These forms are untrusted
 syntax sugar: they add no typing rule or trusted kernel operation. Nested
-tactic blocks, automatic goal solving, and induction over other datatypes are
-not provided; `intro` is the only recursively nestable form. In the independent
+tactic forms elaborate recursively when they take proof children; automatic
+goal solving and induction over other datatypes are not provided. In the independent
 Lean model, audited typing theorems show the generated Nat-induction lambda
 and Nat-cases expansion are well typed from the `NatRec` premises. The generated And pair, Or
 injections, and Empty elimination are well typed when their component terms

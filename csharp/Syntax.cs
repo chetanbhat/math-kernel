@@ -518,6 +518,33 @@ public static class Syntax
     /// Elaborate a top-level natural-induction proof from its expected
     /// universal type. The expansion is an ordinary lambda over NatRec; all
     /// typing remains in the trusted kernel.
+    private static RawTerm SubstituteRawName(RawTerm raw, string name, RawTerm replacement)
+    {
+        if (raw is RawTerm.Atom(var atom)) return atom == name ? replacement : raw;
+        var items = ((RawTerm.Seq)raw).Items;
+        if (items.Length == 3 && items[0] is RawTerm.Atom(var head)
+            && head is "lam" or "pi" or "Sigma" or "Prop.Forall" or "Prop.Exists"
+            && items[1] is RawTerm.Seq(var binder) && binder.Length >= 3
+            && binder[0] is RawTerm.Atom(var binderName))
+        {
+            var updatedBinder = (RawTerm[])binder.Clone();
+            updatedBinder[2] = SubstituteRawName(binder[2], name, replacement);
+            RawTerm body = binderName == name ? items[2] : SubstituteRawName(items[2], name, replacement);
+            return new RawTerm.Seq([items[0], new RawTerm.Seq(updatedBinder), body]);
+        }
+        if (items.Length == 3 && items[0] is RawTerm.Atom("let")
+            && items[1] is RawTerm.Seq(var letBinder) && letBinder.Length == 5
+            && letBinder[0] is RawTerm.Atom(var letName))
+        {
+            var updatedBinder = (RawTerm[])letBinder.Clone();
+            updatedBinder[2] = SubstituteRawName(letBinder[2], name, replacement);
+            updatedBinder[4] = SubstituteRawName(letBinder[4], name, replacement);
+            RawTerm body = letName == name ? items[2] : SubstituteRawName(items[2], name, replacement);
+            return new RawTerm.Seq([items[0], new RawTerm.Seq(updatedBinder), body]);
+        }
+        return new RawTerm.Seq(items.Select(item => SubstituteRawName(item, name, replacement)).ToArray());
+    }
+
     private static Term? ElabInductionProof(RawTerm raw, RawTerm expected, List<string> scope)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
@@ -536,8 +563,6 @@ public static class Syntax
             throw new KernelException("induction proof expects an outer `(pi (n : Nat) MOTIVE)` goal");
         }
 
-        Term baseCase = Kernel.Shift(ElabTerm(items[1], scope), 0, 1);
-        Term stepCase = Kernel.Shift(ElabTerm(items[2], scope), 0, 1);
         var (name, domain, value) = ElabBinder(expectedItems[1], scope);
         if (value is not null)
         {
@@ -545,6 +570,7 @@ public static class Syntax
             throw new KernelException("induction goal binder takes no value");
         }
         Term motiveBody;
+        RawTerm motiveRaw = expectedItems[2];
         try
         {
             motiveBody = ElabTerm(expectedItems[2], scope);
@@ -553,6 +579,19 @@ public static class Syntax
         {
             scope.RemoveAt(scope.Count - 1);
         }
+        if (expectedItems[1] is not RawTerm.Seq(var binder) || binder.Length < 3)
+            throw new KernelException("induction binder must look like `(NAME : Nat)`");
+        RawTerm zero = new RawTerm.Atom("zero");
+        RawTerm baseGoal = SubstituteRawName(motiveRaw, name, zero);
+        RawTerm stepVariable = new RawTerm.Atom(name);
+        RawTerm successor = new RawTerm.Seq([new RawTerm.Atom("succ"), stepVariable]);
+        RawTerm stepResult = SubstituteRawName(motiveRaw, name, successor);
+        RawTerm ihBinder = new RawTerm.Seq([new RawTerm.Atom("ih"), new RawTerm.Atom(":"), motiveRaw]);
+        RawTerm stepBody = new RawTerm.Seq([new RawTerm.Atom("pi"), ihBinder, stepResult]);
+        RawTerm stepGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
+            new RawTerm.Seq([binder[0], new RawTerm.Atom(":"), binder[2]]), stepBody]);
+        Term baseCase = Kernel.Shift(ElabProof(items[1], baseGoal, scope), 0, 1);
+        Term stepCase = Kernel.Shift(ElabProof(items[2], stepGoal, scope), 0, 1);
         Term motive = Kernel.Shift(new Term.Lam(name, domain, motiveBody), 0, 1);
         Term induction = new Term.NatRec(motive, baseCase, stepCase, new Term.Bound(0));
         return new Term.Lam(name, domain, induction);

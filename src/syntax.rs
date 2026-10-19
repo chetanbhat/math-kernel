@@ -692,6 +692,38 @@ pub fn elab_term(raw: &RawTerm, scope: &mut Vec<String>) -> Result<Term, String>
 /// Elaborate a top-level natural-induction proof from the expected universal
 /// type. The result is an ordinary lambda whose body is the kernel's `NatRec`;
 /// the kernel still checks the base, step, motive, and target independently.
+fn substitute_raw_name(raw: &RawTerm, name: &str, replacement: &RawTerm) -> Result<RawTerm, String> {
+    match raw {
+        RawTerm::Atom(atom) if atom == name => Ok(replacement.clone()),
+        RawTerm::Atom(_) => Ok(raw.clone()),
+        RawTerm::List(items) if items.len() == 3 && matches!(&items[0], RawTerm::Atom(h) if matches!(h.as_str(), "lam" | "pi" | "Sigma" | "Prop.Forall" | "Prop.Exists")) => {
+            let binder = match &items[1] {
+                RawTerm::List(xs) if xs.len() >= 3 => xs,
+                _ => return Ok(raw.clone()),
+            };
+            let binder_name = match &binder[0] { RawTerm::Atom(n) => n, _ => return Ok(raw.clone()) };
+            let mut new_binder = binder.clone();
+            new_binder[2] = substitute_raw_name(&binder[2], name, replacement)?;
+            let body = if binder_name == name { items[2].clone() }
+                else { substitute_raw_name(&items[2], name, replacement)? };
+            Ok(RawTerm::List(vec![items[0].clone(), RawTerm::List(new_binder), body]))
+        }
+        RawTerm::List(items) if items.len() == 3 && matches!(&items[0], RawTerm::Atom(h) if h == "let") => {
+            let binder = match &items[1] { RawTerm::List(xs) if xs.len() == 5 => xs, _ => return Ok(raw.clone()) };
+            let binder_name = match &binder[0] { RawTerm::Atom(n) => n, _ => return Ok(raw.clone()) };
+            let mut new_binder = binder.clone();
+            new_binder[2] = substitute_raw_name(&binder[2], name, replacement)?;
+            new_binder[4] = substitute_raw_name(&binder[4], name, replacement)?;
+            let body = if binder_name == name { items[2].clone() }
+                else { substitute_raw_name(&items[2], name, replacement)? };
+            Ok(RawTerm::List(vec![items[0].clone(), RawTerm::List(new_binder), body]))
+        }
+        RawTerm::List(items) => Ok(RawTerm::List(items.iter()
+            .map(|item| substitute_raw_name(item, name, replacement))
+            .collect::<Result<Vec<_>, _>>()?)),
+    }
+}
+
 fn elab_induction_proof(
     raw: &RawTerm,
     expected: &RawTerm,
@@ -724,8 +756,7 @@ fn elab_induction_proof(
                 )
             }
         };
-        let base = shift(&elab_term(&args[0], scope)?, 0, 1)?;
-        let step = shift(&elab_term(&args[1], scope)?, 0, 1)?;
+        let motive_raw = motive_body.clone();
         let (name, domain, value) = elab_binder(binder, scope, false)?;
         if value.is_some() {
             scope.pop();
@@ -735,6 +766,22 @@ fn elab_induction_proof(
         scope.pop();
         let motive_body = motive_body?;
         let motive = Term::Lam(name.clone(), Box::new(domain.clone()), Box::new(motive_body));
+        let (binder_name, binder_domain) = match binder {
+            RawTerm::List(xs) if xs.len() >= 3 => (xs[0].clone(), xs[2].clone()),
+            _ => return Err("induction binder must look like `(NAME : Nat)`".into()),
+        };
+        let zero = RawTerm::Atom("zero".into());
+        let base_goal = substitute_raw_name(&motive_raw, &name, &zero)?;
+        let step_var = RawTerm::Atom(name.clone());
+        let successor = RawTerm::List(vec![RawTerm::Atom("succ".into()), step_var.clone()]);
+        let step_result = substitute_raw_name(&motive_raw, &name, &successor)?;
+        let ih_binder = RawTerm::List(vec![RawTerm::Atom("ih".into()),
+            RawTerm::Atom(":".into()), motive_raw]);
+        let step_body = RawTerm::List(vec![RawTerm::Atom("pi".into()), ih_binder, step_result]);
+        let step_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+            RawTerm::List(vec![binder_name, RawTerm::Atom(":".into()), binder_domain]), step_body]);
+        let base = shift(&elab_proof(&args[0], &base_goal, scope)?, 0, 1)?;
+        let step = shift(&elab_proof(&args[1], &step_goal, scope)?, 0, 1)?;
         let motive = shift(&motive, 0, 1)?;
         let induction = Term::NatRec(
             Box::new(motive),
@@ -1540,6 +1587,17 @@ mod tests {
         };
         let direct = elab_term(term, &mut Vec::new()).unwrap();
         assert_eq!(actual, direct);
+    }
+
+    #[test]
+    fn induction_branch_proofs_are_checked_against_the_motive() {
+        let error = elaborate_source("(check (induction (refl Nat zero) (intro (intro (refl Nat n)))) (pi (n : Nat) (Eq Nat n n)))").unwrap_err();
+        assert!(error.contains("expected") || error.contains("inferred"), "{error}");
+        let shadowed = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+            RawTerm::List(vec![RawTerm::Atom("n".into()), RawTerm::Atom(":".into()), RawTerm::Atom("Nat".into())]),
+            RawTerm::List(vec![RawTerm::Atom("Eq".into()), RawTerm::Atom("Nat".into()),
+                RawTerm::Atom("n".into()), RawTerm::Atom("x".into())])]);
+        assert_eq!(substitute_raw_name(&shadowed, "n", &RawTerm::Atom("zero".into())).unwrap(), shadowed);
     }
 
     #[test]

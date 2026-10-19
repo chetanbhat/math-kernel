@@ -681,6 +681,8 @@ public static class SelfTest
 
         ExpectFail("induction_requires_universal_expected_type", () =>
             Syntax.ElaborateSource("(check (induction zero (lam (n : Nat) (lam (ih : Nat) ih))) Nat)"));
+        ExpectFail("induction_step_is_checked_at_the_motive", () =>
+            Syntax.ElaborateSource("(check (induction (refl Nat zero) (intro (intro (refl Nat n)))) (pi (n : Nat) (Eq Nat n n)))"));
 
         ExpectFail("cases_requires_universal_expected_type", () =>
             Syntax.ElaborateSource("(check (cases zero (lam (n : Nat) zero)) Nat)"));

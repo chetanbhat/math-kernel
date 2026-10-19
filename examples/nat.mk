@@ -44,11 +44,18 @@
   (Prop.Forall (n : Nat) (Eq Nat (app (app add zero) n) n))
   (induction
     (refl Nat zero)
-    (lam (k : Nat)
-      (lam (ih : (Eq Nat (app (app add zero) k) k))
-        (succCong (app (app add zero) k) k ih)))))
+    (intro
+      (intro
+        (apply succCong (app (app add zero) n) n ih)))))
 
 (check (app addZeroLeft 5) (Eq Nat (app (app add zero) 5) 5))
+
+; Substitution of the induction index respects a shadowing inner binder.
+(check
+  (induction rfl (intro (intro rfl)))
+  (pi (n : Nat)
+    (Eq (pi (n : Nat) Nat)
+      (lam (n : Nat) n) (lam (n : Nat) n))))
 
 ; Cases supplies separate zero/successor proofs and hides NatRec's IH argument.
 (check
