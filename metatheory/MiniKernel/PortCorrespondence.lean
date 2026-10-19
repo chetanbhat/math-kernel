@@ -7691,6 +7691,130 @@ theorem rustInferPrimitiveSumRec_sound {maxLevel : Nat} {context : RustContext}
     (.core (rustInferPrimitive_sound hrightCase))
     (.core (rustInferPrimitive_sound htarget))⟩
 
+/-- Recursive reference slice for Sum formation and exact annotated injections.
+Other constructors delegate to the already checked core primitive model. The
+slice can nest Sum types and injections inside one another without widening
+the conversion-closed base fragment. -/
+def rustInferPrimitiveSumTree (maxLevel : Nat) (context : RustContext) :
+    RustTerm → Option RustTerm
+  | .sum left right =>
+      match rustInferPrimitiveSumTree maxLevel context left with
+      | some (.sort leftLevel) =>
+          match rustInferPrimitiveSumTree maxLevel context right with
+          | some (.sort rightLevel) => some (.sort (max leftLevel rightLevel))
+          | _ => none
+      | _ => none
+  | .inl annotation value =>
+      match rustInferPrimitiveSumTree maxLevel context annotation with
+      | some (.sort _) =>
+          match annotation with
+          | .sum left right =>
+              if rustInferPrimitiveSumTree maxLevel context value == some left then
+                some (.sum left right)
+              else none
+          | _ => none
+      | _ => none
+  | .inr annotation value =>
+      match rustInferPrimitiveSumTree maxLevel context annotation with
+      | some (.sort _) =>
+          match annotation with
+          | .sum left right =>
+              if rustInferPrimitiveSumTree maxLevel context value == some right then
+                some (.sum left right)
+              else none
+          | _ => none
+      | _ => none
+  | term => rustInferPrimitive maxLevel context term
+
+example : rustInferPrimitiveSumTree 8 []
+    (.sum (.sum .natTy .empty) (.sum .unit .natTy)) = some (.sort 1) := by decide
+
+example : rustInferPrimitiveSumTree 8 []
+    (.inl (.sum (.sum .natTy .empty) .unit)
+      (.inl (.sum .natTy .empty) .zero)) =
+    some (.sum (.sum .natTy .empty) .unit) := by decide
+
+example : rustInferPrimitiveSumTree 8 []
+    (.inr (.sum (.sum .natTy .empty) .unit) .star) =
+    some (.sum (.sum .natTy .empty) .unit) := by decide
+
+/-- Every successful result in the recursive Sum slice constructs matching
+Sum-aware inference evidence, then inherits the declarative typing theorem. -/
+theorem rustInferPrimitiveSumTree_sound {maxLevel : Nat} {context : RustContext}
+    {term inferred : RustTerm}
+    (hresult : rustInferPrimitiveSumTree maxLevel context term = some inferred) :
+    RustSumInferFragment maxLevel context term inferred := by
+  induction term generalizing inferred with
+  | sum left right ihLeft ihRight =>
+      unfold rustInferPrimitiveSumTree at hresult
+      cases hleft : rustInferPrimitiveSumTree maxLevel context left with
+      | none => simp [hleft] at hresult
+      | some leftType =>
+          cases leftType with
+          | sort leftLevel =>
+              cases hright : rustInferPrimitiveSumTree maxLevel context right with
+              | none => simp [hleft, hright] at hresult
+              | some rightType =>
+                  cases rightType with
+                  | sort rightLevel =>
+                      simp [hleft, hright] at hresult
+                      cases hresult
+                      exact .sum (ihLeft hleft) (ihRight hright)
+                  | _ => simp [hleft, hright] at hresult
+          | _ => simp [hleft] at hresult
+  | inl annotation value ihAnnotation ihValue =>
+      unfold rustInferPrimitiveSumTree at hresult
+      cases hannotation : rustInferPrimitiveSumTree maxLevel context annotation with
+      | none => simp [hannotation] at hresult
+      | some annotationType =>
+          cases annotationType with
+          | sort level =>
+              cases annotation with
+              | sum left right =>
+                  by_cases hvalue : rustInferPrimitiveSumTree maxLevel context value == some left
+                  · have hvalue' : rustInferPrimitiveSumTree maxLevel context value = some left :=
+                      beq_iff_eq.mp hvalue
+                    simp [hannotation, hvalue] at hresult
+                    cases hresult
+                    have hsum := ihAnnotation hannotation
+                    cases hsum with
+                    | sum hleft hright => exact .inl hleft hright (ihValue hvalue')
+                    | core hcore => cases hcore
+                  · simp [hannotation, hvalue] at hresult
+              | _ => rw [hannotation] at hresult; simp at hresult
+          | _ => rw [hannotation] at hresult; simp at hresult
+  | inr annotation value ihAnnotation ihValue =>
+      unfold rustInferPrimitiveSumTree at hresult
+      cases hannotation : rustInferPrimitiveSumTree maxLevel context annotation with
+      | none => simp [hannotation] at hresult
+      | some annotationType =>
+          cases annotationType with
+          | sort level =>
+              cases annotation with
+              | sum left right =>
+                  by_cases hvalue : rustInferPrimitiveSumTree maxLevel context value == some right
+                  · have hvalue' : rustInferPrimitiveSumTree maxLevel context value = some right :=
+                      beq_iff_eq.mp hvalue
+                    simp [hannotation, hvalue] at hresult
+                    cases hresult
+                    have hsum := ihAnnotation hannotation
+                    cases hsum with
+                    | sum hleft hright => exact .inr hleft hright (ihValue hvalue')
+                    | core hcore => cases hcore
+                  · simp [hannotation, hvalue] at hresult
+              | _ => rw [hannotation] at hresult; simp at hresult
+          | _ => rw [hannotation] at hresult; simp at hresult
+  | _ =>
+      simp [rustInferPrimitiveSumTree] at hresult
+      exact .core (rustInferPrimitive_sound hresult)
+
+theorem rustInferPrimitiveSumTree_typed {maxLevel : Nat} {context : RustContext}
+    {term inferred : RustTerm}
+    (hresult : rustInferPrimitiveSumTree maxLevel context term = some inferred) :
+    MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase term) (erase inferred) :=
+  (rustInferPrimitiveSumTree_sound hresult).sound
+
 /-- Inference over the Sum fragment extended by a recursive chain of root
 lets. The result type follows the executable rule: each let substitutes its
 value through the inferred body type. -/

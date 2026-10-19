@@ -956,6 +956,14 @@ proof domain, the reflexive base case, target value, and equality proof; its
 result type is the motive applied to the target and proof. A local-context
 computation example exercises the binder lifting and dependent equation type.
 Motives or premises accepted only after conversion/WHNF are still excluded.
+The new `rustInferPrimitiveSumTree` reference slice recursively composes exact
+Sum formation and annotated `inl`/`inr` inference, including nested sums and
+nested injections. Its successful results produce `RustSumInferFragment`
+evidence and then `HasTypeSum` derivations. Other term constructors delegate
+to the earlier core primitive model, so Sum inside arbitrary Pi/Sigma/recursor
+subterms, `sumRec`, and conversion/WHNF-driven cases remain outside this
+recursive slice. This is a Lean reference-model theorem, not yet a proof that
+Rust or C# execution follows the model.
 An exact-annotation let reference case now covers the Rust rule's root-zeta
 result: it infers the annotation and value, requires an exact value-type match,
 infers the body under the extended type context, and substitutes the value into
