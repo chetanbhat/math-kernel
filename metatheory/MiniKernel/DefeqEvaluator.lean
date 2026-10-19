@@ -3053,6 +3053,21 @@ theorem rustDefeqFuel_syntax_fastPath (context : RustRuntimeContext)
   | zero => rw [rustDefeqFuel.eq_1]; simp
   | succ remaining => rw [rustDefeqFuel.eq_2]; simp
 
+/-- Base case for fuel induction: a successful comparison at zero fuel can
+only be the exact-syntax fast path, so its semantic conversion is reflexive. -/
+theorem rustDefeqFuel_zero_true_conv
+    (context : RustRuntimeContext) (environment : RustEnvironment)
+    {left right : RustTerm} {result : RustDefeqFuelResult 0}
+    (heval : rustDefeqFuel context environment 0 left right = some result) :
+    MiniKernel.DependentPi.Conv (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hterms : left = right := by
+    by_cases hsyntax : left == right
+    · exact beq_iff_eq.mp hsyntax
+    · simp [rustDefeqFuel.eq_1, hsyntax] at heval
+  subst right
+  exact MiniKernel.DependentPi.Conv.refl _
+
 /-- A successful exact-syntax comparison denotes reflexive conversion after
 runtime local definitions are instantiated. -/
 theorem rustDefeqFuel_syntax_fastPath_sound (context : RustRuntimeContext)
