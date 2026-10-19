@@ -199,6 +199,14 @@ if "theorem rustInferPrimitive_sound" not in lean:
     errors.append("Lean primitive inference model lacks its fragment soundness proof")
 if "theorem rustInferPrimitive_typed" not in lean:
     errors.append("Lean primitive inference model lacks its typing corollary")
+if "def rustInferPrimitiveSum" not in lean or "theorem rustInferPrimitiveSum_sound" not in lean:
+    errors.append("Lean exact Sum formation reference lacks its soundness proof")
+for marker in (
+    "some (.sort (max leftLevel rightLevel))",
+    "RustSumInferFragment maxLevel context (.sum left right)",
+):
+    if marker not in lean:
+        errors.append(f"Lean Sum inference fragment is missing max-universe model: {marker}")
 if "| fstExact hpair =>" not in lean or "| sndExact hpair =>" not in lean:
     errors.append("Lean exact-shape Sigma projection fragment constructors are missing")
 if "def rustInferPrimitiveApplication" not in lean:
@@ -290,6 +298,11 @@ rust_arm_contracts = {
     "Term::Snd(p)": (
         "let pty = whnf(env, ctx, &infer(env, ctx, p, fuel)?, fuel)?;",
         "Term::Sigma(_, cod) => subst_top(&Term::Fst(p.clone()), &cod),",
+    ),
+    "Term::Sum(a, b)": (
+        "let i = sort_of(env, ctx, a, fuel)?;",
+        "let j = sort_of(env, ctx, b, fuel)?;",
+        "Ok(Term::Sort(i.max(j)))",
     ),
 }
 for header, markers in rust_arm_contracts.items():

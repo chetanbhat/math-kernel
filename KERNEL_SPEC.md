@@ -788,7 +788,11 @@ wraps the established core inference fragment and adds Sum formation,
 left/right injections, and dependent `sumRec`, including its branch types and
 scoped-conversion premise for the motive shape. `RustSumAppInfer` composes
 those results with dependent application. Both relations have audited
-soundness into `HasTypeSum`.
+soundness into `HasTypeSum`. Sum formation now uses `max(leftLevel,
+rightLevel)`, matching Rust and predicative universe formation; it no longer
+reuses the Pi-specific impredicative level function. An exact root Sum
+reference helper now composes successful core sort inferences and has a
+machine-checked soundness theorem into the Sum fragment.
 The primitive inference slice now also has a total Lean reference function for
 sorts, local-variable lookup, Nat constructors, Pi, lambda, and Sigma, with a
 theorem that every successful result builds `RustInferFragment` evidence and

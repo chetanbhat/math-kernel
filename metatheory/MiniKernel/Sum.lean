@@ -125,7 +125,7 @@ inductive HasTypeSum : List CoreTerm → CoreTerm → CoreTerm → Prop where
   | sum {ctx : List CoreTerm} {left right : CoreTerm} {i j : Nat} :
       HasTypeSum ctx left (.sort i) →
       HasTypeSum ctx right (.sort j) →
-      HasTypeSum ctx (.sum left right) (.sort (piLevel i j))
+      HasTypeSum ctx (.sum left right) (.sort (max i j))
   | inl {ctx : List CoreTerm} {left right value : CoreTerm} {i j : Nat} :
       HasTypeSum ctx left (.sort i) →
       HasTypeSum ctx right (.sort j) →
@@ -1489,7 +1489,7 @@ theorem HasTypeSum.invert_sum_general
     {ctx : List CoreTerm} {term ty left right : CoreTerm}
     (h : HasTypeSum ctx term ty) (hterm : term = .sum left right) :
     ∃ i j, HasTypeSum ctx left (.sort i) ∧ HasTypeSum ctx right (.sort j) ∧
-      Conv (.sort (piLevel i j)) ty := by
+      Conv (.sort (max i j)) ty := by
   induction h generalizing left right with
   | base hbase =>
       cases hterm
@@ -6748,7 +6748,7 @@ theorem HasTypeSum.sumLeft_step_preserves
     (hstep : CompatibleStep left left')
     (hleft' : HasTypeSum ctx left' (.sort i)) :
     CompatibleStep (.sum left right) (.sum left' right) ∧
-      HasTypeSum ctx (.sum left' right) (.sort (piLevel i j)) := by
+      HasTypeSum ctx (.sum left' right) (.sort (max i j)) := by
   exact ⟨.sumLeft hstep, .sum hleft' hright⟩
 
 /-- Formation of a Sum remains typed when its right component reduces. -/
@@ -6759,7 +6759,7 @@ theorem HasTypeSum.sumRight_step_preserves
     (hstep : CompatibleStep right right')
     (hright' : HasTypeSum ctx right' (.sort j)) :
     CompatibleStep (.sum left right) (.sum left right') ∧
-      HasTypeSum ctx (.sum left right') (.sort (piLevel i j)) := by
+      HasTypeSum ctx (.sum left right') (.sort (max i j)) := by
   exact ⟨.sumRight hstep, .sum hleft hright'⟩
 
 /-- Assemble Sum formation preservation from the recursive preservation cases
@@ -6781,12 +6781,12 @@ theorem HasTypeSum.sum_compatibleStep_preserves
     ⟨left', rfl, hleftStep⟩ | ⟨right', rfl, hrightStep⟩
   · have hleft' := hpreserves hleft hleftStep
     have hsum' := HasTypeSum.sum hleft' hright
-    have hconv : ScopedConv ctx.length (.sort (piLevel i j)) ty := by
+    have hconv : ScopedConv ctx.length (.sort (max i j)) ty := by
       exact ⟨hresult, (HasTypeSum.scoped hsum' hctx.scoped).2, hresultScope⟩
     exact HasTypeSum.convert hsum' hconv
   · have hright' := hpreserves hright hrightStep
     have hsum' := HasTypeSum.sum hleft hright'
-    have hconv : ScopedConv ctx.length (.sort (piLevel i j)) ty := by
+    have hconv : ScopedConv ctx.length (.sort (max i j)) ty := by
       exact ⟨hresult, (HasTypeSum.scoped hsum' hctx.scoped).2, hresultScope⟩
     exact HasTypeSum.convert hsum' hconv
 
@@ -6810,12 +6810,12 @@ theorem HasTypeSum.sum_compatibleStep_preserves_fields
     ⟨left', rfl, hleftStep⟩ | ⟨right', rfl, hrightStep⟩
   · have hleft' := hleftNext hleftStep hleft
     have hsum' := HasTypeSum.sum hleft' hright
-    have hconv : ScopedConv ctx.length (.sort (piLevel i j)) ty := by
+    have hconv : ScopedConv ctx.length (.sort (max i j)) ty := by
       exact ⟨hresult, (HasTypeSum.scoped hsum' hctx.scoped).2, hresultScope⟩
     exact HasTypeSum.convert hsum' hconv
   · have hright' := hrightNext hrightStep hright
     have hsum' := HasTypeSum.sum hleft hright'
-    have hconv : ScopedConv ctx.length (.sort (piLevel i j)) ty := by
+    have hconv : ScopedConv ctx.length (.sort (max i j)) ty := by
       exact ⟨hresult, (HasTypeSum.scoped hsum' hctx.scoped).2, hresultScope⟩
     exact HasTypeSum.convert hsum' hconv
 
@@ -8072,7 +8072,7 @@ theorem HasTypeSum.compatibleStep_preserves_typing
       rcases CompatibleStep.sum_components hfield with
         ⟨left', htarget, hleftStep⟩ | ⟨right', htarget, hrightStep⟩
       · cases htarget
-        have hsumNext := ih (ty := .sort (piLevel i j)) hctx (.sum hleft hright)
+        have hsumNext := ih (ty := .sort (max i j)) hctx (.sum hleft hright)
         obtain ⟨_, _, hleftNext, hrightNext, _⟩ := hsumNext.invert_sum_general rfl
         have hvalueConv : ScopedConv ctx.length left left' := by
           exact ⟨hleftStep.toConv, (HasTypeSum.scoped hleft hctx.scoped).1,
@@ -8082,7 +8082,7 @@ theorem HasTypeSum.compatibleStep_preserves_typing
         exact .convert hinl ⟨(Conv.sum hleftStep.toConv.symm (.refl right)).trans hresult,
           (HasTypeSum.scoped hinl hctx.scoped).2, (HasTypeSum.scoped htyping hctx.scoped).2⟩
       · cases htarget
-        have hsumNext := ih (ty := .sort (piLevel i j)) hctx (.sum hleft hright)
+        have hsumNext := ih (ty := .sort (max i j)) hctx (.sum hleft hright)
         obtain ⟨_, _, hleftNext, hrightNext, _⟩ := hsumNext.invert_sum_general rfl
         have hinl := HasTypeSum.inl hleftNext hrightNext hvalue
         exact .convert hinl ⟨(Conv.sum (.refl left) hrightStep.toConv.symm).trans hresult,
@@ -8102,13 +8102,13 @@ theorem HasTypeSum.compatibleStep_preserves_typing
       rcases CompatibleStep.sum_components hfield with
         ⟨left', htarget, hleftStep⟩ | ⟨right', htarget, hrightStep⟩
       · cases htarget
-        have hsumNext := ih (ty := .sort (piLevel i j)) hctx (.sum hleft hright)
+        have hsumNext := ih (ty := .sort (max i j)) hctx (.sum hleft hright)
         obtain ⟨_, _, hleftNext, hrightNext, _⟩ := hsumNext.invert_sum_general rfl
         have hinr := HasTypeSum.inr hleftNext hrightNext hvalue
         exact .convert hinr ⟨(Conv.sum hleftStep.toConv.symm (.refl right)).trans hresult,
           (HasTypeSum.scoped hinr hctx.scoped).2, (HasTypeSum.scoped htyping hctx.scoped).2⟩
       · cases htarget
-        have hsumNext := ih (ty := .sort (piLevel i j)) hctx (.sum hleft hright)
+        have hsumNext := ih (ty := .sort (max i j)) hctx (.sum hleft hright)
         obtain ⟨_, _, hleftNext, hrightNext, _⟩ := hsumNext.invert_sum_general rfl
         have hvalueConv : ScopedConv ctx.length right right' := by
           exact ⟨hrightStep.toConv, (HasTypeSum.scoped hright hctx.scoped).1,

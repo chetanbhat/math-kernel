@@ -239,6 +239,13 @@ fn sum_conversion_preserves_local_scope() {
 }
 
 #[test]
+fn sum_universe_uses_max_not_impredicative_pi_level() {
+    let env = Env::new();
+    let sum = Term::Sum(Box::new(Term::Unit), Box::new(Term::Empty));
+    assert_eq!(infer(&env, &Ctx::default(), &sum, &mut fuel()).unwrap(), Term::Sort(1));
+}
+
+#[test]
 fn universe_successor_does_not_wrap() {
     let env = Env::new();
     let ctx = Ctx::default();

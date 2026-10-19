@@ -5334,7 +5334,7 @@ theorem erased_sum_rule (context : RustContext) (left right : RustTerm)
       (erase right) (.sort rightLevel)) :
     MiniKernel.DependentPi.HasTypeSum (context.map erase)
       (.sum (erase left) (erase right))
-      (.sort (MiniKernel.DependentPi.piLevel leftLevel rightLevel)) :=
+      (.sort (max leftLevel rightLevel)) :=
   .sum hleft hright
 
 theorem erased_inl_rule (context : RustContext) (left right value : RustTerm)
@@ -6953,6 +6953,21 @@ theorem rustInferPrimitive_typed {maxLevel : Nat} {context : RustContext}
       (erase term) (erase inferred) :=
   (rustInferPrimitive_sound hresult).sound
 
+/-- Exact root Sum formation reference case. The primitive fragment remains
+focused on the base language; this helper composes two successful core sort
+inferences with the executable Sum universe rule. -/
+def rustInferPrimitiveSum (maxLevel : Nat) (context : RustContext)
+    (left right : RustTerm) : Option RustTerm :=
+  match rustInferPrimitive maxLevel context left with
+  | some (.sort leftLevel) =>
+      match rustInferPrimitive maxLevel context right with
+      | some (.sort rightLevel) => some (.sort (max leftLevel rightLevel))
+      | _ => none
+  | _ => none
+
+example : rustInferPrimitiveSum 8 [] .unit .empty = some (.sort 1) := rfl
+example : rustInferPrimitiveSum 8 [] .natTy .natTy = some (.sort 1) := rfl
+
 /-- Exact-annotation let inference, modeled at Rust's root-zeta result type.
 The value's inferred type must equal the annotation syntactically; conversion
 and WHNF cases are handled by the separate `RustLetInfer` relation. -/
@@ -7213,7 +7228,7 @@ inductive RustSumInferFragment (maxLevel : Nat) :
       RustSumInferFragment maxLevel context left (.sort i) →
       RustSumInferFragment maxLevel context right (.sort j) →
       RustSumInferFragment maxLevel context (.sum left right)
-        (.sort (MiniKernel.DependentPi.piLevel i j))
+        (.sort (max i j))
   | inl {context : RustContext} {left right value : RustTerm} {i j : Nat} :
       RustSumInferFragment maxLevel context left (.sort i) →
       RustSumInferFragment maxLevel context right (.sort j) →
@@ -7276,6 +7291,30 @@ theorem RustSumInferFragment.sound {maxLevel : Nat} {context : RustContext}
       exact erased_sumRec_rule context left right motive leftCase rightCase target
         leftLevel rightLevel motiveLevel ihleft ihright hmotive'
         hleftCase' hrightCase' ihtarget
+
+/-- The exact root Sum reference case is sound for the executable rule's max
+universe result. -/
+theorem rustInferPrimitiveSum_sound {maxLevel : Nat} {context : RustContext}
+    {left right : RustTerm} {inferred : RustTerm}
+    (hresult : rustInferPrimitiveSum maxLevel context left right = some inferred) :
+    RustSumInferFragment maxLevel context (.sum left right) inferred := by
+  unfold rustInferPrimitiveSum at hresult
+  cases hleft : rustInferPrimitive maxLevel context left with
+  | none => simp [hleft] at hresult
+  | some leftType =>
+      cases leftType with
+      | sort leftLevel =>
+          cases hright : rustInferPrimitive maxLevel context right with
+          | none => simp [hleft, hright] at hresult
+          | some rightType =>
+              cases rightType with
+              | sort rightLevel =>
+                  simp [hleft, hright] at hresult
+                  cases hresult
+                  exact .sum (.core (rustInferPrimitive_sound hleft))
+                    (.core (rustInferPrimitive_sound hright))
+              | _ => simp [hleft, hright] at hresult
+      | _ => simp [hleft] at hresult
 
 /-- Inference over the Sum fragment extended by a recursive chain of root
 lets. The result type follows the executable rule: each let substitutes its
