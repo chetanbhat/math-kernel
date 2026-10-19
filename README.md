@@ -108,7 +108,8 @@ elaboration, and the kernel never sees them again.
   multiplication associativity from the induction hypothesis and
   distributivity. It defines exponentiation recursively and proves the
   exponent addition law by induction using multiplication associativity and
-  commutativity.
+  commutativity. It also proves the power of a power law using multiplication's
+  successor equation and the exponent addition law.
   It proves `0 + n = n` and exercises nested binder lifting in induction and
   cases expansions.
 - [`arithmetic/README.md`](arithmetic/README.md) — the proof map and

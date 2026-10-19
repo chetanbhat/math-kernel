@@ -347,6 +347,44 @@
 (check (app (app (app powAdd 2) 3) 4)
   (Eq Nat (app (app pow 2) (app (app add 3) 4))
     (app (app mul (app (app pow 2) 3)) (app (app pow 2) 4))))
+(def powMul
+  (pi (a : Nat) (pi (m : Nat) (pi (n : Nat)
+    (Eq Nat (app (app pow (app (app pow a) m)) n)
+      (app (app pow a) (app (app mul m) n))))))
+  (intro
+    (intro
+      (induction
+        rfl
+        (intro
+          (intro
+            (have (hpow : (Eq Nat
+                (app (app mul (app (app pow a) m))
+                  (app (app pow a) (app (app mul m) n)))
+                (app (app pow a) (app (app add m) (app (app mul m) n)))))
+              (symm (apply powAdd a m (app (app mul m) n)))
+              (have (hmul : (Eq Nat
+                  (app (app add m) (app (app mul m) n))
+                  (app (app mul m) (succ n))))
+                (symm (apply mulSuccRight m n))
+                (trans
+                  (app (app mul (app (app pow a) m))
+                    (app (app pow a) (app (app mul m) n)))
+                  (apply congr Nat Nat
+                    (lam (x : Nat) (app (app mul (app (app pow a) m)) x))
+                    (app (app pow (app (app pow a) m)) n)
+                    (app (app pow a) (app (app mul m) n))
+                    ih)
+                  (trans
+                    (app (app pow a) (app (app add m) (app (app mul m) n)))
+                    hpow
+                    (apply congr Nat Nat
+                      (lam (x : Nat) (app (app pow a) x))
+                      (app (app add m) (app (app mul m) n))
+                      (app (app mul m) (succ n))
+                      hmul)))))))))))
+(check (app (app (app powMul 2) 3) 4)
+  (Eq Nat (app (app pow (app (app pow 2) 3)) 4)
+    (app (app pow 2) (app (app mul 3) 4))))
 
 (check (app addZeroLeft 5) (Eq Nat (app (app add zero) 5) 5))
 
