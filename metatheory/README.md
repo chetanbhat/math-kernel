@@ -137,8 +137,12 @@ the existing numeral-to-conversion proof, including a scoped-convertibility
 result for two recognized terms with the same value. The comparator model's
 numeric branch is now proved to return true and yield that scoped conversion
 when its two successful WHNF results are unchanged and recognized as the same
-bounded value. This establishes one complete, conditional branch of the
-modeled comparator; general recursive soundness remains open.
+bounded value. The mutual fuel induction now closes all comparator branches:
+`rustDefeqFuel_scopedSound` proves that a successful true result on scoped
+inputs yields a scoped conversion after runtime-context instantiation. Its
+convenience corollary is `rustDefeqFuel_success_scopedConv`. The theorem covers
+the Lean model with an empty global environment; it does not prove completeness
+or that the Rust and C# implementations follow the model.
 For an empty global environment, a stronger theorem composes WHNF traces to
 distinct same-value numerals into scoped conversion of the original inputs,
 given explicit scope premises for both sources and results. This result now
@@ -152,10 +156,11 @@ function and argument comparisons, `Conv.app` combines them with the outer
 WHNF traces. A field-result decomposition theorem extracts the two successful
 recursive calls from an ordered application-field result. The application
 induction-step theorem then derives their conversions from a smaller-fuel
-soundness hypothesis. A reusable field-fold theorem now turns any successful
-true field list into pointwise scoped conversions, given a soundness premise
-for its recursive comparisons. Closing that premise for all evaluator cases
-remains open. A successor-branch induction step also composes a smaller-fuel
+soundness hypothesis. A reusable field-fold theorem turns any successful true
+field list into pointwise scoped conversions, given a soundness premise for
+its recursive comparisons. Constructor bridges now consume the mutual
+induction's field conversions, including the empty and unit recursors,
+injections, and sum recursor. A successor-branch induction step also composes a smaller-fuel
 predecessor conversion through `Conv.succ` when the bounded numeral fast path
 does not apply. The dependent-pair branch uses a bounded field fold to obtain
 conversions for its annotation and both components, then composes them through
@@ -196,14 +201,13 @@ The instantiated context-length equation for pushing a binder assumption is
 proved even in the presence of older runtime definitions.
 The common-WHNF-target and equal-numeral cases now have unscoped `Conv`
 lemmas, directly matching their cases in the fuelled mutual induction.
-The model is audited and source-guarded, but the theorem that
-its successful outcomes imply Lean conversion is the next proof obligation;
-the guards are executable checks, not kernel proofs.
-The syntax-equality fast path now has kernel-checked theorems showing that it
-returns true without consuming fuel and that this result denotes reflexive
-conversion after runtime local definitions are instantiated. The general
-theorem that successful comparison outcomes imply Lean conversion remains
-open, including for WHNF and recursive branches.
+The model is audited and source-guarded. The global theorem requires scoped
+source terms and concludes scoped conversion for successful true results; it
+does not establish completeness, error correspondence, or executable-port
+equivalence. The syntax-equality fast path separately has kernel-checked
+theorems showing that it returns true without consuming fuel and that this
+result denotes reflexive conversion after runtime local definitions are
+instantiated.
 
 Fuelled evaluator traces over a successfully validated global environment now
 preserve Sum-extended typing after resolving global names into the runtime

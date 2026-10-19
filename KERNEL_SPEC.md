@@ -446,8 +446,12 @@ with `Conv.app`. A field-result decomposition extracts successful recursive
 calls, and the application induction step derives their conversions from a
 smaller-fuel soundness hypothesis. A reusable field-fold theorem produces
 pointwise scoped conversions from a true field-list result under a recursive
-soundness premise. Establishing that premise for every evaluator case remains
-open. A successor-branch induction step similarly composes predecessor
+soundness premise. The mutual fuel induction now closes that premise for all
+60 generated cases: `rustDefeqFuel_scopedSound` proves that a successful true
+comparison on scoped inputs yields a scoped conversion after runtime-context
+instantiation, with `rustDefeqFuel_success_scopedConv` as a direct corollary.
+This theorem covers the Lean model in an empty global environment; it does not
+prove completeness or executable Rust/C# correspondence. A successor-branch induction step similarly composes predecessor
 conversion through `Conv.succ` when the bounded numeric path is unavailable.
 The dependent-pair induction step obtains sound conversions for its three
 ordered fields from the bounded field fold, then composes them through
@@ -461,7 +465,7 @@ through `Conv.reflTerm`.
 The NatRec branch composes its four field conversions through `Conv.natRec`.
 The SumRec branch composes its four field conversions through `Conv.sumRec`.
 The UnitRec branch composes its three field conversions through `Conv.unitRec`.
-This is a conditional induction step, not yet the global defeq soundness theorem.
+The branch induction steps are assembled by the global defeq soundness theorem.
 The EmptyRec branch composes motive and proof conversions through
 `Conv.emptyRec` under the same conditional induction hypothesis.
 EqRec composes all six ordered fields through `Conv.eqRec`, also conditional
@@ -481,7 +485,10 @@ fields, keeping scope obligations out of the mutual induction invariant.
 The instantiated context-length equation for a pushed binder assumption is
 also proved in contexts containing older runtime definitions.
 The mutual-induction fast paths for a common WHNF target and equal bounded
-numerals now produce unscoped `Conv` directly.
+numerals now produce unscoped `Conv` directly. The global success soundness
+theorem requires scoped inputs and proves scoped conversion for successful
+true results; it does not establish completeness, error correspondence, or
+executable-port equivalence.
 This is metatheory work and does not
 change the executable kernel's trusted checker.
 

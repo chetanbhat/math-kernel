@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Guard the Lean comparator branch inventory against missing proof wrappers.
+"""Guard the Lean comparator branch inventory and global soundness theorem.
 
-This is a source coverage guard, not a proof that the wrappers assemble into
-one global evaluator soundness theorem.
+The source checks protect Rust/C#/Lean branch alignment. Lean compilation and
+the axiom audit separately check the global scoped-soundness result.
 """
 from pathlib import Path
 import re
@@ -108,5 +108,15 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
+global_soundness = "rustDefeqFuel_scopedSound"
+if not has_theorem(global_soundness):
+    errors.append(f"global positive-fuel scoped-soundness theorem missing: {global_soundness}")
+if not audited(global_soundness):
+    errors.append(f"global comparator soundness theorem missing from AxiomAudit: {global_soundness}")
+if errors:
+    print("Lean definitional-comparison soundness audit failed:", file=sys.stderr)
+    print("\n".join(errors), file=sys.stderr)
+    sys.exit(1)
+
 print(f"Comparator parity inventory: {len(branches)} successful branch families are present in Rust/C#/Lean, with audited Lean result-agnostic wrappers.")
-print("This is a source guard, including the unscoped-IH interface; it does not prove cross-port equivalence or the global positive-fuel soundness theorem.")
+print("This source guard does not prove cross-port equivalence; the Lean build and axiom audit check the global positive-fuel scoped-soundness theorem separately.")

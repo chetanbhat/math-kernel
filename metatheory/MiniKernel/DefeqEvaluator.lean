@@ -6152,4 +6152,1828 @@ theorem rustDefeqFuel_syntax_fastPath_sound (context : RustRuntimeContext)
   rustDefeqFuel [] [] 8 (.sum (.natLit 1) (.natLit 1))
     (.sum (.succ .zero) (.succ .zero)) = none
 
+def rustDefeqFieldsConversionProperty (context : RustRuntimeContext) (fuel : Nat) (fields : List (RustTerm × RustTerm)) : Prop :=
+  ∀ {result : RustDefeqFuelResult fuel}, rustDefeqFields context [] fuel fields = some result → result.equal = true → RustDefeqFieldsScoped context (instantiatedRuntimeContext context).length fields → RustDefeqFieldConversions context (instantiatedRuntimeContext context).length fields
+
+def rustDefeqFuelScopedSoundProperty (context : RustRuntimeContext) (fuel : Nat) (left right : RustTerm) : Prop :=
+  ∀ {result : RustDefeqFuelResult fuel}, rustDefeqFuel context [] fuel left right = some result → result.equal = true → MiniKernel.Scoped (instantiatedRuntimeContext context).length (instantiateRuntimeTerm context (erase left)) → MiniKernel.Scoped (instantiatedRuntimeContext context).length (instantiateRuntimeTerm context (erase right)) → MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length (instantiateRuntimeTerm context (erase left)) (instantiateRuntimeTerm context (erase right))
+
+theorem rustDefeqFuel_lambdaBranchConv_fromMutual
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right : RustTerm} {leftName rightName : String}
+    {domainLeft bodyLeft domainRight bodyRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {domainResult : RustDefeqFuelResult rightResult.remaining.val}
+    {bodyResult : RustDefeqFuelResult domainResult.remaining.val}
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .lam leftName domainLeft bodyLeft)
+    (hrightShape : rightResult.term = .lam rightName domainRight bodyRight)
+    (hdomain : rustDefeqFuel context [] rightResult.remaining.val domainLeft domainRight = some domainResult)
+    (hbody : rustDefeqFuel ({ ty := domainLeft, value := none } :: context) []
+      domainResult.remaining.val bodyLeft bodyRight = some bodyResult)
+    (hdomainConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase domainLeft))
+      (instantiateRuntimeTerm context (erase domainRight)))
+    (hbodyConvRaw : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm ({ ty := domainLeft, value := none } :: context) (erase bodyLeft))
+      (instantiateRuntimeTerm ({ ty := domainLeft, value := none } :: context) (erase bodyRight))) :
+    MiniKernel.DependentPi.Conv (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hbodyConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTermAux context 1 (erase bodyLeft))
+      (instantiateRuntimeTermAux context 1 (erase bodyRight)) := by
+    simpa [instantiateRuntimeTerm_cons_none] using hbodyConvRaw
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left
+      (.lam leftName domainLeft bodyLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right
+      (.lam rightName domainRight bodyRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+  have hleftOuter : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left))
+      (.lam (instantiateRuntimeTerm context (erase domainLeft))
+        (instantiateRuntimeTermAux context 1 (erase bodyLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_lam]
+      using hleftTrace.empty_instantiated_conv
+  have hrightOuter : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right))
+      (.lam (instantiateRuntimeTerm context (erase domainRight))
+        (instantiateRuntimeTermAux context 1 (erase bodyRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_lam]
+      using hrightTrace.empty_instantiated_conv
+  exact MiniKernel.DependentPi.Conv.trans hleftOuter
+    (MiniKernel.DependentPi.Conv.trans (MiniKernel.DependentPi.Conv.lam hdomainConv hbodyConv)
+      (MiniKernel.DependentPi.Conv.symm hrightOuter))
+
+theorem rustDefeqFuel_piBranchConv_fromMutual
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right : RustTerm} {leftName rightName : String}
+    {domainLeft bodyLeft domainRight bodyRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {domainResult : RustDefeqFuelResult rightResult.remaining.val}
+    {bodyResult : RustDefeqFuelResult domainResult.remaining.val}
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .pi leftName domainLeft bodyLeft)
+    (hrightShape : rightResult.term = .pi rightName domainRight bodyRight)
+    (hdomain : rustDefeqFuel context [] rightResult.remaining.val domainLeft domainRight = some domainResult)
+    (hbody : rustDefeqFuel ({ ty := domainLeft, value := none } :: context) []
+      domainResult.remaining.val bodyLeft bodyRight = some bodyResult)
+    (hdomainConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase domainLeft))
+      (instantiateRuntimeTerm context (erase domainRight)))
+    (hbodyConvRaw : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm ({ ty := domainLeft, value := none } :: context) (erase bodyLeft))
+      (instantiateRuntimeTerm ({ ty := domainLeft, value := none } :: context) (erase bodyRight))) :
+    MiniKernel.DependentPi.Conv (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hbodyConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTermAux context 1 (erase bodyLeft))
+      (instantiateRuntimeTermAux context 1 (erase bodyRight)) := by
+    simpa [instantiateRuntimeTerm_cons_none] using hbodyConvRaw
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left
+      (.pi leftName domainLeft bodyLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right
+      (.pi rightName domainRight bodyRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+  have hleftOuter : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left))
+      (.pi (instantiateRuntimeTerm context (erase domainLeft))
+        (instantiateRuntimeTermAux context 1 (erase bodyLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_pi]
+      using hleftTrace.empty_instantiated_conv
+  have hrightOuter : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right))
+      (.pi (instantiateRuntimeTerm context (erase domainRight))
+        (instantiateRuntimeTermAux context 1 (erase bodyRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_pi]
+      using hrightTrace.empty_instantiated_conv
+  exact MiniKernel.DependentPi.Conv.trans hleftOuter
+    (MiniKernel.DependentPi.Conv.trans (MiniKernel.DependentPi.Conv.pi hdomainConv hbodyConv)
+      (MiniKernel.DependentPi.Conv.symm hrightOuter))
+
+theorem rustDefeqFuel_sigmaBranchConv_fromMutual
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right : RustTerm}
+    {domainLeft codomainLeft domainRight codomainRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {domainResult : RustDefeqFuelResult rightResult.remaining.val}
+    {bodyResult : RustDefeqFuelResult domainResult.remaining.val}
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .sigma domainLeft codomainLeft)
+    (hrightShape : rightResult.term = .sigma domainRight codomainRight)
+    (hdomain : rustDefeqFuel context [] rightResult.remaining.val domainLeft domainRight = some domainResult)
+    (hbody : rustDefeqFuel ({ ty := domainLeft, value := none } :: context) []
+      domainResult.remaining.val codomainLeft codomainRight = some bodyResult)
+    (hdomainConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase domainLeft))
+      (instantiateRuntimeTerm context (erase domainRight)))
+    (hbodyConvRaw : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm ({ ty := domainLeft, value := none } :: context) (erase codomainLeft))
+      (instantiateRuntimeTerm ({ ty := domainLeft, value := none } :: context) (erase codomainRight))) :
+    MiniKernel.DependentPi.Conv (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hbodyConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTermAux context 1 (erase codomainLeft))
+      (instantiateRuntimeTermAux context 1 (erase codomainRight)) := by
+    simpa [instantiateRuntimeTerm_cons_none] using hbodyConvRaw
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left
+      (.sigma domainLeft codomainLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right
+      (.sigma domainRight codomainRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+  have hleftOuter : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left))
+      (.sigma (instantiateRuntimeTerm context (erase domainLeft))
+        (instantiateRuntimeTermAux context 1 (erase codomainLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_sigma]
+      using hleftTrace.empty_instantiated_conv
+  have hrightOuter : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right))
+      (.sigma (instantiateRuntimeTerm context (erase domainRight))
+        (instantiateRuntimeTermAux context 1 (erase codomainRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_sigma]
+      using hrightTrace.empty_instantiated_conv
+  exact MiniKernel.DependentPi.Conv.trans hleftOuter
+    (MiniKernel.DependentPi.Conv.trans (MiniKernel.DependentPi.Conv.sigma hdomainConv hbodyConv)
+      (MiniKernel.DependentPi.Conv.symm hrightOuter))
+
+/-- A successful fuelled comparison of scoped terms produces a scoped
+conversion in the instantiation of the runtime context. This is the global
+soundness theorem for the comparator's success result. -/
+theorem rustDefeqFuel_scopedSound (context : RustRuntimeContext) (fuel : Nat)
+    (left right : RustTerm) : rustDefeqFuelScopedSoundProperty context fuel left right := by
+  apply rustDefeqFuel.induct [] rustDefeqFieldsConversionProperty rustDefeqFuelScopedSoundProperty
+  case case1 => intro context fuel; intro result heval htrue hscoped; exact .nil
+  case case2 =>
+    intro context fuel left right rest hfirst hM2
+    intro result hfields htrue hscoped
+    simp [rustDefeqFields, hfirst] at hfields
+  case case3 =>
+    intro context fuel left right rest firstResult hfirst hfirstTrue hrest hM2 hM1
+    intro result hfields htrue hscoped
+    simp [rustDefeqFields, hfirst, hfirstTrue, hrest] at hfields
+  case case4 =>
+    intro context fuel left right rest firstResult hfirst hfirstTrue restResult hrest hM2 hM1
+    intro result hfields htrue hscoped
+    simp [rustDefeqFields, hfirst, hfirstTrue, hrest] at hfields
+    cases hfields
+    simp [RustDefeqFuelResult.weakenTo] at htrue
+    cases hscoped with
+    | cons hleftScoped hrightScoped hrestScoped =>
+        exact .cons (hM2 hfirst hfirstTrue hleftScoped hrightScoped)
+          (hM1 hrest htrue hrestScoped)
+  case case5 =>
+    intro context fuel left right rest firstResult hfirst hfirstFalse hM2
+    intro result hfields htrue hscoped
+    simp [rustDefeqFields, hfirst, hfirstFalse] at hfields
+    cases hfields
+    exact False.elim (hfirstFalse htrue)
+  case case8 =>
+    intro context left right hsyntax fuel hwhnf
+    intro result heval htrue hleftScoped hrightScoped
+    simp [rustDefeqFuel.eq_2, hsyntax, hwhnf] at heval
+  case case9 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf hrightWhnf
+    intro result heval htrue hleftScoped hrightScoped
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf] at heval
+  case case10 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf hpost
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hcommon : leftResult.term = rightResult.term := beq_iff_eq.mp hpost
+    exact (rustDefeqFuel_commonWhnfTarget_success_sound context hneq
+      hleftScoped hrightScoped hleftWhnf hrightWhnf rfl hcommon.symm heval).2
+  case case12 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf hpost predecessor number hrightShape hleftShape hnumberZero hvaluesFalse
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hnumber : number = 0 := beq_iff_eq.mp hnumberZero
+    subst number
+    have hrightValue : rustNatValueU64 rightResult.term = some 0 := by
+      simpa [hrightShape, rustNatValueU64, rustNatValue] using rfl
+    have hleftValue : rustNatValueU64 leftResult.term = none := by
+      cases hvalue : rustNatValueU64 leftResult.term with
+      | none => rfl
+      | some value =>
+          have hfalse := hvaluesFalse value 0 (by simpa [hleftShape] using hvalue)
+            (by simpa [hrightShape] using hrightValue)
+          exact False.elim hfalse
+    have hleftValueShape : rustNatValueU64 (.succ predecessor) = none := by
+      simpa [hleftShape] using hleftValue
+    have hrightValueShape : rustNatValueU64 (.natLit 0) = some 0 := by
+      simpa [hrightShape] using hrightValue
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+      hleftShape, hrightShape, hleftValueShape, hrightValueShape] at heval
+    cases heval
+    simp at htrue
+  case case13 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost predecessor number hrightShape hleftShape hnumber hrecursive hvaluesFalse hM2
+    intro result heval htrue hleftScoped hrightScoped
+    cases hleftValue : rustNatValueU64 leftResult.term with
+    | none =>
+      have hleftValueAtShape : rustNatValueU64 (.succ predecessor) = none := by
+        simpa [hleftShape] using hleftValue
+      cases hrightValue : rustNatValueU64 rightResult.term with
+      | none =>
+          have hrightValueAtShape : rustNatValueU64 (.natLit number) = none := by
+            simpa [hrightShape] using hrightValue
+          simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+            hleftShape, hrightShape, hleftValueAtShape, hrightValueAtShape, hnumber, remaining, hrecursive] at heval
+      | some rightValue =>
+          have hrightValueAtShape : rustNatValueU64 (.natLit number) = some rightValue := by
+            simpa [hrightShape] using hrightValue
+          simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+            hleftShape, hrightShape, hleftValueAtShape, hrightValueAtShape, hnumber, remaining, hrecursive] at heval
+    | some leftValue =>
+      have hleftValueAtShape : rustNatValueU64 (.succ predecessor) = some leftValue := by
+        simpa [hleftShape] using hleftValue
+      cases hrightValue : rustNatValueU64 rightResult.term with
+      | none =>
+          have hrightValueAtShape : rustNatValueU64 (.natLit number) = none := by
+            simpa [hrightShape] using hrightValue
+          simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+            hleftShape, hrightShape, hleftValueAtShape, hrightValueAtShape, hnumber, remaining, hrecursive] at heval
+      | some rightValue =>
+          have hrightValueAtShape : rustNatValueU64 (.natLit number) = some rightValue := by
+            simpa [hrightShape] using hrightValue
+          exact False.elim (hvaluesFalse leftValue rightValue hleftValue hrightValue)
+  case case16 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost number predecessor hrightShape hleftShape hnumber hrecursive hvaluesFalse hM2
+    intro result heval htrue hleftScoped hrightScoped
+    cases hleftValue : rustNatValueU64 leftResult.term with
+    | none =>
+      have hleftValueAtShape : rustNatValueU64 (.natLit number) = none := by
+        simpa [hleftShape] using hleftValue
+      cases hrightValue : rustNatValueU64 rightResult.term with
+      | none =>
+          have hrightValueAtShape : rustNatValueU64 (.succ predecessor) = none := by
+            simpa [hrightShape] using hrightValue
+          simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+            hleftShape, hrightShape, hleftValueAtShape, hrightValueAtShape, hnumber, remaining, hrecursive] at heval
+      | some rightValue =>
+          have hrightValueAtShape : rustNatValueU64 (.succ predecessor) = some rightValue := by
+            simpa [hrightShape] using hrightValue
+          simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+            hleftShape, hrightShape, hleftValueAtShape, hrightValueAtShape, hnumber, remaining, hrecursive] at heval
+    | some leftValue =>
+      have hleftValueAtShape : rustNatValueU64 (.natLit number) = some leftValue := by
+        simpa [hleftShape] using hleftValue
+      cases hrightValue : rustNatValueU64 rightResult.term with
+      | none =>
+          have hrightValueAtShape : rustNatValueU64 (.succ predecessor) = none := by
+            simpa [hrightShape] using hrightValue
+          simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+            hleftShape, hrightShape, hleftValueAtShape, hrightValueAtShape, hnumber, remaining, hrecursive] at heval
+      | some rightValue =>
+          have hrightValueAtShape : rustNatValueU64 (.succ predecessor) = some rightValue := by
+            simpa [hrightShape] using hrightValue
+          exact False.elim (hvaluesFalse leftValue rightValue hleftValue hrightValue)
+  case case14 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost predecessor number hrightShape hleftShape hnumber firstResult hrecursive hvaluesFalse hM2
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hrecursiveTrue : firstResult.equal = true := by
+      cases hleftValue : rustNatValueU64 leftResult.term with
+      | none =>
+        have hleftValueAtShape : rustNatValueU64 (.succ predecessor) = none := by
+          simpa [hleftShape] using hleftValue
+        cases hrightValue : rustNatValueU64 rightResult.term with
+        | none =>
+          have hrightValueAtShape : rustNatValueU64 (.natLit number) = none := by
+            simpa [hrightShape] using hrightValue
+          simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+            hleftShape, hrightShape, hleftValueAtShape, hrightValueAtShape, hnumber, remaining, hrecursive] at heval
+          cases heval
+          simpa [RustDefeqFuelResult.weakenTo] using htrue
+        | some rightValue =>
+          have hrightValueAtShape : rustNatValueU64 (.natLit number) = some rightValue := by
+            simpa [hrightShape] using hrightValue
+          simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+            hleftShape, hrightShape, hleftValueAtShape, hrightValueAtShape, hnumber, remaining, hrecursive] at heval
+          cases heval
+          simpa [RustDefeqFuelResult.weakenTo] using htrue
+      | some leftValue =>
+        have hleftValueAtShape : rustNatValueU64 (.succ predecessor) = some leftValue := by
+          simpa [hleftShape] using hleftValue
+        cases hrightValue : rustNatValueU64 rightResult.term with
+        | none =>
+          have hrightValueAtShape : rustNatValueU64 (.natLit number) = none := by
+            simpa [hrightShape] using hrightValue
+          simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+            hleftShape, hrightShape, hleftValueAtShape, hrightValueAtShape, hnumber, remaining, hrecursive] at heval
+          cases heval
+          simpa [RustDefeqFuelResult.weakenTo] using htrue
+        | some rightValue =>
+          have hrightValueAtShape : rustNatValueU64 (.natLit number) = some rightValue := by
+            simpa [hrightShape] using hrightValue
+          exact False.elim (hvaluesFalse leftValue rightValue hleftValue hrightValue)
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hpredScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase predecessor)) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_succ,
+        MiniKernel.Scoped] using hleftNormalScoped
+    have hnumberInst : instantiateRuntimeTerm context (erase (.natLit (number - 1))) =
+        .natLit (number - 1) := by
+      exact instantiateRuntimeTerm_of_scoped_zero context (erase (.natLit (number - 1)))
+        (by simp [erase, MiniKernel.Scoped])
+    have hnumberScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase (.natLit (number - 1)))) := by
+      rw [hnumberInst]
+      simp [MiniKernel.Scoped]
+    have hpredConv := hM2 hrecursive hrecursiveTrue hpredScoped hnumberScoped
+    have hpredConv' : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase predecessor)) (.natLit (number - 1)) := by
+      simpa [hnumberInst] using hpredConv.1
+    have hleftTrace := rustWhnfFuel_sound context [] fuel left hleftWhnf
+    have hrightTrace := rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+    have hleftOuter : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase left))
+        (.succ (instantiateRuntimeTerm context (erase predecessor))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_succ]
+        using hleftTrace.empty_instantiated_conv
+    have hrightInst : instantiateRuntimeTerm context (erase rightResult.term) = .natLit number := by
+      rw [hrightShape]
+      exact instantiateRuntimeTerm_of_scoped_zero context (.natLit number)
+        (by simp [erase, MiniKernel.Scoped])
+    have hrightOuter : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase right)) (.natLit number) := by
+      have htrace := hrightTrace.empty_instantiated_conv
+      rw [hrightInst] at htrace
+      exact htrace
+    have hconv := MiniKernel.DependentPi.Conv.trans hleftOuter
+      (MiniKernel.DependentPi.Conv.trans (MiniKernel.DependentPi.Conv.succ hpredConv' )
+        (MiniKernel.DependentPi.Conv.trans (natLitSucc_compact_conv number
+          (by intro heq; exact hnumber (by simp [heq])))
+          (MiniKernel.DependentPi.Conv.symm hrightOuter)))
+    exact ⟨hconv, hleftScoped, hrightScoped⟩
+  case case17 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost number predecessor hrightShape hleftShape hnumber firstResult hrecursive hvaluesFalse hM2
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hrecursiveTrue : firstResult.equal = true := by
+      cases hleftValue : rustNatValueU64 leftResult.term with
+      | none =>
+        have hleftValueAtShape : rustNatValueU64 (.natLit number) = none := by
+          simpa [hleftShape] using hleftValue
+        cases hrightValue : rustNatValueU64 rightResult.term with
+        | none =>
+          have hrightValueAtShape : rustNatValueU64 (.succ predecessor) = none := by
+            simpa [hrightShape] using hrightValue
+          simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+            hleftShape, hrightShape, hleftValueAtShape, hrightValueAtShape, hnumber, remaining, hrecursive] at heval
+          cases heval
+          simpa [RustDefeqFuelResult.weakenTo] using htrue
+        | some rightValue =>
+          have hrightValueAtShape : rustNatValueU64 (.succ predecessor) = some rightValue := by
+            simpa [hrightShape] using hrightValue
+          simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+            hleftShape, hrightShape, hleftValueAtShape, hrightValueAtShape, hnumber, remaining, hrecursive] at heval
+          cases heval
+          simpa [RustDefeqFuelResult.weakenTo] using htrue
+      | some leftValue =>
+        have hleftValueAtShape : rustNatValueU64 (.natLit number) = some leftValue := by
+          simpa [hleftShape] using hleftValue
+        cases hrightValue : rustNatValueU64 rightResult.term with
+        | none =>
+          have hrightValueAtShape : rustNatValueU64 (.succ predecessor) = none := by
+            simpa [hrightShape] using hrightValue
+          simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+            hleftShape, hrightShape, hleftValueAtShape, hrightValueAtShape, hnumber, remaining, hrecursive] at heval
+          cases heval
+          simpa [RustDefeqFuelResult.weakenTo] using htrue
+        | some rightValue =>
+          have hrightValueAtShape : rustNatValueU64 (.succ predecessor) = some rightValue := by
+            simpa [hrightShape] using hrightValue
+          exact False.elim (hvaluesFalse leftValue rightValue hleftValue hrightValue)
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hpredScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase predecessor)) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_succ,
+        MiniKernel.Scoped] using hrightNormalScoped
+    have hnumberInst : instantiateRuntimeTerm context (erase (.natLit (number - 1))) =
+        .natLit (number - 1) := by
+      exact instantiateRuntimeTerm_of_scoped_zero context (erase (.natLit (number - 1)))
+        (by simp [erase, MiniKernel.Scoped])
+    have hnumberScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase (.natLit (number - 1)))) := by
+      rw [hnumberInst]
+      simp [MiniKernel.Scoped]
+    have hpredConv := hM2 hrecursive hrecursiveTrue hnumberScoped hpredScoped
+    have hpredConv' : MiniKernel.DependentPi.Conv
+        (.natLit (number - 1)) (instantiateRuntimeTerm context (erase predecessor)) := by
+      simpa [hnumberInst] using hpredConv.1
+    have hleftInst : instantiateRuntimeTerm context (erase leftResult.term) = .natLit number := by
+      rw [hleftShape]
+      exact instantiateRuntimeTerm_of_scoped_zero context (.natLit number)
+        (by simp [erase, MiniKernel.Scoped])
+    have hleftTrace := rustWhnfFuel_sound context [] fuel left hleftWhnf
+    have hrightTrace := rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+    have hleftOuter : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase left)) (.natLit number) := by
+      have htrace := hleftTrace.empty_instantiated_conv
+      rw [hleftInst] at htrace
+      exact htrace
+    have hrightOuter : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase right))
+        (.succ (instantiateRuntimeTerm context (erase predecessor))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_succ]
+        using hrightTrace.empty_instantiated_conv
+    have hconv := MiniKernel.DependentPi.Conv.trans hleftOuter
+      (MiniKernel.DependentPi.Conv.trans (MiniKernel.DependentPi.Conv.symm
+        (natLitSucc_compact_conv number (by intro heq; exact hnumber (by simp [heq]))))
+        (MiniKernel.DependentPi.Conv.trans (MiniKernel.DependentPi.Conv.succ hpredConv')
+          (MiniKernel.DependentPi.Conv.symm hrightOuter)))
+    exact ⟨hconv, hleftScoped, hrightScoped⟩
+  case case15 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf hpost number predecessor hrightShape hleftShape hnumberZero hvaluesFalse
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hnumber : number = 0 := beq_iff_eq.mp hnumberZero
+    subst number
+    have hleftValue : rustNatValueU64 leftResult.term = some 0 := by
+      simpa [hleftShape, rustNatValueU64, rustNatValue] using rfl
+    have hrightValue : rustNatValueU64 rightResult.term = none := by
+      cases hvalue : rustNatValueU64 rightResult.term with
+      | none => rfl
+      | some value =>
+          have hfalse := hvaluesFalse 0 value (by simpa [hleftShape] using hleftValue)
+            (by simpa [hrightShape] using hvalue)
+          exact False.elim hfalse
+    have hleftValueShape : rustNatValueU64 (.natLit 0) = some 0 := by
+      simpa [hleftShape] using hleftValue
+    have hrightValueShape : rustNatValueU64 (.succ predecessor) = none := by
+      simpa [hrightShape] using hrightValue
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+      hleftShape, hrightShape, hleftValueShape, hrightValueShape] at heval
+    cases heval
+    simp at htrue
+  case case11 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf hpost leftValue rightValue hrightValue hleftValue
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hnormal : leftResult.term ≠ rightResult.term := by
+      intro heq
+      exact False.elim (hpost (beq_iff_eq.mpr heq))
+    have hevalTop := heval
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+      hpost, hleftValue, hrightValue] at heval
+    cases heval
+    have hvalueEq : leftValue = rightValue := beq_iff_eq.mp htrue
+    subst rightValue
+    exact (rustDefeqFuel_numericFastPath_success_sound context hneq hnormal
+      hleftWhnf hrightWhnf hleftValue hrightValue hleftScoped hrightScoped hevalTop).2
+  case case6 =>
+    intro context fuel left right hsyntax
+    intro result heval htrue hleftScoped hrightScoped
+    have heq : left = right := beq_iff_eq.mp hsyntax
+    subst right
+    exact ⟨MiniKernel.DependentPi.Conv.refl _, hleftScoped, hrightScoped⟩
+  case case7 =>
+    intro context left right hsyntax
+    intro result heval htrue hleftScoped hrightScoped
+    exact rustDefeqFuel_zero_true_scopedConv context [] heval hleftScoped hrightScoped
+  case case18 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost f1 a1 f2 a2 hrightShape hleftShape hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (f1 = f2 ∧ a1 = a2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2]
+    have hvaluesFalse' : ∀ lv rv,
+        rustNatValueU64 (.app f1 a1) = some lv →
+        rustNatValueU64 (.app f2 a2) = some rv → False := by
+      intro lv rv hl hr
+      exact hvaluesFalse lv rv (by simpa [hleftShape] using hl) (by simpa [hrightShape] using hr)
+    cases hl : rustNatValueU64 (.app f1 a1) with
+    | none =>
+      cases hr : rustNatValueU64 (.app f2 a2) with
+      | none =>
+        simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+          hleftShape, hrightShape, hnotSame, hl, hr, remaining, hfields] at heval
+      | some rv =>
+        simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+          hleftShape, hrightShape, hnotSame, hl, hr, remaining, hfields] at heval
+    | some lv =>
+      cases hr : rustNatValueU64 (.app f2 a2) with
+      | none =>
+        simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+          hleftShape, hrightShape, hnotSame, hl, hr, remaining, hfields] at heval
+      | some rv => exact False.elim (hvaluesFalse' lv rv hl hr)
+  case case19 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost f1 a1 f2 a2 hrightShape hleftShape fieldResult hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hnormal : leftResult.term ≠ rightResult.term := by
+      intro heq
+      exact False.elim (hpost (beq_iff_eq.mpr heq))
+    have hnotSame : ¬ (f1 = f2 ∧ a1 = a2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2]
+    have hfieldResultTrue : fieldResult.equal = true := by
+      have hvaluesFalse' : ∀ lv rv,
+          rustNatValueU64 (.app f1 a1) = some lv →
+          rustNatValueU64 (.app f2 a2) = some rv → False := by
+        intro lv rv hl hr
+        exact hvaluesFalse lv rv (by simpa [hleftShape] using hl) (by simpa [hrightShape] using hr)
+      cases hl : rustNatValueU64 (.app f1 a1) with
+      | none =>
+        cases hr : rustNatValueU64 (.app f2 a2) with
+        | none =>
+          simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+            hleftShape, hrightShape, hnotSame, hl, hr, remaining, hfields] at heval
+          cases heval
+          simpa [RustDefeqFuelResult.weakenTo] using htrue
+        | some rv =>
+          simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+            hleftShape, hrightShape, hnotSame, hl, hr, remaining, hfields] at heval
+          cases heval
+          simpa [RustDefeqFuelResult.weakenTo] using htrue
+      | some lv =>
+        cases hr : rustNatValueU64 (.app f2 a2) with
+        | none =>
+          simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+            hleftShape, hrightShape, hnotSame, hl, hr, remaining, hfields] at heval
+          cases heval
+          simpa [RustDefeqFuelResult.weakenTo] using htrue
+        | some rv => exact False.elim (hvaluesFalse' lv rv hl hr)
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hleftAppScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.app (instantiateRuntimeTerm context (erase f1))
+          (instantiateRuntimeTerm context (erase a1))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_app]
+        using hleftNormalScoped
+    have hrightAppScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.app (instantiateRuntimeTerm context (erase f2))
+          (instantiateRuntimeTerm context (erase a2))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_app]
+        using hrightNormalScoped
+    simp only [MiniKernel.Scoped] at hleftAppScoped hrightAppScoped
+    have hfieldsScoped : RustDefeqFieldsScoped context
+        (instantiatedRuntimeContext context).length [(f1, f2), (a1, a2)] := by
+      exact .cons hleftAppScoped.1 hrightAppScoped.1
+        (.cons hleftAppScoped.2 hrightAppScoped.2 .nil)
+    have hfieldConversions := hM1 hfields hfieldResultTrue hfieldsScoped
+    have hbranch := rustDefeqFuel_applicationBranch_sound_of_fieldConversions context
+      hneq hnormal hleftScoped hrightScoped hleftWhnf hrightWhnf
+      hleftShape hrightShape hfields hfieldResultTrue hfieldConversions
+    exact (rustDefeqFuel_actualResult_of_soundStep context [] heval hbranch rfl).2
+  case case20 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost leftName domainLeft bodyLeft rightName domainRight bodyRight hrightShape hleftShape hdomain hvaluesFalse hM2
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (leftName = rightName ∧ domainLeft = domainRight ∧ bodyLeft = bodyRight) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+      hrightShape, hnotSame, rustNatValueU64, rustNatValue, remaining, hdomain] at heval
+  case case21 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost leftName domainLeft bodyLeft rightName domainRight bodyRight hrightShape hleftShape domainResult hdomain hdomainTrue hbody hvaluesFalse hdomIH hbodyIH
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (leftName = rightName ∧ domainLeft = domainRight ∧ bodyLeft = bodyRight) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+      hrightShape, hnotSame, rustNatValueU64, rustNatValue, remaining, hdomain, hdomainTrue, hbody] at heval
+  case case22 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost leftName domainLeft bodyLeft rightName domainRight bodyRight hrightShape hleftShape domainResult hdomain hdomainTrue bodyResult hbody hvaluesFalse hdomainIH hbodyIH
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hnormal : leftResult.term ≠ rightResult.term := by
+      intro heq
+      exact False.elim (hpost (beq_iff_eq.mpr heq))
+    have hnotSame : ¬ (leftName = rightName ∧ domainLeft = domainRight ∧ bodyLeft = bodyRight) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2]
+    have hbodyResultTrue : bodyResult.equal = true := by
+      simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+        hrightShape, hnotSame, rustNatValueU64, rustNatValue, remaining,
+        hdomain, hdomainTrue, hbody] at heval
+      cases heval
+      simpa [RustDefeqFuelResult.weakenTo] using htrue
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hleftLamScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.lam (instantiateRuntimeTerm context (erase domainLeft))
+          (instantiateRuntimeTermAux context 1 (erase bodyLeft))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_lam]
+        using hleftNormalScoped
+    have hrightLamScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.lam (instantiateRuntimeTerm context (erase domainRight))
+          (instantiateRuntimeTermAux context 1 (erase bodyRight))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_lam]
+        using hrightNormalScoped
+    simp only [MiniKernel.Scoped] at hleftLamScoped hrightLamScoped
+    have hleftBodyScoped : MiniKernel.Scoped
+        (instantiatedRuntimeContext ({ ty := domainLeft, value := none } :: context)).length
+        (instantiateRuntimeTerm ({ ty := domainLeft, value := none } :: context) (erase bodyLeft)) := by
+      rw [instantiatedRuntimeContext_cons_none_length, instantiateRuntimeTerm_cons_none]
+      exact hleftLamScoped.2
+    have hrightBodyScoped : MiniKernel.Scoped
+        (instantiatedRuntimeContext ({ ty := domainLeft, value := none } :: context)).length
+        (instantiateRuntimeTerm ({ ty := domainLeft, value := none } :: context) (erase bodyRight)) := by
+      rw [instantiatedRuntimeContext_cons_none_length, instantiateRuntimeTerm_cons_none]
+      exact hrightLamScoped.2
+    have hdomainConv := hdomainIH hdomain hdomainTrue hleftLamScoped.1 hrightLamScoped.1
+    have hbodyConv := hbodyIH hbody hbodyResultTrue hleftBodyScoped hrightBodyScoped
+    have hconv := rustDefeqFuel_lambdaBranchConv_fromMutual context hleftWhnf hrightWhnf
+      hleftShape hrightShape hdomain hbody hdomainConv.1 hbodyConv.1
+    exact ⟨hconv, hleftScoped, hrightScoped⟩
+  case case23 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost leftName domainLeft bodyLeft rightName domainRight bodyRight hrightShape hleftShape domainResult hdomain hdomainFalse hvaluesFalse hM2
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (leftName = rightName ∧ domainLeft = domainRight ∧ bodyLeft = bodyRight) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+      hrightShape, hnotSame, rustNatValueU64, rustNatValue, remaining, hdomain, hdomainFalse] at heval
+    cases heval
+    exact False.elim (hdomainFalse (by simpa [RustDefeqFuelResult.weakenTo] using htrue))
+  case case24 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost leftName domainLeft bodyLeft rightName domainRight bodyRight hrightShape hleftShape hdomain hvaluesFalse hM2
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (leftName = rightName ∧ domainLeft = domainRight ∧ bodyLeft = bodyRight) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+      hrightShape, hnotSame, rustNatValueU64, rustNatValue, remaining, hdomain] at heval
+  case case25 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost leftName domainLeft bodyLeft rightName domainRight bodyRight hrightShape hleftShape domainResult hdomain hdomainTrue hbody hvaluesFalse hdomIH hbodyIH
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (leftName = rightName ∧ domainLeft = domainRight ∧ bodyLeft = bodyRight) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+      hrightShape, hnotSame, rustNatValueU64, rustNatValue, remaining, hdomain, hdomainTrue, hbody] at heval
+  case case26 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost leftName domainLeft bodyLeft rightName domainRight bodyRight hrightShape hleftShape domainResult hdomain hdomainTrue bodyResult hbody hvaluesFalse hdomainIH hbodyIH
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hnormal : leftResult.term ≠ rightResult.term := by
+      intro heq
+      exact False.elim (hpost (beq_iff_eq.mpr heq))
+    have hnotSame : ¬ (leftName = rightName ∧ domainLeft = domainRight ∧ bodyLeft = bodyRight) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2]
+    have hbodyResultTrue : bodyResult.equal = true := by
+      simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+        hrightShape, hnotSame, rustNatValueU64, rustNatValue, remaining,
+        hdomain, hdomainTrue, hbody] at heval
+      cases heval
+      simpa [RustDefeqFuelResult.weakenTo] using htrue
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hleftPiScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.pi (instantiateRuntimeTerm context (erase domainLeft))
+          (instantiateRuntimeTermAux context 1 (erase bodyLeft))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_pi]
+        using hleftNormalScoped
+    have hrightPiScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.pi (instantiateRuntimeTerm context (erase domainRight))
+          (instantiateRuntimeTermAux context 1 (erase bodyRight))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_pi]
+        using hrightNormalScoped
+    simp only [MiniKernel.Scoped] at hleftPiScoped hrightPiScoped
+    have hleftBodyScoped : MiniKernel.Scoped
+        (instantiatedRuntimeContext ({ ty := domainLeft, value := none } :: context)).length
+        (instantiateRuntimeTerm ({ ty := domainLeft, value := none } :: context) (erase bodyLeft)) := by
+      rw [instantiatedRuntimeContext_cons_none_length, instantiateRuntimeTerm_cons_none]
+      exact hleftPiScoped.2
+    have hrightBodyScoped : MiniKernel.Scoped
+        (instantiatedRuntimeContext ({ ty := domainLeft, value := none } :: context)).length
+        (instantiateRuntimeTerm ({ ty := domainLeft, value := none } :: context) (erase bodyRight)) := by
+      rw [instantiatedRuntimeContext_cons_none_length, instantiateRuntimeTerm_cons_none]
+      exact hrightPiScoped.2
+    have hdomainConv := hdomainIH hdomain hdomainTrue hleftPiScoped.1 hrightPiScoped.1
+    have hbodyConv := hbodyIH hbody hbodyResultTrue hleftBodyScoped hrightBodyScoped
+    have hconv := rustDefeqFuel_piBranchConv_fromMutual context hleftWhnf hrightWhnf
+      hleftShape hrightShape hdomain hbody hdomainConv.1 hbodyConv.1
+    exact ⟨hconv, hleftScoped, hrightScoped⟩
+  case case27 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost leftName domainLeft bodyLeft rightName domainRight bodyRight hrightShape hleftShape domainResult hdomain hdomainFalse hvaluesFalse hM2
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (leftName = rightName ∧ domainLeft = domainRight ∧ bodyLeft = bodyRight) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+      hrightShape, hnotSame, rustNatValueU64, rustNatValue, remaining, hdomain, hdomainFalse] at heval
+    cases heval
+    exact False.elim (hdomainFalse (by simpa [RustDefeqFuelResult.weakenTo] using htrue))
+
+  case case28 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost x y hrightShape hleftShape hrecursive hvaluesFalse hM2
+    intro result heval htrue hleftScoped hrightScoped
+    have hxy : x ≠ y := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape, heq]
+    cases hl : rustNatValueU64 leftResult.term with
+    | none =>
+      have hl' : rustNatValueU64 (.succ x) = none := by simpa [hleftShape] using hl
+      cases hr : rustNatValueU64 rightResult.term with
+      | none =>
+        have hr' : rustNatValueU64 (.succ y) = none := by simpa [hrightShape] using hr
+        simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+          hrightShape, hxy, hl', hr', remaining, hrecursive] at heval
+      | some rv =>
+        have hr' : rustNatValueU64 (.succ y) = some rv := by simpa [hrightShape] using hr
+        simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+          hrightShape, hxy, hl', hr', remaining, hrecursive] at heval
+    | some lv =>
+      have hl' : rustNatValueU64 (.succ x) = some lv := by simpa [hleftShape] using hl
+      cases hr : rustNatValueU64 rightResult.term with
+      | none =>
+        have hr' : rustNatValueU64 (.succ y) = none := by simpa [hrightShape] using hr
+        simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+          hrightShape, hxy, hl', hr', remaining, hrecursive] at heval
+      | some rv =>
+        have hr' : rustNatValueU64 (.succ y) = some rv := by simpa [hrightShape] using hr
+        exact False.elim (hvaluesFalse lv rv hl hr)
+  case case29 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost x y hrightShape hleftShape firstResult hrecursive hvaluesFalse hM2
+    intro result heval htrue hleftScoped hrightScoped
+    have hxy : x ≠ y := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape, heq]
+    have hrecursiveTrue : firstResult.equal = true := by
+      cases hl : rustNatValueU64 leftResult.term with
+      | none =>
+        have hl' : rustNatValueU64 (.succ x) = none := by simpa [hleftShape] using hl
+        cases hr : rustNatValueU64 rightResult.term with
+        | none =>
+          have hr' : rustNatValueU64 (.succ y) = none := by simpa [hrightShape] using hr
+          simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+            hrightShape, hxy, hl', hr', remaining, hrecursive] at heval
+          cases heval
+          simpa [RustDefeqFuelResult.weakenTo] using htrue
+        | some rv =>
+          have hr' : rustNatValueU64 (.succ y) = some rv := by simpa [hrightShape] using hr
+          simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+            hrightShape, hxy, hl', hr', remaining, hrecursive] at heval
+          cases heval
+          simpa [RustDefeqFuelResult.weakenTo] using htrue
+      | some lv =>
+        have hl' : rustNatValueU64 (.succ x) = some lv := by simpa [hleftShape] using hl
+        cases hr : rustNatValueU64 rightResult.term with
+        | none =>
+          have hr' : rustNatValueU64 (.succ y) = none := by simpa [hrightShape] using hr
+          simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+            hrightShape, hxy, hl', hr', remaining, hrecursive] at heval
+          cases heval
+          simpa [RustDefeqFuelResult.weakenTo] using htrue
+        | some rv =>
+          have hr' : rustNatValueU64 (.succ y) = some rv := by simpa [hrightShape] using hr
+          exact False.elim (hvaluesFalse lv rv hl hr)
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hleftSuccScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.succ (instantiateRuntimeTerm context (erase x))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_succ,
+        MiniKernel.Scoped] using hleftNormalScoped
+    have hrightSuccScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.succ (instantiateRuntimeTerm context (erase y))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_succ,
+        MiniKernel.Scoped] using hrightNormalScoped
+    simp only [MiniKernel.Scoped] at hleftSuccScoped hrightSuccScoped
+    have hsubConv := hM2 hrecursive hrecursiveTrue hleftSuccScoped hrightSuccScoped
+    have hleftTrace := rustWhnfFuel_sound context [] fuel left hleftWhnf
+    have hrightTrace := rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+    have hleftOuter : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase left))
+        (.succ (instantiateRuntimeTerm context (erase x))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_succ]
+        using hleftTrace.empty_instantiated_conv
+    have hrightOuter : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase right))
+        (.succ (instantiateRuntimeTerm context (erase y))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_succ]
+        using hrightTrace.empty_instantiated_conv
+    exact ⟨MiniKernel.DependentPi.Conv.trans hleftOuter
+      (MiniKernel.DependentPi.Conv.trans (MiniKernel.DependentPi.Conv.succ hsubConv.1)
+        (MiniKernel.DependentPi.Conv.symm hrightOuter)), hleftScoped, hrightScoped⟩
+  case case30 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost x y hrightShape hleftShape hrecursive hvaluesFalse hM2
+    intro result heval htrue hleftScoped hrightScoped
+    have hxy : x ≠ y := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape, heq]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+      hrightShape, hxy, rustNatValueU64, rustNatValue,
+      remaining, hrecursive] at heval
+  case case31 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost x y hrightShape hleftShape firstResult hrecursive hvaluesFalse hM2
+    intro result heval htrue hleftScoped hrightScoped
+    have hxy : x ≠ y := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape, heq]
+    have hrecursiveTrue : firstResult.equal = true := by
+      simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+        hrightShape, hxy, rustNatValueU64, rustNatValue,
+        remaining, hrecursive] at heval
+      cases heval
+      simpa [RustDefeqFuelResult.weakenTo] using htrue
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hleftFstScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.fst (instantiateRuntimeTerm context (erase x))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_fst,
+        MiniKernel.Scoped] using hleftNormalScoped
+    have hrightFstScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.fst (instantiateRuntimeTerm context (erase y))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_fst,
+        MiniKernel.Scoped] using hrightNormalScoped
+    simp only [MiniKernel.Scoped] at hleftFstScoped hrightFstScoped
+    have hsubConv := hM2 hrecursive hrecursiveTrue hleftFstScoped hrightFstScoped
+    have hleftTrace := rustWhnfFuel_sound context [] fuel left hleftWhnf
+    have hrightTrace := rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+    have hleftOuter : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase left))
+        (.fst (instantiateRuntimeTerm context (erase x))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_fst]
+        using hleftTrace.empty_instantiated_conv
+    have hrightOuter : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase right))
+        (.fst (instantiateRuntimeTerm context (erase y))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_fst]
+        using hrightTrace.empty_instantiated_conv
+    exact ⟨MiniKernel.DependentPi.Conv.trans hleftOuter
+      (MiniKernel.DependentPi.Conv.trans (MiniKernel.DependentPi.Conv.fst hsubConv.1)
+        (MiniKernel.DependentPi.Conv.symm hrightOuter)), hleftScoped, hrightScoped⟩
+  case case32 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost x y hrightShape hleftShape hrecursive hvaluesFalse hM2
+    intro result heval htrue hleftScoped hrightScoped
+    have hxy : x ≠ y := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape, heq]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+      hrightShape, hxy, rustNatValueU64, rustNatValue,
+      remaining, hrecursive] at heval
+  case case33 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost x y hrightShape hleftShape firstResult hrecursive hvaluesFalse hM2
+    intro result heval htrue hleftScoped hrightScoped
+    have hxy : x ≠ y := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape, heq]
+    have hrecursiveTrue : firstResult.equal = true := by
+      simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+        hrightShape, hxy, rustNatValueU64, rustNatValue,
+        remaining, hrecursive] at heval
+      cases heval
+      simpa [RustDefeqFuelResult.weakenTo] using htrue
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hleftSndScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.snd (instantiateRuntimeTerm context (erase x))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_snd,
+        MiniKernel.Scoped] using hleftNormalScoped
+    have hrightSndScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.snd (instantiateRuntimeTerm context (erase y))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_snd,
+        MiniKernel.Scoped] using hrightNormalScoped
+    simp only [MiniKernel.Scoped] at hleftSndScoped hrightSndScoped
+    have hsubConv := hM2 hrecursive hrecursiveTrue hleftSndScoped hrightSndScoped
+    have hleftTrace := rustWhnfFuel_sound context [] fuel left hleftWhnf
+    have hrightTrace := rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+    have hleftOuter : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase left))
+        (.snd (instantiateRuntimeTerm context (erase x))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_snd]
+        using hleftTrace.empty_instantiated_conv
+    have hrightOuter : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase right))
+        (.snd (instantiateRuntimeTerm context (erase y))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_snd]
+        using hrightTrace.empty_instantiated_conv
+    exact ⟨MiniKernel.DependentPi.Conv.trans hleftOuter
+      (MiniKernel.DependentPi.Conv.trans (MiniKernel.DependentPi.Conv.snd hsubConv.1)
+        (MiniKernel.DependentPi.Conv.symm hrightOuter)), hleftScoped, hrightScoped⟩
+
+  case case34 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost domain1 codomain1 domain2 codomain2 hrightShape hleftShape hdomain hvaluesFalse hM2
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (domain1 = domain2 ∧ codomain1 = codomain2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+      hrightShape, hnotSame, rustNatValueU64, rustNatValue, remaining, hdomain] at heval
+  case case35 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost domain1 codomain1 domain2 codomain2 hrightShape hleftShape domainResult hdomain hdomainTrue hcodomain hvaluesFalse hdomainIH hcodomainIH
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (domain1 = domain2 ∧ codomain1 = codomain2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+      hrightShape, hnotSame, rustNatValueU64, rustNatValue, remaining,
+      hdomain, hdomainTrue, hcodomain] at heval
+  case case36 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost domainLeft codomainLeft domainRight codomainRight hrightShape hleftShape domainResult hdomain hdomainTrue restResult hcodomain hvaluesFalse hdomainIH hcodomainIH
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hnormal : leftResult.term ≠ rightResult.term := by
+      intro heq
+      exact False.elim (hpost (beq_iff_eq.mpr heq))
+    have hnotSame : ¬ (domainLeft = domainRight ∧ codomainLeft = codomainRight) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2]
+    have hcodomainResultTrue : restResult.equal = true := by
+      simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+        hrightShape, hnotSame, rustNatValueU64, rustNatValue, remaining,
+        hdomain, hdomainTrue, hcodomain] at heval
+      cases heval
+      simpa [RustDefeqFuelResult.weakenTo] using htrue
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hleftSigmaScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.sigma (instantiateRuntimeTerm context (erase domainLeft))
+          (instantiateRuntimeTermAux context 1 (erase codomainLeft))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_sigma]
+        using hleftNormalScoped
+    have hrightSigmaScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.sigma (instantiateRuntimeTerm context (erase domainRight))
+          (instantiateRuntimeTermAux context 1 (erase codomainRight))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_sigma]
+        using hrightNormalScoped
+    simp only [MiniKernel.Scoped] at hleftSigmaScoped hrightSigmaScoped
+    have hleftBodyScoped : MiniKernel.Scoped
+        (instantiatedRuntimeContext ({ ty := domainLeft, value := none } :: context)).length
+        (instantiateRuntimeTerm ({ ty := domainLeft, value := none } :: context) (erase codomainLeft)) := by
+      rw [instantiatedRuntimeContext_cons_none_length, instantiateRuntimeTerm_cons_none]
+      exact hleftSigmaScoped.2
+    have hrightBodyScoped : MiniKernel.Scoped
+        (instantiatedRuntimeContext ({ ty := domainLeft, value := none } :: context)).length
+        (instantiateRuntimeTerm ({ ty := domainLeft, value := none } :: context) (erase codomainRight)) := by
+      rw [instantiatedRuntimeContext_cons_none_length, instantiateRuntimeTerm_cons_none]
+      exact hrightSigmaScoped.2
+    have hdomainConv := hdomainIH hdomain hdomainTrue hleftSigmaScoped.1 hrightSigmaScoped.1
+    have hcodomainConv := hcodomainIH hcodomain hcodomainResultTrue hleftBodyScoped hrightBodyScoped
+    have hconv := rustDefeqFuel_sigmaBranchConv_fromMutual context hleftWhnf hrightWhnf
+      hleftShape hrightShape hdomain hcodomain hdomainConv.1 hcodomainConv.1
+    exact ⟨hconv, hleftScoped, hrightScoped⟩
+
+  case case37 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost domain1 codomain1 domain2 codomain2 hrightShape hleftShape domainResult hdomain hdomainFalse hvaluesFalse hM2
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (domain1 = domain2 ∧ codomain1 = codomain2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+      hrightShape, hnotSame, rustNatValueU64, rustNatValue, remaining, hdomain,
+      hdomainFalse] at heval
+    cases heval
+    exact False.elim (hdomainFalse (by simpa [RustDefeqFuelResult.weakenTo] using htrue))
+  case case38 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost m1 z1 s1 n1 m2 z2 s2 n2 hrightShape hleftShape hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (m1 = m2 ∧ z1 = z2 ∧ s1 = s2 ∧ n1 = n2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2.1, heq.2.2.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+      hleftShape, hrightShape, hnotSame, rustNatValueU64, rustNatValue,
+      remaining, hfields] at heval
+  case case39 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost m1 z1 s1 n1 m2 z2 s2 n2 hrightShape hleftShape fieldResult hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hnormal : leftResult.term ≠ rightResult.term := by
+      intro heq
+      exact False.elim (hpost (beq_iff_eq.mpr heq))
+    have hnotSame : ¬ (m1 = m2 ∧ z1 = z2 ∧ s1 = s2 ∧ n1 = n2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2.1, heq.2.2.2]
+    have hfieldsTrue : fieldResult.equal = true := by
+      simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+        hleftShape, hrightShape, hnotSame, rustNatValueU64, rustNatValue,
+        remaining, hfields] at heval
+      cases heval
+      simpa [RustDefeqFuelResult.weakenTo] using htrue
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hleftRecScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.natRec (instantiateRuntimeTerm context (erase m1))
+          (instantiateRuntimeTerm context (erase z1))
+          (instantiateRuntimeTerm context (erase s1))
+          (instantiateRuntimeTerm context (erase n1))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_natRec]
+        using hleftNormalScoped
+    have hrightRecScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.natRec (instantiateRuntimeTerm context (erase m2))
+          (instantiateRuntimeTerm context (erase z2))
+          (instantiateRuntimeTerm context (erase s2))
+          (instantiateRuntimeTerm context (erase n2))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_natRec]
+        using hrightNormalScoped
+    simp only [MiniKernel.Scoped] at hleftRecScoped hrightRecScoped
+    have hfieldsScoped : RustDefeqFieldsScoped context
+        (instantiatedRuntimeContext context).length [(m1,m2),(z1,z2),(s1,s2),(n1,n2)] := by
+      exact .cons hleftRecScoped.1 hrightRecScoped.1
+        (.cons hleftRecScoped.2.1 hrightRecScoped.2.1
+          (.cons hleftRecScoped.2.2.1 hrightRecScoped.2.2.1
+            (.cons hleftRecScoped.2.2.2 hrightRecScoped.2.2.2 .nil)))
+    have hfieldConversions := hM1 hfields hfieldsTrue hfieldsScoped
+    have hfieldTuple := rustDefeqFieldConversions_four context
+      (instantiatedRuntimeContext context).length hfieldConversions
+    have hleftTrace := rustWhnfFuel_sound context [] fuel left hleftWhnf
+    have hrightTrace := rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+    have hleftOuter : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase left))
+        (.natRec (instantiateRuntimeTerm context (erase m1))
+          (instantiateRuntimeTerm context (erase z1))
+          (instantiateRuntimeTerm context (erase s1))
+          (instantiateRuntimeTerm context (erase n1))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_natRec]
+        using hleftTrace.empty_instantiated_conv
+    have hrightOuter : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase right))
+        (.natRec (instantiateRuntimeTerm context (erase m2))
+          (instantiateRuntimeTerm context (erase z2))
+          (instantiateRuntimeTerm context (erase s2))
+          (instantiateRuntimeTerm context (erase n2))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_natRec]
+        using hrightTrace.empty_instantiated_conv
+    have hrecConv := MiniKernel.DependentPi.Conv.natRec
+      hfieldTuple.1.1 hfieldTuple.2.1.1
+      hfieldTuple.2.2.1.1 hfieldTuple.2.2.2.1
+    have hconv := MiniKernel.DependentPi.Conv.trans hleftOuter
+      (MiniKernel.DependentPi.Conv.trans hrecConv (MiniKernel.DependentPi.Conv.symm hrightOuter))
+    have hcontrol := rustDefeqFuel_natRecBranch_control context hneq hnormal
+      hleftWhnf hrightWhnf hleftShape hrightShape hfields hfieldsTrue
+    exact (rustDefeqFuel_actualResult_of_soundStep context [] heval
+      ⟨hcontrol, ⟨hconv, hleftScoped, hrightScoped⟩⟩ rfl).2
+
+  case case40 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost a1 x1 y1 a2 x2 y2 hrightShape hleftShape hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (a1 = a2 ∧ x1 = x2 ∧ y1 = y2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+      hleftShape, hrightShape, hnotSame, rustNatValueU64, rustNatValue,
+      remaining, hfields] at heval
+  case case41 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost a1 x1 y1 a2 x2 y2 hrightShape hleftShape fieldResult hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hnormal : leftResult.term ≠ rightResult.term := by
+      intro heq
+      exact False.elim (hpost (beq_iff_eq.mpr heq))
+    have hnotSame : ¬ (a1 = a2 ∧ x1 = x2 ∧ y1 = y2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2]
+    have hfieldsTrue : fieldResult.equal = true := by
+      simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+        hleftShape, hrightShape, hnotSame, rustNatValueU64, rustNatValue,
+        remaining, hfields] at heval
+      cases heval
+      simpa [RustDefeqFuelResult.weakenTo] using htrue
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hleftEqScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.eq (instantiateRuntimeTerm context (erase a1))
+          (instantiateRuntimeTerm context (erase x1))
+          (instantiateRuntimeTerm context (erase y1))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_eq]
+        using hleftNormalScoped
+    have hrightEqScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.eq (instantiateRuntimeTerm context (erase a2))
+          (instantiateRuntimeTerm context (erase x2))
+          (instantiateRuntimeTerm context (erase y2))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_eq]
+        using hrightNormalScoped
+    simp only [MiniKernel.Scoped] at hleftEqScoped hrightEqScoped
+    have hfieldsScoped : RustDefeqFieldsScoped context
+        (instantiatedRuntimeContext context).length [(a1,a2),(x1,x2),(y1,y2)] := by
+      exact .cons hleftEqScoped.1 hrightEqScoped.1
+        (.cons hleftEqScoped.2.1 hrightEqScoped.2.1
+          (.cons hleftEqScoped.2.2 hrightEqScoped.2.2 .nil))
+    have hfieldConversions := hM1 hfields hfieldsTrue hfieldsScoped
+    have hfieldTuple := rustDefeqFieldConversions_three context
+      (instantiatedRuntimeContext context).length hfieldConversions
+    have hleftTrace := rustWhnfFuel_sound context [] fuel left hleftWhnf
+    have hrightTrace := rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+    have hleftOuter : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase left))
+        (.eq (instantiateRuntimeTerm context (erase a1))
+          (instantiateRuntimeTerm context (erase x1))
+          (instantiateRuntimeTerm context (erase y1))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_eq]
+        using hleftTrace.empty_instantiated_conv
+    have hrightOuter : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase right))
+        (.eq (instantiateRuntimeTerm context (erase a2))
+          (instantiateRuntimeTerm context (erase x2))
+          (instantiateRuntimeTerm context (erase y2))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_eq]
+        using hrightTrace.empty_instantiated_conv
+    have heqConv := MiniKernel.DependentPi.Conv.eq
+      hfieldTuple.1.1 hfieldTuple.2.1.1 hfieldTuple.2.2.1
+    have hconv := MiniKernel.DependentPi.Conv.trans hleftOuter
+      (MiniKernel.DependentPi.Conv.trans heqConv (MiniKernel.DependentPi.Conv.symm hrightOuter))
+    have hcontrol := rustDefeqFuel_eqBranch_control context hneq hnormal
+      hleftWhnf hrightWhnf hleftShape hrightShape hfields hfieldsTrue
+    exact (rustDefeqFuel_actualResult_of_soundStep context [] heval
+      ⟨hcontrol, ⟨hconv, hleftScoped, hrightScoped⟩⟩ rfl).2
+
+  case case42 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost a1 x1 a2 x2 hrightShape hleftShape hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (a1 = a2 ∧ x1 = x2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+      hleftShape, hrightShape, hnotSame, rustNatValueU64, rustNatValue,
+      remaining, hfields] at heval
+  case case43 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost a1 x1 a2 x2 hrightShape hleftShape fieldResult hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hnormal : leftResult.term ≠ rightResult.term := by
+      intro heq
+      exact False.elim (hpost (beq_iff_eq.mpr heq))
+    have hnotSame : ¬ (a1 = a2 ∧ x1 = x2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2]
+    have hfieldsTrue : fieldResult.equal = true := by
+      simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+        hleftShape, hrightShape, hnotSame, rustNatValueU64, rustNatValue,
+        remaining, hfields] at heval
+      cases heval
+      simpa [RustDefeqFuelResult.weakenTo] using htrue
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hleftReflScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.refl (instantiateRuntimeTerm context (erase a1))
+          (instantiateRuntimeTerm context (erase x1))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_refl]
+        using hleftNormalScoped
+    have hrightReflScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.refl (instantiateRuntimeTerm context (erase a2))
+          (instantiateRuntimeTerm context (erase x2))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_refl]
+        using hrightNormalScoped
+    simp only [MiniKernel.Scoped] at hleftReflScoped hrightReflScoped
+    have hfieldsScoped : RustDefeqFieldsScoped context
+        (instantiatedRuntimeContext context).length [(a1,a2),(x1,x2)] := by
+      exact .cons hleftReflScoped.1 hrightReflScoped.1
+        (.cons hleftReflScoped.2 hrightReflScoped.2 .nil)
+    have hfieldConversions := hM1 hfields hfieldsTrue hfieldsScoped
+    have hfieldTuple := rustDefeqFieldConversions_two context
+      (instantiatedRuntimeContext context).length hfieldConversions
+    have hleftTrace := rustWhnfFuel_sound context [] fuel left hleftWhnf
+    have hrightTrace := rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+    have hleftOuter : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase left))
+        (.refl (instantiateRuntimeTerm context (erase a1))
+          (instantiateRuntimeTerm context (erase x1))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_refl]
+        using hleftTrace.empty_instantiated_conv
+    have hrightOuter : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase right))
+        (.refl (instantiateRuntimeTerm context (erase a2))
+          (instantiateRuntimeTerm context (erase x2))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_refl]
+        using hrightTrace.empty_instantiated_conv
+    have hreflConv := MiniKernel.DependentPi.Conv.reflTerm hfieldTuple.1.1 hfieldTuple.2.1
+    have hconv := MiniKernel.DependentPi.Conv.trans hleftOuter
+      (MiniKernel.DependentPi.Conv.trans hreflConv (MiniKernel.DependentPi.Conv.symm hrightOuter))
+    have hcontrol := rustDefeqFuel_reflBranch_control context hneq hnormal
+      hleftWhnf hrightWhnf hleftShape hrightShape hfields hfieldsTrue
+    exact (rustDefeqFuel_actualResult_of_soundStep context [] heval
+      ⟨hcontrol, ⟨hconv, hleftScoped, hrightScoped⟩⟩ rfl).2
+
+  case case44 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost a1 l1 m1 h1 x1 e1 a2 l2 m2 h2 x2 e2 hrightShape hleftShape hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (a1 = a2 ∧ l1 = l2 ∧ m1 = m2 ∧ h1 = h2 ∧ x1 = x2 ∧ e1 = e2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2.1, heq.2.2.2.1, heq.2.2.2.2.1, heq.2.2.2.2.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+      hleftShape, hrightShape, hnotSame, rustNatValueU64, rustNatValue,
+      remaining, hfields] at heval
+  case case45 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost a1 l1 m1 h1 x1 e1 a2 l2 m2 h2 x2 e2 hrightShape hleftShape fieldResult hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hnormal : leftResult.term ≠ rightResult.term := by
+      intro heq
+      exact False.elim (hpost (beq_iff_eq.mpr heq))
+    have hnotSame : ¬ (a1 = a2 ∧ l1 = l2 ∧ m1 = m2 ∧ h1 = h2 ∧ x1 = x2 ∧ e1 = e2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2.1, heq.2.2.2.1, heq.2.2.2.2.1, heq.2.2.2.2.2]
+    have hfieldsTrue : fieldResult.equal = true := by
+      simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+        hleftShape, hrightShape, hnotSame, rustNatValueU64, rustNatValue,
+        remaining, hfields] at heval
+      cases heval
+      simpa [RustDefeqFuelResult.weakenTo] using htrue
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hleftEqRecScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.eqRec (instantiateRuntimeTerm context (erase a1))
+          (instantiateRuntimeTerm context (erase l1))
+          (instantiateRuntimeTerm context (erase m1))
+          (instantiateRuntimeTerm context (erase h1))
+          (instantiateRuntimeTerm context (erase x1))
+          (instantiateRuntimeTerm context (erase e1))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_eqRec]
+        using hleftNormalScoped
+    have hrightEqRecScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.eqRec (instantiateRuntimeTerm context (erase a2))
+          (instantiateRuntimeTerm context (erase l2))
+          (instantiateRuntimeTerm context (erase m2))
+          (instantiateRuntimeTerm context (erase h2))
+          (instantiateRuntimeTerm context (erase x2))
+          (instantiateRuntimeTerm context (erase e2))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_eqRec]
+        using hrightNormalScoped
+    simp only [MiniKernel.Scoped] at hleftEqRecScoped hrightEqRecScoped
+    have hfieldsScoped : RustDefeqFieldsScoped context
+        (instantiatedRuntimeContext context).length
+        [(a1,a2),(l1,l2),(m1,m2),(h1,h2),(x1,x2),(e1,e2)] := by
+      exact .cons hleftEqRecScoped.1 hrightEqRecScoped.1
+        (.cons hleftEqRecScoped.2.1 hrightEqRecScoped.2.1
+          (.cons hleftEqRecScoped.2.2.1 hrightEqRecScoped.2.2.1
+            (.cons hleftEqRecScoped.2.2.2.1 hrightEqRecScoped.2.2.2.1
+              (.cons hleftEqRecScoped.2.2.2.2.1 hrightEqRecScoped.2.2.2.2.1
+                (.cons hleftEqRecScoped.2.2.2.2.2 hrightEqRecScoped.2.2.2.2.2 .nil)))))
+    have hfieldConversions := hM1 hfields hfieldsTrue hfieldsScoped
+    have hfieldTuple := rustDefeqFieldConversions_six context
+      (instantiatedRuntimeContext context).length hfieldConversions
+    have hleftTrace := rustWhnfFuel_sound context [] fuel left hleftWhnf
+    have hrightTrace := rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+    have hleftOuter : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase left))
+        (.eqRec (instantiateRuntimeTerm context (erase a1))
+          (instantiateRuntimeTerm context (erase l1))
+          (instantiateRuntimeTerm context (erase m1))
+          (instantiateRuntimeTerm context (erase h1))
+          (instantiateRuntimeTerm context (erase x1))
+          (instantiateRuntimeTerm context (erase e1))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_eqRec]
+        using hleftTrace.empty_instantiated_conv
+    have hrightOuter : MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase right))
+        (.eqRec (instantiateRuntimeTerm context (erase a2))
+          (instantiateRuntimeTerm context (erase l2))
+          (instantiateRuntimeTerm context (erase m2))
+          (instantiateRuntimeTerm context (erase h2))
+          (instantiateRuntimeTerm context (erase x2))
+          (instantiateRuntimeTerm context (erase e2))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_eqRec]
+        using hrightTrace.empty_instantiated_conv
+    have heqRecConv := MiniKernel.DependentPi.Conv.eqRec
+      hfieldTuple.1.1 hfieldTuple.2.1.1 hfieldTuple.2.2.1.1
+      hfieldTuple.2.2.2.1.1 hfieldTuple.2.2.2.2.1.1 hfieldTuple.2.2.2.2.2.1
+    have hconv := MiniKernel.DependentPi.Conv.trans hleftOuter
+      (MiniKernel.DependentPi.Conv.trans heqRecConv (MiniKernel.DependentPi.Conv.symm hrightOuter))
+    have hcontrol := rustDefeqFuel_eqRecBranch_control context hneq hnormal
+      hleftWhnf hrightWhnf hleftShape hrightShape hfields hfieldsTrue
+    exact (rustDefeqFuel_actualResult_of_soundStep context [] heval
+      ⟨hcontrol, ⟨hconv, hleftScoped, hrightScoped⟩⟩ rfl).2
+
+  case case46 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost s1 a1 s2 a2 hrightShape hleftShape hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (s1 = s2 ∧ a1 = a2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+      hleftShape, hrightShape, hnotSame, rustNatValueU64, rustNatValue,
+      remaining, hfields] at heval
+  case case47 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost motiveLeft proofLeft motiveRight proofRight hrightShape hleftShape fieldResult hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hnormal : leftResult.term ≠ rightResult.term := by
+      intro heq
+      exact False.elim (hpost (beq_iff_eq.mpr heq))
+    have hnotSame : ¬ (motiveLeft = motiveRight ∧ proofLeft = proofRight) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2]
+    have hfieldsTrue : fieldResult.equal = true := by
+      simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+        hleftShape, hrightShape, hnotSame, hvaluesFalse, rustNatValueU64, rustNatValue,
+        remaining, hfields] at heval
+      cases heval
+      simpa [RustDefeqFuelResult.weakenTo] using htrue
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hleftEmptyRecScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.emptyRec (instantiateRuntimeTerm context (erase motiveLeft))
+          (instantiateRuntimeTerm context (erase proofLeft))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_emptyRec]
+        using hleftNormalScoped
+    have hrightEmptyRecScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.emptyRec (instantiateRuntimeTerm context (erase motiveRight))
+          (instantiateRuntimeTerm context (erase proofRight))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_emptyRec]
+        using hrightNormalScoped
+    simp only [MiniKernel.Scoped] at hleftEmptyRecScoped hrightEmptyRecScoped
+    have hfieldsScoped : RustDefeqFieldsScoped context
+        (instantiatedRuntimeContext context).length
+        [(motiveLeft, motiveRight), (proofLeft, proofRight)] := by
+      exact .cons hleftEmptyRecScoped.1 hrightEmptyRecScoped.1
+        (.cons hleftEmptyRecScoped.2 hrightEmptyRecScoped.2 .nil)
+    have hfieldConversions := hM1 hfields hfieldsTrue hfieldsScoped
+    exact (rustDefeqFuel_emptyRecBranch_success_sound_of_fieldConversions context
+      hneq hnormal hleftScoped hrightScoped hleftWhnf hrightWhnf hleftShape hrightShape
+      hfields hfieldsTrue hfieldConversions heval).2
+  case case48 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost m1 h1 u1 m2 h2 u2 hrightShape hleftShape hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (m1 = m2 ∧ h1 = h2 ∧ u1 = u2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+      hleftShape, hrightShape, hnotSame, hvaluesFalse, rustNatValueU64, rustNatValue,
+      remaining, hfields] at heval
+  case case49 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost motiveLeft proofLeft targetLeft motiveRight proofRight targetRight hrightShape hleftShape fieldResult hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hnormal : leftResult.term ≠ rightResult.term := by
+      intro heq
+      exact False.elim (hpost (beq_iff_eq.mpr heq))
+    have hnotSame : ¬ (motiveLeft = motiveRight ∧ proofLeft = proofRight ∧ targetLeft = targetRight) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2]
+    have hfieldsTrue : fieldResult.equal = true := by
+      simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+        hleftShape, hrightShape, hnotSame, hvaluesFalse, rustNatValueU64, rustNatValue,
+        remaining, hfields] at heval
+      cases heval
+      simpa [RustDefeqFuelResult.weakenTo] using htrue
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hleftUnitRecScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.unitRec (instantiateRuntimeTerm context (erase motiveLeft))
+          (instantiateRuntimeTerm context (erase proofLeft))
+          (instantiateRuntimeTerm context (erase targetLeft))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_unitRec]
+        using hleftNormalScoped
+    have hrightUnitRecScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.unitRec (instantiateRuntimeTerm context (erase motiveRight))
+          (instantiateRuntimeTerm context (erase proofRight))
+          (instantiateRuntimeTerm context (erase targetRight))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_unitRec]
+        using hrightNormalScoped
+    simp only [MiniKernel.Scoped] at hleftUnitRecScoped hrightUnitRecScoped
+    have hfieldsScoped : RustDefeqFieldsScoped context
+        (instantiatedRuntimeContext context).length
+        [(motiveLeft, motiveRight), (proofLeft, proofRight), (targetLeft, targetRight)] := by
+      exact .cons hleftUnitRecScoped.1 hrightUnitRecScoped.1
+        (.cons hleftUnitRecScoped.2.1 hrightUnitRecScoped.2.1
+          (.cons hleftUnitRecScoped.2.2 hrightUnitRecScoped.2.2 .nil))
+    have hfieldConversions := hM1 hfields hfieldsTrue hfieldsScoped
+    exact (rustDefeqFuel_unitRecBranch_success_sound_of_fieldConversions context
+      hneq hnormal hleftScoped hrightScoped hleftWhnf hrightWhnf hleftShape hrightShape
+      hfields hfieldsTrue hfieldConversions heval).2
+
+  case case50 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost a1 b1 a2 b2 hrightShape hleftShape hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (a1 = a2 ∧ b1 = b2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+      hleftShape, hrightShape, hnotSame, hvaluesFalse, rustNatValueU64, rustNatValue,
+      remaining, hfields] at heval
+  case case51 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost a1 b1 a2 b2 hrightShape hleftShape fieldResult hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hnormal : leftResult.term ≠ rightResult.term := by
+      intro heq
+      exact False.elim (hpost (beq_iff_eq.mpr heq))
+    have hnotSame : ¬ (a1 = a2 ∧ b1 = b2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2]
+    have hfieldsTrue : fieldResult.equal = true := by
+      simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+        hleftShape, hrightShape, hnotSame, hvaluesFalse, rustNatValueU64, rustNatValue,
+        remaining, hfields] at heval
+      cases heval
+      simpa [RustDefeqFuelResult.weakenTo] using htrue
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hleftSumScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.sum (instantiateRuntimeTerm context (erase a1))
+          (instantiateRuntimeTerm context (erase b1))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_sum]
+        using hleftNormalScoped
+    have hrightSumScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.sum (instantiateRuntimeTerm context (erase a2))
+          (instantiateRuntimeTerm context (erase b2))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_sum]
+        using hrightNormalScoped
+    simp only [MiniKernel.Scoped] at hleftSumScoped hrightSumScoped
+    have hfieldsScoped : RustDefeqFieldsScoped context
+        (instantiatedRuntimeContext context).length [(a1,a2),(b1,b2)] := by
+      exact .cons hleftSumScoped.1 hrightSumScoped.1
+        (.cons hleftSumScoped.2 hrightSumScoped.2 .nil)
+    have hfieldConversions := hM1 hfields hfieldsTrue hfieldsScoped
+    have hsound := rustDefeqFuel_sumBranch_sound_of_fieldConversions context
+      hneq hnormal hleftScoped hrightScoped hleftWhnf hrightWhnf
+      hleftShape hrightShape hfields hfieldsTrue hfieldConversions
+    exact (rustDefeqFuel_actualResult_of_soundStep context [] heval hsound rfl).2
+  case case52 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost s1 a1 b1 s2 a2 b2 hrightShape hleftShape hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (s1 = s2 ∧ a1 = a2 ∧ b1 = b2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+      hleftShape, hrightShape, hnotSame, hvaluesFalse, rustNatValueU64, rustNatValue,
+      remaining, hfields] at heval
+  case case53 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost s1 a1 b1 s2 a2 b2 hrightShape hleftShape fieldResult hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hnormal : leftResult.term ≠ rightResult.term := by
+      intro heq
+      exact False.elim (hpost (beq_iff_eq.mpr heq))
+    have hnotSame : ¬ (s1 = s2 ∧ a1 = a2 ∧ b1 = b2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2]
+    have hfieldsTrue : fieldResult.equal = true := by
+      simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+        hleftShape, hrightShape, hnotSame, hvaluesFalse, rustNatValueU64, rustNatValue,
+        remaining, hfields] at heval
+      cases heval
+      simpa [RustDefeqFuelResult.weakenTo] using htrue
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hleftPairScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.pair (instantiateRuntimeTerm context (erase s1))
+          (instantiateRuntimeTerm context (erase a1))
+          (instantiateRuntimeTerm context (erase b1))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_pair]
+        using hleftNormalScoped
+    have hrightPairScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.pair (instantiateRuntimeTerm context (erase s2))
+          (instantiateRuntimeTerm context (erase a2))
+          (instantiateRuntimeTerm context (erase b2))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_pair]
+        using hrightNormalScoped
+    simp only [MiniKernel.Scoped] at hleftPairScoped hrightPairScoped
+    have hfieldsScoped : RustDefeqFieldsScoped context
+        (instantiatedRuntimeContext context).length
+        [(s1,s2),(a1,a2),(b1,b2)] := by
+      exact .cons hleftPairScoped.1 hrightPairScoped.1
+        (.cons hleftPairScoped.2.1 hrightPairScoped.2.1
+          (.cons hleftPairScoped.2.2 hrightPairScoped.2.2 .nil))
+    have hfieldConversions := hM1 hfields hfieldsTrue hfieldsScoped
+    have hsound := rustDefeqFuel_pairBranch_sound_of_fieldConversions context
+      hneq hnormal hleftScoped hrightScoped hleftWhnf hrightWhnf
+      hleftShape hrightShape hfields hfieldsTrue hfieldConversions
+    exact (rustDefeqFuel_actualResult_of_soundStep context [] heval hsound rfl).2
+
+  case case54 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost s1 a1 s2 a2 hrightShape hleftShape hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (s1 = s2 ∧ a1 = a2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+      hleftShape, hrightShape, hnotSame, hvaluesFalse, rustNatValueU64, rustNatValue,
+      remaining, hfields] at heval
+  case case55 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost s1 a1 s2 a2 hrightShape hleftShape fieldResult hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hnormal : leftResult.term ≠ rightResult.term := by
+      intro heq
+      exact False.elim (hpost (beq_iff_eq.mpr heq))
+    have hnotSame : ¬ (s1 = s2 ∧ a1 = a2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2]
+    have hfieldsTrue : fieldResult.equal = true := by
+      simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+        hleftShape, hrightShape, hnotSame, hvaluesFalse, rustNatValueU64, rustNatValue,
+        remaining, hfields] at heval
+      cases heval
+      simpa [RustDefeqFuelResult.weakenTo] using htrue
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hleftInlScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.inl (instantiateRuntimeTerm context (erase s1))
+          (instantiateRuntimeTerm context (erase a1))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_inl]
+        using hleftNormalScoped
+    have hrightInlScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.inl (instantiateRuntimeTerm context (erase s2))
+          (instantiateRuntimeTerm context (erase a2))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_inl]
+        using hrightNormalScoped
+    simp only [MiniKernel.Scoped] at hleftInlScoped hrightInlScoped
+    have hfieldsScoped : RustDefeqFieldsScoped context
+        (instantiatedRuntimeContext context).length [(s1,s2),(a1,a2)] := by
+      exact .cons hleftInlScoped.1 hrightInlScoped.1
+        (.cons hleftInlScoped.2 hrightInlScoped.2 .nil)
+    have hfieldConversions := hM1 hfields hfieldsTrue hfieldsScoped
+    exact (rustDefeqFuel_inlBranch_success_sound_of_fieldConversions context
+      hneq hnormal hleftScoped hrightScoped hleftWhnf hrightWhnf hleftShape hrightShape
+      hfields hfieldsTrue hfieldConversions heval).2
+  case case56 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost s1 a1 s2 a2 hrightShape hleftShape hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (s1 = s2 ∧ a1 = a2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+      hleftShape, hrightShape, hnotSame, hvaluesFalse, rustNatValueU64, rustNatValue,
+      remaining, hfields] at heval
+  case case57 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost s1 a1 s2 a2 hrightShape hleftShape fieldResult hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hnormal : leftResult.term ≠ rightResult.term := by
+      intro heq
+      exact False.elim (hpost (beq_iff_eq.mpr heq))
+    have hnotSame : ¬ (s1 = s2 ∧ a1 = a2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2]
+    have hfieldsTrue : fieldResult.equal = true := by
+      simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+        hleftShape, hrightShape, hnotSame, hvaluesFalse, rustNatValueU64, rustNatValue,
+        remaining, hfields] at heval
+      cases heval
+      simpa [RustDefeqFuelResult.weakenTo] using htrue
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hleftInrScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.inr (instantiateRuntimeTerm context (erase s1))
+          (instantiateRuntimeTerm context (erase a1))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_inr]
+        using hleftNormalScoped
+    have hrightInrScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.inr (instantiateRuntimeTerm context (erase s2))
+          (instantiateRuntimeTerm context (erase a2))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_inr]
+        using hrightNormalScoped
+    simp only [MiniKernel.Scoped] at hleftInrScoped hrightInrScoped
+    have hfieldsScoped : RustDefeqFieldsScoped context
+        (instantiatedRuntimeContext context).length [(s1,s2),(a1,a2)] := by
+      exact .cons hleftInrScoped.1 hrightInrScoped.1
+        (.cons hleftInrScoped.2 hrightInrScoped.2 .nil)
+    have hfieldConversions := hM1 hfields hfieldsTrue hfieldsScoped
+    exact (rustDefeqFuel_inrBranch_success_sound_of_fieldConversions context
+      hneq hnormal hleftScoped hrightScoped hleftWhnf hrightWhnf hleftShape hrightShape
+      hfields hfieldsTrue hfieldConversions heval).2
+  case case58 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost m1 l1 r1 s1 m2 l2 r2 s2 hrightShape hleftShape hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hnotSame : ¬ (m1 = m2 ∧ l1 = l2 ∧ r1 = r2 ∧ s1 = s2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2.1, heq.2.2.2]
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+      hleftShape, hrightShape, hnotSame, hvaluesFalse, rustNatValueU64, rustNatValue,
+      remaining, hfields] at heval
+  case case59 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf remaining hpost m1 l1 r1 s1 m2 l2 r2 s2 hrightShape hleftShape fieldResult hfields hvaluesFalse hM1
+    intro result heval htrue hleftScoped hrightScoped
+    have hneq : left ≠ right := by
+      intro heq
+      exact False.elim (hsyntax (beq_iff_eq.mpr heq))
+    have hnormal : leftResult.term ≠ rightResult.term := by
+      intro heq
+      exact False.elim (hpost (beq_iff_eq.mpr heq))
+    have hnotSame : ¬ (m1 = m2 ∧ l1 = l2 ∧ r1 = r2 ∧ s1 = s2) := by
+      intro heq
+      apply hpost
+      apply beq_iff_eq.mpr
+      rw [hleftShape, hrightShape]
+      simp [heq.1, heq.2.1, heq.2.2.1, heq.2.2.2]
+    have hfieldsTrue : fieldResult.equal = true := by
+      simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+        hleftShape, hrightShape, hnotSame, hvaluesFalse, rustNatValueU64, rustNatValue,
+        remaining, hfields] at heval
+      cases heval
+      simpa [RustDefeqFuelResult.weakenTo] using htrue
+    have hleftNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hleftScoped hleftWhnf
+    have hrightNormalScoped := rustWhnfFuel_preserves_instantiatedScope context hrightScoped hrightWhnf
+    have hleftSumRecScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.sumRec (instantiateRuntimeTerm context (erase m1))
+          (instantiateRuntimeTerm context (erase l1))
+          (instantiateRuntimeTerm context (erase r1))
+          (instantiateRuntimeTerm context (erase s1))) := by
+      simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_sumRec]
+        using hleftNormalScoped
+    have hrightSumRecScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+        (.sumRec (instantiateRuntimeTerm context (erase m2))
+          (instantiateRuntimeTerm context (erase l2))
+          (instantiateRuntimeTerm context (erase r2))
+          (instantiateRuntimeTerm context (erase s2))) := by
+      simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_sumRec]
+        using hrightNormalScoped
+    simp only [MiniKernel.Scoped] at hleftSumRecScoped hrightSumRecScoped
+    have hfieldsScoped : RustDefeqFieldsScoped context
+        (instantiatedRuntimeContext context).length
+        [(m1,m2),(l1,l2),(r1,r2),(s1,s2)] := by
+      exact .cons hleftSumRecScoped.1 hrightSumRecScoped.1
+        (.cons hleftSumRecScoped.2.1 hrightSumRecScoped.2.1
+          (.cons hleftSumRecScoped.2.2.1 hrightSumRecScoped.2.2.1
+            (.cons hleftSumRecScoped.2.2.2 hrightSumRecScoped.2.2.2 .nil)))
+    have hfieldConversions := hM1 hfields hfieldsTrue hfieldsScoped
+    exact (rustDefeqFuel_sumRecBranch_success_sound_of_fieldConversions context
+      hneq hnormal hleftScoped hrightScoped hleftWhnf hrightWhnf hleftShape hrightShape
+      hfields hfieldsTrue hfieldConversions heval).2
+
+  case case60 =>
+    intro context left right hsyntax fuel leftResult hleftWhnf rightResult hrightWhnf hpost hnumeric hsuccNat hnatSucc happ hlam hpi hsucc hfst hsnd hsigma hnatRec heq hrefl heqRec hempty hunit hsum hpair hinl hinr hsumRec
+    intro result heval htrue hleftScoped hrightScoped
+    simp [rustDefeqFuel.eq_2, hsyntax, hleftWhnf, hrightWhnf,
+      hpost, hnumeric, hsuccNat, hnatSucc, happ, hlam, hpi, hsucc,
+      hfst, hsnd, hsigma, hnatRec, heq, hrefl, heqRec, hempty, hunit,
+      hsum, hpair, hinl, hinr, hsumRec, rustNatValueU64, rustNatValue] at heval
+
+    split at heval
+    · rename_i leftValue rightValue hleftValue hrightValue
+      exact False.elim (hnumeric leftValue rightValue hleftValue hrightValue)
+    · have hresultFalse : result.equal = false := by
+        have hrecord := Option.some.inj heval
+        have hprojection := congrArg
+          (fun record : RustDefeqFuelResult (fuel + 1) => record.equal) hrecord
+        exact hprojection.symm
+      rw [hresultFalse] at htrue
+      cases htrue
+
+
+/-- Convenient theorem form for callers that already have a successful
+comparison and scoped inputs. -/
+theorem rustDefeqFuel_success_scopedConv
+    (context : RustRuntimeContext) {fuel : Nat} {left right : RustTerm}
+    {result : RustDefeqFuelResult fuel}
+    (heval : rustDefeqFuel context [] fuel left right = some result)
+    (htrue : result.equal = true)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right))) :
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) :=
+  (rustDefeqFuel_scopedSound context fuel left right) heval htrue hleftScoped hrightScoped
+
 end MiniKernel.PortCorrespondence
