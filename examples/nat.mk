@@ -48,6 +48,35 @@
       (intro
         (apply succCong (app (app add zero) n) n ih)))))
 
+; A non-computational theorem exercises nested induction, dependent branch
+; checking, explicit theorem application, and equality transitivity together.
+(def addSuccLeft
+  (pi (a : Nat) (pi (b : Nat)
+    (Eq Nat (app (app add (succ a)) b)
+      (succ (app (app add a) b)))))
+  (intro
+    (induction
+      rfl
+      (intro
+        (intro
+          (apply succCong
+            (app (app add (succ a)) b)
+            (succ (app (app add a) b))
+            ih))))))
+(def addComm
+  (pi (m : Nat) (pi (n : Nat)
+    (Eq Nat (app (app add m) n) (app (app add n) m))))
+  (intro
+    (induction
+      (trans m rfl (symm (apply addZeroLeft m)))
+      (intro
+        (intro
+          (trans (succ (app (app add n) m))
+            (apply succCong (app (app add m) n) (app (app add n) m) ih)
+            (symm (apply addSuccLeft n m))))))))
+(check (app (app addComm 2) 3)
+  (Eq Nat (app (app add 2) 3) (app (app add 3) 2)))
+
 (check (app addZeroLeft 5) (Eq Nat (app (app add zero) 5) 5))
 
 ; Substitution of the induction index respects a shadowing inner binder.
