@@ -469,6 +469,30 @@ theorem rustDefeqFuel_commonWhnfTarget
   rw [rustDefeqFuel.eq_2]
   simp [beq_iff_eq, hsyntax, hleftWhnf, hrightWhnf, hleftShape, hrightShape]
 
+/-- Characterize any successful result in the common-WHNF branch. This lets
+the mutual soundness invariant consume evaluator results abstractly instead
+of requiring callers to predict the returned record. -/
+theorem rustDefeqFuel_commonWhnfTarget_success_result
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right common : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {result : RustDefeqFuelResult (fuel + 1)}
+    (hsyntax : left ≠ right)
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = common)
+    (hrightShape : rightResult.term = common)
+    (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
+    result = ⟨true, ⟨rightResult.remaining.val, by
+      have hleftBound := leftResult.remaining.isLt
+      have hrightBound := rightResult.remaining.isLt
+      omega⟩⟩ := by
+  have hmodel := rustDefeqFuel_commonWhnfTarget context hsyntax
+    hleftWhnf hrightWhnf hleftShape hrightShape
+  exact Option.some.inj (heval.symm.trans hmodel)
+
 /-- The post-WHNF syntax fast path is sound for scoped inputs: its true result
 and the evaluator traces to the common target jointly establish ScopedConv. -/
 theorem rustDefeqFuel_commonWhnfTarget_sound
