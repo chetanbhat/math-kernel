@@ -3418,13 +3418,14 @@ successful result must use exact syntax, so its inputs are related by the
 reflexive scoped conversion. -/
 theorem rustDefeqFuel_zero_true_scopedConv
     (context : RustRuntimeContext) (environment : RustEnvironment)
-    {left right : RustTerm} {result : RustDefeqFuelResult 0}
+    {contextDepth : Nat} {left right : RustTerm}
+    {result : RustDefeqFuelResult 0}
     (heval : rustDefeqFuel context environment 0 left right = some result)
-    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+    (hleftScoped : MiniKernel.Scoped contextDepth
       (instantiateRuntimeTerm context (erase left)))
-    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+    (hrightScoped : MiniKernel.Scoped contextDepth
       (instantiateRuntimeTerm context (erase right))) :
-    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+    MiniKernel.DependentPi.ScopedConv contextDepth
       (instantiateRuntimeTerm context (erase left))
       (instantiateRuntimeTerm context (erase right)) := by
   have ⟨_, _⟩ := rustDefeqFuel_zero_success_result context environment heval
@@ -3434,6 +3435,28 @@ theorem rustDefeqFuel_zero_true_scopedConv
     · simp [rustDefeqFuel.eq_1, hbeq] at heval
   subst right
   exact ⟨MiniKernel.DependentPi.Conv.refl _, hleftScoped, hrightScoped⟩
+
+/-- Scoped zero-fuel base case for ordered field folds. Each successful field
+comparison is exact syntax, and the fold's pointwise scope invariant turns
+those reflexive conversions into scoped conversions. -/
+theorem rustDefeqFields_zero_true_scopedConv
+    (context : RustRuntimeContext) (environment : RustEnvironment)
+    {contextDepth : Nat} {fields : List (RustTerm × RustTerm)}
+    {result : RustDefeqFuelResult 0}
+    (hfields : rustDefeqFields context environment 0 fields = some result)
+    (hresult : result.equal = true)
+    (hfieldsScoped : RustDefeqFieldsScoped context contextDepth fields) :
+    RustDefeqFieldConversions context contextDepth fields := by
+  apply rustDefeqFields_true_scopedConv_of_boundedScopedIH
+    (context := context) (environment := environment)
+    (contextDepth := contextDepth) (baseFuel := 0) (currentFuel := 0)
+    (fields := fields) (result := result) (Nat.le_refl _)
+    hfieldsScoped hfields hresult
+  intro subFuel left right subResult hbound hrun htrue hleftScoped hrightScoped
+  have hzero : subFuel = 0 := by omega
+  subst subFuel
+  exact rustDefeqFuel_zero_true_scopedConv context environment hrun
+    hleftScoped hrightScoped
 
 /-- Successful WHNF preserves scope after runtime-local instantiation. This
 lets the comparator induction recover scopes for constructor fields from the

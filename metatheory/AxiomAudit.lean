@@ -82,6 +82,7 @@ import MiniKernel.DefeqEvaluator
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_zero_success_result
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_zero_true_conv
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_zero_true_scopedConv
+#print axioms MiniKernel.PortCorrespondence.rustDefeqFields_zero_true_scopedConv
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_preserves_instantiatedScope
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_syntax_fastPath_sound
 #print axioms MiniKernel.PortCorrespondence.rustDefeq_application_afterFuelledWhnf
