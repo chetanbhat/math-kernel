@@ -2041,7 +2041,9 @@ fn auto_apply_from(
         } else if matches!(&fact_ty, Term::Pi(_, _, _))
             && !used_globals.iter().any(|n| n == &fact.name) {
             used_globals.push(fact.name.clone());
-            let result = auto_apply_from(argument, fact_ty, &domain, scope, facts, used_globals, steps + 1, budget);
+            let result = infer_apply_arguments(argument.clone(), &fact_ty, &domain, scope, facts,
+                used_globals, steps + 1, budget)
+                .or_else(|| auto_apply_from(argument, fact_ty, &domain, scope, facts, used_globals, steps + 1, budget));
             used_globals.pop();
             result
         } else { None };
@@ -2060,7 +2062,8 @@ fn auto_apply_from(
 /// ordinary terms and are checked by the kernel.
 fn infer_apply_arguments(
     function: Term, function_ty: &Term, target_ty: &Term,
-    scope: &[String], facts: &[LocalFact], root_name: &str,
+    scope: &[String], facts: &[LocalFact], used_globals: &mut Vec<String>,
+    initial_steps: usize, budget: &mut usize,
 ) -> Option<Term> {
     fn match_pattern(pattern: &Term, target: &Term, holes: &mut [(String, Option<Term>)]) -> bool {
         if let Term::Const(name) = pattern {
@@ -2080,6 +2083,7 @@ fn infer_apply_arguments(
     let mut probe = function_ty;
     while let Term::Pi(_, _, codomain) = probe { arity += 1; probe = codomain; }
     for inferred_count in (1..=arity).rev() {
+        if *budget == 0 { return None; }
         let mut ty = function_ty.clone();
         let mut holes = Vec::new();
         for index in 0..arity {
@@ -2103,9 +2107,7 @@ fn infer_apply_arguments(
             result = Term::App(Box::new(result), Box::new(argument));
         }
         if !valid { continue; }
-        let mut budget = 4096;
-        let mut used_globals = vec![root_name.to_owned()];
-        if let Some(applied) = auto_apply_from(result, current_ty, target_ty, scope, facts, &mut used_globals, inferred_count, &mut budget) {
+        if let Some(applied) = auto_apply_from(result, current_ty, target_ty, scope, facts, used_globals, initial_steps + inferred_count, budget) {
             return Some(applied);
         }
     }
@@ -2161,7 +2163,8 @@ fn elab_apply_proof(
             let target_ty = elab_term(expected, scope)?;
             let mut budget = 4096;
             let mut used_globals = vec![name.clone()];
-            return infer_apply_arguments(function.clone(), &function_ty, &target_ty, scope, facts, name)
+            return infer_apply_arguments(function.clone(), &function_ty, &target_ty, scope, facts,
+                &mut used_globals, 0, &mut budget)
                 .or_else(|| auto_apply_from(function, function_ty, &target_ty, scope, facts, &mut used_globals, 0, &mut budget))
                 .ok_or_else(|| "automatic apply could not match all premises and the goal".into());
         }

@@ -15,6 +15,10 @@
   (lam (n : Nat) (refl Nat n)))
 ; apply infers the parameter from the equality goal and emits a checked term.
 (check (apply reflexiveEquality) (Eq Nat 4 4))
+(def requiresReflexivity
+  (pi (h : (Eq Nat 4 4)) (Eq Nat 5 5))
+  (lam (h : (Eq Nat 4 4)) (refl Nat 5)))
+(check (apply requiresReflexivity) (Eq Nat 5 5))
 (def equalityUsesEvidence
   (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n)))
   (lam (n : Nat) (lam (h : (Eq Nat n n)) h)))

@@ -1219,7 +1219,7 @@ public static class Syntax
             Term? proof = factType == domain
                 ? argument
                 : factType is Term.Pi && !usedGlobals.Contains(fact.Name)
-                    ? RecurseGlobal(argument, factType, domain, fact.Name, scope, facts, usedGlobals, steps, ref budget)
+                    ? RecurseFunctionFact(argument, factType, domain, fact.Name, scope, facts, usedGlobals, steps, ref budget)
                     : null;
             if (proof is null) continue;
             Term nextType = Kernel.SubstTop(proof, codomain);
@@ -1230,17 +1230,18 @@ public static class Syntax
         return null;
     }
 
-    private static Term? RecurseGlobal(Term function, Term functionType, Term targetType, string name,
+    private static Term? RecurseFunctionFact(Term function, Term functionType, Term targetType, string name,
         List<string> scope, List<LocalFact> facts, List<string> usedGlobals, int steps, ref int budget)
     {
         usedGlobals.Add(name);
-        Term? result = AutoApplyFrom(function, functionType, targetType, scope, facts, usedGlobals, steps + 1, ref budget);
+        Term? result = InferApplyArguments(function, functionType, targetType, scope, facts, usedGlobals, steps + 1, ref budget)
+            ?? AutoApplyFrom(function, functionType, targetType, scope, facts, usedGlobals, steps + 1, ref budget);
         usedGlobals.RemoveAt(usedGlobals.Count - 1);
         return result;
     }
 
     private static Term? InferApplyArguments(Term function, Term functionType, Term targetType,
-        List<string> scope, List<LocalFact> facts, string rootName)
+        List<string> scope, List<LocalFact> facts, List<string> usedGlobals, int initialSteps, ref int budget)
     {
         bool Match(Term pattern, Term target, List<(string Name, Term? Value)> holes)
         {
@@ -1270,6 +1271,7 @@ public static class Syntax
         while (probe is Term.Pi(_, _, var next)) { arity++; probe = next; }
         for (int inferredCount = arity; inferredCount >= 1; inferredCount--)
         {
+            if (budget <= 0) return null;
             var holes = new List<(string Name, Term? Value)>();
             Term resultType = functionType;
             for (int index = 0; index < arity; index++)
@@ -1297,9 +1299,7 @@ public static class Syntax
                 application = new Term.App(application, argument);
             }
             if (!valid) continue;
-            int budget = 4096;
-            var usedGlobals = new List<string> { rootName };
-            Term? applied = AutoApplyFrom(application, currentType, targetType, scope, facts, usedGlobals, inferredCount, ref budget);
+            Term? applied = AutoApplyFrom(application, currentType, targetType, scope, facts, usedGlobals, initialSteps + inferredCount, ref budget);
             if (applied is not null) return applied;
         }
         return null;
@@ -1330,7 +1330,7 @@ public static class Syntax
                 throw new KernelException($"local `{name}` does not have a Pi type");
             int budget = 4096;
             var usedGlobals = new List<string> { name };
-            return InferApplyArguments(function, functionType, targetType, scope, facts, name)
+            return InferApplyArguments(function, functionType, targetType, scope, facts, usedGlobals, 0, ref budget)
                 ?? AutoApplyFrom(function, functionType, targetType, scope, facts, usedGlobals, 0, ref budget)
                 ?? throw new KernelException("automatic apply could not match all premises and the goal");
         }
