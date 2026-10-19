@@ -153,6 +153,21 @@ fn defeq_shared_fuel_model_fixtures() {
     let mut remaining = 6;
     assert!(!defeq(&env, &context, &left, &right, &mut remaining).unwrap());
     assert_eq!(remaining, 0);
+
+    // Two non-syntactic equal fields consume one shared budget in order.
+    let pair_left = Term::Sum(
+        Box::new(Term::NatLit(1)),
+        Box::new(Term::NatLit(1)),
+    );
+    let pair_right = Term::Sum(
+        Box::new(Term::Succ(Box::new(Term::Zero))),
+        Box::new(Term::Succ(Box::new(Term::Zero))),
+    );
+    let mut remaining = 9;
+    assert!(defeq(&env, &context, &pair_left, &pair_right, &mut remaining).unwrap());
+    assert_eq!(remaining, 0);
+    let mut remaining = 8;
+    assert!(defeq(&env, &context, &pair_left, &pair_right, &mut remaining).is_err());
 }
 
 #[test]

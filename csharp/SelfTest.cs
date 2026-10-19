@@ -223,6 +223,13 @@ public static class SelfTest
             var rightSum = new Term.Sum(new Term.Unit(), expensiveRight);
             if (Compare(leftSum, rightSum, 6))
                 throw new KernelException("first-field mismatch was lost");
+
+            // Successful fields consume one shared budget in left-to-right order.
+            var pairLeft = new Term.Sum(new Term.NatLit(1), new Term.NatLit(1));
+            var pairRight = new Term.Sum(One(), One());
+            if (!Compare(pairLeft, pairRight, 9))
+                throw new KernelException("ordered field comparisons did not share fuel");
+            MustExhaust(pairLeft, pairRight, 8);
         });
 
         ExpectOk("whnf_root_reduction_cases_match_the_model", () =>
