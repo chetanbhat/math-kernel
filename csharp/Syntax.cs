@@ -687,6 +687,111 @@ public static class Syntax
 
     /// Elaborate reflexivity from an explicit expected Eq type. Definitional
     /// equality of the endpoints is still checked by the trusted kernel.
+    private const ulong NormNumMax = 10_000;
+
+    private static RawTerm NatRaw(ulong value) => new RawTerm.Atom(value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    private static RawTerm? RawSpine(RawTerm raw, List<RawTerm> args)
+    {
+        if (raw is RawTerm.Seq(var xs) && xs.Length == 3 && xs[0] is RawTerm.Atom("app"))
+        {
+            RawTerm? head = RawSpine(xs[1], args);
+            args.Add(xs[2]);
+            return head;
+        }
+        return raw;
+    }
+
+    private static ulong? NatValue(RawTerm raw)
+    {
+        if (raw is RawTerm.Atom(var atom))
+        {
+            if (atom == "zero") return 0;
+            return ulong.TryParse(atom, out ulong value) && value <= NormNumMax ? value : null;
+        }
+        if (raw is not RawTerm.Seq(var xs)) return null;
+        if (xs.Length == 2 && xs[0] is RawTerm.Atom("succ"))
+        {
+            ulong? value = NatValue(xs[1]);
+            return value is not null && value.Value < NormNumMax ? value.Value + 1 : null;
+        }
+        string? op = null;
+        RawTerm? leftRaw = null, rightRaw = null;
+        if (xs.Length == 3 && xs[0] is RawTerm.Atom(var direct) && direct is "add" or "mul" or "pow")
+        { op = direct; leftRaw = xs[1]; rightRaw = xs[2]; }
+        else
+        {
+            var args = new List<RawTerm>();
+            RawTerm? headRaw = RawSpine(raw, args);
+            if (headRaw is RawTerm.Atom(var head) && args.Count == 2 && head is "add" or "mul" or "pow")
+            { op = head; leftRaw = args[0]; rightRaw = args[1]; }
+            else if (headRaw is RawTerm.Atom("succ") && args.Count == 1)
+            {
+                ulong? value = NatValue(args[0]);
+                return value is not null && value.Value < NormNumMax ? value.Value + 1 : null;
+            }
+        }
+        if (op is null) return null;
+        ulong? left = NatValue(leftRaw!), right = NatValue(rightRaw!);
+        if (left is null || right is null) return null;
+        try
+        {
+            ulong result;
+            switch (op)
+            {
+                case "add": result = checked(left.Value + right.Value); break;
+                case "mul": result = checked(left.Value * right.Value); break;
+                default:
+                    result = 1;
+                    for (ulong i = 0; i < right.Value; i++) result = checked(result * left.Value);
+                    break;
+            }
+            return result <= NormNumMax ? result : null;
+        }
+        catch (OverflowException) { return null; }
+    }
+
+    private static (RawTerm Head, RawTerm Left, RawTerm Right)? RawBinaryArgs(RawTerm raw)
+    {
+        if (raw is not RawTerm.Seq(var xs) || xs.Length != 3) return null;
+        if (xs[0] is RawTerm.Atom("app") && xs[1] is RawTerm.Seq(var inner)
+            && inner.Length == 3 && inner[0] is RawTerm.Atom("app"))
+            return (inner[1], inner[2], xs[2]);
+        if (xs[0] is not RawTerm.Atom("app")) return (xs[0], xs[1], xs[2]);
+        return null;
+    }
+
+    /// <summary>Build bounded Nat certificates from closed literals; the kernel checks every result.</summary>
+    private static Term? ElabNormNumProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        bool invoked = raw is RawTerm.Atom("norm_num")
+            || raw is RawTerm.Seq(var call) && call.Length > 0 && call[0] is RawTerm.Atom("norm_num");
+        if (!invoked) return null;
+        if (raw is RawTerm.Seq(var callItems) && callItems.Length != 1)
+            throw new KernelException("usage: (norm_num)");
+        if (expected is RawTerm.Seq(var eq) && eq.Length == 4 && eq[0] is RawTerm.Atom("Eq") && eq[1] is RawTerm.Atom("Nat"))
+        {
+            ulong left = NatValue(eq[2]) ?? throw new KernelException("norm_num supports closed Nat expressions up to 10000");
+            ulong right = NatValue(eq[3]) ?? throw new KernelException("norm_num supports closed Nat expressions up to 10000");
+            if (left != right) throw new KernelException($"norm_num found unequal Nat values {left} and {right}");
+            return ElabProof(new RawTerm.Atom("rfl"), expected, scope, facts);
+        }
+        var parts = RawBinaryArgs(expected);
+        if (parts is null || parts.Value.Head is not RawTerm.Atom(var relation)
+            || relation is not ("Le" or "Lt"))
+            throw new KernelException("norm_num supports Nat equality, Le, and Lt goals");
+        ulong a = NatValue(parts.Value.Left) ?? throw new KernelException("norm_num supports closed Nat expressions up to 10000");
+        ulong b = NatValue(parts.Value.Right) ?? throw new KernelException("norm_num supports closed Nat expressions up to 10000");
+        ulong start;
+        if (relation == "Le" && a <= b) start = a;
+        else if (relation == "Lt" && a < b) start = checked(a + 1);
+        else throw new KernelException($"norm_num found the order goal false for {a} and {b}");
+        ulong witness = b - start;
+        RawTerm proof = new RawTerm.Seq([new RawTerm.Atom("app"),
+            new RawTerm.Seq([new RawTerm.Atom("app"), new RawTerm.Atom("leAddRight"), NatRaw(start)]), NatRaw(witness)]);
+        return ElabProof(proof, expected, scope, facts);
+    }
+
     private static Term? ElabRflProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Atom("rfl"))
@@ -2170,6 +2275,7 @@ public static class Syntax
             ?? ElabLocalInductionProof(raw, expected, scope, facts)
             ?? ElabInductionProof(raw, expected, scope, facts)
             ?? ElabNatCasesProof(raw, expected, scope, facts)
+            ?? ElabNormNumProof(raw, expected, scope, facts)
             ?? ElabRflProof(raw, expected, scope, facts)
             ?? ElabSymmProof(raw, expected, scope, facts)
             ?? ElabTransProof(raw, expected, scope, facts)

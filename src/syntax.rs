@@ -44,7 +44,8 @@
 //! a goal that also matches an outer datatype-cases form,
 //! `(cases UNIT_CASE)` for Unit, `(cases)` for Empty, and
 //! `(cases LEFT_CASE RIGHT_CASE)` for Sum,
-//! `(calc (step MID PROOF)... (done PROOF))`, typed or inferred `(have ...)`,
+//! `(calc (step MID PROOF)... (done PROOF))`, relational `(calc (via TRANS)... )`,
+//! bounded `(norm_num)` for closed Nat equality/order goals, typed or inferred `(have ...)`,
 //! `(specialize LOCAL_FUNCTION ARGUMENT... BODY)`,
 //! and `(obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)`,
 //! `(change GOAL PROOF)`, `contradiction` from a local Empty fact or a
@@ -992,6 +993,106 @@ fn elab_local_induction_proof(
 
 /// Elaborate `rfl` from an explicit expected equality. The kernel checks that
 /// the two expected endpoints are convertible before accepting the `Refl`.
+const NORM_NUM_MAX: u64 = 10_000;
+
+fn raw_nat_value(raw: &RawTerm) -> Option<u64> {
+    fn spine<'a>(raw: &'a RawTerm, args: &mut Vec<&'a RawTerm>) -> &'a RawTerm {
+        if let RawTerm::List(xs) = raw {
+            if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "app") {
+                let head = spine(&xs[1], args);
+                args.push(&xs[2]);
+                return head;
+            }
+        }
+        raw
+    }
+    fn operate(name: &str, a: u64, b: u64) -> Option<u64> {
+        let result = match name {
+            "add" => a.checked_add(b),
+            "mul" => a.checked_mul(b),
+            "pow" => (0..b).try_fold(1u64, |acc, _| acc.checked_mul(a)),
+            _ => None,
+        }?;
+        (result <= NORM_NUM_MAX).then_some(result)
+    }
+    match raw {
+        RawTerm::Atom(name) if name == "zero" => Some(0),
+        RawTerm::Atom(name) => name.parse::<u64>().ok().filter(|n| *n <= NORM_NUM_MAX),
+        RawTerm::List(xs) if xs.len() == 2 && matches!(&xs[0], RawTerm::Atom(h) if h == "succ") =>
+            raw_nat_value(&xs[1])?.checked_add(1).filter(|n| *n <= NORM_NUM_MAX),
+        RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "add" || h == "mul" || h == "pow") =>
+            operate(match &xs[0] { RawTerm::Atom(h) => h, _ => unreachable!() }, raw_nat_value(&xs[1])?, raw_nat_value(&xs[2])?),
+        _ => {
+            let mut args = Vec::new();
+            let RawTerm::Atom(name) = spine(raw, &mut args) else { return None; };
+            if args.len() == 1 && name == "succ" {
+                raw_nat_value(args[0])?.checked_add(1).filter(|n| *n <= NORM_NUM_MAX)
+            } else if args.len() == 2 {
+                operate(name, raw_nat_value(args[0])?, raw_nat_value(args[1])?)
+            } else { None }
+        }
+    }
+}
+
+fn raw_binary_args(raw: &RawTerm) -> Option<(&RawTerm, &RawTerm, &RawTerm)> {
+    match raw {
+        RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h != "app") => Some((&xs[0], &xs[1], &xs[2])),
+        RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "app") => {
+            match &xs[1] {
+                RawTerm::List(inner) if inner.len() == 3 && matches!(&inner[0], RawTerm::Atom(h) if h == "app") => Some((&inner[1], &inner[2], &xs[2])),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+fn nat_literal_raw(value: u64) -> RawTerm { RawTerm::Atom(value.to_string()) }
+
+/// Construct small, closed Nat certificates. The generated reflexivity and
+/// existential witness terms are still checked by the ordinary kernel.
+fn elab_norm_num_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    let invoked = matches!(raw, RawTerm::Atom(h) if h == "norm_num")
+        || matches!(raw, RawTerm::List(xs) if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "norm_num"));
+    if !invoked { return None; }
+    Some((|| {
+        if !matches!(raw, RawTerm::Atom(_)) && !matches!(raw, RawTerm::List(xs) if xs.len() == 1) {
+            return Err("usage: (norm_num)".into());
+        }
+        if let RawTerm::List(xs) = expected {
+            if xs.len() == 4 && matches!(&xs[0], RawTerm::Atom(h) if h == "Eq")
+                && matches!(&xs[1], RawTerm::Atom(h) if h == "Nat") {
+                let left = raw_nat_value(&xs[2]).ok_or("norm_num supports closed Nat expressions up to 10000")?;
+                let right = raw_nat_value(&xs[3]).ok_or("norm_num supports closed Nat expressions up to 10000")?;
+                if left != right { return Err(format!("norm_num found unequal Nat values {left} and {right}")); }
+                return elab_proof(&RawTerm::Atom("rfl".into()), expected, scope, facts);
+            }
+        }
+        let Some((relation, lhs_raw, rhs_raw)) = raw_binary_args(expected) else {
+            return Err("norm_num supports Nat equality, Le, and Lt goals".into());
+        };
+        let RawTerm::Atom(relation) = relation else { return Err("norm_num supports Nat equality, Le, and Lt goals".into()); };
+        let lhs = raw_nat_value(lhs_raw).ok_or("norm_num supports closed Nat expressions up to 10000")?;
+        let rhs = raw_nat_value(rhs_raw).ok_or("norm_num supports closed Nat expressions up to 10000")?;
+        let start = match relation.as_str() {
+            "Le" if lhs <= rhs => lhs,
+            "Lt" if lhs < rhs => lhs.checked_add(1).ok_or("norm_num arithmetic overflow")?,
+            "Le" | "Lt" => return Err(format!("norm_num found the order goal false for {lhs} and {rhs}")),
+            _ => return Err("norm_num supports Nat equality, Le, and Lt goals".into()),
+        };
+        let witness = rhs - start;
+        let proof = RawTerm::List(vec![RawTerm::Atom("app".into()),
+            RawTerm::List(vec![RawTerm::Atom("app".into()), RawTerm::Atom("leAddRight".into()), nat_literal_raw(start)]),
+            nat_literal_raw(witness)]);
+        elab_proof(&proof, expected, scope, facts)
+    })())
+}
+
 fn elab_rfl_proof(
     raw: &RawTerm,
     expected: &RawTerm,
@@ -3372,6 +3473,9 @@ fn elab_proof(
     if let Some(result) = elab_nat_cases_proof(raw, expected, scope, facts) {
         return result;
     }
+    if let Some(result) = elab_norm_num_proof(raw, expected, scope, facts) {
+        return result;
+    }
     if let Some(result) = elab_rfl_proof(raw, expected, scope, facts) {
         return result;
     }
@@ -3765,6 +3869,18 @@ mod tests {
         );
         let error = elaborate_source(&invalid).unwrap_err();
         assert!(error.contains("type mismatch"), "{error}");
+    }
+
+    #[test]
+    fn norm_num_rejects_false_closed_goals() {
+        let source = include_str!("../examples/nat.mk");
+        elaborate_source(source).unwrap();
+        let false_goal = format!("{source}\n(check (norm_num) (app (app Le 9) 3))");
+        let error = elaborate_source(&false_goal).unwrap_err();
+        assert!(error.contains("order goal false"), "{error}");
+        let unsupported = format!("{source}\n(check (norm_num) (Eq Nat 1 2))");
+        let error = elaborate_source(&unsupported).unwrap_err();
+        assert!(error.contains("unequal Nat values"), "{error}");
     }
 
     #[test]

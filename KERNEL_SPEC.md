@@ -135,6 +135,15 @@ Rust/C# source-to-AST refinement remains open.
 
 The proof form `(exact TERM)` elaborates `TERM` directly; its expected type is
 still checked by the ordinary kernel, including definitional conversion.
+The Rust and C# elaborators accept `(norm_num)` for closed Nat equalities and
+`Le`/`Lt` goals whose numeral expressions use `zero`, `succ`, `add`, `mul`, and
+`pow`, with all evaluated values bounded by 10000. Equality goals reduce to
+`rfl`; successful order goals use the previously declared `leAddRight` theorem
+with a computed Nat witness. False and unsupported goals fail elaboration.
+This bounded evaluator is untrusted certificate construction: it changes no
+kernel rule, and the kernel checks the resulting proof term. Shared examples
+cover addition, multiplication, non-strict and strict order; regressions reject
+false order and equality goals.
 The Rust and C# surface elaborators accept `(calc (step MID PROOF)...
 (done PROOF))`, lowering an equality chain to nested checked transitivity.
 For a binary relation, `(calc (via TRANSITIVITY)... )` accepts the same step

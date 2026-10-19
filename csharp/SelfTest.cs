@@ -1205,6 +1205,10 @@ public static class SelfTest
             ExpectFail("relational_calc_rejects_incompatible_midpoint", () =>
                 Syntax.ElaborateSource(nat +
                     "\n(check (calc (via leTrans) (step 4 (app (app leAddRight 1) 2)) (done (app (app leAddRight 3) 3))) (app (app Le 1) 6))\n"));
+            ExpectFail("norm_num_rejects_false_order_goal", () =>
+                Syntax.ElaborateSource(nat + "\n(check (norm_num) (app (app Le 9) 3))\n"));
+            ExpectFail("norm_num_rejects_false_equality_goal", () =>
+                Syntax.ElaborateSource(nat + "\n(check (norm_num) (Eq Nat 1 2))\n"));
             string arithmetic = File.ReadAllText(Path.Combine(examples, "prime-factorization.mk"));
             string composite = File.ReadAllText(Path.Combine(examples, "..", "tests", "fixtures", "prime-four.mk"));
             ExpectFail("rejects_composite_prime_certificate", () =>
