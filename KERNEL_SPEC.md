@@ -799,12 +799,15 @@ machine-checked soundness theorem into the Sum fragment. WHNF and conversion
 annotations remain outside these helpers. An exact-shape `sumRec` helper now
 models a syntactic Sum motive domain, exact dependent branch types, and an
 exact target type, returning `motive target`. Under a conversion-well-formed
-context, its soundness theorem constructs the SumRec derivation. The helper
-does not yet establish that Rust WHNF or definitional equality produces its
-shape premises. The cross-language source guard now checks the Sum operations
-within their owning Rust match arms and C# methods. These checks localize
-implementation drift but remain source inspection rather than an operational
-simulation proof.
+context, its soundness theorem constructs the SumRec derivation. A further
+bridge now replaces the motive's syntactic shape assumption with a successful
+fuelled WHNF result in an empty global environment and an assumption-only
+runtime context. The established evaluator simulation supplies the scoped
+conversion premise; branch and target inference still require exact model
+results. This proves correspondence for that modeled execution slice, not the
+Rust or C# source itself. The cross-language source guard also checks the Sum
+operations within their owning Rust match arms and C# methods; those checks
+localize implementation drift but are not an operational simulation proof.
 The primitive inference slice now also has a total Lean reference function for
 sorts, local-variable lookup, Nat constructors, Pi, lambda, and Sigma, with a
 theorem that every successful result builds `RustInferFragment` evidence and

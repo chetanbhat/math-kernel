@@ -1621,6 +1621,75 @@ theorem RustRuntimeWhnfMultiStep.noValues_toEnv {context : RustRuntimeContext}
   | refl term => exact .refl term
   | tail hstep _ ih => exact .tail (hstep.noValues_toEnv hvalues) ih
 
+/-- A successful fuelled Rust WHNF run on an inferred SumRec motive type
+establishes the scoped conversion premise used by the SumRec typing bridge.
+The branch and target checks remain exact-shape model premises. -/
+theorem RustSumInferFragment.sumRec_ofFuelledMotive
+    {maxLevel : Nat} {runtimeContext : RustRuntimeContext}
+    (hcontext : RustRuntimeContextOK runtimeContext)
+    (hvalues : ∀ index, lookupRuntimeValue runtimeContext index = none)
+    {left right motive leftCase rightCase target motiveType : RustTerm}
+    {motiveName : String} {motiveLevel leftLevel rightLevel : Nat}
+    {fuel : Nat} {motiveResult : WhnfFuelResult fuel}
+    (hmotive : rustInferPrimitive maxLevel (contextTypes runtimeContext) motive =
+      some motiveType)
+    (hmotiveWhnf : rustWhnfFuel runtimeContext [] fuel motiveType = some motiveResult)
+    (hmotiveShape : motiveResult.term =
+      .pi motiveName (.sum left right) (.sort motiveLevel))
+    (hleft : rustInferPrimitive maxLevel (contextTypes runtimeContext) left =
+      some (.sort leftLevel))
+    (hright : rustInferPrimitive maxLevel (contextTypes runtimeContext) right =
+      some (.sort rightLevel))
+    (hleftCase : rustInferPrimitive maxLevel (contextTypes runtimeContext) leftCase = some
+      (.pi "a" left (.app (lift motive 0 1)
+        (.inl (lift (.sum left right) 0 1) (.bound 0)))))
+    (hrightCase : rustInferPrimitive maxLevel (contextTypes runtimeContext) rightCase = some
+      (.pi "b" right (.app (lift motive 0 1)
+        (.inr (lift (.sum left right) 0 1) (.bound 0)))))
+    (htarget : rustInferPrimitive maxLevel (contextTypes runtimeContext) target =
+      some (.sum left right)) :
+    RustSumInferFragment maxLevel (contextTypes runtimeContext)
+      (.sumRec motive leftCase rightCase target) (.app motive target) := by
+  have hcontextSum : MiniKernel.DependentPi.ContextOKSum
+      ((contextTypes runtimeContext).map erase) := by
+    simpa [erase_contextTypes] using hcontext.toContextOKSum
+  have hmotiveTyped : MiniKernel.DependentPi.HasTypeSum
+      ((contextTypes runtimeContext).map erase) (erase motive) (erase motiveType) :=
+    (rustInferPrimitive_sound hmotive).sound
+  have hmotiveScope : MiniKernel.Scoped (contextTypes runtimeContext).length
+      (erase motiveType) := by
+    simpa using (MiniKernel.DependentPi.HasTypeSum.scoped hmotiveTyped
+      (MiniKernel.DependentPi.ContextOKSum.scoped hcontextSum)).2
+  have hleftTyped : MiniKernel.DependentPi.HasTypeSum
+      ((contextTypes runtimeContext).map erase) (erase left) (.sort leftLevel) :=
+    (rustInferPrimitive_sound hleft).sound
+  have hrightTyped : MiniKernel.DependentPi.HasTypeSum
+      ((contextTypes runtimeContext).map erase) (erase right) (.sort rightLevel) :=
+    (rustInferPrimitive_sound hright).sound
+  have hsumTyped : MiniKernel.DependentPi.HasTypeSum
+      ((contextTypes runtimeContext).map erase) (.sum (erase left) (erase right))
+      (.sort (max leftLevel rightLevel)) := .sum hleftTyped hrightTyped
+  have hsumScope := (MiniKernel.DependentPi.HasTypeSum.scoped hsumTyped
+    (MiniKernel.DependentPi.ContextOKSum.scoped hcontextSum)).1
+  have hmotiveShapeScope : MiniKernel.Scoped (contextTypes runtimeContext).length
+      (.pi (.sum (erase left) (erase right)) (.sort motiveLevel)) := by
+    simpa [MiniKernel.Scoped] using hsumScope
+  have hruntimeTrace := rustWhnfFuel_sound runtimeContext [] fuel motiveType hmotiveWhnf
+  have henvironmentTrace := hruntimeTrace.noValues_toEnv hvalues
+  have hshapeTrace : RustEnvWhnfMultiStep [] motiveType
+      (.pi motiveName (.sum left right) (.sort motiveLevel)) := by
+    simpa [hmotiveShape] using henvironmentTrace
+  have hshape : MiniKernel.DependentPi.ScopedConv
+      (contextTypes runtimeContext).length (erase motiveType)
+      (.pi (.sum (erase left) (erase right)) (.sort motiveLevel)) :=
+    hshapeTrace.empty_scopedConv (contextTypes runtimeContext).length
+      hmotiveScope hmotiveShapeScope
+  exact .sumRec (.core (rustInferPrimitive_sound hleft))
+    (.core (rustInferPrimitive_sound hright)) (.core (rustInferPrimitive_sound hmotive))
+    hshape (.core (rustInferPrimitive_sound hleftCase))
+    (.core (rustInferPrimitive_sound hrightCase))
+    (.core (rustInferPrimitive_sound htarget))
+
 /-- In an empty global and runtime context, a successful fuelled WHNF call
 preserves conversion-closed typing. This composes the evaluator's trace
 theorem with compatible-reduction preservation in the independent model. -/

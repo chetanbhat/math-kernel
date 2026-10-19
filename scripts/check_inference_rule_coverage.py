@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 rust = (ROOT / "src/kernel.rs").read_text()
 csharp = (ROOT / "csharp/Typer.cs").read_text()
 lean = (ROOT / "metatheory/MiniKernel/PortCorrespondence.lean").read_text()
+whnf_lean = (ROOT / "metatheory/MiniKernel/WhnfEvaluator.lean").read_text()
 rust_infer = rust.split("pub fn infer(", 1)[1].split("pub fn check(", 1)[0]
 rust_terms = rust.split("pub enum Term {", 1)[1].split("\n}", 1)[0]
 rust_variants = set(re.findall(r"^\s{4}([A-Z][A-Za-z0-9]*)\s*(?:\(|,)", rust_terms, re.M))
@@ -240,6 +241,14 @@ for injection in ("Inl", "Inr"):
 if ("def rustInferPrimitiveSumRec" not in lean
         or "theorem rustInferPrimitiveSumRec_sound" not in lean):
     errors.append("Lean exact SumRec reference lacks its soundness proof")
+for marker in (
+    "theorem RustSumInferFragment.sumRec_ofFuelledMotive",
+    "rustWhnfFuel_sound runtimeContext [] fuel motiveType hmotiveWhnf",
+    "hruntimeTrace.noValues_toEnv hvalues",
+    "hshapeTrace.empty_scopedConv",
+):
+    if marker not in whnf_lean:
+        errors.append(f"Lean fuelled SumRec correspondence is missing: {marker}")
 for marker in (
     "some (.sort (max leftLevel rightLevel))",
     "RustSumInferFragment maxLevel context (.sum left right)",
