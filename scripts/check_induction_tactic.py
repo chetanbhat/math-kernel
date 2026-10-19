@@ -212,12 +212,12 @@ require("C# rewrite chains", csharp,
         "ElabProof(expanded, expected, scope, facts)")
 require("Rust local-fact rewrite shorthand", rust,
         "raw_ty: Option<RawTerm>", "fn elab_rw_in_proof(", "neither equality endpoint occurs in the local fact type",
-        "rw equality `{name}` is not a local fact",
-        "rw equality `{name}` is shadowed")
+        "rw equality `{name}` is not a local fact", "rw equality `{name}` is shadowed",
+        "raw_contains_free_atom(ty, name)")
 require("C# local-fact rewrite shorthand", csharp,
         "RawTerm? RawType", "ElabRwInProof(", "neither equality endpoint occurs in the local fact type",
-        "rw equality `{name}` is not a local fact",
-        "rw equality `{name}` is shadowed")
+        "rw equality `{name}` is not a local fact", "rw equality `{name}` is shadowed",
+        "RawContainsFreeAtom(fact.RawType, newName)")
 require("Rust checked simp sugar", rust, "fn elab_simp_proof(", 'expand("assumption")',
         'expand("rfl")', 'RawTerm::Atom("rw".into())', 'fact.raw_ty')
 require("C# checked simp sugar", csharp, "ElabSimpProof(", 'Expand("assumption")',

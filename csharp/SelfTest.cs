@@ -213,6 +213,8 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (intro (intro (intro (intro (rewrite-rhs (Eq Nat x y) h rfl))))) (pi (f : (pi (n : Nat) Nat)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat (app f y) (app f x)))))))"));
         ExpectFail("rw_in_requires_visible_local_target", () =>
             Syntax.ElaborateSource("(check (rw-in missing equality assumption) Nat)"));
+        ExpectFail("rw_in_rejects_shadowed_type_names", () => Syntax.ElaborateSource(
+            "(check\n          (intro (intro (intro (intro (intro (intro (rw-in hp he assumption)))))))\n          (pi (P : (pi (n : Nat) Prop))\n            (pi (z : Nat) (pi (hp : (app P z)) (pi (x : Nat)\n              (pi (he : (Eq Nat 0 1)) (pi (z : Nat) Nat)))))))"));
         ExpectOk("rw_uses_local_equality_name", () =>
             Syntax.ElaborateSource("(check (intro (intro (intro (rw h rfl)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x y)))))"));
         ExpectOk("rw_rhs_uses_local_equality_name", () =>

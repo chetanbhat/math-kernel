@@ -2650,13 +2650,15 @@ fn elab_rw_in_proof(
         }
         let target = facts.iter().rev().find(|fact| fact.name == *target_name && fact.depth > 0
             && fact.depth <= scope.len() && scope[fact.depth - 1] == fact.name
-            && !scope[fact.depth..].iter().any(|name| name == &fact.name))
+            && !scope[fact.depth..].iter().any(|name| name == &fact.name)
+            && fact.raw_ty.as_ref().is_none_or(|ty| scope[fact.depth..].iter().all(|name| !raw_contains_free_atom(ty, name))))
             .ok_or_else(|| format!("rw-in target `{target_name}` is not a visible local fact"))?;
         let target_ty = target.raw_ty.as_ref().ok_or_else(|| "rw-in target needs a surface type".to_string())?;
         let equality = facts.iter().rev().find(|fact| fact.name == *eq_name
             && (fact.depth == 0 && !scope.iter().any(|name| name == &fact.name)
                 || fact.depth > 0 && fact.depth <= scope.len() && scope[fact.depth - 1] == fact.name
-                    && !scope[fact.depth..].iter().any(|name| name == &fact.name)))
+                    && !scope[fact.depth..].iter().any(|name| name == &fact.name)
+                    && fact.raw_ty.as_ref().is_none_or(|ty| scope[fact.depth..].iter().all(|name| !raw_contains_free_atom(ty, name)))))
             .ok_or_else(|| format!("rw-in equality `{eq_name}` is not visible"))?;
         let eq_ty = equality.raw_ty.as_ref().ok_or_else(|| "rw-in equality needs a surface type".to_string())?;
         let RawTerm::List(eq) = eq_ty else { return Err("rw-in equality must have type `(Eq A FROM TO)`".into()); };
@@ -3520,6 +3522,12 @@ mod tests {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
         let missing = elaborate_source("(check (rw-in missing equality assumption) Nat)").unwrap_err();
         assert!(missing.contains("target `missing` is not a visible local fact"), "{missing}");
+        let shadowed = elaborate_source(r#"(check
+          (intro (intro (intro (intro (intro (intro (rw-in hp he assumption)))))))
+          (pi (P : (pi (n : Nat) Prop))
+            (pi (z : Nat) (pi (hp : (app P z)) (pi (x : Nat)
+              (pi (he : (Eq Nat 0 1)) (pi (z : Nat) Nat)))))))"#).unwrap_err();
+        assert!(shadowed.contains("target `hp` is not a visible local fact"), "{shadowed}");
     }
 
     #[test]

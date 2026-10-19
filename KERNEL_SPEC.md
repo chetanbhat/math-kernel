@@ -172,7 +172,8 @@ formal refinement theorem.
 The form `(rw-in LOCAL_FACT EQUALITY_FACT BODY)` similarly transports a local
 fact across either orientation of a visible equality, then shadows the fact
 name inside `BODY` with an ordinary `Let`. It rejects goals that mention the
-shadowed fact name, and the generated transport remains kernel checked.
+shadowed fact name, and rejects equality or fact types whose free names would
+be captured by deeper binders. The generated transport remains kernel checked.
 The `(rw ((Eq B FROM TO) PROOF)... BODY)` and `rw-rhs` forms accept one or more
 explicit rewrite-step pairs and expand them left to right into nested `rewrite`
 or `rewrite-rhs` forms respectively.

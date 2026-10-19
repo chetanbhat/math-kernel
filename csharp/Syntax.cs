@@ -1783,13 +1783,15 @@ public static class Syntax
             throw new KernelException("rw-in cannot rewrite a fact used in the outer goal");
         LocalFact? target = facts.LastOrDefault(fact => fact.Name == targetName && fact.Depth > 0
             && fact.Depth <= scope.Count && scope[fact.Depth - 1] == fact.Name
-            && !scope.Skip(fact.Depth).Contains(fact.Name));
+            && !scope.Skip(fact.Depth).Contains(fact.Name)
+            && (fact.RawType is null || !scope.Skip(fact.Depth).Any(newName => RawContainsFreeAtom(fact.RawType, newName))));
         if (target is null) throw new KernelException($"rw-in target `{targetName}` is not a visible local fact");
         RawTerm targetType = target.RawType ?? throw new KernelException("rw-in target needs a surface type");
         LocalFact? equality = facts.LastOrDefault(fact => fact.Name == eqName
             && (fact.Depth == 0 && !scope.Contains(fact.Name)
                 || fact.Depth > 0 && fact.Depth <= scope.Count && scope[fact.Depth - 1] == fact.Name
-                    && !scope.Skip(fact.Depth).Contains(fact.Name)));
+                    && !scope.Skip(fact.Depth).Contains(fact.Name)
+                    && (fact.RawType is null || !scope.Skip(fact.Depth).Any(newName => RawContainsFreeAtom(fact.RawType, newName)))));
         if (equality?.RawType is not RawTerm.Seq(var eq) || eq.Length != 4 || eq[0] is not RawTerm.Atom("Eq"))
             throw new KernelException("rw-in equality must be visible and have type `(Eq A FROM TO)`");
         RawTerm newRawType;
