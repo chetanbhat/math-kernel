@@ -856,8 +856,8 @@ global resolution during checking, conversion-driven EqRec shape checks,
 Sigma pair inference with non-syntactic annotations and executable
 correspondence for the new Sum branches remain open. `RustSumInferFragment`
 wraps the established core inference fragment and adds Sum formation,
-left/right injections, and dependent `sumRec`, including its branch types and
-scoped-conversion premise for the motive shape. `RustSumAppInfer` composes
+left/right injections, dependent `sumRec`, and `NatRec`, including their branch
+types and scoped-conversion premise for the motive shape. `RustSumAppInfer` composes
 those results with dependent application. Both relations have audited
 soundness into `HasTypeSum`. Sum formation now uses `max(leftLevel,
 rightLevel)`, matching Rust and predicative universe formation; it no longer
@@ -976,9 +976,12 @@ a pair whose dependent Sigma codomain is a Sum. First and second projections
 also recurse through pair inference; `snd` returns the codomain with the
 first projection substituted, matching the executable rule. A dependent
 equality pair fixture covers this result. Other nested Sum inside recursor
-subterms remain outside this slice except for `unitRec`, which recursively
-checks its motive, base, and target at the exact syntactic rule boundary.
-Conversion/WHNF-driven cases remain outside this slice. This is a Lean
+subterms remain outside this slice except for `unitRec` and `NatRec`, which
+recursively check their motives, bases, steps, and targets at the exact
+syntactic rule boundary. `NatRec`'s dependent step check preserves the exact
+single and double de Bruijn lifts. Conversion/WHNF-driven cases remain outside
+this slice.
+This is a Lean
 reference-model theorem, not yet a proof that Rust or C# execution follows
 the model.
 An exact-annotation let reference case now covers the Rust rule's root-zeta

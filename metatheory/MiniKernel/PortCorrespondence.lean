@@ -7546,6 +7546,17 @@ inductive RustSumInferFragment (maxLevel : Nat) :
       RustSumInferFragment maxLevel context target .unit →
       RustSumInferFragment maxLevel context (.unitRec motive base target)
         (.app motive target)
+  | natRec {context : RustContext} {motive base step target : RustTerm}
+      {name : String} {level : Nat} :
+      RustSumInferFragment maxLevel context motive (.pi name .natTy (.sort level)) →
+      RustSumInferFragment maxLevel context base (.app motive .zero) →
+      RustSumInferFragment maxLevel context step
+        (.pi "n" .natTy
+          (.pi "ih" (.app (lift motive 0 1) (.bound 0))
+            (.app (lift motive 0 2) (.succ (.bound 1))))) →
+      RustSumInferFragment maxLevel context target .natTy →
+      RustSumInferFragment maxLevel context (.natRec motive base step target)
+        (.app motive target)
   | pi {context : RustContext} {name : String} {domain codomain : RustTerm}
       {i j : Nat} :
       RustSumInferFragment maxLevel context domain (.sort i) →
@@ -7612,6 +7623,17 @@ theorem RustSumInferFragment.sound {maxLevel : Nat} {context : RustContext}
         (MiniKernel.DependentPi.HasTypeSum.snd ihpair)
   | unitRec hmotive hbase htarget ihmotive ihbase ihtarget =>
       exact MiniKernel.DependentPi.HasTypeSum.unitRec ihmotive ihbase ihtarget
+  | natRec hmotive hbase hstep htarget ihmotive ihbase ihstep ihtarget =>
+      rename_i context motive base step target motiveName motiveLevel
+      have hmotive' : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+          (erase motive) (.pi .natTy (.sort motiveLevel)) := by
+        simpa [erase] using ihmotive
+      have hstep' : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+          (erase step)
+          (.pi .natTy (.pi (.app (MiniKernel.liftBy 1 0 (erase motive)) (.var 0))
+            (.app (MiniKernel.liftBy 2 0 (erase motive)) (.succ (.var 1))))) := by
+        simpa [erase, erase_lift] using ihstep
+      exact MiniKernel.DependentPi.HasTypeSum.natRec hmotive' ihbase hstep' ihtarget
   | pi hdomain hcodomain ihdomain ihcodomain => exact .pi ihdomain ihcodomain
   | sigma hdomain hcodomain ihdomain ihcodomain => exact .sigma ihdomain ihcodomain
   | sum hleft hright ihleft ihright => exact .sum ihleft ihright
@@ -7931,6 +7953,20 @@ def rustInferPrimitiveSumTree (maxLevel : Nat) (context : RustContext) :
             else none
           else none
       | _ => none
+  | .natRec motive base step target =>
+      match rustInferPrimitiveSumTree maxLevel context motive with
+      | some (.pi _ .natTy (.sort _)) =>
+          let stepType := .pi "n" .natTy
+            (.pi "ih" (.app (lift motive 0 1) (.bound 0))
+              (.app (lift motive 0 2) (.succ (.bound 1))))
+          if rustInferPrimitiveSumTree maxLevel context base == some (.app motive .zero) then
+            if rustInferPrimitiveSumTree maxLevel context step == some stepType then
+              if rustInferPrimitiveSumTree maxLevel context target == some .natTy then
+                some (.app motive target)
+              else none
+            else none
+          else none
+      | _ => none
   | .pi name domain codomain =>
       match rustInferPrimitiveSumTree maxLevel context domain with
       | some (.sort domainLevel) =>
@@ -8038,6 +8074,17 @@ example :
     rustInferPrimitiveSumTree 8 context
       (.unitRec (.bound 1) (.bound 0) .star) =
       some (.app (.bound 1) .star) := by
+  decide
+
+example : rustInferPrimitiveSumTree 8
+    [.natTy,
+      .pi "n" .natTy
+        (.pi "ih" (.app (.bound 2) (.bound 0))
+          (.app (.bound 3) (.succ (.bound 1)))),
+      .app (.bound 0) .zero,
+      .pi "n" .natTy (.sort 1)]
+    (.natRec (.bound 3) (.bound 2) (.bound 1) (.bound 0)) =
+    some (.app (.bound 3) (.bound 0)) := by
   decide
 
 example :
@@ -8192,6 +8239,64 @@ theorem rustInferPrimitiveSumTree_sound {maxLevel : Nat} {context : RustContext}
                           | true => exact False.elim (hbase hbool)
                         simp [hmotive, hbaseFalse] at hresult
                       | _ => simp [hmotive] at hresult
+              | _ => simp [hmotive] at hresult
+          | _ => simp [hmotive] at hresult
+  | natRec motive base step target ihMotive ihBase ihStep ihTarget =>
+      unfold rustInferPrimitiveSumTree at hresult
+      cases hmotive : rustInferPrimitiveSumTree maxLevel context motive with
+      | none => simp [hmotive] at hresult
+      | some motiveType =>
+          cases motiveType with
+          | pi motiveName domain codomain =>
+              cases domain with
+              | natTy =>
+                  cases codomain with
+                  | sort level =>
+                      let stepType : RustTerm := .pi "n" .natTy
+                        (.pi "ih" (.app (lift motive 0 1) (.bound 0))
+                          (.app (lift motive 0 2) (.succ (.bound 1))))
+                      by_cases hbase : rustInferPrimitiveSumTree maxLevel context base ==
+                          some (.app motive .zero)
+                      · have hbase' : rustInferPrimitiveSumTree maxLevel context base =
+                            some (.app motive .zero) := beq_iff_eq.mp hbase
+                        by_cases hstep : rustInferPrimitiveSumTree maxLevel context step ==
+                            some stepType
+                        · have hstep' : rustInferPrimitiveSumTree maxLevel context step =
+                              some stepType := beq_iff_eq.mp hstep
+                          by_cases htarget : rustInferPrimitiveSumTree maxLevel context target ==
+                              some .natTy
+                          · have htarget' : rustInferPrimitiveSumTree maxLevel context target =
+                                some .natTy := beq_iff_eq.mp htarget
+                            simp [hmotive, hbase, hstep, htarget, stepType] at hresult
+                            cases hresult
+                            exact .natRec (ihMotive hcontext hmotive)
+                              (ihBase hcontext hbase') (ihStep hcontext hstep')
+                              (ihTarget hcontext htarget')
+                          · have htargetFalse :
+                                (rustInferPrimitiveSumTree maxLevel context target ==
+                                  some .natTy) = false := by
+                              cases hbool : rustInferPrimitiveSumTree maxLevel context target ==
+                                  some .natTy with
+                              | false => rfl
+                              | true => exact False.elim (htarget hbool)
+                            simp [hmotive, hbase, hstep, htargetFalse, stepType] at hresult
+                        · have hstepFalse :
+                              (rustInferPrimitiveSumTree maxLevel context step ==
+                                some stepType) = false := by
+                            cases hbool : rustInferPrimitiveSumTree maxLevel context step ==
+                                some stepType with
+                            | false => rfl
+                            | true => exact False.elim (hstep hbool)
+                          simp [hmotive, hbase, hstepFalse, stepType] at hresult
+                      · have hbaseFalse :
+                            (rustInferPrimitiveSumTree maxLevel context base ==
+                              some (.app motive .zero)) = false := by
+                          cases hbool : rustInferPrimitiveSumTree maxLevel context base ==
+                              some (.app motive .zero) with
+                          | false => rfl
+                          | true => exact False.elim (hbase hbool)
+                        simp [hmotive, hbaseFalse, stepType] at hresult
+                  | _ => simp [hmotive] at hresult
               | _ => simp [hmotive] at hresult
           | _ => simp [hmotive] at hresult
   | pi name domain codomain ihDomain ihCodomain =>

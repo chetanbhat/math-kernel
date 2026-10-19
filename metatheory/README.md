@@ -614,7 +614,7 @@ executable WHNF and definitional-equality procedures, global resolution during
 checking, conversion-driven EqRec motive shapes, Sigma pair inference with
 non-syntactic annotations, and executable correspondence for the Sum branches
 remain open. `RustSumInferFragment` composes the core fragment with Sum
-formation, both injections, and dependent `sumRec`, including the dependent
+formation, both injections, dependent `sumRec`, and `NatRec`, including the dependent
 branch types and a scoped-conversion premise for the motive shape.
 `RustSumAppInfer` carries these results through dependent application. Their
 soundness theorems target the Sum-extended judgment and are included in the
@@ -632,7 +632,11 @@ substituted; a dependent equality fixture exercises that result.
 `unitRec` now traverses a recursive motive, base, and target and constructs
 the corresponding `HasTypeSum` rule. Its modeled checks remain exact syntax;
 conversion-driven acceptance is left to the source/runtime correspondence
-work.
+work. `NatRec` now traverses a recursive motive, base, step, and target and
+constructs the corresponding `HasTypeSum` rule. Its dependent step type
+preserves the single and double de Bruijn lifts from primitive inference. This
+reference branch accepts exact inferred types; conversion-driven checks and
+executable Rust/C# correspondence remain open.
 The recursive reference evaluator now also has an exact-shape `sumRec` case.
 Its premise-extraction theorem exposes the precise motive, branch, and target
 inference results required by `RustSumInferFragment.sumRec`; the tree
