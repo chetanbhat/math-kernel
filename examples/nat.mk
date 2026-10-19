@@ -652,6 +652,19 @@
     (obtain (k : Nat) (hk : (Eq Nat (app (app add a) k) zero)) h
       (apply addEqZeroLeft a k hk)))))
 (check (app leZeroEq 0 (app (app leRefl 0))) (Eq Nat 0 0))
+(def addPositiveNe
+  (pi (a : Nat) (pi (k : Nat)
+    (pi (e : (Eq Nat (app (app add a) (succ k)) a)) Empty)))
+  (intro (intro (intro
+    (induction a (generalize k e)
+      (intro (intro
+        (absurd (apply succNotZero (app (app add zero) k) e))))
+      (intro (intro (intro (intro
+        (have (ep : (Eq Nat (succ (app (app add a) (succ k))) (succ a)))
+                    (trans (app (app add (succ a)) (succ k))
+            (symm (apply addSuccLeft a (succ k)))
+            e)
+          (apply ih k (succInjective (app (app add a) (succ k)) a ep))))))))))))
 (def leAddLeftMono
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (hab : (app (app Le a) b))
@@ -734,6 +747,15 @@
   (app (app Le (app (app mul 4) 2)) (app (app mul 4) 3)))
 (def Lt (pi (a : Nat) (pi (b : Nat) (Type 0)))
   (lam (a : Nat) (lam (b : Nat) (app (app Le (succ a)) b))))
+(def ltIrrefl
+  (pi (a : Nat) (pi (h : (app (app Lt a) a)) Empty))
+  (intro (intro
+    (obtain (k : Nat) (hk : (Eq Nat (app (app add (succ a)) k) a)) h
+      (have (hne : (Eq Nat (app (app add a) (succ k)) a))
+        (trans (app (app add (succ a)) k)
+          (symm (apply addSuccLeft a k))
+          hk)
+        (absurd (apply addPositiveNe a k hne)))))))
 (def ltSucc
   (pi (a : Nat) (app (app Lt a) (succ a)))
   (intro (apply leRefl (succ a))))
