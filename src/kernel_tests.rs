@@ -601,14 +601,28 @@ fn whnf_root_reduction_cases_match_the_model() {
     assert_eq!(whnf(&env, &context, &snd_pair, &mut short_snd_fuel).unwrap_err(), "reduction fuel exhausted");
     assert_eq!(short_snd_fuel, 0);
     assert_eq!(evaluate(snd_pair), Term::Star);
-    assert_eq!(evaluate(Term::SumRec(
+    let sum_left = Term::SumRec(
         Box::new(opaque("m")), Box::new(opaque("left")), Box::new(opaque("right")),
-        Box::new(Term::Inl(Box::new(opaque("Sum")), Box::new(Term::Zero))))),
-        Term::App(Box::new(opaque("left")), Box::new(Term::Zero)));
-    assert_eq!(evaluate(Term::SumRec(
+        Box::new(Term::Inl(Box::new(opaque("Sum")), Box::new(Term::Zero))));
+    let expected_sum_left = Term::App(Box::new(opaque("left")), Box::new(Term::Zero));
+    let mut exact_sum_left_fuel = 4;
+    assert_eq!(whnf(&env, &context, &sum_left, &mut exact_sum_left_fuel).unwrap(), expected_sum_left);
+    assert_eq!(exact_sum_left_fuel, 0);
+    let mut short_sum_left_fuel = 3;
+    assert_eq!(whnf(&env, &context, &sum_left, &mut short_sum_left_fuel).unwrap_err(), "reduction fuel exhausted");
+    assert_eq!(short_sum_left_fuel, 0);
+    assert_eq!(evaluate(sum_left), expected_sum_left);
+    let sum_right = Term::SumRec(
         Box::new(opaque("m")), Box::new(opaque("left")), Box::new(opaque("right")),
-        Box::new(Term::Inr(Box::new(opaque("Sum")), Box::new(Term::Star))))),
-        Term::App(Box::new(opaque("right")), Box::new(Term::Star)));
+        Box::new(Term::Inr(Box::new(opaque("Sum")), Box::new(Term::Star))));
+    let expected_sum_right = Term::App(Box::new(opaque("right")), Box::new(Term::Star));
+    let mut exact_sum_right_fuel = 4;
+    assert_eq!(whnf(&env, &context, &sum_right, &mut exact_sum_right_fuel).unwrap(), expected_sum_right);
+    assert_eq!(exact_sum_right_fuel, 0);
+    let mut short_sum_right_fuel = 3;
+    assert_eq!(whnf(&env, &context, &sum_right, &mut short_sum_right_fuel).unwrap_err(), "reduction fuel exhausted");
+    assert_eq!(short_sum_right_fuel, 0);
+    assert_eq!(evaluate(sum_right), expected_sum_right);
     let unit_rec_star = Term::UnitRec(
         Box::new(opaque("m")), Box::new(Term::NatLit(7)), Box::new(Term::Star));
     let mut exact_unitrec_fuel = 3;

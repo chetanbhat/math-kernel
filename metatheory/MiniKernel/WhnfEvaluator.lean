@@ -960,6 +960,63 @@ theorem rustWhnfFuel_sumRecInrBranch (context : RustRuntimeContext)
   · simpa [WhnfFuelResult.weakenTo] using
       (RustRuntimeWhnfMultiStep.sumRecInrBranch htargetTrace hhandlerTrace)
 
+/-- SumRec on either injection applies only the selected opaque handler and
+shares the remaining fuel with that application. -/
+theorem rustWhnfFuel_sumRecInjections_exactBoundary :
+    rustWhnfFuel [] [] 4
+      (.sumRec (.const "m") (.const "left") (.const "right")
+        (.inl (.const "Sum") .zero)) =
+      some (⟨.app (.const "left") .zero, ⟨0, by omega⟩⟩ : WhnfFuelResult 4) ∧
+    rustWhnfFuel [] [] 3
+      (.sumRec (.const "m") (.const "left") (.const "right")
+        (.inl (.const "Sum") .zero)) = none ∧
+    rustWhnfFuel [] [] 4
+      (.sumRec (.const "m") (.const "left") (.const "right")
+        (.inr (.const "Sum") .star)) =
+      some (⟨.app (.const "right") .star, ⟨0, by omega⟩⟩ : WhnfFuelResult 4) ∧
+    rustWhnfFuel [] [] 3
+      (.sumRec (.const "m") (.const "left") (.const "right")
+        (.inr (.const "Sum") .star)) = none := by
+  let leftTarget : RustTerm := .inl (.const "Sum") .zero
+  let rightTarget : RustTerm := .inr (.const "Sum") .star
+  let leftHandler : RustTerm := .app (.const "left") .zero
+  let rightHandler : RustTerm := .app (.const "right") .star
+  let leftTargetResult : WhnfFuelResult 3 := ⟨leftTarget, ⟨2, by omega⟩⟩
+  let rightTargetResult : WhnfFuelResult 3 := ⟨rightTarget, ⟨2, by omega⟩⟩
+  have hleftTarget : rustWhnfFuel [] [] 3 leftTarget = some leftTargetResult := by
+    simp [leftTarget, leftTargetResult, rustWhnfFuel]
+  have hrightTarget : rustWhnfFuel [] [] 3 rightTarget = some rightTargetResult := by
+    simp [rightTarget, rightTargetResult, rustWhnfFuel]
+  have hleftHandler : rustWhnfFuel [] [] 2 leftHandler =
+      some (⟨leftHandler, ⟨0, by omega⟩⟩ : WhnfFuelResult 2) := by
+    simp [leftHandler, rustWhnfFuel, deltaValue, lookupDeclaration,
+      WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm] <;> rfl
+  have hrightHandler : rustWhnfFuel [] [] 2 rightHandler =
+      some (⟨rightHandler, ⟨0, by omega⟩⟩ : WhnfFuelResult 2) := by
+    simp [rightHandler, rustWhnfFuel, deltaValue, lookupDeclaration,
+      WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm] <;> rfl
+  have hleft := rustWhnfFuel_sumRecInlBranch [] [] 3
+    (motive := .const "m") (left := .const "left") (right := .const "right")
+    (target := leftTarget) (sumType := .const "Sum") (value := .zero)
+    (targetResult := leftTargetResult)
+    (handlerResult := ⟨leftHandler, ⟨0, by omega⟩⟩)
+    hleftTarget (by rfl) (by simpa [leftHandler] using hleftHandler) (.refl _) (.refl _)
+  have hright := rustWhnfFuel_sumRecInrBranch [] [] 3
+    (motive := .const "m") (left := .const "left") (right := .const "right")
+    (target := rightTarget) (sumType := .const "Sum") (value := .star)
+    (targetResult := rightTargetResult)
+    (handlerResult := ⟨rightHandler, ⟨0, by omega⟩⟩)
+    hrightTarget (by rfl) (by simpa [rightHandler] using hrightHandler) (.refl _) (.refl _)
+  constructor
+  · simpa [leftTarget, leftHandler, WhnfFuelResult.weakenTo] using hleft.1
+  constructor
+  · simp [rustWhnfFuel, leftTarget, leftTargetResult, leftHandler,
+      deltaValue, lookupDeclaration]
+  constructor
+  · simpa [rightTarget, rightHandler, WhnfFuelResult.weakenTo] using hright.1
+  · simp [rustWhnfFuel, rightTarget, rightTargetResult, rightHandler,
+      deltaValue, lookupDeclaration]
+
 /-- UnitRec on star returns and evaluates its proof using the shared
 remaining budget. -/
 theorem rustWhnfFuel_unitRecStarBranch (context : RustRuntimeContext)

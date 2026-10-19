@@ -491,6 +491,9 @@ Both ports assert these outcomes for the same dependent-pair fixture.
 UnitRec on `star` also has a concrete exact boundary: fuel three evaluates
 the selected base and fuel two exhausts; Lean, Rust, and C# check the same
 outcome.
+SumRec on the left and right injections now has exact model boundaries too:
+fuel four returns the selected opaque handler application and fuel three
+exhausts. Rust and C# assert both handler selection and both fuel outcomes.
 For every positive compact numeral, the model proves the same exact boundary:
 fuel five returns the generated application over its predecessor literal,
 while fuel four exhausts. Rust and C# tests pin the numeral-one instance and

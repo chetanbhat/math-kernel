@@ -784,9 +784,12 @@ remains open. EqRec on reflexivity has an exact boundary too: fuel 3
 normalizes the equation, selects the proof, and returns its value; fuel 2
 exhausts. Rust and C# tests pin the same result and bounds. First and second
 projection from a constructed pair each return the selected field at fuel 3
-and exhaust at fuel 2; the model and both ports check both boundaries. Let
-UnitRec on `star` likewise returns its selected base at fuel 3 and exhausts at
-fuel 2, with an exact theorem and Rust/C# tests. Let substitution and global definition unfolding
+and exhaust at fuel 2; the model and both ports check both boundaries. UnitRec
+on `star` likewise returns its selected base at fuel 3 and exhausts at fuel 2,
+with an exact theorem and Rust/C# tests. SumRec on either injection applies
+only its selected opaque handler: fuel 4 returns the handler application and
+fuel 3 exhausts, with exact model and port checks. Let substitution and global
+definition unfolding
 compose their contraction or delta step with a continuation sequence; axioms
 are proved to remain stuck. EqRec-on-reflexivity, projections, SumRec injections,
 and UnitRec-on-star also have target-normalize/contract/continue sequence
