@@ -862,7 +862,10 @@ demonstrates the old exact-shape tree rejects the case while the new model
 accepts it. Recursive inference of the function and argument still uses the
 older unmetered reference function. WHNF and comparison share one budget: the
 comparison receives exactly the remainder from function-type WHNF. This is an
-explicit first slice, not full recursive inference correspondence.
+explicit first slice. The root application operation and its soundness theorem
+now also cover assumption contexts, with regressions for both a closed argument
+and a local variable. Recursive inference correspondence and shared fuel
+through inference remain open.
 
 ## Cross-implementation verification record
 

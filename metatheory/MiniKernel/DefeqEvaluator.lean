@@ -8120,20 +8120,31 @@ It follows the executable order for application: infer the function, WHNF its
 type, infer the argument, then run definitional equality on the argument type
 and Pi domain. Inference itself remains the current unmetered reference
 function; WHNF and comparison use their audited fuelled models. -/
+theorem assumptionRuntimeContext_lookupRuntimeValue_none
+    (context : RustContext) (index : Nat) :
+    lookupRuntimeValue (assumptionRuntimeContext context) index = none := by
+  induction context generalizing index with
+  | nil => cases index <;> rfl
+  | cons domain older ih =>
+      cases index with
+      | zero => rfl
+      | succ index => exact ih index
+
 def rustInferPrimitiveSumTreeApplicationFuelled (maxLevel fuel : Nat)
-    (fn arg : RustTerm) : Option RustTerm :=
-  match rustInferPrimitiveSumTree maxLevel [] fn with
+    (context : RustContext) (fn arg : RustTerm) : Option RustTerm :=
+  match rustInferPrimitiveSumTree maxLevel context fn with
   | none => none
   | some fnType =>
-      match rustWhnfFuel [] [] fuel fnType with
+      match rustWhnfFuel (assumptionRuntimeContext context) [] fuel fnType with
       | none => none
       | some whnfResult =>
           match whnfResult.term with
           | .pi _ domain codomain =>
-              match rustInferPrimitiveSumTree maxLevel [] arg with
+              match rustInferPrimitiveSumTree maxLevel context arg with
               | none => none
               | some argType =>
-                  match rustDefeqFuel [] [] whnfResult.remaining.val argType domain with
+                  match rustDefeqFuel (assumptionRuntimeContext context) []
+                      whnfResult.remaining.val argType domain with
                   | none => none
                   | some comparison =>
                       if comparison.equal then some (substTop arg codomain) else none
@@ -8153,7 +8164,11 @@ def rustApplicationConvertibleNatFunction : RustTerm :=
   (.app rustApplicationConvertibleNatFunction .zero) = none
 
 #guard rustInferPrimitiveSumTreeApplicationFuelled 8 100
-  rustApplicationConvertibleNatFunction .zero =
+  [] rustApplicationConvertibleNatFunction .zero =
+    some rustApplicationConvertibleNatDomain
+
+#guard rustInferPrimitiveSumTreeApplicationFuelled 8 100
+  [.natTy] rustApplicationConvertibleNatFunction (.bound 0) =
     some rustApplicationConvertibleNatDomain
 
 /-- Every successful root-application model run produces declarative Sum
@@ -8162,48 +8177,93 @@ as a compositional, kernel-checked rule bridge for the model's evaluation
 order. -/
 theorem rustInferPrimitiveSumTreeApplicationFuelled_sound
     {maxLevel fuel : Nat}
-    {fn arg fnType argType domain codomain : RustTerm} {name : String}
+    {context : RustContext} {fn arg fnType argType domain codomain : RustTerm}
+    {name : String}
     {whnfResult : WhnfFuelResult fuel}
     {comparison : RustDefeqFuelResult whnfResult.remaining.val}
-    (hfunction : rustInferPrimitiveSumTree maxLevel [] fn = some fnType)
-    (hwhnf : rustWhnfFuel [] [] fuel fnType = some whnfResult)
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    (hfunction : rustInferPrimitiveSumTree maxLevel context fn = some fnType)
+    (hwhnf : rustWhnfFuel (assumptionRuntimeContext context) [] fuel fnType =
+      some whnfResult)
     (hshape : whnfResult.term = .pi name domain codomain)
-    (hargument : rustInferPrimitiveSumTree maxLevel [] arg = some argType)
-    (hcompare : rustDefeqFuel [] [] whnfResult.remaining.val argType domain = some comparison)
+    (hargument : rustInferPrimitiveSumTree maxLevel context arg = some argType)
+    (hcompare : rustDefeqFuel (assumptionRuntimeContext context) []
+      whnfResult.remaining.val argType domain = some comparison)
     (hequal : comparison.equal = true) :
     ∃ inferred,
       rustInferPrimitiveSumTreeApplicationFuelled maxLevel fuel
-        fn arg = some inferred ∧
-      MiniKernel.DependentPi.HasTypeSum [] (erase (.app fn arg)) (erase inferred) := by
-  let hcontext : MiniKernel.DependentPi.ContextOKSum
-      (([] : RustContext).map erase) :=
-    .base MiniKernel.DependentPi.ContextOKConv.nil
-  let hfunctionFragment := rustInferPrimitiveSumTree_sound hcontext hfunction
-  let hargumentFragment := rustInferPrimitiveSumTree_sound hcontext hargument
+        context fn arg = some inferred ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase)
+        (erase (.app fn arg)) (erase inferred) := by
+  let hctx : MiniKernel.DependentPi.ContextOKSum
+      (context.map erase) := hcontext
+  let hfunctionFragment := rustInferPrimitiveSumTree_sound hctx hfunction
+  let hargumentFragment := rustInferPrimitiveSumTree_sound hctx hargument
   have hfunctionTyped := hfunctionFragment.sound
-  have hfunctionScoped : MiniKernel.Scoped 0 (erase fnType) :=
-    (MiniKernel.DependentPi.HasTypeSum.scoped hfunctionTyped
-      MiniKernel.DependentPi.ContextScoped.nil).2
-  have hwhnfTrace := rustWhnfFuel_sound [] [] fuel fnType hwhnf
-  have henvWhnfTrace := hwhnfTrace.noValues_toEnv (by intro index; rfl)
-  have hwhnfResultScoped := henvWhnfTrace.empty_preserves_scope 0 hfunctionScoped
-  have hshapeScoped : MiniKernel.Scoped 0 (erase (.pi name domain codomain)) := by
+  have hfunctionScopedCore : MiniKernel.Scoped (context.map erase).length
+      (erase fnType) :=
+    (MiniKernel.DependentPi.HasTypeSum.scoped hfunctionTyped hctx.scoped).2
+  let runtimeContext := assumptionRuntimeContext context
+  have hfunctionScoped : MiniKernel.Scoped (contextTypes runtimeContext).length
+      (erase fnType) := by
+    simpa [runtimeContext, contextTypes, assumptionRuntimeContext] using hfunctionScopedCore
+  have hvalues : ∀ index, lookupRuntimeValue runtimeContext index = none :=
+    assumptionRuntimeContext_lookupRuntimeValue_none context
+  have hwhnfTrace := rustWhnfFuel_sound runtimeContext [] fuel fnType hwhnf
+  have henvWhnfTrace := hwhnfTrace.noValues_toEnv hvalues
+  have hwhnfResultScoped := henvWhnfTrace.empty_preserves_scope
+    (contextTypes runtimeContext).length
+    hfunctionScoped
+  have hshapeScoped : MiniKernel.Scoped (contextTypes runtimeContext).length
+      (erase (.pi name domain codomain)) := by
     simpa [hshape] using hwhnfResultScoped
-  have hfunctionShape := rustWhnfFuel_toScopedConversion_sum []
-    (by intro index; rfl) (target := .pi name domain codomain) fuel
+  have hfunctionShape := rustWhnfFuel_toScopedConversion_sum runtimeContext
+    hvalues (target := .pi name domain codomain) fuel
     hfunctionScoped hshapeScoped hwhnf hshape
-  have hdomainScoped : MiniKernel.Scoped 0 (erase domain) := by
+  have hdomainScoped : MiniKernel.Scoped (contextTypes runtimeContext).length
+      (erase domain) := by
     simpa [erase, MiniKernel.Scoped] using hshapeScoped.1
   have hargumentTyped := hargumentFragment.sound
-  have hargumentTypeScoped : MiniKernel.Scoped 0 (erase argType) :=
-    (MiniKernel.DependentPi.HasTypeSum.scoped hargumentTyped
-      MiniKernel.DependentPi.ContextScoped.nil).2
-  have hargumentDomain := rustDefeqFuel_success_scopedConv [] hcompare hequal
-    hargumentTypeScoped hdomainScoped
-  have hfunctionShape' : MiniKernel.DependentPi.ScopedConv 0
+  have hargumentTypeScopedCore : MiniKernel.Scoped (context.map erase).length
+      (erase argType) :=
+    (MiniKernel.DependentPi.HasTypeSum.scoped hargumentTyped hctx.scoped).2
+  have hentries : ∀ entry ∈ runtimeContext, entry.value = none := by
+    intro entry hentry
+    simp [runtimeContext, assumptionRuntimeContext] at hentry
+    rcases hentry with ⟨ty, hty, hentryEq⟩
+    subst entry
+    rfl
+  have hinstantiatedContext : instantiatedRuntimeContext runtimeContext =
+      context.map erase := by
+    rw [instantiatedRuntimeContext_of_noValues hentries]
+    simp [runtimeContext, assumptionRuntimeContext, eraseRuntimeContextTypes]
+  have hargumentTypeScoped : MiniKernel.Scoped (context.map erase).length
+      (erase argType) := hargumentTypeScopedCore
+  have hargumentTypeScopedInst : MiniKernel.Scoped
+      (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase argType)) := by
+    rw [instantiateRuntimeTerm_of_noValues hentries,
+      hinstantiatedContext]
+    simpa using hargumentTypeScoped
+  have hdomainScopedInst : MiniKernel.Scoped
+      (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase domain)) := by
+    rw [instantiateRuntimeTerm_of_noValues hentries,
+      hinstantiatedContext]
+    simpa [contextTypes, runtimeContext, assumptionRuntimeContext] using hdomainScoped
+  have hargumentDomainInst := rustDefeqFuel_success_scopedConv runtimeContext
+    hcompare hequal hargumentTypeScopedInst hdomainScopedInst
+  rw [instantiateRuntimeTerm_of_noValues hentries,
+    instantiateRuntimeTerm_of_noValues hentries,
+    hinstantiatedContext] at hargumentDomainInst
+  have hargumentDomain : MiniKernel.DependentPi.ScopedConv context.length
+      (erase argType) (erase domain) := by
+    simpa using hargumentDomainInst
+  have hfunctionShape' : MiniKernel.DependentPi.ScopedConv context.length
       (erase fnType) (erase (.pi name domain codomain)) := by
-    simpa [erase, contextTypes] using hfunctionShape
-  have happlication : RustSumAppInfer maxLevel [] (.app fn arg)
+    simpa [erase, contextTypes, assumptionRuntimeContext, runtimeContext] using
+      hfunctionShape
+  have happlication : RustSumAppInfer maxLevel context (.app fn arg)
       (substTop arg codomain) := by
     exact .app hfunctionFragment hfunctionShape' hargumentFragment hargumentDomain
   refine ⟨substTop arg codomain, ?_, happlication.sound⟩

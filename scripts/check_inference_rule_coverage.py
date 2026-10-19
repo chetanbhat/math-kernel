@@ -421,11 +421,14 @@ for marker in (
     "def rustInferPrimitiveSumTreeApplicationFuelled",
     "theorem rustInferPrimitiveSumTreeApplicationFuelled_sound",
     "#guard rustInferPrimitiveSumTreeApplicationFuelled 8 100",
+    "[.natTy] rustApplicationConvertibleNatFunction (.bound 0)",
 ):
     if marker not in defeq_lean:
         errors.append(f"Conversion-aware root application model is missing: {marker}")
 if "#print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveSumTreeApplicationFuelled_sound" not in audit:
     errors.append("Conversion-aware root application soundness is missing from the axiom audit")
+if "#print axioms MiniKernel.PortCorrespondence.assumptionRuntimeContext_lookupRuntimeValue_none" not in audit:
+    errors.append("Assumption-context lookup lemma is missing from the axiom audit")
 for marker in (
     "theorem rustWhnfFuel_resolvedGlobals_preserves_typing_sum",
     "hvalidated.certifiedEnvironment.resolvedContext_trace_preserves_typing",
