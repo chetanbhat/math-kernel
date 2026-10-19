@@ -146,6 +146,8 @@ for marker in (
     "| .unit => some (.sort 1)",
     "| .star => some .unit",
     "| .unitRec motive base target =>",
+    "| .eq type left right =>",
+    "| .refl type value =>",
     "if rustInferPrimitive maxLevel context base ==",
     "some (.pi _ .natTy (.sort level)) =>",
     "| .fst pair =>",
@@ -187,6 +189,8 @@ for marker in (
     "check_known_type(env, ctx, a, &dom, fuel)?;",
     "Term::NatRec(m, z, s, n) => {",
     "check_known_type(env, ctx, z, &mz, fuel)?;",
+    "Term::Eq(a, x, y) => {",
+    "Term::Refl(a, x) => {",
 ):
     if marker not in rust_infer:
         errors.append(f"Rust primitive inference source branch changed: {marker}")

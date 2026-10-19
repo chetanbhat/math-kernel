@@ -822,6 +822,10 @@ introduction and elimination now have exact-shape reference cases as well:
 EmptyRec checks a sort-valued motive and an Empty proof, while UnitRec checks a
 Unit-indexed motive, its base case, and a Unit target. Their results are proved
 through the existing inference fragment.
+Equality formation and reflexivity now have exact reference cases too: both
+equality endpoints and reflexivity values must have the annotated type exactly.
+Computation examples establish `Nat` equality formation and reflexivity; the
+fragment soundness theorem supplies their declarative typing derivations.
 One conversion path is now connected: a finite modeled Rust WHNF sequence in
 an empty global environment yields Lean `ScopedConv` when both endpoints are
 scoped, and the sequence preserves scope from its source. `RustAppInfer` now

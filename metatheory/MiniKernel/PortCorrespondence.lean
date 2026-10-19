@@ -6450,6 +6450,22 @@ def rustInferPrimitive (maxLevel : Nat) (context : RustContext) :
             else none
           else none
       | _ => none
+  | .eq type left right =>
+      match rustInferPrimitive maxLevel context type with
+      | some (.sort level) =>
+          if rustInferPrimitive maxLevel context left == some type then
+            if rustInferPrimitive maxLevel context right == some type then
+              some (.sort level)
+            else none
+          else none
+      | _ => none
+  | .refl type value =>
+      match rustInferPrimitive maxLevel context type with
+      | some (.sort level) =>
+          if rustInferPrimitive maxLevel context value == some type then
+            some (.eq type value value)
+          else none
+      | _ => none
   | .empty => some (.sort 0)
   | .emptyRec motive proof =>
       match rustInferPrimitive maxLevel context motive with
@@ -6527,6 +6543,12 @@ example : rustInferPrimitive 8
     (.unitRec (.bound 2) (.bound 1) (.bound 0)) =
     some (.app (.bound 2) (.bound 0)) := by
   decide
+
+example : rustInferPrimitive 8 [] (.eq .natTy .zero .zero) =
+    some (.sort 1) := rfl
+
+example : rustInferPrimitive 8 [] (.refl .natTy .zero) =
+    some (.eq .natTy .zero .zero) := rfl
 
 /-- Every successful result of the primitive executable reference model
 constructs the corresponding algorithm-shaped inference evidence. -/
@@ -6725,6 +6747,40 @@ theorem rustInferPrimitive_sound {maxLevel : Nat} {context : RustContext}
                   | _ => simp [hmotive] at hresult
               | _ => simp [hmotive] at hresult
           | _ => simp [hmotive] at hresult
+  | eq type left right ihType ihLeft ihRight =>
+      unfold rustInferPrimitive at hresult
+      cases htype : rustInferPrimitive maxLevel context type with
+      | none => simp [htype] at hresult
+      | some typeSort =>
+          cases typeSort with
+          | sort level =>
+              by_cases hleft : rustInferPrimitive maxLevel context left == some type
+              · have hleft' : rustInferPrimitive maxLevel context left = some type :=
+                  beq_iff_eq.mp hleft
+                by_cases hright : rustInferPrimitive maxLevel context right == some type
+                · have hright' : rustInferPrimitive maxLevel context right = some type :=
+                    beq_iff_eq.mp hright
+                  simp [htype, hleft, hright] at hresult
+                  cases hresult
+                  exact .eq (ihType htype) (ihLeft hleft') (ihRight hright')
+                · simp [htype, hleft, hright] at hresult
+              · simp [htype, hleft] at hresult
+          | _ => simp [htype] at hresult
+  | refl type value ihType ihValue =>
+      unfold rustInferPrimitive at hresult
+      cases htype : rustInferPrimitive maxLevel context type with
+      | none => simp [htype] at hresult
+      | some typeSort =>
+          cases typeSort with
+          | sort level =>
+              by_cases hvalue : rustInferPrimitive maxLevel context value == some type
+              · have hvalue' : rustInferPrimitive maxLevel context value = some type :=
+                  beq_iff_eq.mp hvalue
+                simp [htype, hvalue] at hresult
+                cases hresult
+                exact .refl (ihType htype) (ihValue hvalue')
+              · simp [htype, hvalue] at hresult
+          | _ => simp [htype] at hresult
   | natRec motive base step target ihMotive ihBase ihStep ihTarget =>
       unfold rustInferPrimitive at hresult
       cases hmotive : rustInferPrimitive maxLevel context motive with
