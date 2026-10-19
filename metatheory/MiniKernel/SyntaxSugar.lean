@@ -78,6 +78,29 @@ theorem proofSymmExpansion_erases (type left right proof : RustTerm) :
       .eqRec (erase type) (erase right) (erase (proofSymmMotive type right))
         (.refl (erase type) (erase right)) (erase left) (erase proof) := rfl
 
+/-- Equality symmetry is well typed whenever its motive and reflexive case
+satisfy the existing EqRec premises. -/
+theorem proofSymmExpansion_hasType
+    {context : List CoreTerm} {type left right proof : RustTerm}
+    {level motiveLevel : Nat}
+    (htype : HasTypeSum context (erase type) (.sort level))
+    (hright : HasTypeSum context (erase right) (erase type))
+    (hmotive : HasTypeSum context (erase (proofSymmMotive type right))
+      (.pi (erase type)
+        (.pi (.eq (MiniKernel.liftBy 1 0 (erase type))
+          (MiniKernel.liftBy 1 0 (erase right)) (.var 0))
+          (.sort motiveLevel))))
+    (hbase : HasTypeSum context (.refl (erase type) (erase right))
+      (.app (.app (erase (proofSymmMotive type right)) (erase right))
+        (.refl (erase type) (erase right))))
+    (hleft : HasTypeSum context (erase left) (erase type))
+    (hproof : HasTypeSum context (erase proof)
+      (.eq (erase type) (erase right) (erase left))) :
+    HasTypeSum context (erase (proofSymmExpansion type left right proof))
+      (.app (.app (erase (proofSymmMotive type right)) (erase left)) (erase proof)) := by
+  rw [proofSymmExpansion_erases]
+  exact .eqRec htype hright hmotive hbase hleft hproof
+
 /-- The transitivity macro's dependent motive eliminates the left equality
 while retaining the right proof as a function argument. -/
 def proofTransMotive (type left right : RustTerm) : RustTerm :=

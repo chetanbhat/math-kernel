@@ -164,7 +164,10 @@ Equality symmetry and transitivity also have explicit Lean expansion models.
 Their erasure equations record the dependent `EqRec` motives and transitivity's
 application of the retained right proof. These equations specify the modeled
 core-term shapes; they do not yet establish typing for those models or general
-Rust/C# source-to-AST refinement.
+Rust/C# source-to-AST refinement. The symmetry model now also has a typing
+theorem derived from the existing `EqRec` rule when its motive, reflexive
+case, and endpoints satisfy that rule's premises. A corresponding typing
+theorem for the full transitivity expansion remains to be established.
 
 ## Gate for broadening the foundation
 

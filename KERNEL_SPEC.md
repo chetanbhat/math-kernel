@@ -91,7 +91,8 @@ Equality symmetry and transitivity also have independent Lean expansion
 models whose erasure equations specify the dependent `EqRec` motives and
 transitivity's final application. These equations establish the modeled
 core-term shapes; typing for these expansions and parser refinement remain
-open.
+open. The symmetry model additionally has a typing theorem from the existing
+`EqRec` premises; typing for the full transitivity expansion remains open.
 
 ## Built-in type rules
 

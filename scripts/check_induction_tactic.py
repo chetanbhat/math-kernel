@@ -103,9 +103,10 @@ require("C# transitivity expansion", csharp,
         "usage: (trans MIDPOINT LEFT_PROOF RIGHT_PROOF)")
 require("Lean equality symmetry expansion model", lean,
         "def proofSymmMotive", "def proofSymmExpansion",
-        "proofSymmExpansion_erases")
+        "proofSymmExpansion_erases", "proofSymmExpansion_hasType")
 require("Equality symmetry expansion audit", audit,
-        "#print axioms MiniKernel.PortCorrespondence.proofSymmExpansion_erases")
+        "#print axioms MiniKernel.PortCorrespondence.proofSymmExpansion_erases",
+        "#print axioms MiniKernel.PortCorrespondence.proofSymmExpansion_hasType")
 require("Lean equality transitivity expansion model", lean,
         "def proofTransMotive", "def proofTransExpansion",
         "proofTransExpansion_erases")
