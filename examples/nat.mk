@@ -126,6 +126,12 @@
       (pi (h : (Eq Nat x y)) (Eq Nat (app f x) (app f y))))))
   (intro (intro (intro (intro (rewrite (Eq Nat x y) h rfl))))))
 
+(def rewriteRight
+  (pi (f : (pi (n : Nat) Nat))
+    (pi (x : Nat) (pi (y : Nat)
+      (pi (h : (Eq Nat x y)) (Eq Nat (app f y) (app f x))))))
+  (intro (intro (intro (intro (rewrite-rhs (Eq Nat x y) h rfl))))))
+
 ; The rewrite stays capture-safe inside a nested lambda body as well.
 (def rewriteUnderLambda
   (pi (f : (pi (n : Nat) Nat))

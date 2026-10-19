@@ -1157,10 +1157,11 @@ fn replace_rewrite_raw(raw: &RawTerm, from_raw: &RawTerm, to_raw: &RawTerm, from
 }
 
 /// Rewrite occurrences in the left endpoint using an explicitly typed step.
-/// `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)` rewrites in the left endpoint.
+/// Rewrite a selected equality endpoint using an explicitly typed equality.
 fn elab_rewrite_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Option<Result<Term, String>> {
-    let args = match raw {
-        RawTerm::List(xs) if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "rewrite") => &xs[1..],
+    let (args, right_side) = match raw {
+        RawTerm::List(xs) if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "rewrite" || h == "rewrite-rhs") =>
+            (&xs[1..], matches!(&xs[0], RawTerm::Atom(h) if h == "rewrite-rhs")),
         _ => return None,
     };
     Some((|| {
@@ -1170,8 +1171,6 @@ fn elab_rewrite_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>
             _ => return Err("rewrite proof expects an equality goal `(Eq A lhs rhs)`".into()),
         };
         let ty = elab_term(&goal[1], scope)?;
-        let lhs = elab_term(&goal[2], scope)?;
-        let rhs = elab_term(&goal[3], scope)?;
         let step = match &args[0] {
             RawTerm::List(xs) if xs.len() == 4 && matches!(&xs[0], RawTerm::Atom(h) if h == "Eq") => xs,
             _ => return Err("rewrite expects an explicit `(Eq B FROM TO)` step".into()),
@@ -1181,22 +1180,28 @@ fn elab_rewrite_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>
         let from = elab_term(from_raw, scope)?;
         let to = elab_term(to_raw, scope)?;
         elab_proof(&args[1], &args[0], scope)?;
-        let (rewritten_lhs_raw, raw_found) = replace_rewrite_raw(&goal[2], from_raw, to_raw, &from, scope, 0)?;
-        if !raw_found { return Err("rewrite FROM does not occur in the left endpoint".into()); }
-        let (_, found) = replace_rewrite_term(&lhs, &from, &to, 0, 0)?;
-        if !found { return Err("rewrite FROM does not occur in the left endpoint".into()); }
-        let body_goal = RawTerm::List(vec![RawTerm::Atom("Eq".into()), goal[1].clone(), rewritten_lhs_raw, goal[3].clone()]);
+        let selected = if right_side { 3 } else { 2 };
+        let other = if right_side { 2 } else { 3 };
+        let (rewritten_raw, found) = replace_rewrite_raw(&goal[selected], from_raw, to_raw, &from, scope, 0)?;
+        if !found { return Err("rewrite FROM does not occur in the selected endpoint".into()); }
+        let mut body_items = goal.to_vec();
+        body_items[selected] = rewritten_raw;
+        let body_goal = RawTerm::List(body_items);
         let body = elab_proof(&args[2], &body_goal, scope)?;
         let symm_raw = RawTerm::List(vec![RawTerm::Atom("symm".into()), args[1].clone()]);
         let symm_goal = RawTerm::List(vec![RawTerm::Atom("Eq".into()), step[1].clone(), to_raw.clone(), from_raw.clone()]);
         let reversed = elab_symm_proof(&symm_raw, &symm_goal, scope).ok_or("internal rewrite symmetry error")??;
         let a1 = shift(&step_ty, 0, 1)?;
-        let lifted_lhs = shift(&lhs, 0, 2)?;
-        let (motive_lhs, motive_found) = replace_rewrite_term(&lifted_lhs, &from, &Term::Bound(1), 0, 2)?;
-        if !motive_found { return Err("rewrite FROM does not occur in the left endpoint".into()); }
+        let selected_term = elab_term(&goal[selected], scope)?;
+        let other_term = elab_term(&goal[other], scope)?;
+        let lifted_selected = shift(&selected_term, 0, 2)?;
+        let (motive_endpoint, motive_found) = replace_rewrite_term(&lifted_selected, &from, &Term::Bound(1), 0, 2)?;
+        if !motive_found { return Err("rewrite FROM does not occur in the selected endpoint".into()); }
         let motive = Term::Lam("_rewrite_target".into(), Box::new(a1), Box::new(Term::Lam(
             "_rewrite_eq".into(), Box::new(Term::Eq(Box::new(shift(&step_ty, 0, 1)?), Box::new(shift(&to, 0, 1)?), Box::new(Term::Bound(0)))),
-            Box::new(Term::Eq(Box::new(shift(&ty, 0, 2)?), Box::new(motive_lhs), Box::new(shift(&rhs, 0, 2)?))),
+            Box::new(Term::Eq(Box::new(shift(&ty, 0, 2)?),
+                Box::new(if right_side { shift(&other_term, 0, 2)? } else { motive_endpoint.clone() }),
+                Box::new(if right_side { motive_endpoint } else { shift(&other_term, 0, 2)? }))),
         )));
         Ok(Term::EqRec(Box::new(step_ty), Box::new(to), Box::new(motive), Box::new(body), Box::new(from), Box::new(reversed)))
     })())
@@ -1594,6 +1599,11 @@ mod tests {
         assert!(elaborate_source("(check (rewrite (Eq Nat zero 1) rfl rfl) (Eq Nat zero zero))").is_err());
         let capture = "(check (intro (intro (intro (rewrite (Eq Nat x y) h rfl)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq (pi (y : Nat) Nat) (lam (y : Nat) x) (lam (y : Nat) x)))))";
         assert!(elaborate_source(capture).is_err(), "rewrite must reject a capturing replacement");
+    }
+
+    #[test]
+    fn rewrite_proof_sugar_transports_the_right_endpoint() {
+        elaborate_source("(check (intro (intro (intro (intro (rewrite-rhs (Eq Nat x y) h rfl))))) (pi (f : (pi (n : Nat) Nat)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat (app f y) (app f x)))))))").unwrap();
     }
 
     #[test]

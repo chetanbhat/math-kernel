@@ -129,6 +129,8 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (have (h : (Eq Nat 4 4)) rfl h) (Eq Nat 4 4))"));
         ExpectOk("rewrite_proof_sugar_transports_left_endpoint", () =>
             Syntax.ElaborateSource("(check (intro (intro (intro (intro (rewrite (Eq Nat x y) h rfl))))) (pi (f : (pi (n : Nat) Nat)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat (app f x) (app f y)))))))"));
+        ExpectOk("rewrite_proof_sugar_transports_right_endpoint", () =>
+            Syntax.ElaborateSource("(check (intro (intro (intro (intro (rewrite-rhs (Eq Nat x y) h rfl))))) (pi (f : (pi (n : Nat) Nat)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat (app f y) (app f x)))))))"));
         ExpectFail("rewrite_rejects_invalid_equality_proof", () =>
             Syntax.ElaborateSource("(check (rewrite (Eq Nat zero 1) rfl rfl) (Eq Nat zero zero)"));
         ExpectFail("rewrite_rejects_capture_under_binder", () =>

@@ -799,33 +799,40 @@ public static class Syntax
     private static Term? ElabRewriteProof(RawTerm raw, RawTerm expected, List<string> scope)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
-            || items[0] is not RawTerm.Atom("rewrite")) return null;
+            || items[0] is not RawTerm.Atom(var head) || head is not ("rewrite" or "rewrite-rhs")) return null;
+        bool rightSide = head == "rewrite-rhs";
         if (items.Length != 4) throw new KernelException("usage: (rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)");
         if (expected is not RawTerm.Seq(var goal) || goal.Length != 4 || goal[0] is not RawTerm.Atom("Eq"))
             throw new KernelException("rewrite proof expects an equality goal `(Eq A lhs rhs)`");
         Term ty = ElabTerm(goal[1], scope);
-        Term rhs = ElabTerm(goal[3], scope);
+        Term stepTy;
         if (items[1] is not RawTerm.Seq(var step) || step.Length != 4 || step[0] is not RawTerm.Atom("Eq"))
             throw new KernelException("rewrite expects an explicit `(Eq B FROM TO)` step");
-        Term stepTy = ElabTerm(step[1], scope);
+        stepTy = ElabTerm(step[1], scope);
         Term from = ElabTerm(step[2], scope);
         Term to = ElabTerm(step[3], scope);
         Term equality = ElabProof(items[2], items[1], scope);
-        (RawTerm rewrittenRaw, bool rawFound) = ReplaceRewriteRaw(goal[2], step[2], step[3], from, scope, 0);
-        if (!rawFound) throw new KernelException("rewrite FROM does not occur in the left endpoint");
-        (Term rewritten, bool found) = ReplaceRewriteTerm(ElabTerm(goal[2], scope), from, to, 0, 0);
-        if (!found) throw new KernelException("rewrite FROM does not occur in the left endpoint");
-        RawTerm bodyGoal = new RawTerm.Seq([new RawTerm.Atom("Eq"), goal[1], rewrittenRaw, goal[3]]);
+        int selected = rightSide ? 3 : 2;
+        int other = rightSide ? 2 : 3;
+        (RawTerm rewrittenRaw, bool rawFound) = ReplaceRewriteRaw(goal[selected], step[2], step[3], from, scope, 0);
+        if (!rawFound) throw new KernelException("rewrite FROM does not occur in the selected endpoint");
+        RawTerm[] bodyItems = goal.ToArray();
+        bodyItems[selected] = rewrittenRaw;
+        RawTerm bodyGoal = new RawTerm.Seq(bodyItems);
         Term body = ElabProof(items[3], bodyGoal, scope);
         Term reversed = ElabSymmProof(new RawTerm.Seq([new RawTerm.Atom("symm"), items[2]]),
             new RawTerm.Seq([new RawTerm.Atom("Eq"), step[1], step[3], step[2]]), scope)
             ?? throw new KernelException("internal rewrite symmetry error");
-        (Term motiveLeft, bool motiveFound) = ReplaceRewriteTerm(Kernel.Shift(ElabTerm(goal[2], scope), 0, 2), from, new Term.Bound(1), 0, 2);
-        if (!motiveFound) throw new KernelException("rewrite FROM does not occur in the left endpoint");
+        Term selectedTerm = ElabTerm(goal[selected], scope);
+        Term otherTerm = ElabTerm(goal[other], scope);
+        (Term motiveEndpoint, bool motiveFound) = ReplaceRewriteTerm(Kernel.Shift(selectedTerm, 0, 2), from, new Term.Bound(1), 0, 2);
+        if (!motiveFound) throw new KernelException("rewrite FROM does not occur in the selected endpoint");
         var motive = new Term.Lam("_rewrite_target", Kernel.Shift(stepTy, 0, 1),
             new Term.Lam("_rewrite_eq",
                 new Term.Eq(Kernel.Shift(stepTy, 0, 1), Kernel.Shift(to, 0, 1), new Term.Bound(0)),
-                new Term.Eq(Kernel.Shift(ty, 0, 2), motiveLeft, Kernel.Shift(rhs, 0, 2))));
+                new Term.Eq(Kernel.Shift(ty, 0, 2),
+                    rightSide ? Kernel.Shift(otherTerm, 0, 2) : motiveEndpoint,
+                    rightSide ? motiveEndpoint : Kernel.Shift(otherTerm, 0, 2))));
         return new Term.EqRec(stepTy, to, motive, body, from, reversed);
     }
 

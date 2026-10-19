@@ -91,8 +91,9 @@ The Rust and C# surface elaborators also accept `(calc (step MID PROOF)...
 (done PROOF))`, lowering an equality chain to nested checked transitivity,
 and `(have (NAME : TYPE) PROOF BODY)`, lowering a checked local fact to the
 existing `Let` term. Equality rewriting uses
-`(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`: it checks the explicit equality and
-the goal after replacing every occurrence of `FROM` in the left equality
+`(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)` rewrites the left equality
+endpoint; `rewrite-rhs` rewrites the right endpoint. Each checks the explicit
+equality and the goal after replacing every occurrence of `FROM` in the selected
 endpoint with `TO`, then constructs an `EqRec` transport. The explicit carrier
 `B` permits rewriting inside an endpoint whose carrier differs from the type
 of the rewritten subterm. Replacement traverses term constructors, including
