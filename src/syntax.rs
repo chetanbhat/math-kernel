@@ -37,6 +37,7 @@
 //! (Prop.Forall (X : A) B), and (Prop.Exists (X : A) B)
 //! Proof sugar: `rfl` for equality goals, `(intro BODY)` for Pi goals,
 //! `(induction BASE STEP)`, `(cases ZERO_CASE SUCCESSOR_CASE)` for Nat,
+//! `(cases UNIT_CASE)` for Unit, and `(cases LEFT_CASE RIGHT_CASE)` for Sum,
 //! `(calc (step MID PROOF)... (done PROOF))`, `(have (NAME : TYPE) PROOF BODY)`,
 //! and `(obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)`,
 //! `(change GOAL PROOF)`, `(apply FUNCTION ARGUMENT...)`, or
@@ -1034,6 +1035,60 @@ fn elab_sum_cases_proof(
             Box::new(Term::Bound(0)),
         );
         Ok(Term::Lam(name, Box::new(domain), Box::new(cases)))
+    })())
+}
+
+/// Eliminate the single constructor of Unit from a universal goal.
+fn elab_unit_cases_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    let args = match raw {
+        RawTerm::List(items)
+            if !items.is_empty() && matches!(&items[0], RawTerm::Atom(head) if head == "cases") =>
+        {
+            &items[1..]
+        }
+        _ => return None,
+    };
+    let (binder, motive_raw) = match expected {
+        RawTerm::List(items)
+            if items.len() == 3
+                && matches!(&items[0], RawTerm::Atom(head) if head == "pi" || head == "Prop.Forall") =>
+        {
+            (&items[1], &items[2])
+        }
+        _ => return None,
+    };
+    let binder_items = match binder {
+        RawTerm::List(items) if items.len() == 3 => items,
+        _ => return None,
+    };
+    if !matches!(&binder_items[2], RawTerm::Atom(head) if head == "Unit") {
+        return None;
+    }
+    Some((|| {
+        if args.len() != 1 {
+            return Err("usage: (cases UNIT_CASE)".into());
+        }
+        let (name, domain, value) = elab_binder(binder, scope, false)?;
+        if value.is_some() {
+            scope.pop();
+            return Err("cases goal binder takes no value".into());
+        }
+        let motive_body = elab_term(motive_raw, scope);
+        scope.pop();
+        let motive = shift(
+            &Term::Lam(name.clone(), Box::new(domain.clone()), Box::new(motive_body?)),
+            0,
+            1,
+        )?;
+        let case_goal = substitute_raw_name(motive_raw, &name, &RawTerm::Atom("star".into()))?;
+        let case = shift(&elab_proof(&args[0], &case_goal, scope, facts)?, 0, 1)?;
+        let elimination = Term::UnitRec(Box::new(motive), Box::new(case), Box::new(Term::Bound(0)));
+        Ok(Term::Lam(name, Box::new(domain), Box::new(elimination)))
     })())
 }
 
@@ -2251,6 +2306,9 @@ fn elab_proof(
     if let Some(result) = elab_sum_cases_proof(raw, expected, scope, facts) {
         return result;
     }
+    if let Some(result) = elab_unit_cases_proof(raw, expected, scope, facts) {
+        return result;
+    }
     if let Some(result) = elab_induction_proof(raw, expected, scope, facts) {
         return result;
     }
@@ -2710,6 +2768,13 @@ mod tests {
         assert!(no_fact.contains("not a local fact"), "{no_fact}");
         let wrong_goal = elaborate_source("(check (simp) Nat)").unwrap_err();
         assert!(wrong_goal.contains("rfl proof expects an equality goal"), "{wrong_goal}");
+    }
+
+    #[test]
+    fn unit_cases_lowers_to_checked_unitrec() {
+        elaborate_source("(check (cases (refl Unit star)) (pi (u : Unit) (Eq Unit u star)))").unwrap();
+        let wrong_arity = elaborate_source("(check (cases rfl rfl) (pi (u : Unit) (Eq Unit u star)))").unwrap_err();
+        assert!(wrong_arity.contains("usage: (cases UNIT_CASE)"), "{wrong_arity}");
     }
 
     #[test]

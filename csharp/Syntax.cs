@@ -681,6 +681,33 @@ public static class Syntax
         return new Term.Lam(name, domain, sumCases);
     }
 
+    /// <summary>Eliminate Unit from a universal goal through the existing UnitRec.</summary>
+    private static Term? ElabUnitCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0 || items[0] is not RawTerm.Atom("cases"))
+            return null;
+        if (expected is not RawTerm.Seq(var expectedItems) || expectedItems.Length != 3
+            || expectedItems[0] is not RawTerm.Atom(var expectedHead)
+            || expectedHead is not ("pi" or "Prop.Forall")
+            || expectedItems[1] is not RawTerm.Seq(var binderItems) || binderItems.Length != 3
+            || binderItems[2] is not RawTerm.Atom("Unit"))
+            return null;
+        if (items.Length != 2) throw new KernelException("usage: (cases UNIT_CASE)");
+        var (name, domain, value) = ElabBinder(expectedItems[1], scope);
+        if (value is not null)
+        {
+            scope.RemoveAt(scope.Count - 1);
+            throw new KernelException("cases goal binder takes no value");
+        }
+        Term motiveBody;
+        try { motiveBody = ElabTerm(expectedItems[2], scope); }
+        finally { scope.RemoveAt(scope.Count - 1); }
+        Term motive = Kernel.Shift(new Term.Lam(name, domain, motiveBody), 0, 1);
+        RawTerm caseGoal = SubstituteRawName(expectedItems[2], name, new RawTerm.Atom("star"));
+        Term caseProof = Kernel.Shift(ElabProof(items[1], caseGoal, scope, facts), 0, 1);
+        return new Term.Lam(name, domain, new Term.UnitRec(motive, caseProof, new Term.Bound(0)));
+    }
+
     /// Elaborate Nat cases from a universal goal. The successor case is a
     /// function proving P (succ n); its motive-typed induction-hypothesis
     /// argument is introduced by the expansion and ignored.
@@ -1255,6 +1282,7 @@ public static class Syntax
         Term? elaborated = ElabAssumptionProof(raw, expected, scope, facts)
             ?? ElabIntroProof(raw, expected, scope, facts)
             ?? ElabSumCasesProof(raw, expected, scope, facts)
+            ?? ElabUnitCasesProof(raw, expected, scope, facts)
             ?? ElabInductionProof(raw, expected, scope, facts)
             ?? ElabNatCasesProof(raw, expected, scope, facts)
             ?? ElabRflProof(raw, expected, scope, facts)

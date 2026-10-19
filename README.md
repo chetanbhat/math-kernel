@@ -97,8 +97,8 @@ elaboration, and the kernel never sees them again.
 - [`examples/nat.mk`](examples/nat.mk) — addition by recursion, with
   `1 + 1 = 2` proved by computation (`rfl` after reduction), plus checked
   `intro`, Nat induction and cases, reflexivity, equality symmetry, and
-  transitivity and `calc` equality chains, local proof facts with `have`, left- and right-side equality rewriting inside application and lambda endpoints, multi-step `rw` and `rw-rhs` chains by explicit typed steps or local equality names, a local-equality `simp` chain that closes through checked reflexivity, conjunction split, disjunction introduction, Sum cases, and
-  empty elimination. It also proves the general successor-addition lemma,
+  transitivity and `calc` equality chains, local proof facts with `have`, left- and right-side equality rewriting inside application and lambda endpoints, multi-step `rw` and `rw-rhs` chains by explicit typed steps or local equality names, a local-equality `simp` chain that closes through checked reflexivity, conjunction split, disjunction introduction, Sum and Unit cases, and empty elimination. It also proves the general
+  successor-addition lemma,
   commutativity, and associativity of addition by induction, theorem
   application, congruence, and equality transitivity. It defines multiplication
   by recursion and checks its left and right one identities plus its successor

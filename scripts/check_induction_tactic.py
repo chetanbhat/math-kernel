@@ -64,6 +64,10 @@ require("Rust Nat cases expansion", rust,
         "Box::new(Term::Bound(1))", "Term::NatRec(",
         "shift(&successor_case, 0, 3)?",
         "elab_proof(&args[0], &zero_goal, scope, facts)")
+require("Rust Unit cases expansion", rust,
+        "fn elab_unit_cases_proof(", 'head == "Unit"', "Term::UnitRec(")
+require("C# Unit cases expansion", csharp,
+        "ElabUnitCasesProof(", 'Atom("Unit")', "new Term.UnitRec(")
 require("C# Nat cases expansion", csharp,
         "private static Term? ElabNatCasesProof(", 'Atom("cases")',
         "Kernel.Shift(motive, 0, 1)", "new Term.Bound(0)",

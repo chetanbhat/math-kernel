@@ -178,6 +178,8 @@
 (check
   (cases (intro zero) (intro zero))
   (pi (h : (Sum (pi (h : Nat) Nat) Nat)) Nat))
+(check (cases (refl Unit star))
+  (Prop.Forall (u : Unit) (Eq Unit u star)))
 
 ; Empty elimination is available as proof sugar for any expected proposition.
 (def falseElim

@@ -195,6 +195,10 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (simp) (Eq Nat (succ 1) 2))"));
         ExpectFail("simp_rejects_non_equality_goal", () =>
             Syntax.ElaborateSource("(check (simp) Nat)"));
+        ExpectOk("unit_cases_uses_kernel_unitrec", () =>
+            Syntax.ElaborateSource("(check (cases (refl Unit star)) (pi (u : Unit) (Eq Unit u star)))"));
+        ExpectFail("unit_cases_rejects_wrong_arity", () =>
+            Syntax.ElaborateSource("(check (cases rfl rfl) (pi (u : Unit) (Eq Unit u star)))"));
         ExpectFail("rewrite_rejects_invalid_equality_proof", () =>
             Syntax.ElaborateSource("(check (rewrite (Eq Nat zero 1) rfl rfl) (Eq Nat zero zero)"));
         ExpectFail("rewrite_rejects_capture_under_binder", () =>
