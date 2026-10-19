@@ -3387,6 +3387,25 @@ theorem rustDefeqFuel_syntax_fastPath (context : RustRuntimeContext)
   | zero => rw [rustDefeqFuel.eq_1]; simp
   | succ remaining => rw [rustDefeqFuel.eq_2]; simp
 
+/-- Any successful exact-syntax comparison returns true without spending
+fuel, even when the result is supplied abstractly by the caller. -/
+theorem rustDefeqFuel_syntax_success_result
+    (context : RustRuntimeContext) (environment : RustEnvironment)
+    (fuel : Nat) (term : RustTerm) {result : RustDefeqFuelResult fuel}
+    (heval : rustDefeqFuel context environment fuel term term = some result) :
+    result.equal = true ∧ result.remaining.val = fuel := by
+  cases fuel with
+  | zero =>
+      rw [rustDefeqFuel.eq_1] at heval
+      simp at heval
+      cases heval
+      simp
+  | succ remaining =>
+      rw [rustDefeqFuel.eq_2] at heval
+      simp at heval
+      cases heval
+      simp
+
 /-- Base case for fuel induction: a successful comparison at zero fuel can
 only be the exact-syntax fast path, so its semantic conversion is reflexive. -/
 theorem rustDefeqFuel_zero_success_result
