@@ -30,6 +30,15 @@
         (lam (p : Nat) (lam (r : Nat) (app (app add m) r)))
         n))))
 
+; Exponentiation recurses on the exponent using multiplication.
+(def pow (pi (a : Nat) (pi (n : Nat) Nat))
+  (lam (a : Nat)
+    (lam (n : Nat)
+      (natRec (lam (_ : Nat) Nat)
+        one
+        (lam (p : Nat) (lam (r : Nat) (app (app mul a) r)))
+        n))))
+
 ; Equality congruence and successor congruence are ordinary EqRec proofs.
 (def congr
   (pi (A : (Type 0)) (pi (B : (Type 0))
@@ -294,6 +303,50 @@
 (check (app (app (app mulAssoc 2) 3) 4)
   (Eq Nat (app (app mul (app (app mul 2) 3)) 4)
     (app (app mul 2) (app (app mul 3) 4))))
+(def powAdd
+  (pi (a : Nat) (pi (m : Nat) (pi (n : Nat)
+    (Eq Nat (app (app pow a) (app (app add m) n))
+      (app (app mul (app (app pow a) m)) (app (app pow a) n))))))
+  (intro
+    (intro
+      (induction
+        rfl
+        (intro
+          (intro
+            (have (h : (Eq Nat
+                (app (app mul a) (app (app pow a) (app (app add m) n)))
+                (app (app mul a)
+                  (app (app mul (app (app pow a) m)) (app (app pow a) n)))))
+              (apply congr Nat Nat
+                (lam (x : Nat) (app (app mul a) x))
+                (app (app pow a) (app (app add m) n))
+                (app (app mul (app (app pow a) m)) (app (app pow a) n))
+                ih)
+              (trans
+                (app (app mul a)
+                  (app (app mul (app (app pow a) m)) (app (app pow a) n)))
+                h
+                (trans
+                  (app (app mul (app (app mul a) (app (app pow a) m)))
+                    (app (app pow a) n))
+                  (symm (apply mulAssoc a (app (app pow a) m) (app (app pow a) n)))
+                  (have (hc : (Eq Nat
+                      (app (app mul a) (app (app pow a) m))
+                      (app (app mul (app (app pow a) m)) a)))
+                    (apply mulComm a (app (app pow a) m))
+                    (trans
+                      (app (app mul (app (app mul (app (app pow a) m)) a))
+                        (app (app pow a) n))
+                      (congr Nat Nat
+                        (lam (x : Nat)
+                          (app (app mul x) (app (app pow a) n)))
+                        (app (app mul a) (app (app pow a) m))
+                        (app (app mul (app (app pow a) m)) a)
+                        hc)
+                      (apply mulAssoc (app (app pow a) m) a (app (app pow a) n)))))))))))))
+(check (app (app (app powAdd 2) 3) 4)
+  (Eq Nat (app (app pow 2) (app (app add 3) 4))
+    (app (app mul (app (app pow 2) 3)) (app (app pow 2) 4))))
 
 (check (app addZeroLeft 5) (Eq Nat (app (app add zero) 5) 5))
 

@@ -106,7 +106,9 @@ elaboration, and the kernel never sees them again.
   and both distributive laws by induction and checked theorem composition,
   using addition associativity, commutativity, and congruence. It proves
   multiplication associativity from the induction hypothesis and
-  distributivity.
+  distributivity. It defines exponentiation recursively and proves the
+  exponent addition law by induction using multiplication associativity and
+  commutativity.
   It proves `0 + n = n` and exercises nested binder lifting in induction and
   cases expansions.
 - [`arithmetic/README.md`](arithmetic/README.md) — the proof map and
