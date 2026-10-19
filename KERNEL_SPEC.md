@@ -892,7 +892,9 @@ extended context from the lambda domain's typing derivation.
 `piCodomain_sound` similarly lifts reductions through a dependent function
 codomain, using the domain's inferred sort to validate that extended context.
 `sigmaCodomain_sound` does the same for dependent pair types and their
-Sigma-universe level.
+Sigma-universe level. `natRecTarget_sound` lifts let-chain reduction through
+the target of natural-number elimination and transports its dependent result
+type along that reduction.
 
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself

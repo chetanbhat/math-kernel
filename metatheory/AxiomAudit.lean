@@ -290,6 +290,7 @@ import MiniKernel.Sum
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.lambdaBody_sound
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.piCodomain_sound
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.sigmaCodomain_sound
+#print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.natRecTarget_sound
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.sound_runtimeContext
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.sound_underLocals
 #print axioms MiniKernel.PortCorrespondence.RustInferFragment.soundConv

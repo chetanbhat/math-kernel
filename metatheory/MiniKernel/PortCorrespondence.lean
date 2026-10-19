@@ -6890,6 +6890,75 @@ theorem RustLetChainInferFragment.sigmaCodomain_sound {maxLevel : Nat}
     exact hcodomainReduction
   · simpa [erase, MiniKernel.DependentPi.sigmaLevel] using hsigmaTyped
 
+/-- A recursive let-chain in the target of natural-number elimination
+reduces beneath the recursor. Its dependent result type is converted along
+the target reduction, preserving the exact type inferred for the source. -/
+theorem RustLetChainInferFragment.natRecTarget_sound {maxLevel : Nat}
+    {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {motive base step target : RustTerm} {level : Nat}
+    (hmotive : RustSumInferFragment maxLevel context motive
+      (.pi "n" .natTy (.sort level)))
+    (hbase : RustSumInferFragment maxLevel context base (.app motive .zero))
+    (hstep : RustSumInferFragment maxLevel context step
+      (.pi "n" .natTy
+        (.pi "ih" (.app (lift motive 0 1) (.bound 0))
+          (.app (lift motive 0 2) (.succ (.bound 1))))))
+    (htarget : RustLetChainInferFragment maxLevel context target .natTy) :
+    ∃ reduced,
+      MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase (.natRec motive base step target))
+        (.natRec (erase motive) (erase base) (erase step) reduced) ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase)
+        (.natRec (erase motive) (erase base) (erase step) reduced)
+        (erase (.app motive target)) := by
+  obtain ⟨reduced, htargetSteps, htargetTyped⟩ := htarget.sound hcontext
+  have hstepTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase step) (.pi .natTy
+        (.pi (.app (MiniKernel.liftBy 1 0 (erase motive)) (.var 0))
+          (.app (MiniKernel.liftBy 2 0 (erase motive)) (.succ (.var 1))))) := by
+    simpa [erase, erase_lift] using hstep.sound
+  have hmotiveTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase motive) (.pi .natTy (.sort level)) := by
+    simpa [erase] using hmotive.sound
+  have hbaseTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase base) (.app (erase motive) .zero) := by
+    simpa [erase] using hbase.sound
+  have htargetNat : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      reduced .natTy := by simpa [erase] using htargetTyped
+  have hrecTyped := MiniKernel.DependentPi.HasTypeSum.natRec
+    hmotiveTyped hbaseTyped hstepTyped htargetNat
+  have htargetConversion : MiniKernel.DependentPi.Conv (erase target) reduced :=
+    htargetSteps.toCompatibleConv.toConv
+  have hresultConversion : MiniKernel.DependentPi.Conv
+      (.app (erase motive) reduced) (.app (erase motive) (erase target)) :=
+    (MiniKernel.DependentPi.Conv.app (.refl _) htargetConversion).symm
+  have htargetSourceScope : MiniKernel.Scoped (context.map erase).length
+      (erase target) := by simpa using htarget.source_scoped hcontext
+  have hmotiveScope : MiniKernel.Scoped (context.map erase).length
+      (erase motive) := by
+    exact (MiniKernel.DependentPi.HasTypeSum.scoped hmotive.sound
+      hcontext.scoped).1
+  have hrawResultScope : MiniKernel.Scoped (context.map erase).length
+      (.app (erase motive) (erase target)) := ⟨hmotiveScope, htargetSourceScope⟩
+  have htypedResultScope :=
+    MiniKernel.DependentPi.HasTypeSum.scoped hrecTyped hcontext.scoped
+  have hresultScopedConversion : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length (.app (erase motive) reduced)
+      (.app (erase motive) (erase target)) :=
+    ⟨hresultConversion, by simpa using htypedResultScope.2, hrawResultScope⟩
+  have hfinalTyped :=
+    MiniKernel.DependentPi.HasTypeSum.convert hrecTyped hresultScopedConversion
+  have hsteps := htargetSteps.map
+      (fun n => .natRec (erase motive) (erase base) (erase step) n)
+      (by intro a b hab; exact .natRecTarget hab)
+  refine ⟨reduced, ?_, ?_⟩
+  · change MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+      (.natRec (erase motive) (erase base) (erase step) (erase target))
+      (.natRec (erase motive) (erase base) (erase step) reduced)
+    exact hsteps
+  · simpa [erase] using hfinalTyped
+
 /-- The recursive root-let chain result transports through an arbitrary
 well-typed runtime context, instantiating both reduct and inferred type. -/
 theorem RustLetChainInferFragment.sound_runtimeContext {maxLevel : Nat}
