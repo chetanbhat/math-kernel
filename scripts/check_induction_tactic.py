@@ -23,12 +23,12 @@ require("Rust induction expansion", rust,
         "fn elab_induction_proof(", 'if head != "induction"',
         'h == "pi" || h == "Prop.Forall"', "Term::NatRec(", "Term::Bound(0)",
         "substitute_raw_name(&motive_raw, &name, &zero)",
-        "elab_proof(&args[0], &base_goal, scope)", "elab_proof(&args[1], &step_goal, scope)")
+        "elab_proof(&args[0], &base_goal, scope, facts)", "elab_proof(&args[1], &step_goal, scope, facts)")
 require("C# induction expansion", csharp,
         "private static Term? ElabInductionProof(", 'Atom("induction")',
         '"pi" or "Prop.Forall"', "new Term.NatRec(", "new Term.Bound(0)",
         "SubstituteRawName(motiveRaw, name, zero)",
-        "ElabProof(items[1], baseGoal, scope)", "ElabProof(items[2], stepGoal, scope)")
+        "ElabProof(items[1], baseGoal, scope, facts)", "ElabProof(items[2], stepGoal, scope, facts)")
 require("Lean Nat induction proof model", lean,
         "def proofNatInductionExpansion", "proofNatInductionExpansion_erases",
         "proofNatInductionExpansion_hasType")
@@ -62,107 +62,107 @@ require("Rust Nat cases expansion", rust,
         "Box::new(Term::Bound(0))",
         "Box::new(Term::Bound(1))", "Term::NatRec(",
         "shift(&successor_case, 0, 3)?",
-        "elab_proof(&args[0], &zero_goal, scope)")
+        "elab_proof(&args[0], &zero_goal, scope, facts)")
 require("C# Nat cases expansion", csharp,
         "private static Term? ElabNatCasesProof(", 'Atom("cases")',
         "Kernel.Shift(motive, 0, 1)", "new Term.Bound(0)",
         "Kernel.Shift(successorCase, 0, 3)", "new Term.Bound(1)",
-        "ElabProof(items[1], zeroGoal, scope)",
+        "ElabProof(items[1], zeroGoal, scope, facts)",
         "new Term.NatRec(")
 require("Rust Sum cases expansion", rust,
         "fn elab_sum_cases_proof(", 'head == "cases"', "Term::SumRec(",
         "substitute_raw_name(&motive_raw, &name, &left_injection)",
-        "elab_proof(&args[0], &left_goal, scope)", "elab_proof(&args[1], &right_goal, scope)")
+        "elab_proof(&args[0], &left_goal, scope, facts)", "elab_proof(&args[1], &right_goal, scope, facts)")
 require("C# Sum cases expansion", csharp,
-        "ElabSumCasesProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        "ElabSumCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
         'Atom("cases")', "new Term.SumRec(",
         "SubstituteRawName(motiveRaw, name, leftInjection)",
-        "ElabProof(items[1], leftGoal, scope)", "ElabProof(items[2], rightGoal, scope)")
+        "ElabProof(items[1], leftGoal, scope, facts)", "ElabProof(items[2], rightGoal, scope, facts)")
 require("Rust rfl expansion", rust,
         "fn elab_rfl_proof(", 'name == "rfl"', 'head == "Eq"',
-        "Term::Refl(", "fn elab_proof(", "elab_rfl_proof(raw, expected, scope)")
+        "Term::Refl(", "fn elab_proof(", "elab_rfl_proof(raw, expected, scope, facts)")
 require("C# rfl expansion", csharp,
         "private static Term? ElabRflProof(", 'Atom("rfl")', 'Atom("Eq")',
         "new Term.Refl(")
 require("Rust recursive intro", rust,
-        "fn elab_intro_proof(", 'head == "intro"', "elab_proof(body, body_type, scope)",
-        "fn elab_proof(", "elab_intro_proof(raw, expected, scope)")
+        "fn elab_intro_proof(", 'head == "intro"', "elab_proof(body, body_type, scope, facts)",
+        "fn elab_proof(", "elab_intro_proof(raw, expected, scope, facts)")
 require("C# recursive intro", csharp,
-        "ElabIntroProof(RawTerm raw, RawTerm expected, List<string> scope)",
-        'Atom("intro")', "ElabProof(items[1], expectedItems[2], scope)",
-        "ElabProof(RawTerm raw, RawTerm expected, List<string> scope)")
+        "ElabIntroProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
+        'Atom("intro")', "ElabProof(items[1], expectedItems[2], scope, facts)",
+        "ElabProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)")
 require("Rust symmetry expansion", rust,
         "fn elab_symm_proof(", 'head == "symm"', "Term::EqRec(",
-        "let proof = elab_proof(body, &proof_type, scope)?")
+        "let proof = elab_proof(body, &proof_type, scope, facts)?")
 require("C# symmetry expansion", csharp,
-        "ElabSymmProof(RawTerm raw, RawTerm expected, List<string> scope)",
-        'Atom("symm")', "new Term.EqRec(", "Term proof = ElabProof(items[1], proofType, scope);")
+        "ElabSymmProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
+        'Atom("symm")', "new Term.EqRec(", "Term proof = ElabProof(items[1], proofType, scope, facts);")
 require("Rust transitivity expansion", rust,
         "fn elab_trans_proof(", 'head == "trans"', "Term::EqRec(",
         "_trans_right", "usage: (trans MIDPOINT LEFT_PROOF RIGHT_PROOF)")
 require("C# transitivity expansion", csharp,
-        "ElabTransProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        "ElabTransProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
         'Atom("trans")', "new Term.EqRec(", "_trans_right",
         "usage: (trans MIDPOINT LEFT_PROOF RIGHT_PROOF)")
 require("Rust calc chains", rust,
         "fn elab_calc_proof(", 'h == "calc"', 'Atom("trans".into())',
-        "elab_proof(&build(")
+        "&build(&items[1..items.len() - 1], &done)?")
 require("C# calc chains", csharp,
-        "ElabCalcProof(RawTerm raw, RawTerm expected, List<string> scope)",
-        'Atom("calc")', 'new RawTerm.Atom("trans")', "ElabProof(Build(1), expected, scope)")
+        "ElabCalcProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
+        'Atom("calc")', 'new RawTerm.Atom("trans")', "ElabProof(Build(1), expected, scope, facts)")
 require("Rust local proof facts", rust,
         "fn elab_have_proof(", 'h == "have"', "Term::Let(",
         "scope.pop(); // The Let value is outside its own binder.",
         "have binder may not shadow an existing name",
-        "elab_proof(&args[1], binder_ty, scope)", "scope.push(name.clone())")
+        "elab_proof(&args[1], binder_ty, scope, facts)", "scope.push(name.clone())")
 require("C# local proof facts", csharp,
-        "ElabHaveProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        "ElabHaveProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
         'Atom("have")', "new Term.Let(",
         "scope.RemoveAt(scope.Count - 1); // A Let value is outside its own binder.",
         "have binder may not shadow an existing name",
-        "Term proof = ElabProof(items[2], binder[2], scope)",
+        "Term proof = ElabProof(items[2], binder[2], scope, facts)",
         "finally { scope.RemoveAt(scope.Count - 1); }")
 require("Rust dependent-pair elimination", rust,
         "fn elab_obtain_proof(", 'h == "obtain"', "Term::Fst(", "Term::Snd(",
         "obtain binders must be distinct")
 require("C# dependent-pair elimination", csharp,
-        "ElabObtainProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        "ElabObtainProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
         'Atom("obtain")', "new Term.Fst(", "new Term.Snd(",
         "obtain binders must be distinct")
 require("Rust convertible goal change", rust,
         "fn elab_change_proof(", 'h == "change"', '"_change_goal"',
         "Box::new(Term::Bound(0))")
 require("C# convertible goal change", csharp,
-        "ElabChangeProof(RawTerm raw, RawTerm _expected, List<string> scope)",
+        "ElabChangeProof(RawTerm raw, RawTerm _expected, List<string> scope, List<LocalFact> facts)",
         'Atom("change")', '"_change_goal"', "new Term.Bound(0)")
 require("Rust explicit theorem application", rust,
         "fn elab_apply_proof(", 'h == "apply"', '"app".into()',
         'usage: (apply FUNCTION ARGUMENT...)')
 require("Rust goal-directed Nat induction branches", rust,
         "fn substitute_raw_name(", 'substitute_raw_name(&motive_raw, &name, &zero)',
-        "elab_proof(&args[0], &base_goal, scope)",
-        "elab_proof(&args[1], &step_goal, scope)")
+        "elab_proof(&args[0], &base_goal, scope, facts)",
+        "elab_proof(&args[1], &step_goal, scope, facts)")
 require("C# goal-directed Nat induction branches", csharp,
         "SubstituteRawName(RawTerm raw, string name, RawTerm replacement)",
         'SubstituteRawName(motiveRaw, name, zero)',
-        "ElabProof(items[1], baseGoal, scope)", "ElabProof(items[2], stepGoal, scope)")
+        "ElabProof(items[1], baseGoal, scope, facts)", "ElabProof(items[2], stepGoal, scope, facts)")
 require("Rust goal-directed Nat case branches", rust,
         "fn elab_nat_cases_proof(",
-        "elab_proof(&args[0], &zero_goal, scope)",
-        "elab_proof(&args[1], &successor_goal, scope)")
+        "elab_proof(&args[0], &zero_goal, scope, facts)",
+        "elab_proof(&args[1], &successor_goal, scope, facts)")
 require("Rust goal-directed Sum case branches", rust,
         "fn elab_sum_cases_proof(", "substitute_raw_name(&motive_raw, &name, &left_injection)",
         "raw_contains_free_atom(domain_raw, target_name)",
-        "elab_proof(&args[0], &left_goal, scope)", "elab_proof(&args[1], &right_goal, scope)")
+        "elab_proof(&args[0], &left_goal, scope, facts)", "elab_proof(&args[1], &right_goal, scope, facts)")
 require("C# goal-directed Nat case branches", csharp,
-        "ElabNatCasesProof(RawTerm raw, RawTerm expected, List<string> scope)",
-        "ElabProof(items[1], zeroGoal, scope)", "ElabProof(items[2], successorGoal, scope)")
+        "ElabNatCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
+        "ElabProof(items[1], zeroGoal, scope, facts)", "ElabProof(items[2], successorGoal, scope, facts)")
 require("C# goal-directed Sum case branches", csharp,
         "SubstituteRawName(motiveRaw, name, leftInjection)",
         "RawContainsFreeAtom(binderItems[2], targetName)",
-        "ElabProof(items[1], leftGoal, scope)", "ElabProof(items[2], rightGoal, scope)")
+        "ElabProof(items[1], leftGoal, scope, facts)", "ElabProof(items[2], rightGoal, scope, facts)")
 require("C# explicit theorem application", csharp,
-        "ElabApplyProof(RawTerm raw, List<string> scope)", 'Atom("apply")',
+        "ElabApplyProof(RawTerm raw, List<string> scope, List<LocalFact> facts)", 'Atom("apply")',
         'new RawTerm.Atom("app")', 'usage: (apply FUNCTION ARGUMENT...)')
 require("Rust equality rewriting", rust,
         "fn elab_rewrite_proof(", 'h == "rewrite-rhs"', "replace_rewrite_raw(",
@@ -170,7 +170,7 @@ require("Rust equality rewriting", rust,
         "let motive_type =", "equality_goal.then_some",
         "Term::EqRec(")
 require("C# equality rewriting", csharp,
-        "ElabRewriteProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        "ElabRewriteProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
         '"rewrite" or "rewrite-rhs"', "ReplaceRewriteRaw(", "FreshAnonymousName(seed, scope)",
         "ElabTerm(motiveGoal, scope)", "int? selected = equalityGoal", "new Term.EqRec(")
 require("Lean equality symmetry expansion model", lean,
@@ -192,19 +192,19 @@ require("Rust conjunction split expansion", rust,
         "fn elab_split_proof(", 'head == "split"', "Term::Pair(",
         'head == "Prop.And"', "usage: (split LEFT_PROOF RIGHT_PROOF)")
 require("C# conjunction split expansion", csharp,
-        "ElabSplitProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        "ElabSplitProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
         'Atom("split")', "new Term.Pair(", 'Atom("Prop.And")',
         "usage: (split LEFT_PROOF RIGHT_PROOF)")
 require("Rust disjunction introductions", rust,
         "fn elab_or_intro_proof(", 'head == "left"', 'head == "right"',
         "Term::Inl(", "Term::Inr(")
 require("C# disjunction introductions", csharp,
-        "ElabOrIntroProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        "ElabOrIntroProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
         '"left" or "right"', "new Term.Inl(", "new Term.Inr(")
 require("Rust empty elimination", rust,
         "fn elab_absurd_proof(", 'head == "absurd"', "Term::EmptyRec(")
 require("C# empty elimination", csharp,
-        "ElabAbsurdProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        "ElabAbsurdProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
         'Atom("absurd")', "new Term.EmptyRec(")
 require("Shared induction regression", example,
         "(induction", "(def addZeroLeft", "(apply succCong", "(app addZeroLeft 5)")
@@ -221,11 +221,14 @@ require("Shared calc regression", example,
 require("Shared local-fact regression", example,
         "(have (h : (Eq Nat 4 4)) rfl h)")
 require("Rust checked assumption shorthand", rust,
-        'name == "assumption"', "Ok(Term::Bound(0))")
+        'struct LocalFact', 'fn elab_assumption_proof(', 'candidate_ty == expected_ty',
+        'Term::Bound(shift_by)', 'facts.push(LocalFact')
 require("C# checked assumption shorthand", csharp,
-        'RawTerm.Atom("assumption")', "new Term.Bound(0)")
+        'record LocalFact', 'RawTerm.Atom("assumption")', 'candidateType == expectedType',
+        'new Term.Bound(shift)', 'facts.Add(new LocalFact')
 require("Shared checked assumption regressions", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "(intro assumption)")
+        "(intro assumption)", "(pi (P : Prop) (pi (hp : P) (pi (n : Nat) P)))",
+        "andLeftByObtain", "(exists w assumption)")
 require("Shared dependent-pair regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "andLeftByObtain", "existsRepackByObtain", "(obtain (hp : p) (hq : q)",
         "(obtain (w : Nat)")
@@ -256,12 +259,12 @@ require("Exact Rust cases expansion regression", rust,
 require("Exact Rust rfl expansion regression", rust,
         "rfl_proof_sugar_uses_expected_equality", "assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap())")
 require("Exact Rust intro regression", rust,
-        "intro_proof_sugar_expands_against_pi_goal", "elab_proof(term, ty, &mut Vec::new())")
+        "intro_proof_sugar_expands_against_pi_goal", "elab_proof(term, ty, &mut Vec::new(), &mut Vec::new())")
 
 if errors:
     print("Induction-sugar parity guard failed:", file=sys.stderr)
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust/C# goal-directed induction, Nat and Sum cases, calc, have, obtain, change, apply, and capture-aware equality rewrite branches and shared regressions are present alongside the existing proof forms.")
+print("Proof-sugar guard passed: Rust/C# goal-directed induction, assumption search, Nat and Sum cases, calc, have, obtain, change, apply, and capture-aware equality rewrite branches and shared regressions are present alongside the existing proof forms.")
 print("This source guard and shared examples are regression evidence, not a proof of arbitrary parser refinement.")

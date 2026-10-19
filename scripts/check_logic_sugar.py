@@ -40,7 +40,8 @@ require("Rust proposition atoms", rust,
         '"Prop.True" => Ok(Term::Pi(', '"Prop.False" => Ok(Term::Empty)')
 require("Rust existential introduction", rust,
         "fn elab_exists_proof(", 'head == "exists"', 'head == "Prop.Exists"',
-        "Term::Pair(Box::new(sigma_ty)")
+        "Term::Pair(", "substitute_raw_name(&items[2], name, &args[0])?",
+        "elab_proof(&args[1], &body_raw, scope, facts)")
 
 csharp_aliases = csharp.split('case "Prop.Forall" or "Prop.Exists"', 1)[1].split('case "Sigma" when', 1)[0]
 require("C# proposition aliases", csharp_aliases,
@@ -52,8 +53,10 @@ require("C# proposition atoms", csharp,
         '"Prop.True" => new Term.Pi("_true", new Term.Empty(), new Term.Empty())',
         '"Prop.False" => new Term.Empty()')
 require("C# existential introduction", csharp,
-        "ElabExistsProof(RawTerm raw, RawTerm expected, List<string> scope)",
-        'Atom("exists")', 'Atom("Prop.Exists")', "new Term.Pair(sigmaTy, witness, proof)")
+        "ElabExistsProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
+        'Atom("exists")', 'Atom("Prop.Exists")', "new Term.Pair(sigmaTy, witness, proof)",
+        "SubstituteRawName(expectedItems[2], binderName, items[1])",
+        "ElabProof(items[2], proofGoal, scope, facts)")
 
 require("Lean expansion model", lean,
         "def propTrueExpansion", "def propFalseExpansion", "def propAndExpansion",

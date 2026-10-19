@@ -38,6 +38,7 @@ public abstract record RawDecl
 
 public static class Syntax
 {
+    private sealed record LocalFact(string Name, Term Type, int Depth);
     /// Largest accepted <c>Nat</c> literal; larger magnitudes fail with
     /// <c>nat literal too large</c>. Matches the Rust
     /// <c>syntax::MAX_NAT_LITERAL</c> exactly.
@@ -563,7 +564,7 @@ public static class Syntax
         return new RawTerm.Seq(items.Select(item => SubstituteRawName(item, name, replacement)).ToArray());
     }
 
-    private static Term? ElabInductionProof(RawTerm raw, RawTerm expected, List<string> scope)
+    private static Term? ElabInductionProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
             || items[0] is not RawTerm.Atom("induction"))
@@ -608,8 +609,8 @@ public static class Syntax
         RawTerm stepBody = new RawTerm.Seq([new RawTerm.Atom("pi"), ihBinder, stepResult]);
         RawTerm stepGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
             new RawTerm.Seq([binder[0], new RawTerm.Atom(":"), binder[2]]), stepBody]);
-        Term baseCase = Kernel.Shift(ElabProof(items[1], baseGoal, scope), 0, 1);
-        Term stepCase = Kernel.Shift(ElabProof(items[2], stepGoal, scope), 0, 1);
+        Term baseCase = Kernel.Shift(ElabProof(items[1], baseGoal, scope, facts), 0, 1);
+        Term stepCase = Kernel.Shift(ElabProof(items[2], stepGoal, scope, facts), 0, 1);
         Term motive = Kernel.Shift(new Term.Lam(name, domain, motiveBody), 0, 1);
         Term induction = new Term.NatRec(motive, baseCase, stepCase, new Term.Bound(0));
         return new Term.Lam(name, domain, induction);
@@ -617,7 +618,7 @@ public static class Syntax
 
     /// Elaborate reflexivity from an explicit expected Eq type. Definitional
     /// equality of the endpoints is still checked by the trusted kernel.
-    private static Term? ElabRflProof(RawTerm raw, RawTerm expected, List<string> scope)
+    private static Term? ElabRflProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Atom("rfl"))
             return null;
@@ -628,7 +629,7 @@ public static class Syntax
     }
 
     /// <summary>Elaborate Sum elimination with branch proofs checked against the substituted motive.</summary>
-    private static Term? ElabSumCasesProof(RawTerm raw, RawTerm expected, List<string> scope)
+    private static Term? ElabSumCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
             || items[0] is not RawTerm.Atom("cases"))
@@ -674,8 +675,8 @@ public static class Syntax
             new RawTerm.Seq([new RawTerm.Atom(name), new RawTerm.Atom(":"), domainParts[1]]), leftResult]);
         RawTerm rightGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
             new RawTerm.Seq([new RawTerm.Atom(name), new RawTerm.Atom(":"), domainParts[2]]), rightResult]);
-        Term left = Kernel.Shift(ElabProof(items[1], leftGoal, scope), 0, 1);
-        Term right = Kernel.Shift(ElabProof(items[2], rightGoal, scope), 0, 1);
+        Term left = Kernel.Shift(ElabProof(items[1], leftGoal, scope, facts), 0, 1);
+        Term right = Kernel.Shift(ElabProof(items[2], rightGoal, scope, facts), 0, 1);
         var sumCases = new Term.SumRec(motive, left, right, new Term.Bound(0));
         return new Term.Lam(name, domain, sumCases);
     }
@@ -683,7 +684,7 @@ public static class Syntax
     /// Elaborate Nat cases from a universal goal. The successor case is a
     /// function proving P (succ n); its motive-typed induction-hypothesis
     /// argument is introduced by the expansion and ignored.
-    private static Term? ElabNatCasesProof(RawTerm raw, RawTerm expected, List<string> scope)
+    private static Term? ElabNatCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
             || items[0] is not RawTerm.Atom("cases"))
@@ -721,8 +722,8 @@ public static class Syntax
         RawTerm successorResult = SubstituteRawName(motiveRaw, name, successor);
         RawTerm successorGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
             new RawTerm.Seq([binder[0], new RawTerm.Atom(":"), binder[2]]), successorResult]);
-        Term zeroCase = Kernel.Shift(ElabProof(items[1], zeroGoal, scope), 0, 1);
-        Term successorCase = ElabProof(items[2], successorGoal, scope);
+        Term zeroCase = Kernel.Shift(ElabProof(items[1], zeroGoal, scope, facts), 0, 1);
+        Term successorCase = ElabProof(items[2], successorGoal, scope, facts);
         Term motive = Kernel.Shift(new Term.Lam(name, domain, motiveBody), 0, 1);
         Term liftedMotive = Kernel.Shift(motive, 0, 1);
         Term ihType = new Term.App(liftedMotive, new Term.Bound(0));
@@ -734,7 +735,7 @@ public static class Syntax
         return new Term.Lam(name, domain, cases);
     }
 
-    private static Term? ElabIntroProof(RawTerm raw, RawTerm expected, List<string> scope)
+    private static Term? ElabIntroProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
             || items[0] is not RawTerm.Atom("intro"))
@@ -752,22 +753,22 @@ public static class Syntax
             throw new KernelException("intro goal binder takes no value");
         }
         Term body;
+        int factCount = facts.Count;
         try
         {
-            // The final kernel check validates the innermost bound variable at the goal type.
-            body = items[1] is RawTerm.Atom("assumption")
-                ? new Term.Bound(0)
-                : ElabProof(items[1], expectedItems[2], scope);
+            facts.Add(new LocalFact(name, Kernel.Shift(domain, 0, 1), scope.Count));
+            body = ElabProof(items[1], expectedItems[2], scope, facts);
         }
         finally
         {
+            facts.RemoveRange(factCount, facts.Count - factCount);
             scope.RemoveAt(scope.Count - 1);
         }
         return new Term.Lam(name, domain, body);
     }
 
     /// <summary>Elaborate symmetry through the existing identity eliminator.</summary>
-    private static Term? ElabSymmProof(RawTerm raw, RawTerm expected, List<string> scope)
+    private static Term? ElabSymmProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
             || items[0] is not RawTerm.Atom("symm"))
@@ -782,7 +783,7 @@ public static class Syntax
         Term rhs = ElabTerm(eqItems[3], scope);
         RawTerm proofType = new RawTerm.Seq([
             new RawTerm.Atom("Eq"), eqItems[1], eqItems[3], eqItems[2]]);
-        Term proof = ElabProof(items[1], proofType, scope);
+        Term proof = ElabProof(items[1], proofType, scope, facts);
         Term shiftedTy1 = Kernel.Shift(ty, 0, 1);
         Term shiftedTy2 = Kernel.Shift(ty, 0, 2);
         Term shiftedRhs1 = Kernel.Shift(rhs, 0, 1);
@@ -795,7 +796,7 @@ public static class Syntax
     }
 
     /// <summary>Elaborate transitivity through identity elimination.</summary>
-    private static Term? ElabTransProof(RawTerm raw, RawTerm expected, List<string> scope)
+    private static Term? ElabTransProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
             || items[0] is not RawTerm.Atom("trans"))
@@ -811,8 +812,8 @@ public static class Syntax
         Term midpoint = ElabTerm(items[1], scope);
         RawTerm leftType = new RawTerm.Seq([new RawTerm.Atom("Eq"), goal[1], goal[2], items[1]]);
         RawTerm rightType = new RawTerm.Seq([new RawTerm.Atom("Eq"), goal[1], items[1], goal[3]]);
-        Term left = ElabProof(items[2], leftType, scope);
-        Term right = ElabProof(items[3], rightType, scope);
+        Term left = ElabProof(items[2], leftType, scope, facts);
+        Term right = ElabProof(items[3], rightType, scope, facts);
 
         Term a1 = Kernel.Shift(ty, 0, 1);
         Term a2 = Kernel.Shift(ty, 0, 2);
@@ -835,7 +836,7 @@ public static class Syntax
     }
 
     /// <summary>Lower a readable equality chain to the existing checked transitivity sugar.</summary>
-    private static Term? ElabCalcProof(RawTerm raw, RawTerm expected, List<string> scope)
+    private static Term? ElabCalcProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
             || items[0] is not RawTerm.Atom("calc")) return null;
@@ -853,11 +854,11 @@ public static class Syntax
             return new RawTerm.Seq([new RawTerm.Atom("trans"), step[1], step[2], Build(index + 1)]);
         }
         if (items.Length == 2) throw new KernelException("calc requires at least one `(step MIDPOINT PROOF)`");
-        return ElabProof(Build(1), expected, scope);
+        return ElabProof(Build(1), expected, scope, facts);
     }
 
     /// <summary>Introduce a checked local proof fact through the existing Let term.</summary>
-    private static Term? ElabHaveProof(RawTerm raw, RawTerm expected, List<string> scope)
+    private static Term? ElabHaveProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
             || items[0] is not RawTerm.Atom("have")) return null;
@@ -876,22 +877,21 @@ public static class Syntax
         scope.RemoveAt(scope.Count - 1); // A Let value is outside its own binder.
         if (items[1] is not RawTerm.Seq(var binder) || binder.Length != 3)
             throw new KernelException("have binder must be `(NAME : TYPE)`");
-        Term proof = ElabProof(items[2], binder[2], scope);
+        Term proof = ElabProof(items[2], binder[2], scope, facts);
         scope.Add(name);
+        int factCount = facts.Count;
         Term body;
         try
         {
-            // The final kernel check validates this bound variable at the goal type.
-            body = items[3] is RawTerm.Atom("assumption")
-                ? new Term.Bound(0)
-                : ElabProof(items[3], expected, scope);
+            facts.Add(new LocalFact(name, Kernel.Shift(ty, 0, 1), scope.Count));
+            body = ElabProof(items[3], expected, scope, facts);
         }
-        finally { scope.RemoveAt(scope.Count - 1); }
+        finally { facts.RemoveRange(factCount, facts.Count - factCount); scope.RemoveAt(scope.Count - 1); }
         return new Term.Let(name, ty, proof, body);
     }
 
     /// <summary>Eliminate a dependent pair through Let, fst, and snd.</summary>
-    private static Term? ElabObtainProof(RawTerm raw, RawTerm expected, List<string> scope)
+    private static Term? ElabObtainProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0 || items[0] is not RawTerm.Atom("obtain")) return null;
         if (items.Length != 5) throw new KernelException("usage: (obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)");
@@ -909,7 +909,7 @@ public static class Syntax
             throw new KernelException("obtain binders must not shadow names used by the outer goal");
         RawTerm sigmaRaw = new RawTerm.Seq([new RawTerm.Atom("Sigma"), items[1], evidenceTyRaw]);
         Term sigmaTy = ElabTerm(sigmaRaw, scope);
-        Term pair = ElabProof(items[3], sigmaRaw, scope);
+        Term pair = ElabProof(items[3], sigmaRaw, scope, facts);
         Term witnessTy = ElabTerm(witnessTyRaw, scope);
         string pairName = FreshAnonymousName(raw, scope);
         scope.Add(pairName);
@@ -920,26 +920,33 @@ public static class Syntax
         scope.Add(pairName);
         scope.Add(witnessName);
         scope.Add(evidenceName);
+        int factCount = facts.Count;
         Term body;
-        try { body = ElabProof(items[4], expected, scope); }
-        finally { scope.RemoveRange(scope.Count - 3, 3); }
+        try
+        {
+            facts.Add(new LocalFact(pairName, Kernel.Shift(sigmaTy, 0, 1), scope.Count - 2));
+            facts.Add(new LocalFact(witnessName, Kernel.Shift(witnessTy, 0, 2), scope.Count - 1));
+            facts.Add(new LocalFact(evidenceName, Kernel.Shift(evidenceTy, 0, 1), scope.Count));
+            body = ElabProof(items[4], expected, scope, facts);
+        }
+        finally { facts.RemoveRange(factCount, facts.Count - factCount); scope.RemoveRange(scope.Count - 3, 3); }
         var evidenceLet = new Term.Let(evidenceName, evidenceTy, new Term.Snd(new Term.Bound(1)), body);
         var witnessLet = new Term.Let(witnessName, Kernel.Shift(witnessTy, 0, 1), new Term.Fst(new Term.Bound(0)), evidenceLet);
         return new Term.Let(pairName, sigmaTy, pair, witnessLet);
     }
 
     /// <summary>Check at an explicit goal and rely on kernel conversion to the outer goal.</summary>
-    private static Term? ElabChangeProof(RawTerm raw, RawTerm _expected, List<string> scope)
+    private static Term? ElabChangeProof(RawTerm raw, RawTerm _expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0 || items[0] is not RawTerm.Atom("change")) return null;
         if (items.Length != 3) throw new KernelException("usage: (change GOAL PROOF)");
         Term goalTy = ElabTerm(items[1], scope);
-        Term proof = ElabProof(items[2], items[1], scope);
+        Term proof = ElabProof(items[2], items[1], scope, facts);
         return new Term.Let("_change_goal", goalTy, proof, new Term.Bound(0));
     }
 
     /// <summary>Elaborate explicit theorem application; kernel checks the resulting term.</summary>
-    private static Term? ElabApplyProof(RawTerm raw, List<string> scope)
+    private static Term? ElabApplyProof(RawTerm raw, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0 || items[0] is not RawTerm.Atom("apply")) return null;
         if (items.Length < 3) throw new KernelException("usage: (apply FUNCTION ARGUMENT...)");
@@ -950,7 +957,7 @@ public static class Syntax
     }
 
     /// <summary>Rewrite the left endpoint of an equality goal through EqRec.</summary>
-    private static Term? ElabRewriteProof(RawTerm raw, RawTerm expected, List<string> scope)
+    private static Term? ElabRewriteProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
             || items[0] is not RawTerm.Atom(var head) || head is not ("rewrite" or "rewrite-rhs")) return null;
@@ -962,7 +969,7 @@ public static class Syntax
         stepTy = ElabTerm(step[1], scope);
         Term from = ElabTerm(step[2], scope);
         Term to = ElabTerm(step[3], scope);
-        ElabProof(items[2], items[1], scope);
+        ElabProof(items[2], items[1], scope, facts);
         bool equalityGoal = expected is RawTerm.Seq(var eqGoal) && eqGoal.Length == 4 && eqGoal[0] is RawTerm.Atom("Eq");
         int? selected = equalityGoal ? rightSide ? 3 : 2 : null;
         RawTerm source = selected is int selectedIndex ? ((RawTerm.Seq)expected).Items[selectedIndex] : expected;
@@ -976,9 +983,9 @@ public static class Syntax
             bodyGoal = new RawTerm.Seq(bodyItems);
         }
         else bodyGoal = rewrittenRaw;
-        Term body = ElabProof(items[3], bodyGoal, scope);
+        Term body = ElabProof(items[3], bodyGoal, scope, facts);
         Term reversed = ElabSymmProof(new RawTerm.Seq([new RawTerm.Atom("symm"), items[2]]),
-            new RawTerm.Seq([new RawTerm.Atom("Eq"), step[1], step[3], step[2]]), scope)
+            new RawTerm.Seq([new RawTerm.Atom("Eq"), step[1], step[3], step[2]]), scope, facts)
             ?? throw new KernelException("internal rewrite symmetry error");
         var seed = new RawTerm.Seq([expected, step[2], step[3]]);
         string targetName = FreshAnonymousName(seed, scope);
@@ -1040,7 +1047,7 @@ public static class Syntax
     }
 
     /// <summary>Elaborate conjunction introduction through its Sigma encoding.</summary>
-    private static Term? ElabSplitProof(RawTerm raw, RawTerm expected, List<string> scope)
+    private static Term? ElabSplitProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
             || items[0] is not RawTerm.Atom("split"))
@@ -1051,13 +1058,13 @@ public static class Syntax
             || parts[0] is not RawTerm.Atom("Prop.And"))
             throw new KernelException("split proof expects a `(Prop.And LEFT RIGHT)` goal");
         Term sigmaTy = ElabTerm(expected, scope);
-        Term left = ElabProof(items[1], parts[1], scope);
-        Term right = ElabProof(items[2], parts[2], scope);
+        Term left = ElabProof(items[1], parts[1], scope, facts);
+        Term right = ElabProof(items[2], parts[2], scope, facts);
         return new Term.Pair(sigmaTy, left, right);
     }
 
     /// <summary>Elaborate existential introduction through the Sigma pair constructor.</summary>
-    private static Term? ElabExistsProof(RawTerm raw, RawTerm expected, List<string> scope)
+    private static Term? ElabExistsProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
             || items[0] is not RawTerm.Atom("exists"))
@@ -1067,14 +1074,18 @@ public static class Syntax
         if (expected is not RawTerm.Seq(var expectedItems) || expectedItems.Length != 3
             || expectedItems[0] is not RawTerm.Atom("Prop.Exists"))
             throw new KernelException("exists proof expects a `(Prop.Exists (x : A) BODY)` goal");
+        if (expectedItems[1] is not RawTerm.Seq(var binder) || binder.Length != 3
+            || binder[0] is not RawTerm.Atom(var binderName))
+            throw new KernelException("exists goal binder must be `(NAME : TYPE)`");
         Term sigmaTy = ElabTerm(expected, scope);
         Term witness = ElabTerm(items[1], scope);
-        Term proof = ElabTerm(items[2], scope);
+        RawTerm proofGoal = SubstituteRawName(expectedItems[2], binderName, items[1]);
+        Term proof = ElabProof(items[2], proofGoal, scope, facts);
         return new Term.Pair(sigmaTy, witness, proof);
     }
 
     /// <summary>Elaborate disjunction introduction through Sum injections.</summary>
-    private static Term? ElabOrIntroProof(RawTerm raw, RawTerm expected, List<string> scope)
+    private static Term? ElabOrIntroProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
             || items[0] is not RawTerm.Atom(var head) || head is not ("left" or "right"))
@@ -1086,14 +1097,14 @@ public static class Syntax
             || expectedHead is not ("Prop.Or" or "Sum"))
             throw new KernelException("left/right proof expects a `(Prop.Or LEFT RIGHT)` or `(Sum LEFT RIGHT)` goal");
         Term sumTy = ElabTerm(expected, scope);
-        Term value = ElabProof(items[1], parts[head == "left" ? 1 : 2], scope);
+        Term value = ElabProof(items[1], parts[head == "left" ? 1 : 2], scope, facts);
         return head == "left"
             ? new Term.Inl(sumTy, value)
             : new Term.Inr(sumTy, value);
     }
 
     /// <summary>Elaborate empty elimination into any expected goal.</summary>
-    private static Term? ElabAbsurdProof(RawTerm raw, RawTerm expected, List<string> scope)
+    private static Term? ElabAbsurdProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
             || items[0] is not RawTerm.Atom("absurd"))
@@ -1101,29 +1112,47 @@ public static class Syntax
         if (items.Length != 2)
             throw new KernelException("usage: (absurd EMPTY_PROOF)");
         Term target = ElabTerm(expected, scope);
-        Term emptyProof = ElabProof(items[1], new RawTerm.Atom("Empty"), scope);
+        Term emptyProof = ElabProof(items[1], new RawTerm.Atom("Empty"), scope, facts);
         return new Term.EmptyRec(target, emptyProof);
     }
 
-    private static Term ElabProof(RawTerm raw, RawTerm expected, List<string> scope)
+    private static Term? ElabAssumptionProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
-        Term? elaborated = ElabIntroProof(raw, expected, scope)
-            ?? ElabSumCasesProof(raw, expected, scope)
-            ?? ElabInductionProof(raw, expected, scope)
-            ?? ElabNatCasesProof(raw, expected, scope)
-            ?? ElabRflProof(raw, expected, scope)
-            ?? ElabSymmProof(raw, expected, scope)
-            ?? ElabTransProof(raw, expected, scope)
-            ?? ElabCalcProof(raw, expected, scope)
-            ?? ElabHaveProof(raw, expected, scope)
-            ?? ElabObtainProof(raw, expected, scope)
-            ?? ElabChangeProof(raw, expected, scope)
-            ?? ElabApplyProof(raw, scope)
-            ?? ElabRewriteProof(raw, expected, scope)
-            ?? ElabSplitProof(raw, expected, scope)
-            ?? ElabOrIntroProof(raw, expected, scope)
-            ?? ElabExistsProof(raw, expected, scope)
-            ?? ElabAbsurdProof(raw, expected, scope);
+        if (raw is not RawTerm.Atom("assumption")) return null;
+        Term expectedType = ElabTerm(expected, scope);
+        for (int i = facts.Count - 1; i >= 0; i--)
+        {
+            LocalFact fact = facts[i];
+            if (fact.Depth <= 0 || fact.Depth > scope.Count
+                || scope[fact.Depth - 1] != fact.Name
+                || scope.Skip(fact.Depth).Contains(fact.Name)) continue;
+            int shift = scope.Count - fact.Depth;
+            Term candidateType = Kernel.Shift(fact.Type, 0, shift);
+            if (candidateType == expectedType) return new Term.Bound(shift);
+        }
+        throw new KernelException("no local assumption has the expected type");
+    }
+
+    private static Term ElabProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        Term? elaborated = ElabAssumptionProof(raw, expected, scope, facts)
+            ?? ElabIntroProof(raw, expected, scope, facts)
+            ?? ElabSumCasesProof(raw, expected, scope, facts)
+            ?? ElabInductionProof(raw, expected, scope, facts)
+            ?? ElabNatCasesProof(raw, expected, scope, facts)
+            ?? ElabRflProof(raw, expected, scope, facts)
+            ?? ElabSymmProof(raw, expected, scope, facts)
+            ?? ElabTransProof(raw, expected, scope, facts)
+            ?? ElabCalcProof(raw, expected, scope, facts)
+            ?? ElabHaveProof(raw, expected, scope, facts)
+            ?? ElabObtainProof(raw, expected, scope, facts)
+            ?? ElabChangeProof(raw, expected, scope, facts)
+            ?? ElabApplyProof(raw, scope, facts)
+            ?? ElabRewriteProof(raw, expected, scope, facts)
+            ?? ElabSplitProof(raw, expected, scope, facts)
+            ?? ElabOrIntroProof(raw, expected, scope, facts)
+            ?? ElabExistsProof(raw, expected, scope, facts)
+            ?? ElabAbsurdProof(raw, expected, scope, facts);
         return elaborated ?? ElabTerm(raw, scope);
     }
 
@@ -1151,14 +1180,14 @@ public static class Syntax
                     case RawDecl.Def(var name, var tyRaw, var bodyRaw):
                     {
                         Term ty = ElabTerm(tyRaw, new List<string>());
-                        Term body = ElabProof(bodyRaw, tyRaw, new List<string>());
+                        Term body = ElabProof(bodyRaw, tyRaw, new List<string>(), new List<LocalFact>());
                         env.PushDef(name, ty, body);
                         log.Add($"{tag}: ok def {name}");
                         break;
                     }
                     case RawDecl.Check(var termRaw, var tyRaw):
                     {
-                        Term term = ElabProof(termRaw, tyRaw, new List<string>());
+                        Term term = ElabProof(termRaw, tyRaw, new List<string>(), new List<LocalFact>());
                         Term ty = ElabTerm(tyRaw, new List<string>());
                         Typer.Check(env, Ctx.Empty, term, ty, Fuel.Fresh());
                         log.Add($"{tag}: ok check");

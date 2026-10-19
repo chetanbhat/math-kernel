@@ -103,9 +103,19 @@ pub enum RawTerm {
 
 #[derive(Clone, Debug)]
 pub enum RawDecl {
-    Axiom { name: String, ty: RawTerm },
-    Def { name: String, ty: RawTerm, body: RawTerm },
-    Check { term: RawTerm, ty: RawTerm },
+    Axiom {
+        name: String,
+        ty: RawTerm,
+    },
+    Def {
+        name: String,
+        ty: RawTerm,
+        body: RawTerm,
+    },
+    Check {
+        term: RawTerm,
+        ty: RawTerm,
+    },
 }
 
 pub fn tokenize(src: &str) -> Result<Vec<String>, String> {
@@ -248,11 +258,7 @@ fn nat_literal(n: u64) -> Result<Term, String> {
 }
 
 fn resolve(name: &str, scope: &[String]) -> Option<Term> {
-    scope
-        .iter()
-        .rev()
-        .position(|n| n == name)
-        .map(Term::Bound)
+    scope.iter().rev().position(|n| n == name).map(Term::Bound)
 }
 
 /// Elaborate one binder block: `(X : T)` or `(X : T := V)`.
@@ -276,8 +282,7 @@ fn elab_binder(
         Some(RawTerm::Atom(n)) => n.clone(),
         _ => return Err("binder needs a name".to_string()),
     };
-    let (ty_raw, val_raw) = if items.len() == 3
-        && matches!(&items[1], RawTerm::Atom(s) if s == ":")
+    let (ty_raw, val_raw) = if items.len() == 3 && matches!(&items[1], RawTerm::Atom(s) if s == ":")
     {
         (Some(&items[2]), None)
     } else if items.len() == 5
@@ -289,9 +294,8 @@ fn elab_binder(
         (None, None)
     };
     let _ = need_value;
-    let ty_raw = ty_raw.ok_or_else(|| {
-        "binder must look like `(X : TYPE)` or `(X : TYPE := VALUE)`".to_string()
-    })?;
+    let ty_raw = ty_raw
+        .ok_or_else(|| "binder must look like `(X : TYPE)` or `(X : TYPE := VALUE)`".to_string())?;
     let ty = elab_term(ty_raw, scope)?;
     let val = match val_raw {
         Some([v]) => Some(elab_term(v, scope)?),
@@ -315,31 +319,56 @@ fn raw_contains_atom(raw: &RawTerm, name: &str) -> bool {
 fn raw_contains_free_atom(raw: &RawTerm, name: &str) -> bool {
     match raw {
         RawTerm::Atom(atom) => atom == name,
-        RawTerm::List(items) if items.len() == 3 && matches!(&items[0], RawTerm::Atom(h) if matches!(h.as_str(), "lam" | "pi" | "Sigma" | "Prop.Forall" | "Prop.Exists")) => {
-            let Some(RawTerm::List(binder)) = items.get(1) else { return items.iter().any(|x| raw_contains_free_atom(x, name)) };
-            if binder.len() < 3 { return items.iter().any(|x| raw_contains_free_atom(x, name)); }
-            let binder_name = match &binder[0] { RawTerm::Atom(n) => n, _ => return items.iter().any(|x| raw_contains_free_atom(x, name)) };
+        RawTerm::List(items)
+            if items.len() == 3
+                && matches!(&items[0], RawTerm::Atom(h) if matches!(h.as_str(), "lam" | "pi" | "Sigma" | "Prop.Forall" | "Prop.Exists")) =>
+        {
+            let Some(RawTerm::List(binder)) = items.get(1) else {
+                return items.iter().any(|x| raw_contains_free_atom(x, name));
+            };
+            if binder.len() < 3 {
+                return items.iter().any(|x| raw_contains_free_atom(x, name));
+            }
+            let binder_name = match &binder[0] {
+                RawTerm::Atom(n) => n,
+                _ => return items.iter().any(|x| raw_contains_free_atom(x, name)),
+            };
             raw_contains_free_atom(&binder[2], name)
                 || (binder_name != name && raw_contains_free_atom(&items[2], name))
         }
-        RawTerm::List(items) if items.len() == 3 && matches!(&items[0], RawTerm::Atom(h) if h == "let") => {
-            let Some(RawTerm::List(binder)) = items.get(1) else { return items.iter().any(|x| raw_contains_free_atom(x, name)) };
-            if binder.len() != 5 { return items.iter().any(|x| raw_contains_free_atom(x, name)); }
-            let binder_name = match &binder[0] { RawTerm::Atom(n) => n, _ => return items.iter().any(|x| raw_contains_free_atom(x, name)) };
-            raw_contains_free_atom(&binder[2], name) || raw_contains_free_atom(&binder[4], name)
+        RawTerm::List(items)
+            if items.len() == 3 && matches!(&items[0], RawTerm::Atom(h) if h == "let") =>
+        {
+            let Some(RawTerm::List(binder)) = items.get(1) else {
+                return items.iter().any(|x| raw_contains_free_atom(x, name));
+            };
+            if binder.len() != 5 {
+                return items.iter().any(|x| raw_contains_free_atom(x, name));
+            }
+            let binder_name = match &binder[0] {
+                RawTerm::Atom(n) => n,
+                _ => return items.iter().any(|x| raw_contains_free_atom(x, name)),
+            };
+            raw_contains_free_atom(&binder[2], name)
+                || raw_contains_free_atom(&binder[4], name)
                 || (binder_name != name && raw_contains_free_atom(&items[2], name))
         }
         RawTerm::List(items) => items.iter().any(|item| raw_contains_free_atom(item, name)),
     }
 }
 
+#[derive(Clone)]
+struct LocalFact {
+    name: String,
+    ty: Term,
+    depth: usize,
+}
+
 fn fresh_anonymous_name(raw: &RawTerm, scope: &[String]) -> String {
     let mut index = 0usize;
     loop {
         let candidate = format!("__mini_kernel_anon_{index}");
-        if !scope.iter().any(|name| name == &candidate)
-            && !raw_contains_atom(raw, &candidate)
-        {
+        if !scope.iter().any(|name| name == &candidate) && !raw_contains_atom(raw, &candidate) {
             return candidate;
         }
         index += 1;
@@ -367,7 +396,11 @@ fn elab_nondependent_implication(
 ) -> Result<Term, String> {
     let domain = elab_term(domain, scope)?;
     let codomain = elab_under_anonymous_binder(codomain, scope)?;
-    Ok(Term::Pi("_imp".to_string(), Box::new(domain), Box::new(codomain)))
+    Ok(Term::Pi(
+        "_imp".to_string(),
+        Box::new(domain),
+        Box::new(codomain),
+    ))
 }
 
 /// Keep optional surface aliases out of the main recursive elaboration match.
@@ -444,9 +477,8 @@ fn elab_prop_alias(
             if args.len() != 1 {
                 return Some(Err("usage: (Prop.Not A)".to_string()));
             }
-            elab_term(&args[0], scope).map(|a| {
-                Term::Pi("_not".to_string(), Box::new(a), Box::new(Term::Empty))
-            })
+            elab_term(&args[0], scope)
+                .map(|a| Term::Pi("_not".to_string(), Box::new(a), Box::new(Term::Empty)))
         }
         _ => return None,
     })
@@ -713,35 +745,70 @@ pub fn elab_term(raw: &RawTerm, scope: &mut Vec<String>) -> Result<Term, String>
 /// Elaborate a top-level natural-induction proof from the expected universal
 /// type. The result is an ordinary lambda whose body is the kernel's `NatRec`;
 /// the kernel still checks the base, step, motive, and target independently.
-fn substitute_raw_name(raw: &RawTerm, name: &str, replacement: &RawTerm) -> Result<RawTerm, String> {
+fn substitute_raw_name(
+    raw: &RawTerm,
+    name: &str,
+    replacement: &RawTerm,
+) -> Result<RawTerm, String> {
     match raw {
         RawTerm::Atom(atom) if atom == name => Ok(replacement.clone()),
         RawTerm::Atom(_) => Ok(raw.clone()),
-        RawTerm::List(items) if items.len() == 3 && matches!(&items[0], RawTerm::Atom(h) if matches!(h.as_str(), "lam" | "pi" | "Sigma" | "Prop.Forall" | "Prop.Exists")) => {
+        RawTerm::List(items)
+            if items.len() == 3
+                && matches!(&items[0], RawTerm::Atom(h) if matches!(h.as_str(), "lam" | "pi" | "Sigma" | "Prop.Forall" | "Prop.Exists")) =>
+        {
             let binder = match &items[1] {
                 RawTerm::List(xs) if xs.len() >= 3 => xs,
                 _ => return Ok(raw.clone()),
             };
-            let binder_name = match &binder[0] { RawTerm::Atom(n) => n, _ => return Ok(raw.clone()) };
+            let binder_name = match &binder[0] {
+                RawTerm::Atom(n) => n,
+                _ => return Ok(raw.clone()),
+            };
             let mut new_binder = binder.clone();
             new_binder[2] = substitute_raw_name(&binder[2], name, replacement)?;
-            let body = if binder_name == name { items[2].clone() }
-                else { substitute_raw_name(&items[2], name, replacement)? };
-            Ok(RawTerm::List(vec![items[0].clone(), RawTerm::List(new_binder), body]))
+            let body = if binder_name == name {
+                items[2].clone()
+            } else {
+                substitute_raw_name(&items[2], name, replacement)?
+            };
+            Ok(RawTerm::List(vec![
+                items[0].clone(),
+                RawTerm::List(new_binder),
+                body,
+            ]))
         }
-        RawTerm::List(items) if items.len() == 3 && matches!(&items[0], RawTerm::Atom(h) if h == "let") => {
-            let binder = match &items[1] { RawTerm::List(xs) if xs.len() == 5 => xs, _ => return Ok(raw.clone()) };
-            let binder_name = match &binder[0] { RawTerm::Atom(n) => n, _ => return Ok(raw.clone()) };
+        RawTerm::List(items)
+            if items.len() == 3 && matches!(&items[0], RawTerm::Atom(h) if h == "let") =>
+        {
+            let binder = match &items[1] {
+                RawTerm::List(xs) if xs.len() == 5 => xs,
+                _ => return Ok(raw.clone()),
+            };
+            let binder_name = match &binder[0] {
+                RawTerm::Atom(n) => n,
+                _ => return Ok(raw.clone()),
+            };
             let mut new_binder = binder.clone();
             new_binder[2] = substitute_raw_name(&binder[2], name, replacement)?;
             new_binder[4] = substitute_raw_name(&binder[4], name, replacement)?;
-            let body = if binder_name == name { items[2].clone() }
-                else { substitute_raw_name(&items[2], name, replacement)? };
-            Ok(RawTerm::List(vec![items[0].clone(), RawTerm::List(new_binder), body]))
+            let body = if binder_name == name {
+                items[2].clone()
+            } else {
+                substitute_raw_name(&items[2], name, replacement)?
+            };
+            Ok(RawTerm::List(vec![
+                items[0].clone(),
+                RawTerm::List(new_binder),
+                body,
+            ]))
         }
-        RawTerm::List(items) => Ok(RawTerm::List(items.iter()
-            .map(|item| substitute_raw_name(item, name, replacement))
-            .collect::<Result<Vec<_>, _>>()?)),
+        RawTerm::List(items) => Ok(RawTerm::List(
+            items
+                .iter()
+                .map(|item| substitute_raw_name(item, name, replacement))
+                .collect::<Result<Vec<_>, _>>()?,
+        )),
     }
 }
 
@@ -749,6 +816,7 @@ fn elab_induction_proof(
     raw: &RawTerm,
     expected: &RawTerm,
     scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
 ) -> Option<Result<Term, String>> {
     let (head, args) = match raw {
         RawTerm::List(items) if !items.is_empty() => match &items[0] {
@@ -786,7 +854,11 @@ fn elab_induction_proof(
         let motive_body = elab_term(motive_body, scope);
         scope.pop();
         let motive_body = motive_body?;
-        let motive = Term::Lam(name.clone(), Box::new(domain.clone()), Box::new(motive_body));
+        let motive = Term::Lam(
+            name.clone(),
+            Box::new(domain.clone()),
+            Box::new(motive_body),
+        );
         let (binder_name, binder_domain) = match binder {
             RawTerm::List(xs) if xs.len() >= 3 => (xs[0].clone(), xs[2].clone()),
             _ => return Err("induction binder must look like `(NAME : Nat)`".into()),
@@ -796,13 +868,19 @@ fn elab_induction_proof(
         let step_var = RawTerm::Atom(name.clone());
         let successor = RawTerm::List(vec![RawTerm::Atom("succ".into()), step_var.clone()]);
         let step_result = substitute_raw_name(&motive_raw, &name, &successor)?;
-        let ih_binder = RawTerm::List(vec![RawTerm::Atom("ih".into()),
-            RawTerm::Atom(":".into()), motive_raw]);
+        let ih_binder = RawTerm::List(vec![
+            RawTerm::Atom("ih".into()),
+            RawTerm::Atom(":".into()),
+            motive_raw,
+        ]);
         let step_body = RawTerm::List(vec![RawTerm::Atom("pi".into()), ih_binder, step_result]);
-        let step_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()),
-            RawTerm::List(vec![binder_name, RawTerm::Atom(":".into()), binder_domain]), step_body]);
-        let base = shift(&elab_proof(&args[0], &base_goal, scope)?, 0, 1)?;
-        let step = shift(&elab_proof(&args[1], &step_goal, scope)?, 0, 1)?;
+        let step_goal = RawTerm::List(vec![
+            RawTerm::Atom("pi".into()),
+            RawTerm::List(vec![binder_name, RawTerm::Atom(":".into()), binder_domain]),
+            step_body,
+        ]);
+        let base = shift(&elab_proof(&args[0], &base_goal, scope, facts)?, 0, 1)?;
+        let step = shift(&elab_proof(&args[1], &step_goal, scope, facts)?, 0, 1)?;
         let motive = shift(&motive, 0, 1)?;
         let induction = Term::NatRec(
             Box::new(motive),
@@ -820,6 +898,7 @@ fn elab_rfl_proof(
     raw: &RawTerm,
     expected: &RawTerm,
     scope: &mut Vec<String>,
+    _facts: &mut Vec<LocalFact>,
 ) -> Option<Result<Term, String>> {
     if !matches!(raw, RawTerm::Atom(name) if name == "rfl") {
         return None;
@@ -845,15 +924,20 @@ fn elab_sum_cases_proof(
     raw: &RawTerm,
     expected: &RawTerm,
     scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
 ) -> Option<Result<Term, String>> {
     let args = match raw {
-        RawTerm::List(items) if !items.is_empty()
-            && matches!(&items[0], RawTerm::Atom(head) if head == "cases") => &items[1..],
+        RawTerm::List(items)
+            if !items.is_empty() && matches!(&items[0], RawTerm::Atom(head) if head == "cases") =>
+        {
+            &items[1..]
+        }
         _ => return None,
     };
     let (binder, motive_body) = match expected {
-        RawTerm::List(items) if items.len() == 3
-            && matches!(&items[0], RawTerm::Atom(h) if h == "pi" || h == "Prop.Forall") =>
+        RawTerm::List(items)
+            if items.len() == 3
+                && matches!(&items[0], RawTerm::Atom(h) if h == "pi" || h == "Prop.Forall") =>
         {
             (&items[1], &items[2])
         }
@@ -863,8 +947,13 @@ fn elab_sum_cases_proof(
         RawTerm::List(items) if items.len() >= 3 => items,
         _ => return None,
     };
-    let domain_raw = if binder_items.len() >= 3 { &binder_items[2] } else { return None };
-    if !matches!(domain_raw, RawTerm::List(items) if items.len() == 3 && matches!(&items[0], RawTerm::Atom(h) if h == "Sum" || h == "Prop.Or")) {
+    let domain_raw = if binder_items.len() >= 3 {
+        &binder_items[2]
+    } else {
+        return None;
+    };
+    if !matches!(domain_raw, RawTerm::List(items) if items.len() == 3 && matches!(&items[0], RawTerm::Atom(h) if h == "Sum" || h == "Prop.Or"))
+    {
         return None;
     }
     Some((|| {
@@ -891,20 +980,53 @@ fn elab_sum_cases_proof(
         let motive_body = elab_term(motive_body, scope);
         scope.pop();
         let motive_body = motive_body?;
-        let motive = shift(&Term::Lam(name.clone(), Box::new(domain.clone()), Box::new(motive_body)), 0, 1)?;
+        let motive = shift(
+            &Term::Lam(
+                name.clone(),
+                Box::new(domain.clone()),
+                Box::new(motive_body),
+            ),
+            0,
+            1,
+        )?;
         let case_var = RawTerm::Atom(name.clone());
-        let left_injection = RawTerm::List(vec![RawTerm::Atom("inl".into()), domain_raw.clone(), case_var.clone()]);
-        let right_injection = RawTerm::List(vec![RawTerm::Atom("inr".into()), domain_raw.clone(), case_var]);
+        let left_injection = RawTerm::List(vec![
+            RawTerm::Atom("inl".into()),
+            domain_raw.clone(),
+            case_var.clone(),
+        ]);
+        let right_injection = RawTerm::List(vec![
+            RawTerm::Atom("inr".into()),
+            domain_raw.clone(),
+            case_var,
+        ]);
         let left_result = substitute_raw_name(&motive_raw, &name, &left_injection)?;
         let right_result = substitute_raw_name(&motive_raw, &name, &right_injection)?;
-        let left_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()),
-            RawTerm::List(vec![RawTerm::Atom(name.clone()), RawTerm::Atom(":".into()), left_domain.clone()]), left_result]);
-        let right_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()),
-            RawTerm::List(vec![RawTerm::Atom(name.clone()), RawTerm::Atom(":".into()), right_domain.clone()]), right_result]);
-        let left = shift(&elab_proof(&args[0], &left_goal, scope)?, 0, 1)?;
-        let right = shift(&elab_proof(&args[1], &right_goal, scope)?, 0, 1)?;
+        let left_goal = RawTerm::List(vec![
+            RawTerm::Atom("pi".into()),
+            RawTerm::List(vec![
+                RawTerm::Atom(name.clone()),
+                RawTerm::Atom(":".into()),
+                left_domain.clone(),
+            ]),
+            left_result,
+        ]);
+        let right_goal = RawTerm::List(vec![
+            RawTerm::Atom("pi".into()),
+            RawTerm::List(vec![
+                RawTerm::Atom(name.clone()),
+                RawTerm::Atom(":".into()),
+                right_domain.clone(),
+            ]),
+            right_result,
+        ]);
+        let left = shift(&elab_proof(&args[0], &left_goal, scope, facts)?, 0, 1)?;
+        let right = shift(&elab_proof(&args[1], &right_goal, scope, facts)?, 0, 1)?;
         let cases = Term::SumRec(
-            Box::new(motive), Box::new(left), Box::new(right), Box::new(Term::Bound(0)),
+            Box::new(motive),
+            Box::new(left),
+            Box::new(right),
+            Box::new(Term::Bound(0)),
         );
         Ok(Term::Lam(name, Box::new(domain), Box::new(cases)))
     })())
@@ -917,6 +1039,7 @@ fn elab_nat_cases_proof(
     raw: &RawTerm,
     expected: &RawTerm,
     scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
 ) -> Option<Result<Term, String>> {
     let (head, args) = match raw {
         RawTerm::List(items) if !items.is_empty() => match &items[0] {
@@ -940,9 +1063,7 @@ fn elab_nat_cases_proof(
                 (&items[1], &items[2])
             }
             _ => {
-                return Err(
-                    "cases proof expects an outer `(pi (n : Nat) MOTIVE)` goal".to_string(),
-                )
+                return Err("cases proof expects an outer `(pi (n : Nat) MOTIVE)` goal".to_string())
             }
         };
         let motive_raw = motive_body.clone();
@@ -954,7 +1075,11 @@ fn elab_nat_cases_proof(
         let motive_body = elab_term(motive_body, scope);
         scope.pop();
         let motive_body = motive_body?;
-        let motive = Term::Lam(name.clone(), Box::new(domain.clone()), Box::new(motive_body));
+        let motive = Term::Lam(
+            name.clone(),
+            Box::new(domain.clone()),
+            Box::new(motive_body),
+        );
         let zero_goal = substitute_raw_name(&motive_raw, &name, &RawTerm::Atom("zero".into()))?;
         let successor_var = RawTerm::Atom(name.clone());
         let successor_term = RawTerm::List(vec![RawTerm::Atom("succ".into()), successor_var]);
@@ -963,11 +1088,17 @@ fn elab_nat_cases_proof(
             RawTerm::List(xs) if xs.len() >= 3 => xs[2].clone(),
             _ => return Err("cases binder must look like `(NAME : Nat)`".into()),
         };
-        let successor_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()),
-            RawTerm::List(vec![RawTerm::Atom(name.clone()), RawTerm::Atom(":".into()), domain_raw]),
-            successor_result]);
-        let zero_case = shift(&elab_proof(&args[0], &zero_goal, scope)?, 0, 1)?;
-        let successor_case = elab_proof(&args[1], &successor_goal, scope)?;
+        let successor_goal = RawTerm::List(vec![
+            RawTerm::Atom("pi".into()),
+            RawTerm::List(vec![
+                RawTerm::Atom(name.clone()),
+                RawTerm::Atom(":".into()),
+                domain_raw,
+            ]),
+            successor_result,
+        ]);
+        let zero_case = shift(&elab_proof(&args[0], &zero_goal, scope, facts)?, 0, 1)?;
+        let successor_case = elab_proof(&args[1], &successor_goal, scope, facts)?;
         let motive = shift(&motive, 0, 1)?;
         let lifted_motive = shift(&motive, 0, 1)?;
         let ih_type = Term::App(Box::new(lifted_motive), Box::new(Term::Bound(0)));
@@ -996,12 +1127,16 @@ fn elab_intro_proof(
     raw: &RawTerm,
     expected: &RawTerm,
     scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
 ) -> Option<Result<Term, String>> {
     let body = match raw {
-        RawTerm::List(items) if items.len() == 2
-            && matches!(&items[0], RawTerm::Atom(head) if head == "intro") => &items[1],
-        RawTerm::List(items) if !items.is_empty()
-            && matches!(&items[0], RawTerm::Atom(head) if head == "intro") =>
+        RawTerm::List(items)
+            if items.len() == 2 && matches!(&items[0], RawTerm::Atom(head) if head == "intro") =>
+        {
+            &items[1]
+        }
+        RawTerm::List(items)
+            if !items.is_empty() && matches!(&items[0], RawTerm::Atom(head) if head == "intro") =>
         {
             return Some(Err("usage: (intro BODY)".to_string()));
         }
@@ -1022,11 +1157,14 @@ fn elab_intro_proof(
             scope.pop();
             return Err("intro goal binder takes no value".to_string());
         }
-        let body_term = if matches!(body, RawTerm::Atom(name) if name == "assumption") {
-            Ok(Term::Bound(0))
-        } else {
-            elab_proof(body, body_type, scope)
-        };
+        let fact_depth = facts.len();
+        facts.push(LocalFact {
+            name: name.clone(),
+            ty: shift(&domain, 0, 1)?,
+            depth: scope.len(),
+        });
+        let body_term = elab_proof(body, body_type, scope, facts);
+        facts.truncate(fact_depth);
         scope.pop();
         Ok(Term::Lam(name, Box::new(domain), Box::new(body_term?)))
     })())
@@ -1039,12 +1177,17 @@ fn elab_symm_proof(
     raw: &RawTerm,
     expected: &RawTerm,
     scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
 ) -> Option<Result<Term, String>> {
     let body = match raw {
-        RawTerm::List(items) if items.len() == 2
-            && matches!(&items[0], RawTerm::Atom(head) if head == "symm") => &items[1],
-        RawTerm::List(items) if !items.is_empty()
-            && matches!(&items[0], RawTerm::Atom(head) if head == "symm") => {
+        RawTerm::List(items)
+            if items.len() == 2 && matches!(&items[0], RawTerm::Atom(head) if head == "symm") =>
+        {
+            &items[1]
+        }
+        RawTerm::List(items)
+            if !items.is_empty() && matches!(&items[0], RawTerm::Atom(head) if head == "symm") =>
+        {
             return Some(Err("usage: (symm PROOF)".to_string()));
         }
         _ => return None,
@@ -1052,33 +1195,52 @@ fn elab_symm_proof(
     Some((|| {
         let items = match expected {
             RawTerm::List(items)
-                if items.len() == 4 && matches!(&items[0], RawTerm::Atom(head) if head == "Eq") => items,
+                if items.len() == 4 && matches!(&items[0], RawTerm::Atom(head) if head == "Eq") =>
+            {
+                items
+            }
             _ => return Err("symm proof expects an equality goal `(Eq A lhs rhs)`".to_string()),
         };
         let ty = elab_term(&items[1], scope)?;
         let lhs = elab_term(&items[2], scope)?;
         let rhs = elab_term(&items[3], scope)?;
         let proof_type = RawTerm::List(vec![
-            RawTerm::Atom("Eq".into()), items[1].clone(), items[3].clone(), items[2].clone(),
+            RawTerm::Atom("Eq".into()),
+            items[1].clone(),
+            items[3].clone(),
+            items[2].clone(),
         ]);
-        let proof = elab_proof(body, &proof_type, scope)?;
+        let proof = elab_proof(body, &proof_type, scope, facts)?;
         let shifted_ty_1 = shift(&ty, 0, 1)?;
         let shifted_ty_2 = shift(&ty, 0, 2)?;
         let shifted_rhs_1 = shift(&rhs, 0, 1)?;
         let shifted_rhs_2 = shift(&rhs, 0, 2)?;
         let inner_domain = Term::Eq(
-            Box::new(shifted_ty_1), Box::new(shifted_rhs_1), Box::new(Term::Bound(0)),
+            Box::new(shifted_ty_1),
+            Box::new(shifted_rhs_1),
+            Box::new(Term::Bound(0)),
         );
         let motive_result = Term::Eq(
-            Box::new(shifted_ty_2), Box::new(Term::Bound(1)), Box::new(shifted_rhs_2),
+            Box::new(shifted_ty_2),
+            Box::new(Term::Bound(1)),
+            Box::new(shifted_rhs_2),
         );
         let motive = Term::Lam(
-            "_symm_target".into(), Box::new(shift(&ty, 0, 1)?),
-            Box::new(Term::Lam("_symm_eq".into(), Box::new(inner_domain), Box::new(motive_result))),
+            "_symm_target".into(),
+            Box::new(shift(&ty, 0, 1)?),
+            Box::new(Term::Lam(
+                "_symm_eq".into(),
+                Box::new(inner_domain),
+                Box::new(motive_result),
+            )),
         );
         Ok(Term::EqRec(
-            Box::new(ty.clone()), Box::new(rhs.clone()), Box::new(motive),
-            Box::new(Term::Refl(Box::new(ty), Box::new(rhs))), Box::new(lhs), Box::new(proof),
+            Box::new(ty.clone()),
+            Box::new(rhs.clone()),
+            Box::new(motive),
+            Box::new(Term::Refl(Box::new(ty), Box::new(rhs))),
+            Box::new(lhs),
+            Box::new(proof),
         ))
     })())
 }
@@ -1088,10 +1250,14 @@ fn elab_trans_proof(
     raw: &RawTerm,
     expected: &RawTerm,
     scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
 ) -> Option<Result<Term, String>> {
     let args = match raw {
-        RawTerm::List(items) if !items.is_empty()
-            && matches!(&items[0], RawTerm::Atom(head) if head == "trans") => &items[1..],
+        RawTerm::List(items)
+            if !items.is_empty() && matches!(&items[0], RawTerm::Atom(head) if head == "trans") =>
+        {
+            &items[1..]
+        }
         _ => return None,
     };
     Some((|| {
@@ -1100,17 +1266,30 @@ fn elab_trans_proof(
         }
         let goal = match expected {
             RawTerm::List(items)
-                if items.len() == 4 && matches!(&items[0], RawTerm::Atom(head) if head == "Eq") => items,
+                if items.len() == 4 && matches!(&items[0], RawTerm::Atom(head) if head == "Eq") =>
+            {
+                items
+            }
             _ => return Err("trans proof expects an equality goal `(Eq A lhs rhs)`".to_string()),
         };
         let ty = elab_term(&goal[1], scope)?;
         let lhs = elab_term(&goal[2], scope)?;
         let rhs = elab_term(&goal[3], scope)?;
         let midpoint = elab_term(&args[0], scope)?;
-        let left_type = RawTerm::List(vec![RawTerm::Atom("Eq".into()), goal[1].clone(), goal[2].clone(), args[0].clone()]);
-        let right_type = RawTerm::List(vec![RawTerm::Atom("Eq".into()), goal[1].clone(), args[0].clone(), goal[3].clone()]);
-        let left = elab_proof(&args[1], &left_type, scope)?;
-        let right = elab_proof(&args[2], &right_type, scope)?;
+        let left_type = RawTerm::List(vec![
+            RawTerm::Atom("Eq".into()),
+            goal[1].clone(),
+            goal[2].clone(),
+            args[0].clone(),
+        ]);
+        let right_type = RawTerm::List(vec![
+            RawTerm::Atom("Eq".into()),
+            goal[1].clone(),
+            args[0].clone(),
+            goal[3].clone(),
+        ]);
+        let left = elab_proof(&args[1], &left_type, scope, facts)?;
+        let right = elab_proof(&args[2], &right_type, scope, facts)?;
 
         let a1 = shift(&ty, 0, 1)?;
         let a2 = shift(&ty, 0, 2)?;
@@ -1123,81 +1302,160 @@ fn elab_trans_proof(
         let third_domain = Term::Eq(Box::new(a2), Box::new(Term::Bound(1)), Box::new(rhs2));
         let result = Term::Eq(Box::new(a3), Box::new(lhs3), Box::new(rhs3));
         let trans_motive = Term::Lam(
-            "_trans_target".into(), Box::new(shift(&ty, 0, 1)?),
+            "_trans_target".into(),
+            Box::new(shift(&ty, 0, 1)?),
             Box::new(Term::Lam(
-                "_trans_left".into(), Box::new(eq_binder_domain),
-                Box::new(Term::Pi("_trans_right".into(), Box::new(third_domain), Box::new(result))),
+                "_trans_left".into(),
+                Box::new(eq_binder_domain),
+                Box::new(Term::Pi(
+                    "_trans_right".into(),
+                    Box::new(third_domain),
+                    Box::new(result),
+                )),
             )),
         );
-        let base_domain = Term::Eq(Box::new(ty.clone()), Box::new(lhs.clone()), Box::new(rhs.clone()));
-        let base = Term::Lam("_trans_base".into(), Box::new(base_domain), Box::new(Term::Bound(0)));
+        let base_domain = Term::Eq(
+            Box::new(ty.clone()),
+            Box::new(lhs.clone()),
+            Box::new(rhs.clone()),
+        );
+        let base = Term::Lam(
+            "_trans_base".into(),
+            Box::new(base_domain),
+            Box::new(Term::Bound(0)),
+        );
         let transported = Term::EqRec(
-            Box::new(ty), Box::new(lhs), Box::new(trans_motive), Box::new(base),
-            Box::new(midpoint), Box::new(left),
+            Box::new(ty),
+            Box::new(lhs),
+            Box::new(trans_motive),
+            Box::new(base),
+            Box::new(midpoint),
+            Box::new(left),
         );
         Ok(Term::App(Box::new(transported), Box::new(right)))
     })())
 }
 
 /// Lower `(calc (step MID PROOF)... (done PROOF))` to checked transitivity.
-fn elab_calc_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Option<Result<Term, String>> {
+fn elab_calc_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
     let items = match raw {
-        RawTerm::List(items) if !items.is_empty() && matches!(&items[0], RawTerm::Atom(h) if h == "calc") => items,
+        RawTerm::List(items)
+            if !items.is_empty() && matches!(&items[0], RawTerm::Atom(h) if h == "calc") =>
+        {
+            items
+        }
         _ => return None,
     };
     Some((|| {
-        if !matches!(expected, RawTerm::List(xs) if xs.len() == 4 && matches!(&xs[0], RawTerm::Atom(h) if h == "Eq")) {
+        if !matches!(expected, RawTerm::List(xs) if xs.len() == 4 && matches!(&xs[0], RawTerm::Atom(h) if h == "Eq"))
+        {
             return Err("calc proof expects an equality goal `(Eq A lhs rhs)`".into());
         }
-        if items.len() < 3 { return Err("usage: (calc (step MIDPOINT PROOF)... (done PROOF))".into()); }
+        if items.len() < 3 {
+            return Err("usage: (calc (step MIDPOINT PROOF)... (done PROOF))".into());
+        }
         let done = match items.last().unwrap() {
-            RawTerm::List(xs) if xs.len() == 2 && matches!(&xs[0], RawTerm::Atom(h) if h == "done") => xs[1].clone(),
+            RawTerm::List(xs)
+                if xs.len() == 2 && matches!(&xs[0], RawTerm::Atom(h) if h == "done") =>
+            {
+                xs[1].clone()
+            }
             _ => return Err("calc must end with `(done PROOF)`".into()),
         };
         fn build(steps: &[RawTerm], done: &RawTerm) -> Result<RawTerm, String> {
             let xs = match &steps[0] {
-                RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "step") => xs,
+                RawTerm::List(xs)
+                    if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "step") =>
+                {
+                    xs
+                }
                 _ => return Err("calc steps use `(step MIDPOINT PROOF)`".into()),
             };
-            let tail = if steps.len() == 1 { done.clone() } else { build(&steps[1..], done)? };
-            Ok(RawTerm::List(vec![RawTerm::Atom("trans".into()), xs[1].clone(), xs[2].clone(), tail]))
+            let tail = if steps.len() == 1 {
+                done.clone()
+            } else {
+                build(&steps[1..], done)?
+            };
+            Ok(RawTerm::List(vec![
+                RawTerm::Atom("trans".into()),
+                xs[1].clone(),
+                xs[2].clone(),
+                tail,
+            ]))
         }
-        elab_proof(&build(&items[1..items.len()-1], &done)?, expected, scope)
+        elab_proof(
+            &build(&items[1..items.len() - 1], &done)?,
+            expected,
+            scope,
+            facts,
+        )
     })())
 }
 
 /// `(have (NAME : TYPE) PROOF BODY)` introduces a locally checked proof fact.
-fn elab_have_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Option<Result<Term, String>> {
+fn elab_have_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
     let args = match raw {
-        RawTerm::List(xs) if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "have") => &xs[1..],
+        RawTerm::List(xs)
+            if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "have") =>
+        {
+            &xs[1..]
+        }
         _ => return None,
     };
     Some((|| {
-        if args.len() != 3 { return Err("usage: (have (NAME : TYPE) PROOF BODY)".into()); }
+        if args.len() != 3 {
+            return Err("usage: (have (NAME : TYPE) PROOF BODY)".into());
+        }
         let (name, ty, value) = elab_binder(&args[0], scope, false)?;
-        if scope[..scope.len()-1].iter().any(|existing| existing == &name) {
+        if scope[..scope.len() - 1]
+            .iter()
+            .any(|existing| existing == &name)
+        {
             scope.pop();
             return Err("have binder may not shadow an existing name".into());
         }
-        if value.is_some() { scope.pop(); return Err("have binder takes no value".into()); }
+        if value.is_some() {
+            scope.pop();
+            return Err("have binder takes no value".into());
+        }
         let binder_ty = match &args[0] {
             RawTerm::List(xs) if xs.len() == 3 => &xs[2],
-            _ => { scope.pop(); return Err("have binder must be `(NAME : TYPE)`".into()); }
+            _ => {
+                scope.pop();
+                return Err("have binder must be `(NAME : TYPE)`".into());
+            }
         };
         scope.pop(); // The Let value is outside its own binder.
         let result = (|| {
-            let proof = elab_proof(&args[1], binder_ty, scope)?;
+            let proof = elab_proof(&args[1], binder_ty, scope, facts)?;
             scope.push(name.clone());
-            let body_result = if matches!(&args[2], RawTerm::Atom(name) if name == "assumption") {
-                // The kernel checks the resulting bound variable against the
-                // expected type, so this shortcut cannot bypass type checking.
-                Ok(Term::Bound(0))
-            } else {
-                elab_proof(&args[2], expected, scope)
-            };
+            let fact_depth = facts.len();
+            let fact_ty = shift(&ty, 0, 1)?;
+            facts.push(LocalFact {
+                name: name.clone(),
+                ty: fact_ty,
+                depth: scope.len(),
+            });
+            let body_result = elab_proof(&args[2], expected, scope, facts);
+            facts.truncate(fact_depth);
             scope.pop();
             let body = body_result?;
-            Ok(Term::Let(name, Box::new(ty), Box::new(proof), Box::new(body)))
+            Ok(Term::Let(
+                name,
+                Box::new(ty),
+                Box::new(proof),
+                Box::new(body),
+            ))
         })();
         result
     })())
@@ -1205,77 +1463,179 @@ fn elab_have_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -
 
 /// Destructure an explicitly typed dependent pair through its existing projections.
 /// `(obtain (W : A) (H : B) PAIR BODY)` checks PAIR at `Sigma (W : A) B`.
-fn elab_obtain_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Option<Result<Term, String>> {
+fn elab_obtain_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
     let args = match raw {
-        RawTerm::List(xs) if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "obtain") => &xs[1..],
+        RawTerm::List(xs)
+            if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "obtain") =>
+        {
+            &xs[1..]
+        }
         _ => return None,
     };
     Some((|| {
-        if args.len() != 4 { return Err("usage: (obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)".into()); }
+        if args.len() != 4 {
+            return Err("usage: (obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)".into());
+        }
         let (witness_name, witness_ty_raw) = match &args[0] {
-            RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[1], RawTerm::Atom(c) if c == ":") =>
-                (match &xs[0] { RawTerm::Atom(n) => n.clone(), _ => return Err("obtain witness binder needs a name".into()) }, xs[2].clone()),
+            RawTerm::List(xs)
+                if xs.len() == 3 && matches!(&xs[1], RawTerm::Atom(c) if c == ":") =>
+            {
+                (
+                    match &xs[0] {
+                        RawTerm::Atom(n) => n.clone(),
+                        _ => return Err("obtain witness binder needs a name".into()),
+                    },
+                    xs[2].clone(),
+                )
+            }
             _ => return Err("obtain witness binder must be `(NAME : TYPE)`".into()),
         };
         let (evidence_name, evidence_ty_raw) = match &args[1] {
-            RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[1], RawTerm::Atom(c) if c == ":") =>
-                (match &xs[0] { RawTerm::Atom(n) => n.clone(), _ => return Err("obtain evidence binder needs a name".into()) }, xs[2].clone()),
+            RawTerm::List(xs)
+                if xs.len() == 3 && matches!(&xs[1], RawTerm::Atom(c) if c == ":") =>
+            {
+                (
+                    match &xs[0] {
+                        RawTerm::Atom(n) => n.clone(),
+                        _ => return Err("obtain evidence binder needs a name".into()),
+                    },
+                    xs[2].clone(),
+                )
+            }
             _ => return Err("obtain evidence binder must be `(NAME : BODY)`".into()),
         };
-        if witness_name == evidence_name || scope.contains(&witness_name) || scope.contains(&evidence_name) {
+        if witness_name == evidence_name
+            || scope.contains(&witness_name)
+            || scope.contains(&evidence_name)
+        {
             return Err("obtain binders must be distinct and must not shadow active names".into());
         }
-        if raw_contains_atom(expected, &witness_name) || raw_contains_atom(expected, &evidence_name) {
+        if raw_contains_atom(expected, &witness_name) || raw_contains_atom(expected, &evidence_name)
+        {
             return Err("obtain binders must not shadow names used by the outer goal".into());
         }
-        let sigma_raw = RawTerm::List(vec![RawTerm::Atom("Sigma".into()), args[0].clone(), evidence_ty_raw.clone()]);
+        let sigma_raw = RawTerm::List(vec![
+            RawTerm::Atom("Sigma".into()),
+            args[0].clone(),
+            evidence_ty_raw.clone(),
+        ]);
         let sigma_ty = elab_term(&sigma_raw, scope)?;
-        let pair = elab_proof(&args[2], &sigma_raw, scope)?;
+        let pair = elab_proof(&args[2], &sigma_raw, scope, facts)?;
         let witness_ty = elab_term(&witness_ty_raw, scope)?;
         let pair_name = fresh_anonymous_name(raw, scope);
         scope.push(pair_name.clone());
         scope.push(witness_name.clone());
         let evidence_ty = elab_term(&evidence_ty_raw, scope);
-        scope.pop(); scope.pop();
+        scope.pop();
+        scope.pop();
         let evidence_ty = evidence_ty?;
         scope.push(pair_name.clone());
         scope.push(witness_name.clone());
         scope.push(evidence_name.clone());
-        let body_result = elab_proof(&args[3], expected, scope);
-        scope.pop(); scope.pop(); scope.pop();
+        let fact_count = facts.len();
+        facts.push(LocalFact {
+            name: pair_name.clone(),
+            ty: shift(&sigma_ty, 0, 1)?,
+            depth: scope.len() - 2,
+        });
+        facts.push(LocalFact {
+            name: witness_name.clone(),
+            ty: shift(&witness_ty, 0, 2)?,
+            depth: scope.len() - 1,
+        });
+        facts.push(LocalFact {
+            name: evidence_name.clone(),
+            ty: shift(&evidence_ty, 0, 1)?,
+            depth: scope.len(),
+        });
+        let body_result = elab_proof(&args[3], expected, scope, facts);
+        facts.truncate(fact_count);
+        scope.pop();
+        scope.pop();
+        scope.pop();
         let body = body_result?;
-        let evidence_let = Term::Let(evidence_name, Box::new(evidence_ty), Box::new(Term::Snd(Box::new(Term::Bound(1)))), Box::new(body));
-        let witness_let = Term::Let(witness_name, Box::new(shift(&witness_ty, 0, 1)?), Box::new(Term::Fst(Box::new(Term::Bound(0)))), Box::new(evidence_let));
-        Ok(Term::Let(pair_name, Box::new(sigma_ty), Box::new(pair), Box::new(witness_let)))
+        let evidence_let = Term::Let(
+            evidence_name,
+            Box::new(evidence_ty),
+            Box::new(Term::Snd(Box::new(Term::Bound(1)))),
+            Box::new(body),
+        );
+        let witness_let = Term::Let(
+            witness_name,
+            Box::new(shift(&witness_ty, 0, 1)?),
+            Box::new(Term::Fst(Box::new(Term::Bound(0)))),
+            Box::new(evidence_let),
+        );
+        Ok(Term::Let(
+            pair_name,
+            Box::new(sigma_ty),
+            Box::new(pair),
+            Box::new(witness_let),
+        ))
     })())
 }
 
 /// Check a proof at a stated goal and return it at the outer, convertible goal.
 /// The generated Let makes both checks explicit to the ordinary kernel.
-fn elab_change_proof(raw: &RawTerm, _expected: &RawTerm, scope: &mut Vec<String>) -> Option<Result<Term, String>> {
+fn elab_change_proof(
+    raw: &RawTerm,
+    _expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
     let args = match raw {
-        RawTerm::List(xs) if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "change") => &xs[1..],
+        RawTerm::List(xs)
+            if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "change") =>
+        {
+            &xs[1..]
+        }
         _ => return None,
     };
     Some((|| {
-        if args.len() != 2 { return Err("usage: (change GOAL PROOF)".into()); }
+        if args.len() != 2 {
+            return Err("usage: (change GOAL PROOF)".into());
+        }
         let goal_ty = elab_term(&args[0], scope)?;
-        let proof = elab_proof(&args[1], &args[0], scope)?;
-        Ok(Term::Let("_change_goal".into(), Box::new(goal_ty), Box::new(proof), Box::new(Term::Bound(0))))
+        let proof = elab_proof(&args[1], &args[0], scope, facts)?;
+        Ok(Term::Let(
+            "_change_goal".into(),
+            Box::new(goal_ty),
+            Box::new(proof),
+            Box::new(Term::Bound(0)),
+        ))
     })())
 }
 
 /// Elaborate explicit theorem application; all arguments remain kernel checked.
-fn elab_apply_proof(raw: &RawTerm, scope: &mut Vec<String>) -> Option<Result<Term, String>> {
+fn elab_apply_proof(
+    raw: &RawTerm,
+    scope: &mut Vec<String>,
+    _facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
     let args = match raw {
-        RawTerm::List(xs) if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "apply") => &xs[1..],
+        RawTerm::List(xs)
+            if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "apply") =>
+        {
+            &xs[1..]
+        }
         _ => return None,
     };
     Some((|| {
-        if args.len() < 2 { return Err("usage: (apply FUNCTION ARGUMENT...)".into()); }
+        if args.len() < 2 {
+            return Err("usage: (apply FUNCTION ARGUMENT...)".into());
+        }
         let mut application = args[0].clone();
         for argument in &args[1..] {
-            application = RawTerm::List(vec![RawTerm::Atom("app".into()), application, argument.clone()]);
+            application = RawTerm::List(vec![
+                RawTerm::Atom("app".into()),
+                application,
+                argument.clone(),
+            ]);
         }
         elab_term(&application, scope)
     })())
@@ -1284,25 +1644,53 @@ fn elab_apply_proof(raw: &RawTerm, scope: &mut Vec<String>) -> Option<Result<Ter
 /// Mirror the core replacement on the surface goal used to elaborate BODY.
 /// Binder traversal checks resolved terms and skips shadowing names that could
 /// capture a free name from the replacement.
-fn replace_rewrite_raw(raw: &RawTerm, from_raw: &RawTerm, to_raw: &RawTerm, scope: &mut Vec<String>) -> Result<(RawTerm, bool), String> {
-    if raw == from_raw { return Ok((to_raw.clone(), true)); }
-    let RawTerm::List(items) = raw else { return Ok((raw.clone(), false)) };
-    let head = match items.first() { Some(RawTerm::Atom(h)) => h.as_str(), _ => "" };
-    let binder_form = matches!(head, "lam" | "pi" | "Sigma" | "Prop.Forall" | "Prop.Exists") && items.len() == 3;
+fn replace_rewrite_raw(
+    raw: &RawTerm,
+    from_raw: &RawTerm,
+    to_raw: &RawTerm,
+    scope: &mut Vec<String>,
+) -> Result<(RawTerm, bool), String> {
+    if raw == from_raw {
+        return Ok((to_raw.clone(), true));
+    }
+    let RawTerm::List(items) = raw else {
+        return Ok((raw.clone(), false));
+    };
+    let head = match items.first() {
+        Some(RawTerm::Atom(h)) => h.as_str(),
+        _ => "",
+    };
+    let binder_form =
+        matches!(head, "lam" | "pi" | "Sigma" | "Prop.Forall" | "Prop.Exists") && items.len() == 3;
     if binder_form {
-        let binder = match &items[1] { RawTerm::List(xs) if xs.len() == 3 => xs, _ => return Ok((raw.clone(), false)) };
-        let name = match &binder[0] { RawTerm::Atom(name) => name, _ => return Ok((raw.clone(), false)) };
+        let binder = match &items[1] {
+            RawTerm::List(xs) if xs.len() == 3 => xs,
+            _ => return Ok((raw.clone(), false)),
+        };
+        let name = match &binder[0] {
+            RawTerm::Atom(name) => name,
+            _ => return Ok((raw.clone(), false)),
+        };
         let capture = raw_contains_atom(from_raw, name) || raw_contains_atom(to_raw, name);
         let (new_domain, domain_found) = replace_rewrite_raw(&binder[2], from_raw, to_raw, scope)?;
         let new_binder = RawTerm::List(vec![binder[0].clone(), binder[1].clone(), new_domain]);
         let (name, _, value) = elab_binder(&new_binder, scope, false)?;
-        if value.is_some() { scope.pop(); return Ok((raw.clone(), false)); }
-        let result = if capture { Ok((items[2].clone(), false)) }
-            else { replace_rewrite_raw(&items[2], from_raw, to_raw, scope) };
+        if value.is_some() {
+            scope.pop();
+            return Ok((raw.clone(), false));
+        }
+        let result = if capture {
+            Ok((items[2].clone(), false))
+        } else {
+            replace_rewrite_raw(&items[2], from_raw, to_raw, scope)
+        };
         scope.pop();
         let (new_body, body_found) = result?;
         let _ = name;
-        return Ok((RawTerm::List(vec![items[0].clone(), new_binder, new_body]), domain_found || body_found));
+        return Ok((
+            RawTerm::List(vec![items[0].clone(), new_binder, new_body]),
+            domain_found || body_found,
+        ));
     }
     if head == "let" {
         return Ok((raw.clone(), false));
@@ -1311,50 +1699,91 @@ fn replace_rewrite_raw(raw: &RawTerm, from_raw: &RawTerm, to_raw: &RawTerm, scop
     let mut replaced = Vec::with_capacity(items.len());
     for item in items {
         let (item, hit) = replace_rewrite_raw(item, from_raw, to_raw, scope)?;
-        found |= hit; replaced.push(item);
+        found |= hit;
+        replaced.push(item);
     }
     Ok((RawTerm::List(replaced), found))
 }
 
 /// Rewrite occurrences in the left endpoint using an explicitly typed step.
 /// Rewrite a selected equality endpoint using an explicitly typed equality.
-fn elab_rewrite_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Option<Result<Term, String>> {
+fn elab_rewrite_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
     let (args, right_side) = match raw {
-        RawTerm::List(xs) if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "rewrite" || h == "rewrite-rhs") =>
-            (&xs[1..], matches!(&xs[0], RawTerm::Atom(h) if h == "rewrite-rhs")),
+        RawTerm::List(xs)
+            if !xs.is_empty()
+                && matches!(&xs[0], RawTerm::Atom(h) if h == "rewrite" || h == "rewrite-rhs") =>
+        {
+            (
+                &xs[1..],
+                matches!(&xs[0], RawTerm::Atom(h) if h == "rewrite-rhs"),
+            )
+        }
         _ => return None,
     };
     Some((|| {
-        if args.len() != 3 { return Err("usage: (rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)".into()); }
+        if args.len() != 3 {
+            return Err("usage: (rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)".into());
+        }
         let step = match &args[0] {
-            RawTerm::List(xs) if xs.len() == 4 && matches!(&xs[0], RawTerm::Atom(h) if h == "Eq") => xs,
+            RawTerm::List(xs)
+                if xs.len() == 4 && matches!(&xs[0], RawTerm::Atom(h) if h == "Eq") =>
+            {
+                xs
+            }
             _ => return Err("rewrite expects an explicit `(Eq B FROM TO)` step".into()),
         };
         let step_ty = elab_term(&step[1], scope)?;
-        let from_raw = &step[2]; let to_raw = &step[3];
+        let from_raw = &step[2];
+        let to_raw = &step[3];
         let from = elab_term(from_raw, scope)?;
         let to = elab_term(to_raw, scope)?;
-        elab_proof(&args[1], &args[0], scope)?;
+        elab_proof(&args[1], &args[0], scope, facts)?;
         let equality_goal = matches!(expected, RawTerm::List(xs) if xs.len() == 4 && matches!(&xs[0], RawTerm::Atom(h) if h == "Eq"));
         let selected = equality_goal.then_some(if right_side { 3 } else { 2 });
-        let source = selected.map(|i| match expected { RawTerm::List(xs) => xs[i].clone(), _ => unreachable!() })
+        let source = selected
+            .map(|i| match expected {
+                RawTerm::List(xs) => xs[i].clone(),
+                _ => unreachable!(),
+            })
             .unwrap_or_else(|| expected.clone());
         let (rewritten_raw, found) = replace_rewrite_raw(&source, from_raw, to_raw, scope)?;
-        if !found { return Err("rewrite FROM does not occur in the goal".into()); }
+        if !found {
+            return Err("rewrite FROM does not occur in the goal".into());
+        }
         let body_goal = if let Some(index) = selected {
-            let RawTerm::List(items) = expected else { unreachable!() };
-            let mut goal_items = items.clone(); goal_items[index] = rewritten_raw;
+            let RawTerm::List(items) = expected else {
+                unreachable!()
+            };
+            let mut goal_items = items.clone();
+            goal_items[index] = rewritten_raw;
             RawTerm::List(goal_items)
-        } else { rewritten_raw };
-        let body = elab_proof(&args[2], &body_goal, scope)?;
+        } else {
+            rewritten_raw
+        };
+        let body = elab_proof(&args[2], &body_goal, scope, facts)?;
         let symm_raw = RawTerm::List(vec![RawTerm::Atom("symm".into()), args[1].clone()]);
-        let symm_goal = RawTerm::List(vec![RawTerm::Atom("Eq".into()), step[1].clone(), to_raw.clone(), from_raw.clone()]);
-        let reversed = elab_symm_proof(&symm_raw, &symm_goal, scope).ok_or("internal rewrite symmetry error")??;
+        let symm_goal = RawTerm::List(vec![
+            RawTerm::Atom("Eq".into()),
+            step[1].clone(),
+            to_raw.clone(),
+            from_raw.clone(),
+        ]);
+        let reversed = elab_symm_proof(&symm_raw, &symm_goal, scope, facts)
+            .ok_or("internal rewrite symmetry error")??;
         let a1 = shift(&step_ty, 0, 1)?;
         let seed = RawTerm::List(vec![expected.clone(), from_raw.clone(), to_raw.clone()]);
         let target_name = fresh_anonymous_name(&seed, scope);
         let target_raw = RawTerm::Atom(target_name.clone());
-        let motive_source = selected.map(|i| match expected { RawTerm::List(xs) => xs[i].clone(), _ => unreachable!() })
+        let motive_source = selected
+            .map(|i| match expected {
+                RawTerm::List(xs) => xs[i].clone(),
+                _ => unreachable!(),
+            })
             .unwrap_or_else(|| expected.clone());
         let (motive_part, motive_found) = {
             scope.push(target_name.clone());
@@ -1365,12 +1794,19 @@ fn elab_rewrite_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>
             scope.pop();
             result?
         };
-        if !motive_found { return Err("rewrite FROM does not occur in the goal".into()); }
+        if !motive_found {
+            return Err("rewrite FROM does not occur in the goal".into());
+        }
         let motive_raw = if let Some(index) = selected {
-            let RawTerm::List(items) = expected else { unreachable!() };
-            let mut goal_items = items.clone(); goal_items[index] = motive_part;
+            let RawTerm::List(items) = expected else {
+                unreachable!()
+            };
+            let mut goal_items = items.clone();
+            goal_items[index] = motive_part;
             RawTerm::List(goal_items)
-        } else { motive_part };
+        } else {
+            motive_part
+        };
         let motive_type = {
             scope.push(target_name.clone());
             let proof_name = fresh_anonymous_name(&seed, scope);
@@ -1380,11 +1816,27 @@ fn elab_rewrite_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>
             scope.pop();
             result?
         };
-        let motive = Term::Lam(target_name, Box::new(a1), Box::new(Term::Lam(
-            "_rewrite_eq".into(), Box::new(Term::Eq(Box::new(shift(&step_ty, 0, 1)?), Box::new(shift(&to, 0, 1)?), Box::new(Term::Bound(0)))),
-            Box::new(motive_type),
-        )));
-        Ok(Term::EqRec(Box::new(step_ty), Box::new(to), Box::new(motive), Box::new(body), Box::new(from), Box::new(reversed)))
+        let motive = Term::Lam(
+            target_name,
+            Box::new(a1),
+            Box::new(Term::Lam(
+                "_rewrite_eq".into(),
+                Box::new(Term::Eq(
+                    Box::new(shift(&step_ty, 0, 1)?),
+                    Box::new(shift(&to, 0, 1)?),
+                    Box::new(Term::Bound(0)),
+                )),
+                Box::new(motive_type),
+            )),
+        );
+        Ok(Term::EqRec(
+            Box::new(step_ty),
+            Box::new(to),
+            Box::new(motive),
+            Box::new(body),
+            Box::new(from),
+            Box::new(reversed),
+        ))
     })())
 }
 
@@ -1393,10 +1845,14 @@ fn elab_split_proof(
     raw: &RawTerm,
     expected: &RawTerm,
     scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
 ) -> Option<Result<Term, String>> {
     let args = match raw {
-        RawTerm::List(items) if !items.is_empty()
-            && matches!(&items[0], RawTerm::Atom(head) if head == "split") => &items[1..],
+        RawTerm::List(items)
+            if !items.is_empty() && matches!(&items[0], RawTerm::Atom(head) if head == "split") =>
+        {
+            &items[1..]
+        }
         _ => return None,
     };
     Some((|| {
@@ -1404,14 +1860,22 @@ fn elab_split_proof(
             return Err("usage: (split LEFT_PROOF RIGHT_PROOF)".to_string());
         }
         let parts = match expected {
-            RawTerm::List(items) if items.len() == 3
-                && matches!(&items[0], RawTerm::Atom(head) if head == "Prop.And") => items,
+            RawTerm::List(items)
+                if items.len() == 3
+                    && matches!(&items[0], RawTerm::Atom(head) if head == "Prop.And") =>
+            {
+                items
+            }
             _ => return Err("split proof expects a `(Prop.And LEFT RIGHT)` goal".to_string()),
         };
         let sigma_ty = elab_term(expected, scope)?;
-        let left = elab_proof(&args[0], &parts[1], scope)?;
-        let right = elab_proof(&args[1], &parts[2], scope)?;
-        Ok(Term::Pair(Box::new(sigma_ty), Box::new(left), Box::new(right)))
+        let left = elab_proof(&args[0], &parts[1], scope, facts)?;
+        let right = elab_proof(&args[1], &parts[2], scope, facts)?;
+        Ok(Term::Pair(
+            Box::new(sigma_ty),
+            Box::new(left),
+            Box::new(right),
+        ))
     })())
 }
 
@@ -1420,25 +1884,46 @@ fn elab_exists_proof(
     raw: &RawTerm,
     expected: &RawTerm,
     scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
 ) -> Option<Result<Term, String>> {
     let args = match raw {
-        RawTerm::List(items) if !items.is_empty()
-            && matches!(&items[0], RawTerm::Atom(head) if head == "exists") => &items[1..],
+        RawTerm::List(items)
+            if !items.is_empty()
+                && matches!(&items[0], RawTerm::Atom(head) if head == "exists") =>
+        {
+            &items[1..]
+        }
         _ => return None,
     };
     Some((|| {
         if args.len() != 2 {
             return Err("usage: (exists WITNESS PROOF)".to_string());
         }
-        match expected {
-            RawTerm::List(items) if items.len() == 3
-                && matches!(&items[0], RawTerm::Atom(head) if head == "Prop.Exists") => {}
+        let body_raw = match expected {
+            RawTerm::List(items)
+                if items.len() == 3
+                    && matches!(&items[0], RawTerm::Atom(head) if head == "Prop.Exists") =>
+            {
+                let binder = match &items[1] {
+                    RawTerm::List(binder) if binder.len() == 3 => binder,
+                    _ => return Err("exists goal binder must be `(NAME : TYPE)`".into()),
+                };
+                let name = match &binder[0] {
+                    RawTerm::Atom(name) => name,
+                    _ => return Err("exists goal binder needs a name".into()),
+                };
+                substitute_raw_name(&items[2], name, &args[0])?
+            }
             _ => return Err("exists proof expects a `(Prop.Exists (x : A) BODY)` goal".to_string()),
-        }
+        };
         let sigma_ty = elab_term(expected, scope)?;
         let witness = elab_term(&args[0], scope)?;
-        let proof = elab_term(&args[1], scope)?;
-        Ok(Term::Pair(Box::new(sigma_ty), Box::new(witness), Box::new(proof)))
+        let proof = elab_proof(&args[1], &body_raw, scope, facts)?;
+        Ok(Term::Pair(
+            Box::new(sigma_ty),
+            Box::new(witness),
+            Box::new(proof),
+        ))
     })())
 }
 
@@ -1447,6 +1932,7 @@ fn elab_or_intro_proof(
     raw: &RawTerm,
     expected: &RawTerm,
     scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
 ) -> Option<Result<Term, String>> {
     let (side, proof) = match raw {
         RawTerm::List(items) if items.len() == 2 => match &items[0] {
@@ -1464,13 +1950,22 @@ fn elab_or_intro_proof(
     };
     Some((|| {
         let parts = match expected {
-            RawTerm::List(items) if items.len() == 3
-                && matches!(&items[0], RawTerm::Atom(head) if head == "Prop.Or" || head == "Sum") => items,
-            _ => return Err("left/right proof expects a `(Prop.Or LEFT RIGHT)` or `(Sum LEFT RIGHT)` goal".to_string()),
+            RawTerm::List(items)
+                if items.len() == 3
+                    && matches!(&items[0], RawTerm::Atom(head) if head == "Prop.Or" || head == "Sum") =>
+            {
+                items
+            }
+            _ => {
+                return Err(
+                    "left/right proof expects a `(Prop.Or LEFT RIGHT)` or `(Sum LEFT RIGHT)` goal"
+                        .to_string(),
+                )
+            }
         };
         let sum_ty = elab_term(expected, scope)?;
         let branch_ty = if side { &parts[1] } else { &parts[2] };
-        let value = elab_proof(proof, branch_ty, scope)?;
+        let value = elab_proof(proof, branch_ty, scope, facts)?;
         Ok(if side {
             Term::Inl(Box::new(sum_ty), Box::new(value))
         } else {
@@ -1484,73 +1979,116 @@ fn elab_absurd_proof(
     raw: &RawTerm,
     expected: &RawTerm,
     scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
 ) -> Option<Result<Term, String>> {
     let proof = match raw {
-        RawTerm::List(items) if items.len() == 2
-            && matches!(&items[0], RawTerm::Atom(head) if head == "absurd") => &items[1],
-        RawTerm::List(items) if !items.is_empty()
-            && matches!(&items[0], RawTerm::Atom(head) if head == "absurd") => {
+        RawTerm::List(items)
+            if items.len() == 2 && matches!(&items[0], RawTerm::Atom(head) if head == "absurd") =>
+        {
+            &items[1]
+        }
+        RawTerm::List(items)
+            if !items.is_empty()
+                && matches!(&items[0], RawTerm::Atom(head) if head == "absurd") =>
+        {
             return Some(Err("usage: (absurd EMPTY_PROOF)".to_string()));
         }
         _ => return None,
     };
     Some((|| {
         let target = elab_term(expected, scope)?;
-        let empty_proof = elab_proof(proof, &RawTerm::Atom("Empty".into()), scope)?;
+        let empty_proof = elab_proof(proof, &RawTerm::Atom("Empty".into()), scope, facts)?;
         Ok(Term::EmptyRec(Box::new(target), Box::new(empty_proof)))
     })())
 }
 
-fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Result<Term, String> {
-    if let Some(result) = elab_intro_proof(raw, expected, scope) {
+fn elab_assumption_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &[String],
+    facts: &[LocalFact],
+) -> Option<Result<Term, String>> {
+    if !matches!(raw, RawTerm::Atom(name) if name == "assumption") {
+        return None;
+    }
+    Some((|| {
+        let expected_ty = elab_term(expected, &mut scope.to_vec())?;
+        for fact in facts.iter().rev() {
+            if fact.depth == 0
+                || fact.depth > scope.len()
+                || scope[fact.depth - 1] != fact.name
+                || scope[fact.depth..].iter().any(|name| name == &fact.name)
+            {
+                continue;
+            }
+            let shift_by = scope.len() - fact.depth;
+            let candidate_ty = shift(&fact.ty, 0, shift_by as isize)?;
+            if candidate_ty == expected_ty {
+                return Ok(Term::Bound(shift_by));
+            }
+        }
+        Err("no local assumption has the expected type".into())
+    })())
+}
+
+fn elab_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Result<Term, String> {
+    if let Some(result) = elab_assumption_proof(raw, expected, scope, facts) {
         return result;
     }
-    if let Some(result) = elab_sum_cases_proof(raw, expected, scope) {
+    if let Some(result) = elab_intro_proof(raw, expected, scope, facts) {
         return result;
     }
-    if let Some(result) = elab_induction_proof(raw, expected, scope) {
+    if let Some(result) = elab_sum_cases_proof(raw, expected, scope, facts) {
         return result;
     }
-    if let Some(result) = elab_nat_cases_proof(raw, expected, scope) {
+    if let Some(result) = elab_induction_proof(raw, expected, scope, facts) {
         return result;
     }
-    if let Some(result) = elab_rfl_proof(raw, expected, scope) {
+    if let Some(result) = elab_nat_cases_proof(raw, expected, scope, facts) {
         return result;
     }
-    if let Some(result) = elab_symm_proof(raw, expected, scope) {
+    if let Some(result) = elab_rfl_proof(raw, expected, scope, facts) {
         return result;
     }
-    if let Some(result) = elab_trans_proof(raw, expected, scope) {
+    if let Some(result) = elab_symm_proof(raw, expected, scope, facts) {
         return result;
     }
-    if let Some(result) = elab_calc_proof(raw, expected, scope) {
+    if let Some(result) = elab_trans_proof(raw, expected, scope, facts) {
         return result;
     }
-    if let Some(result) = elab_have_proof(raw, expected, scope) {
+    if let Some(result) = elab_calc_proof(raw, expected, scope, facts) {
         return result;
     }
-    if let Some(result) = elab_obtain_proof(raw, expected, scope) {
+    if let Some(result) = elab_have_proof(raw, expected, scope, facts) {
         return result;
     }
-    if let Some(result) = elab_change_proof(raw, expected, scope) {
+    if let Some(result) = elab_obtain_proof(raw, expected, scope, facts) {
         return result;
     }
-    if let Some(result) = elab_apply_proof(raw, scope) {
+    if let Some(result) = elab_change_proof(raw, expected, scope, facts) {
         return result;
     }
-    if let Some(result) = elab_rewrite_proof(raw, expected, scope) {
+    if let Some(result) = elab_apply_proof(raw, scope, facts) {
         return result;
     }
-    if let Some(result) = elab_split_proof(raw, expected, scope) {
+    if let Some(result) = elab_rewrite_proof(raw, expected, scope, facts) {
         return result;
     }
-    if let Some(result) = elab_or_intro_proof(raw, expected, scope) {
+    if let Some(result) = elab_split_proof(raw, expected, scope, facts) {
         return result;
     }
-    if let Some(result) = elab_exists_proof(raw, expected, scope) {
+    if let Some(result) = elab_or_intro_proof(raw, expected, scope, facts) {
         return result;
     }
-    if let Some(result) = elab_absurd_proof(raw, expected, scope) {
+    if let Some(result) = elab_exists_proof(raw, expected, scope, facts) {
+        return result;
+    }
+    if let Some(result) = elab_absurd_proof(raw, expected, scope, facts) {
         return result;
     }
     elab_term(raw, scope)
@@ -1574,24 +2112,25 @@ pub fn elaborate_source(src: &str) -> Result<(Env, Vec<String>), String> {
         match d {
             RawDecl::Axiom { name, ty } => {
                 let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
-                env.push_axiom(name.clone(), ty).map_err(|e| ctx_err(tag, e))?;
+                env.push_axiom(name.clone(), ty)
+                    .map_err(|e| ctx_err(tag, e))?;
                 log.push(format!("{tag}: ok axiom {name}"));
             }
             RawDecl::Def { name, ty, body } => {
                 let expected_raw = ty;
                 let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
-                let body = elab_proof(body, expected_raw, &mut Vec::new())
+                let body = elab_proof(body, expected_raw, &mut Vec::new(), &mut Vec::new())
                     .map_err(|e| ctx_err(tag, e))?;
-                env.push_def(name.clone(), ty, body).map_err(|e| ctx_err(tag, e))?;
+                env.push_def(name.clone(), ty, body)
+                    .map_err(|e| ctx_err(tag, e))?;
                 log.push(format!("{tag}: ok def {name}"));
             }
             RawDecl::Check { term, ty } => {
-                let term = elab_proof(term, ty, &mut Vec::new())
+                let term = elab_proof(term, ty, &mut Vec::new(), &mut Vec::new())
                     .map_err(|e| ctx_err(tag, e))?;
                 let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
                 let mut fuel = 100_000u64;
-                check(&env, &Ctx::default(), &term, &ty, &mut fuel)
-                    .map_err(|e| ctx_err(tag, e))?;
+                check(&env, &Ctx::default(), &term, &ty, &mut fuel).map_err(|e| ctx_err(tag, e))?;
                 log.push(format!("{tag}: ok check"));
             }
         }
@@ -1610,14 +2149,19 @@ mod tests {
     #[test]
     fn adversarial_soundness_corpus() {
         elaborate_source(include_str!("../tests/soundness/accept.mk")).unwrap();
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/soundness/reject");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/soundness/reject");
         let mut count = 0;
         for entry in std::fs::read_dir(root).unwrap() {
             let path = entry.unwrap().path();
-            if path.extension().and_then(|x| x.to_str()) != Some("mk") { continue; }
+            if path.extension().and_then(|x| x.to_str()) != Some("mk") {
+                continue;
+            }
             let source = std::fs::read_to_string(&path).unwrap();
-            assert!(elaborate_source(&source).is_err(), "accepted {}", path.display());
+            assert!(
+                elaborate_source(&source).is_err(),
+                "accepted {}",
+                path.display()
+            );
             count += 1;
         }
         assert!(count >= 28, "missing soundness fixtures");
@@ -1644,7 +2188,7 @@ mod tests {
         let RawDecl::Check { term, ty } = &declarations[0] else {
             panic!("expected check declaration")
         };
-        let actual = elab_induction_proof(term, ty, &mut Vec::new())
+        let actual = elab_induction_proof(term, ty, &mut Vec::new(), &mut Vec::new())
             .unwrap()
             .unwrap();
         let direct_source = "(check (lam (n : Nat) (natRec (lam (n : Nat) (Eq Nat n n)) (refl Nat zero) (lam (k : Nat) (lam (ih : (Eq Nat k k)) (refl Nat (succ k)))) n)) (pi (n : Nat) (Eq Nat n n)))";
@@ -1659,18 +2203,35 @@ mod tests {
     #[test]
     fn induction_branch_proofs_are_checked_against_the_motive() {
         let error = elaborate_source("(check (induction (refl Nat zero) (intro (intro (refl Nat n)))) (pi (n : Nat) (Eq Nat n n)))").unwrap_err();
-        assert!(error.contains("expected") || error.contains("inferred"), "{error}");
-        let shadowed = RawTerm::List(vec![RawTerm::Atom("pi".into()),
-            RawTerm::List(vec![RawTerm::Atom("n".into()), RawTerm::Atom(":".into()), RawTerm::Atom("Nat".into())]),
-            RawTerm::List(vec![RawTerm::Atom("Eq".into()), RawTerm::Atom("Nat".into()),
-                RawTerm::Atom("n".into()), RawTerm::Atom("x".into())])]);
-        assert_eq!(substitute_raw_name(&shadowed, "n", &RawTerm::Atom("zero".into())).unwrap(), shadowed);
+        assert!(
+            error.contains("expected") || error.contains("inferred"),
+            "{error}"
+        );
+        let shadowed = RawTerm::List(vec![
+            RawTerm::Atom("pi".into()),
+            RawTerm::List(vec![
+                RawTerm::Atom("n".into()),
+                RawTerm::Atom(":".into()),
+                RawTerm::Atom("Nat".into()),
+            ]),
+            RawTerm::List(vec![
+                RawTerm::Atom("Eq".into()),
+                RawTerm::Atom("Nat".into()),
+                RawTerm::Atom("n".into()),
+                RawTerm::Atom("x".into()),
+            ]),
+        ]);
+        assert_eq!(
+            substitute_raw_name(&shadowed, "n", &RawTerm::Atom("zero".into())).unwrap(),
+            shadowed
+        );
     }
 
     #[test]
     fn induction_proof_sugar_requires_universal_expected_type() {
-        let error = elaborate_source("(check (induction zero (lam (n : Nat) (lam (ih : Nat) ih))) Nat)")
-            .unwrap_err();
+        let error =
+            elaborate_source("(check (induction zero (lam (n : Nat) (lam (ih : Nat) ih))) Nat)")
+                .unwrap_err();
         assert!(error.contains("expects an outer"), "{error}");
     }
 
@@ -1683,7 +2244,7 @@ mod tests {
         let RawDecl::Check { term, ty } = &declarations[0] else {
             panic!("expected check declaration")
         };
-        let actual = elab_nat_cases_proof(term, ty, &mut Vec::new())
+        let actual = elab_nat_cases_proof(term, ty, &mut Vec::new(), &mut Vec::new())
             .unwrap()
             .unwrap();
         let direct_declarations = parse_file(
@@ -1698,8 +2259,14 @@ mod tests {
 
     #[test]
     fn nat_cases_branch_proofs_are_checked_against_the_motive() {
-        let error = elaborate_source("(check (cases rfl (intro (refl Nat n))) (pi (n : Nat) (Eq Nat n n)))").unwrap_err();
-        assert!(error.contains("expected") || error.contains("inferred"), "{error}");
+        let error = elaborate_source(
+            "(check (cases rfl (intro (refl Nat n))) (pi (n : Nat) (Eq Nat n n)))",
+        )
+        .unwrap_err();
+        assert!(
+            error.contains("expected") || error.contains("inferred"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -1708,7 +2275,7 @@ mod tests {
         let RawDecl::Check { term, ty } = &declarations[0] else {
             panic!("expected check declaration")
         };
-        let actual = elab_rfl_proof(term, ty, &mut Vec::new())
+        let actual = elab_rfl_proof(term, ty, &mut Vec::new(), &mut Vec::new())
             .unwrap()
             .unwrap();
         let direct_declarations = parse_file("(check (refl Nat zero) (Eq Nat zero zero))").unwrap();
@@ -1727,13 +2294,17 @@ mod tests {
     #[test]
     fn intro_proof_sugar_expands_against_pi_goal() {
         elaborate_source("(check (intro assumption) (pi (h : Nat) Nat))").unwrap();
-        assert!(elaborate_source("(check (intro assumption) (pi (h : Nat) (Eq Nat h h)))").is_err());
+        assert!(
+            elaborate_source("(check (intro assumption) (pi (h : Nat) (Eq Nat h h)))").is_err()
+        );
+        elaborate_source("(check (intro (intro (intro assumption))) (pi (P : Prop) (pi (hp : P) (pi (n : Nat) P))))").unwrap();
         let declarations = parse_file("(check (intro rfl) (pi (n : Nat) (Eq Nat n n)))").unwrap();
         let RawDecl::Check { term, ty } = &declarations[0] else {
             panic!("expected check declaration")
         };
-        let actual = elab_proof(term, ty, &mut Vec::new()).unwrap();
-        let direct_declarations = parse_file("(check (lam (n : Nat) (refl Nat n)) (pi (n : Nat) (Eq Nat n n)))").unwrap();
+        let actual = elab_proof(term, ty, &mut Vec::new(), &mut Vec::new()).unwrap();
+        let direct_declarations =
+            parse_file("(check (lam (n : Nat) (refl Nat n)) (pi (n : Nat) (Eq Nat n n)))").unwrap();
         let RawDecl::Check { term, .. } = &direct_declarations[0] else {
             panic!("expected direct check declaration")
         };
@@ -1760,7 +2331,10 @@ mod tests {
         let error = elaborate_source("(check (cases zero zero) Nat)").unwrap_err();
         assert!(error.contains("cases proof expects an outer"), "{error}");
         assert!(elaborate_source("(check (cases (intro rfl) (intro rfl)) (pi (s : (Sum Nat Nat)) (Eq (Sum Nat Nat) s s)))").is_ok());
-        assert!(elaborate_source("(check (cases (intro rfl) (intro rfl)) (pi (s : (Sum Nat Nat)) Nat))").is_err());
+        assert!(elaborate_source(
+            "(check (cases (intro rfl) (intro rfl)) (pi (s : (Sum Nat Nat)) Nat))"
+        )
+        .is_err());
     }
 
     #[test]
@@ -1774,7 +2348,10 @@ mod tests {
     fn split_proof_sugar_checks_prop_and_pair() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
         let error = elaborate_source("(check (split zero zero) Prop)").unwrap_err();
-        assert!(error.contains("expects a `(Prop.And LEFT RIGHT)` goal"), "{error}");
+        assert!(
+            error.contains("expects a `(Prop.And LEFT RIGHT)` goal"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -1787,47 +2364,75 @@ mod tests {
 
     #[test]
     fn calc_proof_sugar_lowers_to_checked_transitivity() {
-        elaborate_source("(check (calc (step 4 rfl) (step 4 rfl) (done rfl)) (Eq Nat 4 4))").unwrap();
+        elaborate_source("(check (calc (step 4 rfl) (step 4 rfl) (done rfl)) (Eq Nat 4 4))")
+            .unwrap();
         let error = elaborate_source("(check (calc (step 4 rfl) (done rfl)) Nat)").unwrap_err();
-        assert!(error.contains("calc proof expects an equality goal"), "{error}");
+        assert!(
+            error.contains("calc proof expects an equality goal"),
+            "{error}"
+        );
     }
 
     #[test]
     fn have_proof_sugar_checks_local_fact_and_restores_scope() {
         elaborate_source("(check (have (h : (Eq Nat 4 4)) rfl h) (Eq Nat 4 4))").unwrap();
         elaborate_source("(check (have (h : (Eq Nat 4 4)) rfl assumption) (Eq Nat 4 4))").unwrap();
-        assert!(elaborate_source("(check (have (h : Nat) zero assumption) (Eq Nat zero zero))").is_err());
+        assert!(
+            elaborate_source("(check (have (h : Nat) zero assumption) (Eq Nat zero zero))")
+                .is_err()
+        );
         let mut scope = Vec::new();
         let raw = parse_file("(check (have (h : Nat) rfl h) Nat)").unwrap();
-        let RawDecl::Check { term, ty } = &raw[0] else { panic!("expected check") };
-        assert!(elab_proof(term, ty, &mut scope).is_err());
+        let RawDecl::Check { term, ty } = &raw[0] else {
+            panic!("expected check")
+        };
+        assert!(elab_proof(term, ty, &mut scope, &mut Vec::new()).is_err());
         assert!(scope.is_empty());
-        let shadow = elaborate_source("(check (intro (have (h : (Eq Nat zero zero)) rfl rfl)) (pi (h : Nat) (Eq Nat h h)))").unwrap_err();
+        let shadow = elaborate_source(
+            "(check (intro (have (h : (Eq Nat zero zero)) rfl rfl)) (pi (h : Nat) (Eq Nat h h)))",
+        )
+        .unwrap_err();
         assert!(shadow.contains("have binder may not shadow"), "{shadow}");
     }
 
     #[test]
     fn obtain_proof_sugar_eliminates_dependent_pairs() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
-        let error = elaborate_source("(check (obtain (x : Nat) (h : Nat) zero h) Nat)").unwrap_err();
-        assert!(error.contains("expected") || error.contains("inferred"), "{error}");
+        let error =
+            elaborate_source("(check (obtain (x : Nat) (h : Nat) zero h) Nat)").unwrap_err();
+        assert!(
+            error.contains("expected") || error.contains("inferred"),
+            "{error}"
+        );
     }
 
     #[test]
     fn change_proof_sugar_checks_both_goal_types() {
         elaborate_source("(check (change (Sigma (ignored : Prop.True) Prop.True) (pair (Prop.And Prop.True Prop.True) (lam (e : Empty) e) (lam (e : Empty) e))) (Prop.And Prop.True Prop.True))").unwrap();
-        let mismatch = elaborate_source("(check (change (Eq Nat zero zero) zero) Nat)").unwrap_err();
-        assert!(mismatch.contains("expected") || mismatch.contains("inferred"), "{mismatch}");
-        let not_convertible = elaborate_source("(check (change Nat zero) (Eq Nat zero zero))").unwrap_err();
-        assert!(not_convertible.contains("expected") || not_convertible.contains("inferred"), "{not_convertible}");
+        let mismatch =
+            elaborate_source("(check (change (Eq Nat zero zero) zero) Nat)").unwrap_err();
+        assert!(
+            mismatch.contains("expected") || mismatch.contains("inferred"),
+            "{mismatch}"
+        );
+        let not_convertible =
+            elaborate_source("(check (change Nat zero) (Eq Nat zero zero))").unwrap_err();
+        assert!(
+            not_convertible.contains("expected") || not_convertible.contains("inferred"),
+            "{not_convertible}"
+        );
     }
 
     #[test]
     fn apply_proof_sugar_builds_checked_explicit_application() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
         elaborate_source("(check (apply (lam (x : Nat) x) zero) Nat)").unwrap();
-        let bad = elaborate_source("(check (apply (lam (x : Nat) x) zero) (Eq Nat zero zero))").unwrap_err();
-        assert!(bad.contains("expected") || bad.contains("inferred"), "{bad}");
+        let bad = elaborate_source("(check (apply (lam (x : Nat) x) zero) (Eq Nat zero zero))")
+            .unwrap_err();
+        assert!(
+            bad.contains("expected") || bad.contains("inferred"),
+            "{bad}"
+        );
         let missing = elaborate_source("(check (apply zero) Nat)").unwrap_err();
         assert!(missing.contains("usage: (apply"), "{missing}");
     }
@@ -1835,13 +2440,21 @@ mod tests {
     #[test]
     fn rewrite_proof_sugar_transports_the_left_endpoint() {
         elaborate_source("(check (intro (intro (intro (intro (rewrite (Eq Nat x y) h rfl))))) (pi (f : (pi (n : Nat) Nat)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat (app f x) (app f y)))))))").unwrap();
-        let error = elaborate_source("(check (rewrite (Eq Nat 1 1) rfl rfl) (Eq Nat zero zero))").unwrap_err();
+        let error = elaborate_source("(check (rewrite (Eq Nat 1 1) rfl rfl) (Eq Nat zero zero))")
+            .unwrap_err();
         assert!(error.contains("rewrite FROM does not occur"), "{error}");
-        assert!(elaborate_source("(check (rewrite (Eq Nat zero 1) rfl rfl) (Eq Nat zero zero))").is_err());
-        let absent = elaborate_source("(check (rewrite (Eq Nat zero zero) rfl zero) Nat)").unwrap_err();
+        assert!(
+            elaborate_source("(check (rewrite (Eq Nat zero 1) rfl rfl) (Eq Nat zero zero))")
+                .is_err()
+        );
+        let absent =
+            elaborate_source("(check (rewrite (Eq Nat zero zero) rfl zero) Nat)").unwrap_err();
         assert!(absent.contains("does not occur in the goal"), "{absent}");
         let capture = "(check (intro (intro (intro (rewrite (Eq Nat x y) h rfl)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq (pi (y : Nat) Nat) (lam (y : Nat) x) (lam (y : Nat) x)))))";
-        assert!(elaborate_source(capture).is_err(), "rewrite must reject a capturing replacement");
+        assert!(
+            elaborate_source(capture).is_err(),
+            "rewrite must reject a capturing replacement"
+        );
     }
 
     #[test]
@@ -1859,7 +2472,10 @@ mod tests {
     #[test]
     fn intro_proof_sugar_requires_pi_expected_type() {
         let error = elaborate_source("(check (intro zero) Nat)").unwrap_err();
-        assert!(error.contains("intro expects a universal Pi goal"), "{error}");
+        assert!(
+            error.contains("intro expects a universal Pi goal"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -1877,8 +2493,12 @@ mod tests {
     #[test]
     fn rejects_global_redefinitions() {
         let cases = [
-            ("(def P Prop (Eq Nat zero zero)) (def h P (refl Nat zero)) \
-              (def P Prop Empty) (check h Empty)", 3, "P"),
+            (
+                "(def P Prop (Eq Nat zero zero)) (def h P (refl Nat zero)) \
+              (def P Prop Empty) (check h Empty)",
+                3,
+                "P",
+            ),
             ("(axiom X Prop) (axiom X (Type 0))", 2, "X"),
             ("(axiom X Prop) (def X Prop Empty)", 2, "X"),
             ("(def X Prop Empty) (axiom X Prop)", 2, "X"),
@@ -1886,11 +2506,17 @@ mod tests {
         ];
         for (src, tag, name) in cases {
             let error = elaborate_source(src).expect_err("global names must not be redefined");
-            assert_eq!(error, format!("declaration {tag}: duplicate declaration `{name}`"));
+            assert_eq!(
+                error,
+                format!("declaration {tag}: duplicate declaration `{name}`")
+            );
         }
         // Local shadowing has lexical scope and remains valid.
-        elaborate_source("(def x Nat zero) \
-            (check (lam (x : Unit) x) (pi (x : Unit) Unit)) (check x Nat)").unwrap();
+        elaborate_source(
+            "(def x Nat zero) \
+            (check (lam (x : Unit) x) (pi (x : Unit) Unit)) (check x Nat)",
+        )
+        .unwrap();
     }
 
     #[test]
@@ -1916,7 +2542,9 @@ mod tests {
     #[test]
     fn proposition_sugar_elaborates_to_core_with_correct_binder_shifts() {
         let declarations = parse_file("(check (Prop.And P P) Prop)").unwrap();
-        let RawDecl::Check { term, .. } = &declarations[0] else { panic!() };
+        let RawDecl::Check { term, .. } = &declarations[0] else {
+            panic!()
+        };
         let mut scope = vec!["P".to_string(), "h".to_string()];
         let elaborated = elab_term(term, &mut scope).unwrap();
         assert_eq!(scope, ["P", "h"]);
@@ -1925,10 +2553,10 @@ mod tests {
             Term::Sigma(Box::new(Term::Bound(1)), Box::new(Term::Bound(2)))
         );
 
-        let collision = parse_file(
-            "(check (Prop.And P __mini_kernel_anon_0) Prop)",
-        ).unwrap();
-        let RawDecl::Check { term, .. } = &collision[0] else { panic!() };
+        let collision = parse_file("(check (Prop.And P __mini_kernel_anon_0) Prop)").unwrap();
+        let RawDecl::Check { term, .. } = &collision[0] else {
+            panic!()
+        };
         let mut scope = vec!["P".to_string()];
         assert_eq!(
             elab_term(term, &mut scope).unwrap(),
@@ -1939,7 +2567,9 @@ mod tests {
         );
 
         let iff = parse_file("(check (Prop.Iff P Q) Prop)").unwrap();
-        let RawDecl::Check { term, .. } = &iff[0] else { panic!() };
+        let RawDecl::Check { term, .. } = &iff[0] else {
+            panic!()
+        };
         let mut scope = vec!["P".to_string(), "Q".to_string()];
         assert_eq!(
             elab_term(term, &mut scope).unwrap(),
@@ -1959,27 +2589,63 @@ mod tests {
 
         let elaborate = |source: &str, scope: &mut Vec<String>| {
             let declarations = parse_file(&format!("(check {source} Prop)")).unwrap();
-            let RawDecl::Check { term, .. } = &declarations[0] else { panic!() };
+            let RawDecl::Check { term, .. } = &declarations[0] else {
+                panic!()
+            };
             elab_term(term, scope).unwrap()
         };
-        assert_eq!(elaborate("Prop.True", &mut vec![]), Term::Pi(
-            "_true".into(), Box::new(Term::Empty), Box::new(Term::Empty)));
+        assert_eq!(
+            elaborate("Prop.True", &mut vec![]),
+            Term::Pi("_true".into(), Box::new(Term::Empty), Box::new(Term::Empty))
+        );
         assert_eq!(elaborate("Prop.False", &mut vec![]), Term::Empty);
-        assert_eq!(elaborate("(Prop.And P Q)", &mut vec!["P".into(), "Q".into()]),
-            Term::Sigma(Box::new(Term::Bound(1)), Box::new(Term::Bound(1))));
-        assert_eq!(elaborate("(Prop.Imp P Q)", &mut vec!["P".into(), "Q".into()]),
-            Term::Pi("_imp".into(), Box::new(Term::Bound(1)), Box::new(Term::Bound(1))));
-        assert_eq!(elaborate("(Prop.Or P Q)", &mut vec!["P".into(), "Q".into()]),
-            Term::Sum(Box::new(Term::Bound(1)), Box::new(Term::Bound(0))));
-        assert_eq!(elaborate("(Prop.Not P)", &mut vec!["P".into()]),
-            Term::Pi("_not".into(), Box::new(Term::Bound(0)), Box::new(Term::Empty)));
+        assert_eq!(
+            elaborate("(Prop.And P Q)", &mut vec!["P".into(), "Q".into()]),
+            Term::Sigma(Box::new(Term::Bound(1)), Box::new(Term::Bound(1)))
+        );
+        assert_eq!(
+            elaborate("(Prop.Imp P Q)", &mut vec!["P".into(), "Q".into()]),
+            Term::Pi(
+                "_imp".into(),
+                Box::new(Term::Bound(1)),
+                Box::new(Term::Bound(1))
+            )
+        );
+        assert_eq!(
+            elaborate("(Prop.Or P Q)", &mut vec!["P".into(), "Q".into()]),
+            Term::Sum(Box::new(Term::Bound(1)), Box::new(Term::Bound(0)))
+        );
+        assert_eq!(
+            elaborate("(Prop.Not P)", &mut vec!["P".into()]),
+            Term::Pi(
+                "_not".into(),
+                Box::new(Term::Bound(0)),
+                Box::new(Term::Empty)
+            )
+        );
         let forall = elaborate("(Prop.Forall (x : Nat) (Eq Nat x x))", &mut vec![]);
-        let expected_quantified = Term::Pi("x".into(), Box::new(Term::NatTy), Box::new(
-            Term::Eq(Box::new(Term::NatTy), Box::new(Term::Bound(0)), Box::new(Term::Bound(0)))));
+        let expected_quantified = Term::Pi(
+            "x".into(),
+            Box::new(Term::NatTy),
+            Box::new(Term::Eq(
+                Box::new(Term::NatTy),
+                Box::new(Term::Bound(0)),
+                Box::new(Term::Bound(0)),
+            )),
+        );
         assert_eq!(forall, expected_quantified);
         let exists = elaborate("(Prop.Exists (x : Nat) (Eq Nat x x))", &mut vec![]);
-        assert_eq!(exists, Term::Sigma(Box::new(Term::NatTy), Box::new(
-            Term::Eq(Box::new(Term::NatTy), Box::new(Term::Bound(0)), Box::new(Term::Bound(0))))));
+        assert_eq!(
+            exists,
+            Term::Sigma(
+                Box::new(Term::NatTy),
+                Box::new(Term::Eq(
+                    Box::new(Term::NatTy),
+                    Box::new(Term::Bound(0)),
+                    Box::new(Term::Bound(0))
+                ))
+            )
+        );
     }
 
     /// Deep-term tests bring their own stack: Rust test threads are 2 MiB.

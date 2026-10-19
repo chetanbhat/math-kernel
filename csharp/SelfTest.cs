@@ -133,6 +133,8 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (intro assumption) (pi (h : Nat) Nat))"));
         ExpectFail("intro_assumption_shorthand_is_kernel_type_checked", () =>
             Syntax.ElaborateSource("(check (intro assumption) (pi (h : Nat) (Eq Nat h h)))"));
+        ExpectOk("assumption_search_shifts_outer_facts", () =>
+            Syntax.ElaborateSource("(check (intro (intro (intro assumption))) (pi (P : Prop) (pi (hp : P) (pi (n : Nat) P))))"));
         ExpectFail("have_assumption_shorthand_is_kernel_type_checked", () =>
             Syntax.ElaborateSource("(check (have (h : Nat) zero assumption) (Eq Nat zero zero))"));
         ExpectFail("have_rejects_shadowing_outer_names", () =>

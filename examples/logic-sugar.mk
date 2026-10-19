@@ -6,6 +6,8 @@
 
 ; Forall and Exists elaborate to dependent Pi and Sigma.
 (check (intro assumption) (pi (h : Nat) Nat))
+(check (intro (intro (intro assumption)))
+  (pi (P : Prop) (pi (hp : P) (pi (n : Nat) P))))
 (check (lam (n : Nat) (refl Nat n))
   (Prop.Forall (n : Nat) (Eq Nat n n)))
 (check (exists 2 (refl Nat 2))
@@ -56,7 +58,7 @@
 ; Dependent-pair elimination uses only the existing projections and Let.
 (def andLeftByObtain
   (pi (p : Prop) (pi (q : Prop) (pi (h : (Prop.And p q)) p)))
-  (intro (intro (intro (obtain (hp : p) (hq : q) h hp)))))
+  (intro (intro (intro (obtain (hp : p) (hq : q) h assumption)))))
 (def andLeftByExplicitApply
   (pi (p : Prop) (pi (q : Prop) (pi (h : (Prop.And p q)) p)))
   (intro (intro (intro (apply andLeftByObtain p q h)))))
@@ -64,7 +66,7 @@
   (pi (P : (pi (n : Nat) Prop))
     (pi (h : (Prop.Exists (n : Nat) (app P n)))
       (Prop.Exists (n : Nat) (app P n))))
-  (intro (intro (obtain (w : Nat) (hw : (app P w)) h (exists w hw)))))
+  (intro (intro (obtain (w : Nat) (hw : (app P w)) h (exists w assumption)))))
 
 ; Equality rewriting can transport an arbitrary proposition, not only Eq goals.
 (def rewritePredicate

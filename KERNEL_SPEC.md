@@ -104,10 +104,11 @@ Rust/C# source-to-AST refinement remains open.
 The Rust and C# surface elaborators also accept `(calc (step MID PROOF)...
 (done PROOF))`, lowering an equality chain to nested checked transitivity,
 and `(have (NAME : TYPE) PROOF BODY)`, lowering a checked local fact to the
-existing `Let` term. The atom `assumption` in an `intro` or `have` body refers
-to the innermost bound variable; it elaborates to that variable, and the
-ordinary kernel checker verifies it at the goal type. It does not yet search
-older binders. A `have` name cannot shadow an active binder, because the
+existing `Let` term. The atom `assumption` searches active facts introduced by
+`intro`, `have`, and `obtain`, choosing the nearest fact whose shifted core
+type is structurally equal to the goal type. It elaborates to that bound
+variable; the ordinary kernel checker still verifies the resulting proof.
+This search does not use definitional equality. A `have` name cannot shadow an active binder, because the
 surface goal is elaborated outside the generated `Let` binder. Equality rewriting uses
 `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`. On equality goals, `rewrite`
 rewrites the left endpoint and `rewrite-rhs` rewrites the right endpoint. On
