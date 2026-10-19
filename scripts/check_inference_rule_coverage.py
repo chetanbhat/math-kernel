@@ -437,6 +437,7 @@ for marker in (
     "def rustInferPrimitiveSumTreeApplicationFuelled",
     "def rustInferPrimitiveSumTreeApplicationRuntimeFuelled",
     "theorem rustInferPrimitiveSumTreeApplicationFuelled_sound",
+    "theorem rustInferPrimitiveSumTreeApplicationRuntimeFuelled_sound_instantiated",
     "#guard rustInferPrimitiveSumTreeApplicationFuelled 8 100",
     "#guard rustInferPrimitiveSumTreeApplicationRuntimeFuelled 8 100",
     "globalDefinitionApplicationContext (.bound 0) .zero = some (.bound 1)",
@@ -446,6 +447,8 @@ for marker in (
         errors.append(f"Conversion-aware root application model is missing: {marker}")
 if "#print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveSumTreeApplicationFuelled_sound" not in audit:
     errors.append("Conversion-aware root application soundness is missing from the axiom audit")
+if "#print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveSumTreeApplicationRuntimeFuelled_sound_instantiated" not in audit:
+    errors.append("Runtime-context application soundness is missing from the axiom audit")
 if "#print axioms MiniKernel.PortCorrespondence.assumptionRuntimeContext_lookupRuntimeValue_none" not in audit:
     errors.append("Assumption-context lookup lemma is missing from the axiom audit")
 for marker in (

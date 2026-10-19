@@ -8292,8 +8292,129 @@ def globalDefinitionApplicationContext : RustRuntimeContext :=
       some (.lam "n" (.bound 0) (.bound 0))⟩
   , ⟨.sort 1, some .natTy⟩ ]
 
+theorem globalDefinitionApplicationContext_ok :
+    RustRuntimeContextOK globalDefinitionApplicationContext := by
+  have hbase : RustRuntimeContextOK
+      ([⟨.sort 1, some .natTy⟩] : RustRuntimeContext) := by
+    apply RustRuntimeContextOK.extend RustRuntimeContextOK.nil
+    · exact .base (.exact (.sort [] 1))
+    · intro value hvalue
+      cases hvalue
+      exact .base (.exact (.natTy []))
+  have hdomain : MiniKernel.DependentPi.HasTypeSum [.sort 1]
+      (.var 0) (.sort 1) := by
+    exact MiniKernel.DependentPi.HasTypeSum.base
+      (MiniKernel.DependentPi.HasTypeConv.exact
+        (.var (by simp [MiniKernel.DependentPi.lookupType,
+          MiniKernel.DependentPi.lookupHome, MiniKernel.liftBy])))
+  have hcodomain : MiniKernel.DependentPi.HasTypeSum
+      ([.var 0, .sort 1] : List MiniKernel.Term) (.var 1) (.sort 1) := by
+    exact MiniKernel.DependentPi.HasTypeSum.base
+      (MiniKernel.DependentPi.HasTypeConv.exact
+        (.var (by simp [MiniKernel.DependentPi.lookupType,
+          MiniKernel.DependentPi.lookupHome, MiniKernel.liftBy])))
+  have hbody : MiniKernel.DependentPi.HasTypeSum
+      ([.var 0, .sort 1] : List MiniKernel.Term) (.var 0) (.var 1) := by
+    exact MiniKernel.DependentPi.HasTypeSum.base
+      (MiniKernel.DependentPi.HasTypeConv.exact
+        (.var (by simp [MiniKernel.DependentPi.lookupType,
+          MiniKernel.DependentPi.lookupHome, MiniKernel.liftBy])))
+  have hvalue : MiniKernel.DependentPi.HasTypeSum [.sort 1]
+      (.lam (.var 0) (.var 0)) (.pi (.var 0) (.var 1)) :=
+    .lam hdomain hbody
+  change RustRuntimeContextOK
+    ([⟨.pi "n" (.bound 0) (.bound 1),
+        some (.lam "n" (.bound 0) (.bound 0))⟩,
+      ⟨.sort 1, some .natTy⟩] : RustRuntimeContext)
+  apply RustRuntimeContextOK.extend hbase
+  · exact .pi hdomain hcodomain
+  · intro value hstored
+    cases hstored
+    exact hvalue
+
 #guard rustInferPrimitiveSumTreeApplicationRuntimeFuelled 8 100
   globalDefinitionApplicationContext (.bound 0) .zero = some (.bound 1)
+
+/-- Runtime-context application is type preserving after definition
+instantiation. The explicit substitution-commutation premise isolates the
+dependent result-type transport from evaluator soundness. Proving this law
+generically is the remaining algebraic obligation for a fully closed bridge. -/
+theorem rustInferPrimitiveSumTreeApplicationRuntimeFuelled_sound_instantiated
+    {maxLevel fuel : Nat} {runtimeContext : RustRuntimeContext}
+    {fn arg fnType argType domain codomain : RustTerm} {name : String}
+    {whnfResult : WhnfFuelResult fuel}
+    {comparison : RustDefeqFuelResult whnfResult.remaining.val}
+    (hcontext : RustRuntimeContextOK runtimeContext)
+    (hfunction : rustInferPrimitiveSumTree maxLevel
+      (contextTypes runtimeContext) fn = some fnType)
+    (hwhnf : rustWhnfFuel runtimeContext [] fuel fnType = some whnfResult)
+    (hshape : whnfResult.term = .pi name domain codomain)
+    (hargument : rustInferPrimitiveSumTree maxLevel
+      (contextTypes runtimeContext) arg = some argType)
+    (hcompare : rustDefeqFuel runtimeContext [] whnfResult.remaining.val
+      argType domain = some comparison)
+    (hequal : comparison.equal = true)
+    (hsubst : instantiateRuntimeTerm runtimeContext
+        (erase (substTop arg codomain)) =
+      MiniKernel.substTop
+        (instantiateRuntimeTerm runtimeContext (erase arg))
+        (instantiateRuntimeTermAux runtimeContext 1 (erase codomain))) :
+    ∃ inferred,
+      rustInferPrimitiveSumTreeApplicationRuntimeFuelled maxLevel fuel
+        runtimeContext fn arg = some inferred ∧
+      MiniKernel.DependentPi.HasTypeSum (instantiatedRuntimeContext runtimeContext)
+        (instantiateRuntimeTerm runtimeContext (erase (.app fn arg)))
+        (instantiateRuntimeTerm runtimeContext (erase inferred)) := by
+  have hcontextSum : MiniKernel.DependentPi.ContextOKSum
+      ((contextTypes runtimeContext).map erase) := by
+    simpa [erase_contextTypes] using hcontext.toContextOKSum
+  have hfunctionTyping := (rustInferPrimitiveSumTree_sound hcontextSum hfunction).sound
+  have hargumentTyping := (rustInferPrimitiveSumTree_sound hcontextSum hargument).sound
+  have hfunctionTyping' : MiniKernel.DependentPi.HasTypeSum
+      (eraseRuntimeContextTypes runtimeContext) (erase fn) (erase fnType) := by
+    simpa [erase_contextTypes] using hfunctionTyping
+  have hargumentTyping' : MiniKernel.DependentPi.HasTypeSum
+      (eraseRuntimeContextTypes runtimeContext) (erase arg) (erase argType) := by
+    simpa [erase_contextTypes] using hargumentTyping
+  have hfunctionInst := hcontext.instantiation_preserves_typing hfunctionTyping'
+  have hargumentInst := hcontext.instantiation_preserves_typing hargumentTyping'
+  have hfunctionScope := (MiniKernel.DependentPi.HasTypeSum.scoped hfunctionInst
+    hcontext.instantiated_contextOK.scoped).2
+  have hargumentScopes := MiniKernel.DependentPi.HasTypeSum.scoped hargumentInst
+    hcontext.instantiated_contextOK.scoped
+  have htrace := rustWhnfFuel_sound runtimeContext [] fuel fnType hwhnf
+  have hfunctionShape := htrace.empty_instantiated_scopedConv_ofSourceScope
+    hfunctionScope
+  have hfunctionShape' : MiniKernel.DependentPi.ScopedConv
+      (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase fnType))
+      (.pi (instantiateRuntimeTerm runtimeContext (erase domain))
+        (instantiateRuntimeTermAux runtimeContext 1 (erase codomain))) := by
+    simpa [hshape, instantiateRuntimeTerm, instantiateRuntimeTermAux_pi, erase]
+      using hfunctionShape
+  have hdomainScope := hfunctionShape'.2.2.1
+  have hargumentDomain := rustDefeqFuel_success_scopedConv runtimeContext
+    hcompare hequal hargumentScopes.2 hdomainScope
+  have hfunctionTyped := MiniKernel.DependentPi.HasTypeSum.convert
+    hfunctionInst hfunctionShape'
+  have hargumentTyped := MiniKernel.DependentPi.HasTypeSum.convert
+    hargumentInst hargumentDomain
+  have happTyped := MiniKernel.DependentPi.HasTypeSum.app hfunctionTyped hargumentTyped
+  have hresultEq : instantiateRuntimeTerm runtimeContext
+      (erase (substTop arg codomain)) =
+      MiniKernel.substTop
+        (instantiateRuntimeTerm runtimeContext (erase arg))
+        (instantiateRuntimeTermAux runtimeContext 1 (erase codomain)) := hsubst
+  rw [← hresultEq] at happTyped
+  have happTyped' : MiniKernel.DependentPi.HasTypeSum
+      (instantiatedRuntimeContext runtimeContext)
+      (instantiateRuntimeTerm runtimeContext (erase (.app fn arg)))
+      (instantiateRuntimeTerm runtimeContext (erase (substTop arg codomain))) := by
+    simpa [erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_app]
+      using happTyped
+  refine ⟨substTop arg codomain, ?_, happTyped'⟩
+  simp [rustInferPrimitiveSumTreeApplicationRuntimeFuelled, hfunction, hwhnf,
+    hshape, hargument, hcompare, hequal]
 
 /-- Regression input whose function domain computes to `Nat` by beta. The
 older recursive reference application branch rejects this exact case because
