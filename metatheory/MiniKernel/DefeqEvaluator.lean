@@ -43,6 +43,20 @@ theorem rustNatValueU64_toConv {term : RustTerm} {value : Nat}
         exact rustNatValue_toConv hnat
       · simp [hnat, hbound] at hvalue
 
+/-- Equal values accepted by the bounded numeric fast path are convertible,
+provided the compared terms are scoped. -/
+theorem rustNatValueU64_sameValue_scopedConv
+    {contextDepth : Nat} {left right : RustTerm} {value : Nat}
+    (hleftValue : rustNatValueU64 left = some value)
+    (hrightValue : rustNatValueU64 right = some value)
+    (hleftScoped : MiniKernel.Scoped contextDepth (erase left))
+    (hrightScoped : MiniKernel.Scoped contextDepth (erase right)) :
+    MiniKernel.DependentPi.ScopedConv contextDepth (erase left) (erase right) := by
+  have hleftConv := rustNatValueU64_toConv hleftValue
+  have hrightConv := rustNatValueU64_toConv hrightValue
+  exact ⟨MiniKernel.DependentPi.Conv.trans hleftConv
+      (MiniKernel.DependentPi.Conv.symm hrightConv), hleftScoped, hrightScoped⟩
+
 mutual
 
 /-- Run the ordered recursive field comparisons with one shared fuel budget.
