@@ -295,6 +295,8 @@ for theorem in (
     "theorem rustDefeqFuel_numericFastPath_normalized_sound",
     "theorem rustDefeqFuel_commonWhnfTarget",
     "theorem rustDefeqFuel_commonWhnfTarget_sound",
+    "theorem rustDefeqFuel_applicationBranch",
+    "theorem rustDefeqFuel_applicationBranch_sound",
     "theorem rustDefeqFuel_syntax_fastPath",
     "theorem rustDefeqFuel_syntax_fastPath_sound",
 ):

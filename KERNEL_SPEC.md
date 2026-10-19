@@ -438,8 +438,10 @@ unchanged-WHNF and numeral-recognition premises. For an empty global
 environment, a stronger theorem composes successful WHNF traces to distinct
 same-value numerals into scoped conversion of the original terms, with
 explicit scope premises. The post-WHNF common-target syntax branch also proves
-scoped conversion for arbitrary runtime contexts. General soundness for
-recursive constructor branches remains open. This is metatheory work and does not
+scoped conversion for arbitrary runtime contexts. The application branch
+proves its control flow and composes recursive function/argument conversions
+with `Conv.app`. Deriving those conversions from every successful recursive
+comparator call remains open. This is metatheory work and does not
 change the executable kernel's trusted checker.
 
 The discarded bridge attempt exposed a witness-alignment issue: separately

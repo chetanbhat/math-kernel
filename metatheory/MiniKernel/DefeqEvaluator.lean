@@ -461,6 +461,107 @@ theorem rustDefeqFuel_commonWhnfTarget_sound
     rustWhnfFuel_commonTarget_instantiated_scopedConv context hleftScoped hrightScoped
       hleftWhnf hrightWhnf hleftShape hrightShape⟩
 
+/-- Control-flow lemma for the modeled application branch: after both WHNFs,
+when the numeric fast path is unavailable, successful field comparisons are
+combined in application field order. -/
+theorem rustDefeqFuel_applicationBranch
+    (context : RustRuntimeContext) (environment : RustEnvironment)
+    {fuel : Nat} {left right functionLeft argumentLeft functionRight argumentRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {fieldResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftWhnf : rustWhnfFuel context environment fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context environment leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = .app functionLeft argumentLeft)
+    (hrightShape : rightResult.term = .app functionRight argumentRight)
+    (hfields : rustDefeqFields context environment rightResult.remaining.val
+      [(functionLeft, functionRight), (argumentLeft, argumentRight)] = some fieldResult)
+    (hfieldsEqual : fieldResult.equal = true) :
+    rustDefeqFuel context environment (fuel + 1) left right =
+      some ⟨true, ⟨fieldResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        have hfieldsBound := fieldResult.remaining.isLt
+        omega⟩⟩ := by
+  have happ : ¬ (functionLeft = functionRight ∧ argumentLeft = argumentRight) := by
+    intro h
+    apply hpostSyntax
+    rw [hleftShape, hrightShape, h.1, h.2]
+  rw [rustDefeqFuel.eq_2]
+  simp [rustNatValueU64, rustNatValue, beq_iff_eq, hsyntax, hleftWhnf, hrightWhnf,
+    hleftShape, hrightShape, happ, hfields,
+    hfieldsEqual, RustDefeqFuelResult.weakenTo]
+
+/-- The application branch is sound when its recursive field comparisons are
+sound: WHNF converts the sources to applications, and `Conv.app` combines
+the function and argument conversions. -/
+theorem rustDefeqFuel_applicationBranch_sound
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right functionLeft argumentLeft functionRight argumentRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {fieldResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = .app functionLeft argumentLeft)
+    (hrightShape : rightResult.term = .app functionRight argumentRight)
+    (hfields : rustDefeqFields context [] rightResult.remaining.val
+      [(functionLeft, functionRight), (argumentLeft, argumentRight)] = some fieldResult)
+    (hfieldsEqual : fieldResult.equal = true)
+    (hfunctionConv : MiniKernel.DependentPi.ScopedConv
+      (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase functionLeft))
+      (instantiateRuntimeTerm context (erase functionRight)))
+    (hargumentConv : MiniKernel.DependentPi.ScopedConv
+      (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase argumentLeft))
+      (instantiateRuntimeTerm context (erase argumentRight))) :
+    (rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨fieldResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        have hfieldsBound := fieldResult.remaining.isLt
+        omega⟩⟩) ∧
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left
+      (.app functionLeft argumentLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right
+      (.app functionRight argumentRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound context []
+      leftResult.remaining.val right hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightOuter := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  have hleftOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left))
+      (.app (instantiateRuntimeTerm context (erase functionLeft))
+        (instantiateRuntimeTerm context (erase argumentLeft))) := by
+    simpa [erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_app] using hleftOuter.1
+  have hrightOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right))
+      (.app (instantiateRuntimeTerm context (erase functionRight))
+        (instantiateRuntimeTerm context (erase argumentRight))) := by
+    simpa [erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_app] using hrightOuter.1
+  exact ⟨rustDefeqFuel_applicationBranch context [] hsyntax hpostSyntax
+      hleftWhnf hrightWhnf hleftShape hrightShape hfields hfieldsEqual,
+    ⟨MiniKernel.DependentPi.Conv.trans hleftOuterConv
+        (MiniKernel.DependentPi.Conv.trans
+          (MiniKernel.DependentPi.Conv.app hfunctionConv.1 hargumentConv.1)
+          (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
+      hleftScoped, hrightScoped⟩⟩
+
 /-- Exact syntax is accepted before consulting fuel, leaving the budget intact. -/
 theorem rustDefeqFuel_syntax_fastPath (context : RustRuntimeContext)
     (environment : RustEnvironment) (fuel : Nat) (term : RustTerm) :
