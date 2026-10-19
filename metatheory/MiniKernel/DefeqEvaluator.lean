@@ -730,6 +730,119 @@ theorem rustDefeqFuel_applicationBranch_inductionStep
     hleftScoped hrightScoped hleftWhnf hrightWhnf hleftShape hrightShape
     hfields hfieldsEqual hfunctionConv hargumentConv
 
+/-- Control-flow lemma for the successor branch after a successful pair of
+WHNFs and failed numeric fast paths. -/
+theorem rustDefeqFuel_successorBranch_control
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right predecessorLeft predecessorRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {predecessorResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftValue : rustNatValueU64 leftResult.term = none)
+    (hrightValue : rustNatValueU64 rightResult.term = none)
+    (hleftShape : leftResult.term = .succ predecessorLeft)
+    (hrightShape : rightResult.term = .succ predecessorRight)
+    (hpredecessor : rustDefeqFuel context [] rightResult.remaining.val
+      predecessorLeft predecessorRight = some predecessorResult)
+    (hpredecessorEqual : predecessorResult.equal = true) :
+    rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨predecessorResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        have hpredecessorBound := predecessorResult.remaining.isLt
+        omega⟩⟩ := by
+  have hpredecessorNe : predecessorLeft ≠ predecessorRight := by
+    intro heq
+    apply hpostSyntax
+    rw [hleftShape, hrightShape, heq]
+  have hleftValueSucc : rustNatValueU64 (.succ predecessorLeft) = none := by
+    simpa [hleftShape] using hleftValue
+  have hrightValueSucc : rustNatValueU64 (.succ predecessorRight) = none := by
+    simpa [hrightShape] using hrightValue
+  rw [rustDefeqFuel.eq_2]
+  simp [beq_iff_eq, hsyntax, hleftWhnf, hrightWhnf,
+    hleftShape, hrightShape, hpredecessorNe, hleftValueSucc, hrightValueSucc,
+    hpredecessor, hpredecessorEqual, RustDefeqFuelResult.weakenTo]
+
+/-- Control-flow and soundness step for successor comparisons. Once the
+bounded numeral fast path is unavailable, the recursive predecessor proof
+transports through `Conv.succ`. -/
+theorem rustDefeqFuel_successorBranch_inductionStep
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right predecessorLeft predecessorRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {predecessorResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftValue : rustNatValueU64 leftResult.term = none)
+    (hrightValue : rustNatValueU64 rightResult.term = none)
+    (hleftShape : leftResult.term = .succ predecessorLeft)
+    (hrightShape : rightResult.term = .succ predecessorRight)
+    (hpredecessor : rustDefeqFuel context [] rightResult.remaining.val
+      predecessorLeft predecessorRight = some predecessorResult)
+    (hpredecessorEqual : predecessorResult.equal = true)
+    (hih : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      subFuel < fuel + 1 →
+      rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true →
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase subLeft))
+        (instantiateRuntimeTerm context (erase subRight))) :
+    (rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨predecessorResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        have hpredecessorBound := predecessorResult.remaining.isLt
+        omega⟩⟩) ∧
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hpredecessorFuelLt : rightResult.remaining.val < fuel + 1 := by
+    have hrightBound := rightResult.remaining.isLt
+    omega
+  have hpredecessorConv := hih hpredecessorFuelLt hpredecessor hpredecessorEqual
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left
+      (.succ predecessorLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right
+      (.succ predecessorRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound context []
+      leftResult.remaining.val right hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightOuter := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  have hleftOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left))
+      (.succ (instantiateRuntimeTerm context (erase predecessorLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_succ] using hleftOuter.1
+  have hrightOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right))
+      (.succ (instantiateRuntimeTerm context (erase predecessorRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_succ] using hrightOuter.1
+  have hmodel := rustDefeqFuel_successorBranch_control context hsyntax hpostSyntax
+    hleftWhnf hrightWhnf hleftValue hrightValue hleftShape hrightShape
+    hpredecessor hpredecessorEqual
+  exact ⟨hmodel, ⟨MiniKernel.DependentPi.Conv.trans hleftOuterConv
+      (MiniKernel.DependentPi.Conv.trans
+        (MiniKernel.DependentPi.Conv.succ hpredecessorConv.1)
+        (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
+    hleftScoped, hrightScoped⟩⟩
+
 /-- Exact syntax is accepted before consulting fuel, leaving the budget intact. -/
 theorem rustDefeqFuel_syntax_fastPath (context : RustRuntimeContext)
     (environment : RustEnvironment) (fuel : Nat) (term : RustTerm) :

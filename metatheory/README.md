@@ -155,7 +155,9 @@ induction-step theorem then derives their conversions from a smaller-fuel
 soundness hypothesis. A reusable field-fold theorem now turns any successful
 true field list into pointwise scoped conversions, given a soundness premise
 for its recursive comparisons. Closing that premise for all evaluator cases
-remains open.
+remains open. A successor-branch induction step also composes a smaller-fuel
+predecessor conversion through `Conv.succ` when the bounded numeral fast path
+does not apply.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.

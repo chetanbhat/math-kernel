@@ -301,6 +301,8 @@ for theorem in (
     "theorem rustDefeqFields_true_cons_decompose",
     "theorem rustDefeqFields_true_scopedConv",
     "theorem rustDefeqFuel_applicationBranch_inductionStep",
+    "theorem rustDefeqFuel_successorBranch_control",
+    "theorem rustDefeqFuel_successorBranch_inductionStep",
     "theorem rustDefeqFuel_syntax_fastPath",
     "theorem rustDefeqFuel_syntax_fastPath_sound",
 ):

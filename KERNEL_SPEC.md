@@ -447,7 +447,9 @@ calls, and the application induction step derives their conversions from a
 smaller-fuel soundness hypothesis. A reusable field-fold theorem produces
 pointwise scoped conversions from a true field-list result under a recursive
 soundness premise. Establishing that premise for every evaluator case remains
-open. This is metatheory work and does not
+open. A successor-branch induction step similarly composes predecessor
+conversion through `Conv.succ` when the bounded numeric path is unavailable.
+This is metatheory work and does not
 change the executable kernel's trusted checker.
 
 The discarded bridge attempt exposed a witness-alignment issue: separately
