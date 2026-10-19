@@ -826,6 +826,12 @@ Equality formation and reflexivity now have exact reference cases too: both
 equality endpoints and reflexivity values must have the annotated type exactly.
 Computation examples establish `Nat` equality formation and reflexivity; the
 fragment soundness theorem supplies their declarative typing derivations.
+EqRec now has an exact-shape reference case for path induction. It checks the
+annotated carrier and left endpoint, the two binder motive shape and equality
+proof domain, the reflexive base case, target value, and equality proof; its
+result type is the motive applied to the target and proof. A local-context
+computation example exercises the binder lifting and dependent equation type.
+Motives or premises accepted only after conversion/WHNF are still excluded.
 One conversion path is now connected: a finite modeled Rust WHNF sequence in
 an empty global environment yields Lean `ScopedConv` when both endpoints are
 scoped, and the sequence preserves scope from its source. `RustAppInfer` now

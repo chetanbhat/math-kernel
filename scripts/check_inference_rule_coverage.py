@@ -148,6 +148,8 @@ for marker in (
     "| .unitRec motive base target =>",
     "| .eq type left right =>",
     "| .refl type value =>",
+    "| .eqRec type left motive base value equation =>",
+    "if proofDomain == .eq (lift type 0 1) (lift left 0 1) (.bound 0) then",
     "if rustInferPrimitive maxLevel context base ==",
     "some (.pi _ .natTy (.sort level)) =>",
     "| .fst pair =>",
@@ -191,6 +193,7 @@ for marker in (
     "check_known_type(env, ctx, z, &mz, fuel)?;",
     "Term::Eq(a, x, y) => {",
     "Term::Refl(a, x) => {",
+    "Term::EqRec(a, lhs, m, h, x, e) => {",
 ):
     if marker not in rust_infer:
         errors.append(f"Rust primitive inference source branch changed: {marker}")

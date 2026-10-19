@@ -6261,12 +6261,12 @@ inductive RustInferFragment (maxLevel : Nat) :
       RustInferFragment maxLevel context (.refl type value)
         (.eq type value value)
   | eqRec {context : RustContext} {type left motive base value equation : RustTerm}
-      {typeLevel motiveLevel : Nat} :
+      {typeLevel motiveLevel : Nat} {xName eName : String} :
       RustInferFragment maxLevel context type (.sort typeLevel) →
       RustInferFragment maxLevel context left type →
       RustInferFragment maxLevel context motive
-        (.pi "x" type
-          (.pi "e" (.eq (lift type 0 1) (lift left 0 1) (.bound 0))
+        (.pi xName type
+          (.pi eName (.eq (lift type 0 1) (lift left 0 1) (.bound 0))
             (.sort motiveLevel))) →
       RustInferFragment maxLevel context base
         (.app (.app motive left) (.refl type left)) →
@@ -6370,7 +6370,7 @@ theorem RustInferFragment.sound {maxLevel : Nat} {context : RustContext}
       exact MiniKernel.DependentPi.HasTypeSum.refl
         htype.sound hvalue.sound
   | eqRec htype hleft hmotive hbase hvalue hequation =>
-      rename_i type left motive base value equation typeLevel motiveLevel
+      rename_i type left motive base value equation typeLevel motiveLevel xName eName
       have hmotive' : MiniKernel.DependentPi.HasTypeSum (context.map erase)
           (erase motive) (.pi (erase type)
             (.pi (.eq (MiniKernel.liftBy 1 0 (erase type))
@@ -6466,6 +6466,29 @@ def rustInferPrimitive (maxLevel : Nat) (context : RustContext) :
             some (.eq type value value)
           else none
       | _ => none
+  | .eqRec type left motive base value equation =>
+      match rustInferPrimitive maxLevel context type with
+      | some (.sort _) =>
+          if rustInferPrimitive maxLevel context left == some type then
+            match rustInferPrimitive maxLevel context motive with
+            | some (.pi _ motiveDomain
+                (.pi _ proofDomain (.sort _))) =>
+                if motiveDomain == type then
+                  if proofDomain == .eq (lift type 0 1) (lift left 0 1) (.bound 0) then
+                    if rustInferPrimitive maxLevel context base ==
+                        some (.app (.app motive left) (.refl type left)) then
+                      if rustInferPrimitive maxLevel context value == some type then
+                        if rustInferPrimitive maxLevel context equation ==
+                            some (.eq type left value) then
+                          some (.app (.app motive value) equation)
+                        else none
+                      else none
+                    else none
+                  else none
+                else none
+            | _ => none
+          else none
+      | _ => none
   | .empty => some (.sort 0)
   | .emptyRec motive proof =>
       match rustInferPrimitive maxLevel context motive with
@@ -6549,6 +6572,16 @@ example : rustInferPrimitive 8 [] (.eq .natTy .zero .zero) =
 
 example : rustInferPrimitive 8 [] (.refl .natTy .zero) =
     some (.eq .natTy .zero .zero) := rfl
+
+example : rustInferPrimitive 8
+    [.eq .natTy .zero (.bound 0), .natTy,
+      .app (.app (.bound 0) .zero) (.refl .natTy .zero),
+      .pi "x" .natTy
+        (.pi "e" (.eq (lift .natTy 0 1) (lift .zero 0 1) (.bound 0))
+          (.sort 1))]
+    (.eqRec .natTy .zero (.bound 3) (.bound 2) (.bound 1) (.bound 0)) =
+    some (.app (.app (.bound 3) (.bound 1)) (.bound 0)) := by
+  decide
 
 /-- Every successful result of the primitive executable reference model
 constructs the corresponding algorithm-shaped inference evidence. -/
@@ -6780,6 +6813,71 @@ theorem rustInferPrimitive_sound {maxLevel : Nat} {context : RustContext}
                 cases hresult
                 exact .refl (ihType htype) (ihValue hvalue')
               · simp [htype, hvalue] at hresult
+          | _ => simp [htype] at hresult
+  | eqRec type left motive base value equation
+      ihType ihLeft ihMotive ihBase ihValue ihEquation =>
+      unfold rustInferPrimitive at hresult
+      cases htype : rustInferPrimitive maxLevel context type with
+      | none => simp [htype] at hresult
+      | some typeSort =>
+          cases typeSort with
+          | sort typeLevel =>
+              by_cases hleft : rustInferPrimitive maxLevel context left == some type
+              · have hleft' : rustInferPrimitive maxLevel context left = some type :=
+                  beq_iff_eq.mp hleft
+                cases hmotive : rustInferPrimitive maxLevel context motive with
+                | none => simp [htype, hleft, hmotive] at hresult
+                | some motiveType =>
+                    cases motiveType with
+                    | pi xName motiveDomain codomain =>
+                        cases codomain with
+                        | pi eName proofDomain resultType =>
+                            cases resultType with
+                            | sort motiveLevel =>
+                                by_cases hdomain : motiveDomain == type
+                                · have hdomain' : motiveDomain = type := beq_iff_eq.mp hdomain
+                                  by_cases hproofDomain : proofDomain ==
+                                      .eq (lift type 0 1) (lift left 0 1) (.bound 0)
+                                  · have hproofDomain' : proofDomain =
+                                        .eq (lift type 0 1) (lift left 0 1) (.bound 0) :=
+                                      beq_iff_eq.mp hproofDomain
+                                    by_cases hbase : rustInferPrimitive maxLevel context base ==
+                                        some (.app (.app motive left) (.refl type left))
+                                    · have hbase' : rustInferPrimitive maxLevel context base =
+                                          some (.app (.app motive left) (.refl type left)) :=
+                                        beq_iff_eq.mp hbase
+                                      by_cases hvalue : rustInferPrimitive maxLevel context value ==
+                                          some type
+                                      · have hvalue' : rustInferPrimitive maxLevel context value =
+                                            some type := beq_iff_eq.mp hvalue
+                                        by_cases hequation : rustInferPrimitive maxLevel context equation ==
+                                            some (.eq type left value)
+                                        · have hequation' : rustInferPrimitive maxLevel context equation =
+                                              some (.eq type left value) := beq_iff_eq.mp hequation
+                                          simp [htype, hleft, hmotive, hdomain, hproofDomain,
+                                            hbase, hvalue, hequation] at hresult
+                                          cases hresult
+                                          have hmotive' : rustInferPrimitive maxLevel context motive =
+                                              some (.pi xName type
+                                                (.pi eName
+                                                  (.eq (lift type 0 1) (lift left 0 1) (.bound 0))
+                                                  (.sort motiveLevel))) := by
+                                            simpa [hdomain', hproofDomain'] using hmotive
+                                          exact .eqRec (ihType htype) (ihLeft hleft')
+                                            (ihMotive hmotive') (ihBase hbase')
+                                            (ihValue hvalue') (ihEquation hequation')
+                                        · simp [htype, hleft, hmotive, hdomain, hproofDomain,
+                                            hbase, hvalue, hequation] at hresult
+                                      · simp [htype, hleft, hmotive, hdomain, hproofDomain,
+                                          hbase, hvalue] at hresult
+                                    · simp [htype, hleft, hmotive, hdomain, hproofDomain,
+                                        hbase] at hresult
+                                  · simp [htype, hleft, hmotive, hdomain, hproofDomain] at hresult
+                                · simp [htype, hleft, hmotive, hdomain] at hresult
+                            | _ => simp [htype, hleft, hmotive] at hresult
+                        | _ => simp [htype, hleft, hmotive] at hresult
+                    | _ => simp [htype, hleft, hmotive] at hresult
+              · simp [htype, hleft] at hresult
           | _ => simp [htype] at hresult
   | natRec motive base step target ihMotive ihBase ihStep ihTarget =>
       unfold rustInferPrimitive at hresult
@@ -7040,7 +7138,7 @@ theorem RustInferFragment.soundConv {maxLevel : Nat} {context : RustContext}
       exact MiniKernel.DependentPi.HasTypeConv.refl
         htype.soundConv hvalue.soundConv
   | eqRec htype hleft hmotive hbase hvalue hequation =>
-      rename_i type left motive base value equation typeLevel motiveLevel
+      rename_i type left motive base value equation typeLevel motiveLevel xName eName
       have hmotive' : MiniKernel.DependentPi.HasTypeConv (context.map erase)
           (erase motive) (.pi (erase type)
             (.pi (.eq (MiniKernel.liftBy 1 0 (erase type))
