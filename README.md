@@ -112,7 +112,9 @@ elaboration, and the kernel never sees them again.
   successor equation and the exponent addition law, with the zero and one
   power identities checked by induction and theorem application. It proves
   the power of a product law by rearranging factors with checked associativity
-  and commutativity.
+  and commutativity. It encodes natural `<=` as a witness-carrying Sigma
+  relation and proves reflexivity, additive introduction, and transitivity
+  using `obtain` and `calc`.
   It proves `0 + n = n` and exercises nested binder lifting in induction and
   cases expansions.
 - [`arithmetic/README.md`](arithmetic/README.md) — the proof map and

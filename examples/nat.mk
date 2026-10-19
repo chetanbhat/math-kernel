@@ -478,6 +478,62 @@
 (check (app powZeroSucc 8)
   (Eq Nat (app (app pow zero) (succ 8)) zero))
 
+; A first-order natural order encoded with existing existential and equality
+; types: a <= b means that a has an additive witness taking it to b.
+(def Le (pi (a : Nat) (pi (b : Nat) (Type 0)))
+  (lam (a : Nat)
+    (lam (b : Nat)
+      (Prop.Exists (k : Nat) (Eq Nat (app (app add a) k) b)))))
+(def leRefl
+  (pi (n : Nat) (app (app Le n) n))
+  (intro
+    (change (Prop.Exists (k : Nat) (Eq Nat (app (app add n) k) n))
+      (exists zero rfl))))
+(def leAddRight
+  (pi (a : Nat) (pi (b : Nat)
+    (app (app Le a) (app (app add a) b))))
+  (intro
+    (intro
+      (change (Prop.Exists (k : Nat) (Eq Nat (app (app add a) k) (app (app add a) b)))
+        (exists b rfl)))))
+(def leAddComm
+  (pi (a : Nat) (pi (b : Nat)
+    (app (app Le a) (app (app add b) a))))
+  (intro
+    (intro
+      (change (Prop.Exists (k : Nat) (Eq Nat (app (app add a) k) (app (app add b) a)))
+        (exists b (apply addComm a b))))))
+(def leTrans
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (hab : (app (app Le a) b))
+      (pi (hbc : (app (app Le b) c)) (app (app Le a) c))))))
+  (intro
+    (intro
+      (intro
+        (intro
+          (intro
+            (obtain (x : Nat) (hx : (Eq Nat (app (app add a) x) b)) hab
+              (obtain (y : Nat) (hy : (Eq Nat (app (app add b) y) c)) hbc
+                (change (Prop.Exists (k : Nat) (Eq Nat (app (app add a) k) c))
+                  (exists (app (app add x) y)
+                  (calc
+                    (step (app (app add (app (app add a) x)) y)
+                      (symm (apply addAssoc a x y)))
+                    (step (app (app add b) y)
+                      (apply congr Nat Nat
+                        (lam (z : Nat) (app (app add z) y))
+                        (app (app add a) x) b hx))
+                    (done hy))))))))))))
+(check (app leRefl 7) (app (app Le 7) 7))
+(check (app (app leAddRight 4) 3)
+  (app (app Le 4) (app (app add 4) 3)))
+(check (app (app leAddComm 2) 3)
+  (app (app Le 2) (app (app add 3) 2)))
+(check (app (app (app (app (app leTrans 2) 3) 5)
+        (app (app leAddRight 2) 1))
+        (app (app leAddRight 3) 2))
+  (app (app Le 2) 5))
+
 (check (app addZeroLeft 5) (Eq Nat (app (app add zero) 5) 5))
 
 ; Substitution of the induction index respects a shadowing inner binder.
