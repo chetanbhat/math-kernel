@@ -3631,6 +3631,77 @@ theorem rustDefeqFuel_sumRecBranch_success_sound
     hleftShape hrightShape hfields hfieldsEqual hih
   exact rustDefeqFuel_actualResult_of_soundStep context [] heval hstep rfl
 
+
+/-- SumRec branch soundness from the field conversions supplied by the mutual
+fields induction. -/
+theorem rustDefeqFuel_sumRecBranch_success_sound_of_fieldConversions
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right motiveLeft leftHandlerLeft rightHandlerLeft targetLeft
+      motiveRight leftHandlerRight rightHandlerRight targetRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {fieldResult : RustDefeqFuelResult rightResult.remaining.val}
+    {result : RustDefeqFuelResult (fuel + 1)}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term =
+      .sumRec motiveLeft leftHandlerLeft rightHandlerLeft targetLeft)
+    (hrightShape : rightResult.term =
+      .sumRec motiveRight leftHandlerRight rightHandlerRight targetRight)
+    (hfields : rustDefeqFields context [] rightResult.remaining.val
+      [(motiveLeft, motiveRight), (leftHandlerLeft, leftHandlerRight),
+        (rightHandlerLeft, rightHandlerRight), (targetLeft, targetRight)] = some fieldResult)
+    (hfieldsEqual : fieldResult.equal = true)
+    (hfieldConversions : RustDefeqFieldConversions context
+      (instantiatedRuntimeContext context).length
+      [(motiveLeft, motiveRight), (leftHandlerLeft, leftHandlerRight),
+        (rightHandlerLeft, rightHandlerRight), (targetLeft, targetRight)])
+    (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
+    result.equal = true ∧
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase left))
+        (instantiateRuntimeTerm context (erase right)) := by
+  rcases rustDefeqFieldConversions_four context (instantiatedRuntimeContext context).length
+      hfieldConversions with ⟨hmotiveConv, hleftHandlerConv, hrightHandlerConv, htargetConv⟩
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left
+      (.sumRec motiveLeft leftHandlerLeft rightHandlerLeft targetLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right
+      (.sumRec motiveRight leftHandlerRight rightHandlerRight targetRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightOuter := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  have hleftOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left))
+      (.sumRec (instantiateRuntimeTerm context (erase motiveLeft))
+        (instantiateRuntimeTerm context (erase leftHandlerLeft))
+        (instantiateRuntimeTerm context (erase rightHandlerLeft))
+        (instantiateRuntimeTerm context (erase targetLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_sumRec]
+      using hleftOuter.1
+  have hrightOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right))
+      (.sumRec (instantiateRuntimeTerm context (erase motiveRight))
+        (instantiateRuntimeTerm context (erase leftHandlerRight))
+        (instantiateRuntimeTerm context (erase rightHandlerRight))
+        (instantiateRuntimeTerm context (erase targetRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_sumRec]
+      using hrightOuter.1
+  have hinner := MiniKernel.DependentPi.Conv.sumRec
+    hmotiveConv.1 hleftHandlerConv.1 hrightHandlerConv.1 htargetConv.1
+  have hconv := MiniKernel.DependentPi.Conv.trans hleftOuterConv
+    (MiniKernel.DependentPi.Conv.trans hinner (MiniKernel.DependentPi.Conv.symm hrightOuterConv))
+  have hcontrol := rustDefeqFuel_sumRecBranch_control context hsyntax hpostSyntax
+    hleftWhnf hrightWhnf hleftShape hrightShape hfields hfieldsEqual
+  exact rustDefeqFuel_actualResult_of_soundStep context [] heval
+    ⟨hcontrol, ⟨hconv, hleftScoped, hrightScoped⟩⟩ rfl
+
 /-- Control-flow proof for the UnitRec branch with its three ordered fields. -/
 theorem rustDefeqFuel_unitRecBranch_control
     (context : RustRuntimeContext)
