@@ -77,7 +77,9 @@ tactic blocks, automatic goal solving, and induction over other datatypes are
 not provided; `intro` is the only recursively nestable form. In the independent
 Lean model, audited typing theorems show the generated And pair, Or injections,
 and Empty elimination are well typed when their component terms have the
-stated types. These are theorems about the model expansions; arbitrary
+stated types. A further theorem types the Sum-cases lambda from the dependent
+`SumRec` rule's motive, lifted branches, and target premises in the target-
+extended context. These are theorems about the model expansions; arbitrary
 Rust/C# source-to-AST refinement remains open.
 
 ## Built-in type rules
