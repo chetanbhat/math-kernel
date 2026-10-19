@@ -1794,6 +1794,69 @@ theorem rustDefeqFuel_sumBranch_inductionStep
         (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
     hleftScoped, hrightScoped⟩⟩
 
+/-- The binary-sum branch consumes two scoped field-fold conversions to prove
+the evaluator result and the corresponding scoped constructor conversion. -/
+theorem rustDefeqFuel_sumBranch_sound_of_fieldConversions
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right leftA leftB rightA rightB : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {fieldResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = .sum leftA leftB)
+    (hrightShape : rightResult.term = .sum rightA rightB)
+    (hfields : rustDefeqFields context [] rightResult.remaining.val
+      [(leftA, rightA), (leftB, rightB)] = some fieldResult)
+    (hfieldsEqual : fieldResult.equal = true)
+    (hfieldConversions : RustDefeqFieldConversions context
+      (instantiatedRuntimeContext context).length [(leftA, rightA), (leftB, rightB)]) :
+    (rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨fieldResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        have hfieldsBound := fieldResult.remaining.isLt
+        omega⟩⟩) ∧
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  obtain ⟨hleftConv, hrightConv⟩ :=
+    rustDefeqFieldConversions_two context (instantiatedRuntimeContext context).length
+      hfieldConversions
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left (.sum leftA leftB) := by
+    simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right (.sum rightA rightB) := by
+    simpa [hrightShape] using rustWhnfFuel_sound context [] leftResult.remaining.val right
+      hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightOuter := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  have hleftOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left))
+      (.sum (instantiateRuntimeTerm context (erase leftA))
+        (instantiateRuntimeTerm context (erase leftB))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_sum] using hleftOuter.1
+  have hrightOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right))
+      (.sum (instantiateRuntimeTerm context (erase rightA))
+        (instantiateRuntimeTerm context (erase rightB))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_sum] using hrightOuter.1
+  have hsumConv := MiniKernel.DependentPi.Conv.sum hleftConv.1 hrightConv.1
+  have hcontrol := rustDefeqFuel_sumBranch_control context hsyntax hpostSyntax
+    hleftWhnf hrightWhnf hleftShape hrightShape hfields hfieldsEqual
+  exact ⟨hcontrol, ⟨MiniKernel.DependentPi.Conv.trans hleftOuterConv
+      (MiniKernel.DependentPi.Conv.trans hsumConv
+        (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
+    hleftScoped, hrightScoped⟩⟩
+
 /-- Control-flow proof for identity-type comparison and its ordered fields. -/
 theorem rustDefeqFuel_eqBranch_control
     (context : RustRuntimeContext)
