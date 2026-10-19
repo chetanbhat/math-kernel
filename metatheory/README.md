@@ -853,6 +853,17 @@ recursive inference with a successful fuelled comparison for the inferred
 type and expected type, covering every constructor implemented by that
 recursive reference function rather than only application.
 
+To close the recursive model's exact-shape application gap without changing
+its established soundness proof, `rustInferPrimitiveSumTreeApplicationFuelled`
+models the application root operation in executable order: function inference,
+fuelled WHNF, argument inference, then fuelled domain comparison. Its soundness
+theorem derives the declarative application rule, and a beta-domain regression
+demonstrates the old exact-shape tree rejects the case while the new model
+accepts it. Recursive inference of the function and argument still uses the
+older reference function, and the separate stage budgets do not yet model the
+executable's shared fuel counter. This is an explicit first slice, not full
+recursive inference correspondence.
+
 ## Cross-implementation verification record
 
 The latest `./scripts/verify_all.sh` run on 2026-10-19 passed the Rust suite

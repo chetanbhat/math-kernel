@@ -8115,6 +8115,101 @@ theorem rustInferPrimitiveSumTree_successfulCheck_fuelled_empty
       runtimeEnvironmentContext, eraseRuntimeContextTypes] using
       (MiniKernel.DependentPi.HasTypeSum.convert hvalueTyped hconversion)
 
+/-- A root-application model layered over the recursive inference reference.
+It follows the executable order for application: infer the function, WHNF its
+type, infer the argument, then run definitional equality on the argument type
+and Pi domain. Inference itself remains the current unmetered reference
+function; WHNF and comparison use their audited fuelled models. -/
+def rustInferPrimitiveSumTreeApplicationFuelled (maxLevel whnfFuel comparisonFuel : Nat)
+    (fn arg : RustTerm) : Option RustTerm :=
+  match rustInferPrimitiveSumTree maxLevel [] fn with
+  | none => none
+  | some fnType =>
+      match rustWhnfFuel [] [] whnfFuel fnType with
+      | none => none
+      | some whnfResult =>
+          match whnfResult.term with
+          | .pi _ domain codomain =>
+              match rustInferPrimitiveSumTree maxLevel [] arg with
+              | none => none
+              | some argType =>
+                  match rustDefeqFuel [] [] comparisonFuel argType domain with
+                  | none => none
+                  | some comparison =>
+                      if comparison.equal then some (substTop arg codomain) else none
+          | _ => none
+
+/-- Regression input whose function domain computes to `Nat` by beta. The
+older recursive reference application branch rejects this exact case because
+it compares inferred types syntactically; the operation-level model below
+uses WHNF and conversion, as the executable ports do. -/
+def rustApplicationConvertibleNatDomain : RustTerm :=
+  .app (.lam "A" (.sort 1) (.bound 0)) .natTy
+
+def rustApplicationConvertibleNatFunction : RustTerm :=
+  .lam "n" rustApplicationConvertibleNatDomain (.bound 0)
+
+#guard rustInferPrimitiveSumTree 8 []
+  (.app rustApplicationConvertibleNatFunction .zero) = none
+
+#guard rustInferPrimitiveSumTreeApplicationFuelled 8 10 100
+  rustApplicationConvertibleNatFunction .zero =
+    some rustApplicationConvertibleNatDomain
+
+/-- Every successful root-application model run produces declarative Sum
+typing. The premises expose each operation result so this theorem also serves
+as a compositional, kernel-checked rule bridge for the model's evaluation
+order. -/
+theorem rustInferPrimitiveSumTreeApplicationFuelled_sound
+    {maxLevel whnfFuel comparisonFuel : Nat}
+    {fn arg fnType argType domain codomain : RustTerm} {name : String}
+    {whnfResult : WhnfFuelResult whnfFuel}
+    {comparison : RustDefeqFuelResult comparisonFuel}
+    (hfunction : rustInferPrimitiveSumTree maxLevel [] fn = some fnType)
+    (hwhnf : rustWhnfFuel [] [] whnfFuel fnType = some whnfResult)
+    (hshape : whnfResult.term = .pi name domain codomain)
+    (hargument : rustInferPrimitiveSumTree maxLevel [] arg = some argType)
+    (hcompare : rustDefeqFuel [] [] comparisonFuel argType domain = some comparison)
+    (hequal : comparison.equal = true) :
+    ∃ inferred,
+      rustInferPrimitiveSumTreeApplicationFuelled maxLevel whnfFuel comparisonFuel
+        fn arg = some inferred ∧
+      MiniKernel.DependentPi.HasTypeSum [] (erase (.app fn arg)) (erase inferred) := by
+  let hcontext : MiniKernel.DependentPi.ContextOKSum
+      (([] : RustContext).map erase) :=
+    .base MiniKernel.DependentPi.ContextOKConv.nil
+  let hfunctionFragment := rustInferPrimitiveSumTree_sound hcontext hfunction
+  let hargumentFragment := rustInferPrimitiveSumTree_sound hcontext hargument
+  have hfunctionTyped := hfunctionFragment.sound
+  have hfunctionScoped : MiniKernel.Scoped 0 (erase fnType) :=
+    (MiniKernel.DependentPi.HasTypeSum.scoped hfunctionTyped
+      MiniKernel.DependentPi.ContextScoped.nil).2
+  have hwhnfTrace := rustWhnfFuel_sound [] [] whnfFuel fnType hwhnf
+  have henvWhnfTrace := hwhnfTrace.noValues_toEnv (by intro index; rfl)
+  have hwhnfResultScoped := henvWhnfTrace.empty_preserves_scope 0 hfunctionScoped
+  have hshapeScoped : MiniKernel.Scoped 0 (erase (.pi name domain codomain)) := by
+    simpa [hshape] using hwhnfResultScoped
+  have hfunctionShape := rustWhnfFuel_toScopedConversion_sum []
+    (by intro index; rfl) (target := .pi name domain codomain) whnfFuel
+    hfunctionScoped hshapeScoped hwhnf hshape
+  have hdomainScoped : MiniKernel.Scoped 0 (erase domain) := by
+    simpa [erase, MiniKernel.Scoped] using hshapeScoped.1
+  have hargumentTyped := hargumentFragment.sound
+  have hargumentTypeScoped : MiniKernel.Scoped 0 (erase argType) :=
+    (MiniKernel.DependentPi.HasTypeSum.scoped hargumentTyped
+      MiniKernel.DependentPi.ContextScoped.nil).2
+  have hargumentDomain := rustDefeqFuel_success_scopedConv [] hcompare hequal
+    hargumentTypeScoped hdomainScoped
+  have hfunctionShape' : MiniKernel.DependentPi.ScopedConv 0
+      (erase fnType) (erase (.pi name domain codomain)) := by
+    simpa [erase, contextTypes] using hfunctionShape
+  have happlication : RustSumAppInfer maxLevel [] (.app fn arg)
+      (substTop arg codomain) := by
+    exact .app hfunctionFragment hfunctionShape' hargumentFragment hargumentDomain
+  refine ⟨substTop arg codomain, ?_, happlication.sound⟩
+  simp [rustInferPrimitiveSumTreeApplicationFuelled, hfunction, hwhnf,
+    hshape, hargument, hcompare, hequal]
+
 /-- Connect the NatRec relation's conversion premises to successful fuelled
 Rust definitional-equality checks. The child inference derivations and scope
 proofs remain explicit; each equality result is obtained from the evaluator
