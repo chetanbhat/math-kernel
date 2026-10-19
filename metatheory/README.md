@@ -882,7 +882,7 @@ currently a regression model; its soundness theorem remains open.
 ## Cross-implementation verification record
 
 The latest `./scripts/verify_all.sh` run on 2026-10-19 passed the Rust suite
-(41 tests), C# self-test (77 checks), release builds, 48 fixture/example
+(42 tests), C# self-test (78 checks), release builds, 48 fixture/example
 results and 176 differential cases, Lean build and axiom-hole audit, and all
 structural source guards, including 28-constructor AST and binder parity.
 These checks are regression evidence; the source guards do not prove that the
