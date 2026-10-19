@@ -935,8 +935,7 @@ theorem rustDefeqFuel_succNatLitBranch_success_sound
     (hih : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
       {subResult : RustDefeqFuelResult subFuel},
       subFuel < fuel + 1 → rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
-      subResult.equal = true → MiniKernel.DependentPi.ScopedConv
-        (instantiatedRuntimeContext context).length
+      subResult.equal = true → MiniKernel.DependentPi.Conv
         (instantiateRuntimeTerm context (erase subLeft))
         (instantiateRuntimeTerm context (erase subRight)))
     (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
@@ -950,7 +949,7 @@ theorem rustDefeqFuel_succNatLitBranch_success_sound
   have hstep := rustDefeqFuel_succNatLit_success_inductionStep context hsyntax
     hleftWhnf hrightWhnf hleftShape hrightShape hleftValue hrightValue hnumber
     hrecursive hrecursiveTrue
-    (fun heval' htrue => (hih hrecursiveFuelLt heval' htrue).1)
+    (fun heval' htrue => hih hrecursiveFuelLt heval' htrue)
   exact rustDefeqFuel_actualResult_of_soundStep context [] heval
     ⟨hstep.1, hstep.2, hleftScoped, hrightScoped⟩
     (by simpa [RustDefeqFuelResult.weakenTo] using hrecursiveTrue)
@@ -981,8 +980,7 @@ theorem rustDefeqFuel_natLitSuccBranch_success_sound
     (hih : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
       {subResult : RustDefeqFuelResult subFuel},
       subFuel < fuel + 1 → rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
-      subResult.equal = true → MiniKernel.DependentPi.ScopedConv
-        (instantiatedRuntimeContext context).length
+      subResult.equal = true → MiniKernel.DependentPi.Conv
         (instantiateRuntimeTerm context (erase subLeft))
         (instantiateRuntimeTerm context (erase subRight)))
     (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
@@ -996,7 +994,7 @@ theorem rustDefeqFuel_natLitSuccBranch_success_sound
   have hstep := rustDefeqFuel_natLitSucc_success_inductionStep context hsyntax
     hleftWhnf hrightWhnf hleftShape hrightShape hleftValue hrightValue hnumber
     hrecursive hrecursiveTrue
-    (fun heval' htrue => (hih hrecursiveFuelLt heval' htrue).1)
+    (fun heval' htrue => hih hrecursiveFuelLt heval' htrue)
   exact rustDefeqFuel_actualResult_of_soundStep context [] heval
     ⟨hstep.1, hstep.2, hleftScoped, hrightScoped⟩
     (by simpa [RustDefeqFuelResult.weakenTo] using hrecursiveTrue)
