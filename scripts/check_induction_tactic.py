@@ -167,11 +167,12 @@ require("C# explicit theorem application", csharp,
 require("Rust equality rewriting", rust,
         "fn elab_rewrite_proof(", 'h == "rewrite-rhs"', "replace_rewrite_raw(",
         "fresh_anonymous_name(&seed, scope)", "elab_term(&motive_raw, scope)",
+        "let motive_type =", "equality_goal.then_some",
         "Term::EqRec(")
 require("C# equality rewriting", csharp,
         "ElabRewriteProof(RawTerm raw, RawTerm expected, List<string> scope)",
         '"rewrite" or "rewrite-rhs"', "ReplaceRewriteRaw(", "FreshAnonymousName(seed, scope)",
-        "ElabTerm(result.motiveRaw, scope)", "new Term.EqRec(")
+        "ElabTerm(motiveGoal, scope)", "int? selected = equalityGoal", "new Term.EqRec(")
 require("Lean equality symmetry expansion model", lean,
         "def proofSymmMotive", "def proofSymmExpansion",
         "proofSymmExpansion_erases", "proofSymmExpansion_hasType")
@@ -229,6 +230,8 @@ require("Shared convertible-goal regression", (ROOT / "examples/logic-sugar.mk")
 require("Shared equality-rewrite regressions", example,
         "rewriteLeft", "rewriteRight", "rewriteUnderLambda",
         "(rewrite (Eq Nat x y) h rfl)", "(rewrite-rhs (Eq Nat x y) h rfl)")
+require("Shared arbitrary-goal rewrite regression", (ROOT / "examples/logic-sugar.mk").read_text(),
+        "rewritePredicate", "(rewrite (Eq Nat x y) h hy)")
 require("Shared conjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(split hp hp)", "andSplit", "Prop.And")
 require("Shared disjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),

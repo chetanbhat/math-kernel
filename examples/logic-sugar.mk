@@ -64,6 +64,13 @@
       (Prop.Exists (n : Nat) (app P n))))
   (intro (intro (obtain (w : Nat) (hw : (app P w)) h (exists w hw)))))
 
+; Equality rewriting can transport an arbitrary proposition, not only Eq goals.
+(def rewritePredicate
+  (pi (P : (pi (n : Nat) Prop))
+    (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y))
+      (pi (hy : (app P y)) (app P x))))))
+  (intro (intro (intro (intro (intro (rewrite (Eq Nat x y) h hy)))))))
+
 ; Disjunction introductions elaborate to the existing Sum injections.
 (def orLeft
   (pi (P : Prop) (pi (Q : Prop) (pi (hp : P) (Prop.Or P Q))))

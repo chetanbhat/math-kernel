@@ -106,10 +106,11 @@ The Rust and C# surface elaborators also accept `(calc (step MID PROOF)...
 and `(have (NAME : TYPE) PROOF BODY)`, lowering a checked local fact to the
 existing `Let` term. A `have` name cannot shadow an active binder, because the
 surface goal is elaborated outside the generated `Let` binder. Equality rewriting uses
-`(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)` rewrites the left equality
-endpoint; `rewrite-rhs` rewrites the right endpoint. Each checks the explicit
-equality and the goal after replacing every occurrence of `FROM` in the selected
-endpoint with `TO`, then constructs an `EqRec` transport. The explicit carrier
+`(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`. On equality goals, `rewrite`
+rewrites the left endpoint and `rewrite-rhs` rewrites the right endpoint. On
+other goals, either form replaces matching occurrences in the goal type. The
+body proof is checked at that rewritten goal, then transported with `EqRec`;
+the explicit equality and resulting motive are checked by the kernel. The explicit carrier
 `B` permits rewriting inside an endpoint whose carrier differs from the type
 of the rewritten subterm. Replacement traverses term constructors, including
 applications and lambda, Pi, and Sigma binders. It skips let bodies and skips

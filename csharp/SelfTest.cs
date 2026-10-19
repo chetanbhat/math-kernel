@@ -153,6 +153,8 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (rewrite (Eq Nat zero 1) rfl rfl) (Eq Nat zero zero)"));
         ExpectFail("rewrite_rejects_capture_under_binder", () =>
             Syntax.ElaborateSource("(check (intro (intro (intro (rewrite (Eq Nat x y) h rfl)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq (pi (y : Nat) Nat) (lam (y : Nat) x) (lam (y : Nat) x)))))"));
+        ExpectFail("rewrite_requires_matching_occurrence_in_general_goal", () =>
+            Syntax.ElaborateSource("(check (rewrite (Eq Nat zero zero) rfl zero) Nat)"));
 
         ExpectOk("identity_types", () =>
         {
