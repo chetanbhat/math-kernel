@@ -723,42 +723,51 @@ theorem rustWhnfFuel_natRecSucc_exactBoundary :
       WhnfFuelResult.mapTerm] using hsuccess.1
   · simp [rustWhnfFuel, hshortTarget, shortTargetResult, hshortContinuation]
 
-/-- Compact numeral successor NatRec uses the predecessor literal and the
-same shared fuel boundary as the unary successor representation. -/
-theorem rustWhnfFuel_natRecCompactSucc_exactBoundary :
+/-- Every positive compact numeral uses the predecessor literal and has the
+same shared fuel boundary when the step head is opaque. -/
+theorem rustWhnfFuel_natRecCompactSucc_exactBoundary (number : Nat) :
     rustWhnfFuel [] [] 5
-      (.natRec (.const "m") (.natLit 9) (.const "step") (.natLit 1)) =
-        some (⟨.app (.app (.const "step") (.natLit 0))
-          (.natRec (.const "m") (.natLit 9) (.const "step") (.natLit 0)),
+      (.natRec (.const "m") (.natLit 9) (.const "step") (.natLit (number + 1))) =
+        some (⟨.app (.app (.const "step") (.natLit number))
+          (.natRec (.const "m") (.natLit 9) (.const "step") (.natLit number)),
           ⟨0, by omega⟩⟩ : WhnfFuelResult 5) ∧
     rustWhnfFuel [] [] 4
-      (.natRec (.const "m") (.natLit 9) (.const "step") (.natLit 1)) = none := by
+      (.natRec (.const "m") (.natLit 9) (.const "step") (.natLit (number + 1))) = none := by
   let continuation : RustTerm :=
-    .app (.app (.const "step") (.natLit 0))
-      (.natRec (.const "m") (.natLit 9) (.const "step") (.natLit 0))
-  have hfunction : rustWhnfFuel [] [] 2 (.app (.const "step") (.natLit 0)) =
-      some (⟨.app (.const "step") (.natLit 0), ⟨0, by omega⟩⟩ : WhnfFuelResult 2) := by
+    .app (.app (.const "step") (.natLit number))
+      (.natRec (.const "m") (.natLit 9) (.const "step") (.natLit number))
+  have hfunction : rustWhnfFuel [] [] 2 (.app (.const "step") (.natLit number)) =
+      some (⟨.app (.const "step") (.natLit number), ⟨0, by omega⟩⟩ : WhnfFuelResult 2) := by
     simp [rustWhnfFuel, WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm] <;> rfl
   have hcontinuation : rustWhnfFuel [] [] 3 continuation =
       some (⟨continuation, ⟨0, by omega⟩⟩ : WhnfFuelResult 3) := by
     simp [continuation, rustWhnfFuel, hfunction, WhnfFuelResult.weakenTo,
       WhnfFuelResult.mapTerm]
-  have htarget : rustWhnfFuel [] [] 4 (.natLit 1) =
-      some (⟨.natLit 1, ⟨3, by omega⟩⟩ : WhnfFuelResult 4) := by
+  have htarget : rustWhnfFuel [] [] 4 (.natLit (number + 1)) =
+      some (⟨.natLit (number + 1), ⟨3, by omega⟩⟩ : WhnfFuelResult 4) := by
     simp [rustWhnfFuel]
   have hcontinuation' : rustWhnfFuel [] [] 3
-      (.app (.app (.const "step") (.natLit 0))
-        (.natRec (.const "m") (.natLit 9) (.const "step") (.natLit 0))) =
-      some (⟨.app (.app (.const "step") (.natLit 0))
-        (.natRec (.const "m") (.natLit 9) (.const "step") (.natLit 0)),
+      (.app (.app (.const "step") (.natLit number))
+        (.natRec (.const "m") (.natLit 9) (.const "step") (.natLit number))) =
+      some (⟨.app (.app (.const "step") (.natLit number))
+        (.natRec (.const "m") (.natLit 9) (.const "step") (.natLit number)),
         ⟨0, by omega⟩⟩ : WhnfFuelResult 3) := by
-    simpa [continuation] using hcontinuation
+    simpa [continuation, Nat.add_sub_cancel] using hcontinuation
+  have hshortTarget : rustWhnfFuel [] [] 3 (.natLit (number + 1)) =
+      some (⟨.natLit (number + 1), ⟨2, by omega⟩⟩ : WhnfFuelResult 3) := by
+    simp [rustWhnfFuel]
+  have hshortContinuation : rustWhnfFuel [] [] 2 continuation = none := by
+    simp [continuation, rustWhnfFuel]
   constructor
   · rw [rustWhnfFuel, htarget]
-    simp only [if_neg (show ¬ (1 = 0) by decide)]
+    simp only [if_neg (show ¬ (number + 1 = 0) by omega)]
+    rw [show number + 1 - 1 = number by omega]
     rw [hcontinuation']
     rfl
-  · simp [rustWhnfFuel]
+  · rw [rustWhnfFuel, hshortTarget]
+    simp only [if_neg (show ¬ (number + 1 = 0) by omega)]
+    rw [show number + 1 - 1 = number by omega]
+    rw [hshortContinuation]
 
 /-- Compact positive numerals use the predecessor literal in both the
 generated step application and recursive NatRec call. -/
