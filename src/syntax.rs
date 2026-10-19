@@ -2820,6 +2820,18 @@ mod tests {
     }
 
     #[test]
+    fn local_induction_expands_to_checked_natrec() {
+        let decls = parse_file("(check (induction n rfl (intro (intro (apply succCong n n ih)))) (Eq Nat n n))").unwrap();
+        let RawDecl::Check { term, ty } = &decls[0] else { panic!("expected check") };
+        let mut scope = vec!["n".to_string()];
+        let mut facts = vec![LocalFact { name: "n".into(), ty: Term::NatTy, depth: 1, raw_ty: Some(RawTerm::Atom("Nat".into())) }];
+        let actual = elab_local_induction_proof(term, ty, &mut scope, &mut facts).unwrap().unwrap();
+        let direct = parse_file("(check (natRec (lam (__mini_kernel_anon_0 : Nat) (Eq Nat __mini_kernel_anon_0 __mini_kernel_anon_0)) (refl Nat zero) (lam (n : Nat) (lam (ih : (Eq Nat n n)) (app (app (app succCong n) n) ih))) n) (Eq Nat n n))").unwrap();
+        let RawDecl::Check { term, .. } = &direct[0] else { panic!("expected direct check") };
+        assert_eq!(actual, elab_term(term, &mut scope).unwrap());
+    }
+
+    #[test]
     fn induction_branch_proofs_are_checked_against_the_motive() {
         let error = elaborate_source("(check (induction (refl Nat zero) (intro (intro (refl Nat n)))) (pi (n : Nat) (Eq Nat n n)))").unwrap_err();
         assert!(

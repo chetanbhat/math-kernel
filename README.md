@@ -152,8 +152,9 @@ Universe polymorphism, general (user-declared) inductives, quotient types,
 proof irrelevance, eta conversion, coercions, unification, implicits, nested
 tactic blocks, and induction over datatypes beyond `Nat`. Builtins are fully
 applied; there is no partial application of recursors. The top-level Nat
-induction proof form is only sugar for a lambda and `natRec`, which the kernel
-checks. Each omission is fenced in code comments where it would otherwise be
+induction form and local Nat induction both lower to `natRec`, which the kernel
+checks. Dependent `cases` on local Nat, Unit, Sum, and equality facts likewise
+use existing checked recursors. Each omission is fenced in code comments where it would otherwise be
 a silent hole — notably the missing eta in `defeq`.
 
 ## Bugs this project has already caught
