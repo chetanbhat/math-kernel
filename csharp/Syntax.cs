@@ -1104,34 +1104,45 @@ public static class Syntax
         return ElabProof(Build(1), expected, scope, facts);
     }
 
-    /// <summary>Introduce a checked local proof fact through the existing Let term.</summary>
+    /// <summary>Introduce a checked local fact through Let, optionally synthesizing its type.</summary>
     private static Term? ElabHaveProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
             || items[0] is not RawTerm.Atom("have")) return null;
-        if (items.Length != 4) throw new KernelException("usage: (have (NAME : TYPE) PROOF BODY)");
-        var (name, ty, value) = ElabBinder(items[1], scope);
-        if (scope.Take(scope.Count - 1).Contains(name))
+        if (items[1] is not RawTerm.Seq(var binder) || binder.Length != 3
+            || binder[0] is not RawTerm.Atom(var name) || binder[1] is not RawTerm.Atom(var op)
+            || op is not (":" or ":="))
+            throw new KernelException("have binder must be `(NAME : TYPE)` or `(NAME := TERM)`");
+        bool inferred = op == ":=";
+        if (inferred ? items.Length != 3 : items.Length != 4)
+            throw new KernelException("usage: (have (NAME : TYPE) PROOF BODY) or (have (NAME := TERM) BODY)");
+        if (scope.Contains(name)) throw new KernelException("have binder may not shadow an existing name");
+        Term proof;
+        Term ty;
+        RawTerm? rawType;
+        RawTerm bodyRaw;
+        if (inferred)
         {
-            scope.RemoveAt(scope.Count - 1);
-            throw new KernelException("have binder may not shadow an existing name");
+            proof = ElabTerm(binder[2], scope);
+            Env env = facts.AsEnumerable().Reverse().FirstOrDefault(fact => fact.Depth == 0 && fact.Environment is not null)?.Environment ?? new Env();
+            ty = Typer.Infer(env, ProofSearchContext(scope, facts), proof, Fuel.Fresh());
+            rawType = null;
+            bodyRaw = items[2];
         }
-        if (value is not null)
+        else
         {
-            scope.RemoveAt(scope.Count - 1);
-            throw new KernelException("have binder takes no value");
+            ty = ElabTerm(binder[2], scope);
+            proof = ElabProof(items[2], binder[2], scope, facts);
+            rawType = binder[2];
+            bodyRaw = items[3];
         }
-        scope.RemoveAt(scope.Count - 1); // A Let value is outside its own binder.
-        if (items[1] is not RawTerm.Seq(var binder) || binder.Length != 3)
-            throw new KernelException("have binder must be `(NAME : TYPE)`");
-        Term proof = ElabProof(items[2], binder[2], scope, facts);
         scope.Add(name);
         int factCount = facts.Count;
         Term body;
         try
         {
-            facts.Add(new LocalFact(name, Kernel.Shift(ty, 0, 1), scope.Count, binder[2], Value: proof));
-            body = ElabProof(items[3], expected, scope, facts);
+            facts.Add(new LocalFact(name, Kernel.Shift(ty, 0, 1), scope.Count, rawType, Value: proof));
+            body = ElabProof(bodyRaw, expected, scope, facts);
         }
         finally { facts.RemoveRange(factCount, facts.Count - factCount); scope.RemoveAt(scope.Count - 1); }
         return new Term.Let(name, ty, proof, body);

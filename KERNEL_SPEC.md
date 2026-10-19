@@ -124,7 +124,9 @@ still checked by the ordinary kernel, including definitional conversion.
 The Rust and C# surface elaborators also accept `(calc (step MID PROOF)...
 (done PROOF))`, lowering an equality chain to nested checked transitivity,
 and `(have (NAME : TYPE) PROOF BODY)`, lowering a checked local fact to the
-existing `Let` term. The atom `assumption` searches active facts introduced by
+existing `Let` term. `(have (NAME := TERM) BODY)` uses kernel inference to
+synthesize `TERM`'s type in the current context before lowering through the
+same `Let`. The atom `assumption` searches active facts introduced by
 `intro`, `have`, and `obtain`, choosing the nearest fact whose shifted core
 type is definitionally equal to the goal type using the existing kernel
 conversion checker in a reconstructed local context, including values from

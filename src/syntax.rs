@@ -42,7 +42,7 @@
 //! a goal that also matches an outer datatype-cases form,
 //! `(cases UNIT_CASE)` for Unit, `(cases)` for Empty, and
 //! `(cases LEFT_CASE RIGHT_CASE)` for Sum,
-//! `(calc (step MID PROOF)... (done PROOF))`, `(have (NAME : TYPE) PROOF BODY)`,
+//! `(calc (step MID PROOF)... (done PROOF))`, typed or inferred `(have ...)`,
 //! and `(obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)`,
 //! `(change GOAL PROOF)`, `contradiction` from a local Empty fact or a
 //! checked theorem whose premises can be discharged,
@@ -85,7 +85,7 @@
 //! and a real elaborator's unification is exactly the machinery this file
 //! refuses to build.
 
-use crate::kernel::{check, defeq, level_successor, shift, subst_top, Ctx, Env, Term};
+use crate::kernel::{check, defeq, infer, level_successor, shift, subst_top, Ctx, Env, Term};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -1800,7 +1800,7 @@ fn elab_calc_proof(
     })())
 }
 
-/// `(have (NAME : TYPE) PROOF BODY)` introduces a locally checked proof fact.
+/// Introduce a checked local fact, with an optional kernel-synthesized type.
 fn elab_have_proof(
     raw: &RawTerm,
     expected: &RawTerm,
@@ -1816,31 +1816,30 @@ fn elab_have_proof(
         _ => return None,
     };
     Some((|| {
-        if args.len() != 3 {
-            return Err("usage: (have (NAME : TYPE) PROOF BODY)".into());
-        }
-        let (name, ty, value) = elab_binder(&args[0], scope, false)?;
-        if scope[..scope.len() - 1]
-            .iter()
-            .any(|existing| existing == &name)
-        {
-            scope.pop();
-            return Err("have binder may not shadow an existing name".into());
-        }
-        if value.is_some() {
-            scope.pop();
-            return Err("have binder takes no value".into());
-        }
-        let binder_ty = match &args[0] {
-            RawTerm::List(xs) if xs.len() == 3 => &xs[2],
-            _ => {
-                scope.pop();
-                return Err("have binder must be `(NAME : TYPE)`".into());
+        let (name, ty, raw_ty, proof, body_raw) = match (args.len(), &args[0]) {
+            (3, RawTerm::List(xs)) if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(_))
+                && matches!(&xs[1], RawTerm::Atom(op) if op == ":") => {
+                let RawTerm::Atom(name) = &xs[0] else { unreachable!() };
+                if scope.iter().any(|existing| existing == name) { return Err("have binder may not shadow an existing name".into()); }
+                let ty = elab_term(&xs[2], scope)?;
+                let proof = elab_proof(&args[1], &xs[2], scope, facts)?;
+                (name.clone(), ty, Some(xs[2].clone()), proof, &args[2])
             }
+            (2, RawTerm::List(xs)) if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(_))
+                && matches!(&xs[1], RawTerm::Atom(op) if op == ":=") => {
+                let RawTerm::Atom(name) = &xs[0] else { unreachable!() };
+                if scope.iter().any(|existing| existing == name) { return Err("have binder may not shadow an existing name".into()); }
+                let proof = elab_term(&xs[2], scope)?;
+                let env = facts.iter().rev().find_map(|fact| fact.environment.as_ref())
+                    .map(|env| env.borrow().clone()).unwrap_or_default();
+                let ctx = proof_search_context(scope, facts);
+                let mut fuel = 100_000;
+                let ty = infer(&env, &ctx, &proof, &mut fuel)?;
+                (name.clone(), ty, None, proof, &args[1])
+            }
+            _ => return Err("usage: (have (NAME : TYPE) PROOF BODY) or (have (NAME := TERM) BODY)".into()),
         };
-        scope.pop(); // The Let value is outside its own binder.
         let result = (|| {
-            let proof = elab_proof(&args[1], binder_ty, scope, facts)?;
             scope.push(name.clone());
             let fact_depth = facts.len();
             let fact_ty = shift(&ty, 0, 1)?;
@@ -1848,11 +1847,11 @@ fn elab_have_proof(
                 name: name.clone(),
                 ty: fact_ty,
                 depth: scope.len(),
-                raw_ty: Some(binder_ty.clone()),
+                raw_ty,
                 environment: None,
                 value: Some(proof.clone()),
             });
-            let body_result = elab_proof(&args[2], expected, scope, facts);
+            let body_result = elab_proof(body_raw, expected, scope, facts);
             facts.truncate(fact_depth);
             scope.pop();
             let body = body_result?;
@@ -3325,6 +3324,8 @@ mod tests {
     fn have_proof_sugar_checks_local_fact_and_restores_scope() {
         elaborate_source("(check (have (h : (Eq Nat 4 4)) rfl h) (Eq Nat 4 4))").unwrap();
         elaborate_source("(check (have (h : (Eq Nat 4 4)) rfl assumption) (Eq Nat 4 4))").unwrap();
+        elaborate_source("(check (have (h := (refl Nat 4)) assumption) (Eq Nat 4 4))").unwrap();
+        assert!(elaborate_source("(check (have (h := (app zero zero)) assumption) Nat)").is_err());
         assert!(
             elaborate_source("(check (have (h : Nat) zero assumption) (Eq Nat zero zero))")
                 .is_err()

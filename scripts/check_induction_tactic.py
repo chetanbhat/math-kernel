@@ -141,16 +141,14 @@ require("C# calc chains", csharp,
         'Atom("calc")', 'new RawTerm.Atom("trans")', "ElabProof(Build(1), expected, scope, facts)")
 require("Rust local proof facts", rust,
         "fn elab_have_proof(", 'h == "have"', "Term::Let(",
-        "scope.pop(); // The Let value is outside its own binder.",
-        "have binder may not shadow an existing name",
-        "elab_proof(&args[1], binder_ty, scope, facts)", "scope.push(name.clone())")
+        "have binder may not shadow an existing name", "proof_search_context(scope, facts)",
+        "infer(&env, &ctx, &proof, &mut fuel)", "scope.push(name.clone())")
 require("C# local proof facts", csharp,
         "ElabHaveProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
         'Atom("have")', "new Term.Let(",
-        "scope.RemoveAt(scope.Count - 1); // A Let value is outside its own binder.",
         "have binder may not shadow an existing name",
-        "Term proof = ElabProof(items[2], binder[2], scope, facts)",
-        "finally { scope.RemoveAt(scope.Count - 1); }")
+        "Typer.Infer(env, ProofSearchContext(scope, facts), proof, Fuel.Fresh())",
+        "RawTerm bodyRaw", "finally { facts.RemoveRange")
 require("Rust dependent-pair elimination", rust,
         "fn elab_obtain_proof(", 'h == "obtain"', "Term::Fst(", "Term::Snd(",
         "obtain binders must be distinct")
@@ -342,6 +340,8 @@ require("C# dependent Sigma constructor", csharp,
 require("Shared checked assumption regressions", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(intro assumption)", "(pi (n : NatAlias) Nat)", "(intro contradiction)", "(pi (impossible : EmptyAlias) Nat)", "(pi (P : Prop) (pi (hp : P) (pi (n : Nat) P)))",
         "andLeftByObtain", "(exists w assumption)")
+require("Shared kernel-inferred have regression", (ROOT / "examples/logic-sugar.mk").read_text(),
+        "haveWithInferredType", "(have (h := (refl Nat n)) assumption)")
 require("Shared checked no-confusion contradiction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "natNoZeroSucc", "natNoSuccZero", "(check (intro (intro contradiction))")
 require("Shared local apply regression", (ROOT / "examples/logic-sugar.mk").read_text(),
