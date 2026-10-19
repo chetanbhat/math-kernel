@@ -231,6 +231,8 @@ require("Shared induction regression", example,
         "(def powOne", "(app powOne 8)",
         "(def powZeroSucc", "(app powZeroSucc 8)",
         "(def mulSuccLeft", "(def mulComm", "(app (app mulComm 2) 3)",
+        "(def mulExchange", "(def powProduct",
+        "(app (app (app powProduct 2) 3) 4)",
         "(apply succCong", "(apply addSuccLeft n m)",
         "(app addZeroLeft 5)", "(app (app addComm 2) 3)",
         "(app (app (app addAssoc 1) 2) 3)", "(app (app mul 2) 3) 6")

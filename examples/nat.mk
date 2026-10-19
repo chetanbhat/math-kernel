@@ -303,6 +303,29 @@
 (check (app (app (app mulAssoc 2) 3) 4)
   (Eq Nat (app (app mul (app (app mul 2) 3)) 4)
     (app (app mul 2) (app (app mul 3) 4))))
+(def mulExchange
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (Eq Nat (app (app mul a) (app (app mul b) c))
+      (app (app mul b) (app (app mul a) c))))))
+  (intro
+    (intro
+      (intro
+        (trans
+          (app (app mul (app (app mul a) b)) c)
+          (symm (apply mulAssoc a b c))
+          (have (h : (Eq Nat (app (app mul a) b) (app (app mul b) a)))
+            (apply mulComm a b)
+            (trans
+              (app (app mul (app (app mul b) a)) c)
+              (apply congr Nat Nat
+                (lam (x : Nat) (app (app mul x) c))
+                (app (app mul a) b)
+                (app (app mul b) a)
+                h)
+              (apply mulAssoc b a c))))))))
+(check (app (app (app mulExchange 2) 3) 4)
+  (Eq Nat (app (app mul 2) (app (app mul 3) 4))
+    (app (app mul 3) (app (app mul 2) 4))))
 (def powAdd
   (pi (a : Nat) (pi (m : Nat) (pi (n : Nat)
     (Eq Nat (app (app pow a) (app (app add m) n))
@@ -385,6 +408,59 @@
 (check (app (app (app powMul 2) 3) 4)
   (Eq Nat (app (app pow (app (app pow 2) 3)) 4)
     (app (app pow 2) (app (app mul 3) 4))))
+(def powProduct
+  (pi (a : Nat) (pi (b : Nat) (pi (n : Nat)
+    (Eq Nat (app (app pow (app (app mul a) b)) n)
+      (app (app mul (app (app pow a) n)) (app (app pow b) n))))))
+  (intro
+    (intro
+      (induction
+        rfl
+        (intro
+          (intro
+            (have (h : (Eq Nat
+                (app (app mul (app (app mul a) b))
+                  (app (app pow (app (app mul a) b)) n))
+                (app (app mul (app (app mul a) b))
+                  (app (app mul (app (app pow a) n)) (app (app pow b) n)))))
+              (apply congr Nat Nat
+                (lam (x : Nat) (app (app mul (app (app mul a) b)) x))
+                (app (app pow (app (app mul a) b)) n)
+                (app (app mul (app (app pow a) n)) (app (app pow b) n))
+                ih)
+              (trans
+                (app (app mul (app (app mul a) b))
+                  (app (app mul (app (app pow a) n)) (app (app pow b) n)))
+                h
+                (trans
+                  (app (app mul a)
+                    (app (app mul b)
+                      (app (app mul (app (app pow a) n)) (app (app pow b) n))))
+                  (apply mulAssoc a b
+                    (app (app mul (app (app pow a) n)) (app (app pow b) n)))
+                  (have (hexchange : (Eq Nat
+                      (app (app mul b)
+                        (app (app mul (app (app pow a) n)) (app (app pow b) n)))
+                      (app (app mul (app (app pow a) n))
+                        (app (app mul b) (app (app pow b) n)))))
+                    (apply mulExchange b (app (app pow a) n) (app (app pow b) n))
+                    (trans
+                      (app (app mul a)
+                        (app (app mul (app (app pow a) n))
+                          (app (app mul b) (app (app pow b) n))))
+                      (apply congr Nat Nat
+                        (lam (x : Nat) (app (app mul a) x))
+                        (app (app mul b)
+                          (app (app mul (app (app pow a) n)) (app (app pow b) n)))
+                        (app (app mul (app (app pow a) n))
+                          (app (app mul b) (app (app pow b) n)))
+                        hexchange)
+                      (symm (apply mulAssoc
+                        a (app (app pow a) n)
+                        (app (app mul b) (app (app pow b) n)))))))))))))))
+(check (app (app (app powProduct 2) 3) 4)
+  (Eq Nat (app (app pow (app (app mul 2) 3)) 4)
+    (app (app mul (app (app pow 2) 4)) (app (app pow 3) 4))))
 (def powOne
   (pi (n : Nat) (Eq Nat (app (app pow one) n) one))
   (induction
