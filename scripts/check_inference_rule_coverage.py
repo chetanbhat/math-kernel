@@ -458,6 +458,10 @@ if "#print axioms MiniKernel.PortCorrespondence.globalDefinitionApplicationConte
     errors.append("Runtime alias conversion success is missing from the axiom audit")
 if "#print axioms MiniKernel.PortCorrespondence.globalDefinitionApplicationRuntime_sound" not in audit:
     errors.append("Definition-valued runtime application soundness is missing from the axiom audit")
+if "#print axioms MiniKernel.PortCorrespondence.globalDefinitionApplicationContext_natAlias_defeq" not in audit:
+    errors.append("Runtime alias conversion success is missing from the axiom audit")
+if "#print axioms MiniKernel.PortCorrespondence.globalDefinitionApplicationRuntime_sound" not in audit:
+    errors.append("Definition-valued runtime application soundness is missing from the axiom audit")
 if "#print axioms MiniKernel.PortCorrespondence.assumptionRuntimeContext_lookupRuntimeValue_none" not in audit:
     errors.append("Assumption-context lookup lemma is missing from the axiom audit")
 for marker in (
