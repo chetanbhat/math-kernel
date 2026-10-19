@@ -3379,6 +3379,27 @@ theorem rustDefeqFuel_zero_true_conv
   subst right
   exact MiniKernel.DependentPi.Conv.refl _
 
+/-- Scoped base case for mutual comparator soundness. At zero fuel, any
+successful result must use exact syntax, so its inputs are related by the
+reflexive scoped conversion. -/
+theorem rustDefeqFuel_zero_true_scopedConv
+    (context : RustRuntimeContext) (environment : RustEnvironment)
+    {left right : RustTerm} {result : RustDefeqFuelResult 0}
+    (heval : rustDefeqFuel context environment 0 left right = some result)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right))) :
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hsyntax : left = right := by
+    by_cases hbeq : left == right
+    · exact beq_iff_eq.mp hbeq
+    · simp [rustDefeqFuel.eq_1, hbeq] at heval
+  subst right
+  exact ⟨MiniKernel.DependentPi.Conv.refl _, hleftScoped, hrightScoped⟩
+
 /-- Successful WHNF preserves scope after runtime-local instantiation. This
 lets the comparator induction recover scopes for constructor fields from the
 scoped source terms supplied by its invariant. -/
