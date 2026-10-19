@@ -1605,6 +1605,7 @@ public static class Syntax
     {
         if (raw is not RawTerm.Atom("assumption")) return null;
         Term expectedType = ElabTerm(expected, scope);
+        Env env = facts.AsEnumerable().Reverse().FirstOrDefault(fact => fact.Depth == 0 && fact.Environment is not null)?.Environment ?? new Env();
         for (int i = facts.Count - 1; i >= 0; i--)
         {
             LocalFact fact = facts[i];
@@ -1613,7 +1614,7 @@ public static class Syntax
                 || scope.Skip(fact.Depth).Contains(fact.Name)) continue;
             int shift = scope.Count - fact.Depth;
             Term candidateType = Kernel.Shift(fact.Type, 0, shift);
-            if (candidateType == expectedType) return new Term.Bound(shift);
+            if (Kernel.Defeq(env, Ctx.Empty, candidateType, expectedType, Fuel.Fresh())) return new Term.Bound(shift);
         }
         throw new KernelException("no local assumption has the expected type");
     }

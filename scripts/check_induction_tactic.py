@@ -315,10 +315,10 @@ require("Shared calc regression", example,
 require("Shared local-fact regression", example,
         "(have (h : (Eq Nat 4 4)) rfl h)")
 require("Rust checked assumption shorthand", rust,
-        'struct LocalFact', 'fn elab_assumption_proof(', 'candidate_ty == expected_ty',
+        'struct LocalFact', 'fn elab_assumption_proof(', 'defeq(&env, &Ctx::default(), &candidate_ty, &expected_ty',
         'Term::Bound(shift_by)', 'facts.push(LocalFact')
 require("C# checked assumption shorthand", csharp,
-        'record LocalFact', 'RawTerm.Atom("assumption")', 'candidateType == expectedType',
+        'record LocalFact', 'RawTerm.Atom("assumption")', 'Kernel.Defeq(env, Ctx.Empty, candidateType, expectedType',
         'new Term.Bound(shift)', 'facts.Add(new LocalFact')
 require("Rust dependent Sigma constructor", rust,
         "fn elab_sigma_constructor_proof(", 'head == "constructor"',
@@ -327,7 +327,7 @@ require("C# dependent Sigma constructor", csharp,
         "ElabSigmaConstructorProof(", 'Atom("constructor")',
         "SubstituteRawName(sigma[2], name, items[1])", "new Term.Pair(sigmaTy, witness, proof)")
 require("Shared checked assumption regressions", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "(intro assumption)", "(pi (P : Prop) (pi (hp : P) (pi (n : Nat) P)))",
+        "(intro assumption)", "(pi (n : NatAlias) Nat)", "(pi (P : Prop) (pi (hp : P) (pi (n : Nat) P)))",
         "andLeftByObtain", "(exists w assumption)")
 require("Shared local apply regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(apply h)", "(pi (hp : P) (pi (hq : Q) R))", "(apply f)",

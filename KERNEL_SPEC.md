@@ -119,9 +119,9 @@ The Rust and C# surface elaborators also accept `(calc (step MID PROOF)...
 and `(have (NAME : TYPE) PROOF BODY)`, lowering a checked local fact to the
 existing `Let` term. The atom `assumption` searches active facts introduced by
 `intro`, `have`, and `obtain`, choosing the nearest fact whose shifted core
-type is structurally equal to the goal type. It elaborates to that bound
-variable; the ordinary kernel checker still verifies the resulting proof.
-This search does not use definitional equality. A `have` name cannot shadow an active binder, because the
+type is definitionally equal to the goal type using the existing kernel
+conversion checker. It elaborates to that bound variable; the ordinary
+kernel checker still verifies the resulting proof. A `have` name cannot shadow an active binder, because the
 surface goal is elaborated outside the generated `Let` binder. The tactic
 `(constructor FIRST SECOND)` uses the goal to build either a `Prop.And` pair
 or a `Sigma` pair. For a `Sigma` goal it substitutes the witness into the
@@ -130,10 +130,10 @@ dependent codomain for the evidence goal, then emits the existing checked
 successive Pi premises of an earlier global theorem or a local function by
 searching local facts, including dependent premises after substitution. The
 search also accepts an earlier global theorem or a local function-valued fact
-whose type exactly matches a premise, or whose own premises can be discharged
+whose type converts to a premise, or whose own premises can be discharged
 recursively from available facts. This search backtracks across candidates
-and is bounded; it uses
-syntactic core-type matching, while explicit `(apply FUNCTION ARGUMENT...)`
+and is bounded; conversion checks use kernel definitional equality, while
+structural matching identifies parameter holes. Explicit `(apply FUNCTION ARGUMENT...)`
 remains available. It can infer a prefix of Pi arguments from an equality
 conclusion both for the requested theorem and for candidate theorems used to
 discharge its premises. Matching is structural over equality, application,
@@ -141,9 +141,10 @@ successor, projections, recursors, pairs, sums, and the binder forms Pi,
 lambda, Sigma, and let. A
 candidate inferred beneath binders is lowered only when it is independent of
 those binders; otherwise that match fails. Matching does not solve
-higher-order constraints. Before matching, bounded delta expansion
-replaces earlier transparent global definitions with their bodies; axioms stay
-opaque, and this matching expansion does not perform beta or recursor reduction.
+higher-order constraints. Conversion uses the kernel's bounded-fuel
+beta/delta/zeta/iota checker, so transparent definitions, beta redexes, lets,
+and reducing recursors are handled consistently with type checking; axioms
+stay opaque.
 Equality rewriting uses
 `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`. On equality goals, `rewrite`
 rewrites the left endpoint and `rewrite-rhs` rewrites the right endpoint. On
@@ -203,8 +204,8 @@ convertible to the outer goal.
 
 The proof form `(apply FUNCTION ARGUMENT...)` elaborates to left-associated
 ordinary applications. At least one argument must be supplied explicitly;
-there are no implicit arguments, premise search, or unification. The generated
-term is checked against the expected goal by the kernel. Shared Rust/C# proof
+this form performs no implicit-argument inference or premise search. The
+generated term is checked against the expected goal by the kernel. Shared Rust/C# proof
 examples apply the conjunction projection theorem to local propositions and
 evidence, and negative tests verify result-type and arity failures.
 

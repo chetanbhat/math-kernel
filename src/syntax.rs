@@ -2734,6 +2734,8 @@ fn elab_assumption_proof(
     }
     Some((|| {
         let expected_ty = elab_term(expected, &mut scope.to_vec())?;
+        let env = facts.iter().rev().find_map(|fact| fact.environment.as_ref())
+            .map(|env| env.borrow().clone()).unwrap_or_default();
         for fact in facts.iter().rev() {
             if fact.depth == 0
                 || fact.depth > scope.len()
@@ -2744,7 +2746,8 @@ fn elab_assumption_proof(
             }
             let shift_by = scope.len() - fact.depth;
             let candidate_ty = shift(&fact.ty, 0, shift_by as isize)?;
-            if candidate_ty == expected_ty {
+            let mut conversion_fuel = 100_000;
+            if defeq(&env, &Ctx::default(), &candidate_ty, &expected_ty, &mut conversion_fuel).unwrap_or(false) {
                 return Ok(Term::Bound(shift_by));
             }
         }

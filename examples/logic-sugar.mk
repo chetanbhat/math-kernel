@@ -6,6 +6,8 @@
 
 ; Forall and Exists elaborate to dependent Pi and Sigma.
 (check (intro assumption) (pi (h : Nat) Nat))
+(def NatAlias (Type 0) Nat)
+(check (intro assumption) (pi (n : NatAlias) Nat))
 (check (intro (intro (intro assumption)))
   (pi (P : Prop) (pi (hp : P) (pi (n : Nat) P))))
 (check (lam (n : Nat) (refl Nat n))
