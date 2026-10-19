@@ -131,6 +131,14 @@
   (intro (intro (intro (rw-rhs h h)))))
 (check (app (app (app rewriteByLocalName 1) 1) (refl Nat 1)) (Eq Nat 1 1))
 (check (app (app (app rewriteRhsByLocalName 1) 1) (refl Nat 1)) (Eq Nat 1 1))
+(def simpRewriteChain
+  (pi (x : Nat) (pi (y : Nat) (pi (z : Nat)
+    (pi (hxy : (Eq Nat x y)) (pi (hyz : (Eq Nat y z)) (Eq Nat x z))))))
+  (intro (intro (intro (intro (intro (simp hxy hyz)))))))
+(check (app (app (app (app (app simpRewriteChain 1) 1) 1)
+        (refl Nat 1)) (refl Nat 1))
+  (Eq Nat 1 1))
+(check (simp) (Eq Nat (succ 1) 2))
 
 ; Disjunction introductions elaborate to the existing Sum injections.
 (def orLeft

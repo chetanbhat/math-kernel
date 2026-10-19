@@ -190,6 +190,10 @@ require("Rust local-fact rewrite shorthand", rust,
 require("C# local-fact rewrite shorthand", csharp,
         "RawTerm? RawType", "rw equality `{name}` is not a local fact",
         "rw equality `{name}` is shadowed")
+require("Rust checked simp sugar", rust, "fn elab_simp_proof(", 'RawTerm::Atom("rfl".into())',
+        'RawTerm::Atom("rw".into())', "elab_proof(&expanded, expected, scope, facts)")
+require("C# checked simp sugar", csharp, "ElabSimpProof(", 'new RawTerm.Atom("rfl")',
+        'new RawTerm.Atom("rw")', "ElabProof(expanded, expected, scope, facts)")
 require("Lean equality symmetry expansion model", lean,
         "def proofSymmMotive", "def proofSymmExpansion",
         "proofSymmExpansion_erases", "proofSymmExpansion_hasType")
@@ -300,6 +304,8 @@ require("Shared multi-step rewrite regression", logic_example,
         "(rw ((Eq Nat x y) hxy) ((Eq Nat y z) hyz) rfl)",
         "(rw-rhs ((Eq Nat x y) hxy) ((Eq Nat y z) hyz) rfl)",
         "rewriteByLocalName", "rewriteRhsByLocalName", "(rw h rfl)", "(rw-rhs h h)")
+require("Shared checked simp regressions", logic_example,
+        "simpRewriteChain", "(simp hxy hyz)", "(check (simp) (Eq Nat")
 require("Shared conjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(split hp hp)", "andSplit", "Prop.And")
 require("Shared disjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),

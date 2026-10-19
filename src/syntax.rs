@@ -44,7 +44,8 @@
 //! `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`, multi-step `(rw STEP...
 //! BODY)` / `(rw-rhs STEP... BODY)` chains (a step may name a local equality
 //! fact or give an explicit `((Eq B FROM TO) PROOF)` pair), and `(symm PROOF)`
-//! for equality symmetry
+//! for equality symmetry. `(simp H...)` applies named local equalities in order
+//! and closes with kernel-checked reflexivity; `(simp)` is conversion-only.
 //! ```
 //!
 //! A list headed by anything else, e.g. `(add x y)`, is left-nested
@@ -1835,6 +1836,35 @@ fn elab_rw_chain_proof(
     })())
 }
 
+/// `(simp H...)` is a bounded, user-directed simplifier: apply the named
+/// local equality facts left-to-right, then close with kernel-checked `rfl`.
+fn elab_simp_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    let items = match raw {
+        RawTerm::List(items)
+            if !items.is_empty() && matches!(&items[0], RawTerm::Atom(h) if h == "simp") =>
+        {
+            items
+        }
+        _ => return None,
+    };
+    Some((|| {
+        let expanded = if items.len() == 1 {
+            RawTerm::Atom("rfl".into())
+        } else {
+            let mut chain = vec![RawTerm::Atom("rw".into())];
+            chain.extend(items[1..].iter().cloned());
+            chain.push(RawTerm::Atom("rfl".into()));
+            RawTerm::List(chain)
+        };
+        elab_proof(&expanded, expected, scope, facts)
+    })())
+}
+
 fn elab_rewrite_proof(
     raw: &RawTerm,
     expected: &RawTerm,
@@ -2246,6 +2276,9 @@ fn elab_proof(
         return result;
     }
     if let Some(result) = elab_change_proof(raw, expected, scope, facts) {
+        return result;
+    }
+    if let Some(result) = elab_simp_proof(raw, expected, scope, facts) {
         return result;
     }
     if let Some(result) = elab_rw_chain_proof(raw, expected, scope, facts) {
@@ -2667,6 +2700,16 @@ mod tests {
         let malformed_rhs =
             elaborate_source("(check (rw-rhs nope rfl) (Eq Nat zero zero))").unwrap_err();
         assert!(malformed_rhs.contains("not a local fact"), "{malformed_rhs}");
+    }
+
+    #[test]
+    fn simp_uses_checked_rewrites_and_reflexivity() {
+        elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
+        elaborate_source("(check (simp) (Eq Nat (succ 1) 2))").unwrap();
+        let no_fact = elaborate_source("(check (simp missing) (Eq Nat zero zero))").unwrap_err();
+        assert!(no_fact.contains("not a local fact"), "{no_fact}");
+        let wrong_goal = elaborate_source("(check (simp) Nat)").unwrap_err();
+        assert!(wrong_goal.contains("rfl proof expects an equality goal"), "{wrong_goal}");
     }
 
     #[test]

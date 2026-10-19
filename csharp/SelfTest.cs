@@ -189,6 +189,12 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (intro (intro (intro (rw-rhs h h)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x x)))))"));
         ExpectFail("rw_rejects_shadowed_equality_name", () =>
             Syntax.ElaborateSource("(check (intro (intro (intro (intro (rw h rfl))))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (pi (x : Nat) (Eq Nat x y))))))"));
+        ExpectOk("simp_uses_local_equality_chain", () =>
+            Syntax.ElaborateSource("(check (intro (intro (intro (intro (intro (simp hxy hyz)))))) (pi (x : Nat) (pi (y : Nat) (pi (z : Nat) (pi (hxy : (Eq Nat x y)) (pi (hyz : (Eq Nat y z)) (Eq Nat x z)))))))"));
+        ExpectOk("simp_closes_by_conversion", () =>
+            Syntax.ElaborateSource("(check (simp) (Eq Nat (succ 1) 2))"));
+        ExpectFail("simp_rejects_non_equality_goal", () =>
+            Syntax.ElaborateSource("(check (simp) Nat)"));
         ExpectFail("rewrite_rejects_invalid_equality_proof", () =>
             Syntax.ElaborateSource("(check (rewrite (Eq Nat zero 1) rfl rfl) (Eq Nat zero zero)"));
         ExpectFail("rewrite_rejects_capture_under_binder", () =>
