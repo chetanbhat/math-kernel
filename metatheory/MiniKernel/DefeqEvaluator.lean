@@ -499,6 +499,67 @@ theorem rustDefeqFuel_commonWhnfTarget_sound
     rustWhnfFuel_commonTarget_instantiated_scopedConv context hleftScoped hrightScoped
       hleftWhnf hrightWhnf hleftShape hrightShape⟩
 
+/-- Unscoped form of the common-WHNF-target case in the mutual soundness
+induction. -/
+theorem rustDefeqFuel_commonWhnfTarget_conv
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right common : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = common)
+    (hrightShape : rightResult.term = common) :
+    MiniKernel.DependentPi.Conv (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left common := by
+    simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right common := by
+    simpa [hrightShape] using rustWhnfFuel_sound context []
+      leftResult.remaining.val right hrightWhnf
+  exact MiniKernel.DependentPi.Conv.trans hleftTrace.empty_instantiated_conv
+    (MiniKernel.DependentPi.Conv.symm hrightTrace.empty_instantiated_conv)
+
+/-- Unscoped semantic conversion for the equal-numeral fast path. The bounded
+recognizer's accepted numeral syntax is unchanged by runtime instantiation. -/
+theorem rustDefeqFuel_numericFastPath_conv
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {leftValue rightValue : Nat}
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftValue : rustNatValueU64 leftResult.term = some leftValue)
+    (hrightValue : rustNatValueU64 rightResult.term = some rightValue)
+    (hvalues : leftValue = rightValue) :
+    MiniKernel.DependentPi.Conv (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left leftResult.term :=
+    rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right rightResult.term :=
+    rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+  have hleftNumber := rustNatValueU64_toConv hleftValue
+  have hrightNumber := rustNatValueU64_toConv hrightValue
+  have hleftNumberInst : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase leftResult.term))
+      (MiniKernel.DependentPi.unaryNumeral leftValue) := by
+    rw [instantiateRuntimeTerm_erase_of_rustNatValueU64 context hleftValue]
+    exact hleftNumber
+  have hrightNumberInst : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase rightResult.term))
+      (MiniKernel.DependentPi.unaryNumeral rightValue) := by
+    rw [instantiateRuntimeTerm_erase_of_rustNatValueU64 context hrightValue]
+    exact hrightNumber
+  have hrightNumberSame : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase rightResult.term))
+      (MiniKernel.DependentPi.unaryNumeral leftValue) := by
+    simpa [hvalues] using hrightNumberInst
+  exact MiniKernel.DependentPi.Conv.trans hleftTrace.empty_instantiated_conv
+    (MiniKernel.DependentPi.Conv.trans hleftNumberInst
+      (MiniKernel.DependentPi.Conv.trans (MiniKernel.DependentPi.Conv.symm hrightNumberSame)
+        (MiniKernel.DependentPi.Conv.symm hrightTrace.empty_instantiated_conv)))
+
 /-- Control-flow lemma for the modeled application branch: after both WHNFs,
 when the numeric fast path is unavailable, successful field comparisons are
 combined in application field order. -/

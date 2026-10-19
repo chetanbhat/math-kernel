@@ -194,6 +194,8 @@ Successful ordered field folds also now yield pointwise unscoped `Conv`
 evidence from the mutual induction hypothesis, without requiring field scopes.
 The instantiated context-length equation for pushing a binder assumption is
 proved even in the presence of older runtime definitions.
+The common-WHNF-target and equal-numeral cases now have unscoped `Conv`
+lemmas, directly matching their cases in the fuelled mutual induction.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.

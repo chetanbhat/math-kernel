@@ -340,6 +340,8 @@ for theorem in (
     "theorem rustDefeqFuel_emptyRecBranch_inductionStep",
     "theorem rustDefeqFuel_syntax_fastPath",
     "theorem rustDefeqFuel_syntax_fastPath_sound",
+    "theorem rustDefeqFuel_commonWhnfTarget_conv",
+    "theorem rustDefeqFuel_numericFastPath_conv",
 ):
     if theorem not in defeq_lean:
         errors.append(f"Lean executable defeq model lacks proof for fast path: {theorem}")

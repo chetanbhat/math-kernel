@@ -480,6 +480,8 @@ The ordered field fold can now lift recursive unscoped `Conv` evidence to all
 fields, keeping scope obligations out of the mutual induction invariant.
 The instantiated context-length equation for a pushed binder assumption is
 also proved in contexts containing older runtime definitions.
+The mutual-induction fast paths for a common WHNF target and equal bounded
+numerals now produce unscoped `Conv` directly.
 This is metatheory work and does not
 change the executable kernel's trusted checker.
 
