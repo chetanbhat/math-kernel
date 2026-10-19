@@ -1073,59 +1073,24 @@ fn elab_have_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -
             RawTerm::List(xs) if xs.len() == 3 => &xs[2],
             _ => { scope.pop(); return Err("have binder must be `(NAME : TYPE)`".into()); }
         };
+        scope.pop(); // The Let value is outside its own binder.
         let result = (|| {
             let proof = elab_proof(&args[1], binder_ty, scope)?;
-            let body = elab_proof(&args[2], expected, scope)?;
+            scope.push(name.clone());
+            let body_result = elab_proof(&args[2], expected, scope);
+            scope.pop();
+            let body = body_result?;
             Ok(Term::Let(name, Box::new(ty), Box::new(proof), Box::new(body)))
         })();
-        scope.pop();
         result
     })())
-}
-
-/// Replace every occurrence of a term in a core term, respecting de Bruijn scope.
-fn replace_rewrite_term(term: &Term, from: &Term, to: &Term, depth: usize, offset: usize) -> Result<(Term, bool), String> {
-    let lifted_from = shift(from, 0, isize::try_from(depth + offset).map_err(|_| "variable index overflow")?)?;
-    if term == &lifted_from {
-        return Ok((shift(to, 0, isize::try_from(depth).map_err(|_| "variable index overflow")?)?, true));
-    }
-    fn one(t: &Term, f: &Term, r: &Term, d: usize, o: usize) -> Result<(Box<Term>, bool), String> {
-        let (v, b) = replace_rewrite_term(t, f, r, d, o)?; Ok((Box::new(v), b))
-    }
-    fn body(t: &Term, f: &Term, r: &Term, d: usize, o: usize) -> Result<(Box<Term>, bool), String> {
-        one(t, f, r, d.checked_add(1).ok_or("variable index overflow")?, o)
-    }
-    let (rebuilt, found) = match term {
-        Term::Sort(_) | Term::Bound(_) | Term::Const(_) | Term::NatTy | Term::Zero | Term::NatLit(_) | Term::Empty | Term::Unit | Term::Star => (term.clone(), false),
-        Term::App(a,b) => { let (a,x)=one(a,from,to,depth,offset)?; let (b,y)=one(b,from,to,depth,offset)?; (Term::App(a,b),x||y) },
-        Term::Lam(n,a,b) => { let (a,i)=one(a,from,to,depth,offset)?; let (b,j)=body(b,from,to,depth,offset)?; (Term::Lam(n.clone(),a,b),i||j) },
-        Term::Pi(n,a,b) => { let (a,i)=one(a,from,to,depth,offset)?; let (b,j)=body(b,from,to,depth,offset)?; (Term::Pi(n.clone(),a,b),i||j) },
-        Term::Let(_, _, _, _) => (term.clone(), false),
-        Term::Succ(a) => { let (a,x)=one(a,from,to,depth,offset)?; (Term::Succ(a),x) },
-        Term::NatRec(m,z,s,n) => { let (m,a)=one(m,from,to,depth,offset)?; let (z,b)=one(z,from,to,depth,offset)?; let (s,c)=one(s,from,to,depth,offset)?; let (n,d)=one(n,from,to,depth,offset)?; (Term::NatRec(m,z,s,n),a||b||c||d) },
-        Term::Eq(a,x,y) => { let (a,i)=one(a,from,to,depth,offset)?; let (x,j)=one(x,from,to,depth,offset)?; let (y,k)=one(y,from,to,depth,offset)?; (Term::Eq(a,x,y),i||j||k) },
-        Term::Refl(a,x) => { let (a,i)=one(a,from,to,depth,offset)?; let (x,j)=one(x,from,to,depth,offset)?; (Term::Refl(a,x),i||j) },
-        Term::EqRec(a,l,m,h,x,e) => { let (a,i)=one(a,from,to,depth,offset)?; let (l,j)=one(l,from,to,depth,offset)?; let (m,k)=one(m,from,to,depth,offset)?; let (h,q)=one(h,from,to,depth,offset)?; let (x,u)=one(x,from,to,depth,offset)?; let (e,v)=one(e,from,to,depth,offset)?; (Term::EqRec(a,l,m,h,x,e),i||j||k||q||u||v) },
-        Term::EmptyRec(m,h) => { let (m,i)=one(m,from,to,depth,offset)?; let (h,j)=one(h,from,to,depth,offset)?; (Term::EmptyRec(m,h),i||j) },
-        Term::UnitRec(m,h,u) => { let (m,i)=one(m,from,to,depth,offset)?; let (h,j)=one(h,from,to,depth,offset)?; let (u,k)=one(u,from,to,depth,offset)?; (Term::UnitRec(m,h,u),i||j||k) },
-        Term::Sigma(a,b) => { let (a,i)=one(a,from,to,depth,offset)?; let (b,j)=body(b,from,to,depth,offset)?; (Term::Sigma(a,b),i||j) },
-        Term::Pair(s,a,b) => { let (s,i)=one(s,from,to,depth,offset)?; let (a,j)=one(a,from,to,depth,offset)?; let (b,k)=one(b,from,to,depth,offset)?; (Term::Pair(s,a,b),i||j||k) },
-        Term::Fst(a) => { let (a,i)=one(a,from,to,depth,offset)?; (Term::Fst(a),i) },
-        Term::Snd(a) => { let (a,i)=one(a,from,to,depth,offset)?; (Term::Snd(a),i) },
-        Term::Sum(a,b) => { let (a,i)=one(a,from,to,depth,offset)?; let (b,j)=one(b,from,to,depth,offset)?; (Term::Sum(a,b),i||j) },
-        Term::Inl(s,a) => { let (s,i)=one(s,from,to,depth,offset)?; let (a,j)=one(a,from,to,depth,offset)?; (Term::Inl(s,a),i||j) },
-        Term::Inr(s,a) => { let (s,i)=one(s,from,to,depth,offset)?; let (a,j)=one(a,from,to,depth,offset)?; (Term::Inr(s,a),i||j) },
-        Term::SumRec(m,l,r,s) => { let (m,i)=one(m,from,to,depth,offset)?; let (l,j)=one(l,from,to,depth,offset)?; let (r,k)=one(r,from,to,depth,offset)?; let (s,q)=one(s,from,to,depth,offset)?; (Term::SumRec(m,l,r,s),i||j||k||q) },
-    };
-    Ok((rebuilt, found))
 }
 
 /// Mirror the core replacement on the surface goal used to elaborate BODY.
 /// Binder traversal checks resolved terms and skips shadowing names that could
 /// capture a free name from the replacement.
-fn replace_rewrite_raw(raw: &RawTerm, from_raw: &RawTerm, to_raw: &RawTerm, from: &Term, scope: &mut Vec<String>, depth: usize) -> Result<(RawTerm, bool), String> {
-    let pattern = shift(from, 0, isize::try_from(depth).map_err(|_| "variable index overflow")?)?;
-    if elab_term(raw, scope).is_ok_and(|candidate| candidate == pattern) { return Ok((to_raw.clone(), true)); }
+fn replace_rewrite_raw(raw: &RawTerm, from_raw: &RawTerm, to_raw: &RawTerm, scope: &mut Vec<String>) -> Result<(RawTerm, bool), String> {
+    if raw == from_raw { return Ok((to_raw.clone(), true)); }
     let RawTerm::List(items) = raw else { return Ok((raw.clone(), false)) };
     let head = match items.first() { Some(RawTerm::Atom(h)) => h.as_str(), _ => "" };
     let binder_form = matches!(head, "lam" | "pi" | "Sigma" | "Prop.Forall" | "Prop.Exists") && items.len() == 3;
@@ -1133,12 +1098,12 @@ fn replace_rewrite_raw(raw: &RawTerm, from_raw: &RawTerm, to_raw: &RawTerm, from
         let binder = match &items[1] { RawTerm::List(xs) if xs.len() == 3 => xs, _ => return Ok((raw.clone(), false)) };
         let name = match &binder[0] { RawTerm::Atom(name) => name, _ => return Ok((raw.clone(), false)) };
         let capture = raw_contains_atom(from_raw, name) || raw_contains_atom(to_raw, name);
-        let (new_domain, domain_found) = replace_rewrite_raw(&binder[2], from_raw, to_raw, from, scope, depth)?;
+        let (new_domain, domain_found) = replace_rewrite_raw(&binder[2], from_raw, to_raw, scope)?;
         let new_binder = RawTerm::List(vec![binder[0].clone(), binder[1].clone(), new_domain]);
         let (name, _, value) = elab_binder(&new_binder, scope, false)?;
         if value.is_some() { scope.pop(); return Ok((raw.clone(), false)); }
         let result = if capture { Ok((items[2].clone(), false)) }
-            else { replace_rewrite_raw(&items[2], from_raw, to_raw, from, scope, depth + 1) };
+            else { replace_rewrite_raw(&items[2], from_raw, to_raw, scope) };
         scope.pop();
         let (new_body, body_found) = result?;
         let _ = name;
@@ -1150,7 +1115,7 @@ fn replace_rewrite_raw(raw: &RawTerm, from_raw: &RawTerm, to_raw: &RawTerm, from
     let mut found = false;
     let mut replaced = Vec::with_capacity(items.len());
     for item in items {
-        let (item, hit) = replace_rewrite_raw(item, from_raw, to_raw, from, scope, depth)?;
+        let (item, hit) = replace_rewrite_raw(item, from_raw, to_raw, scope)?;
         found |= hit; replaced.push(item);
     }
     Ok((RawTerm::List(replaced), found))
@@ -1182,7 +1147,7 @@ fn elab_rewrite_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>
         elab_proof(&args[1], &args[0], scope)?;
         let selected = if right_side { 3 } else { 2 };
         let other = if right_side { 2 } else { 3 };
-        let (rewritten_raw, found) = replace_rewrite_raw(&goal[selected], from_raw, to_raw, &from, scope, 0)?;
+        let (rewritten_raw, found) = replace_rewrite_raw(&goal[selected], from_raw, to_raw, scope)?;
         if !found { return Err("rewrite FROM does not occur in the selected endpoint".into()); }
         let mut body_items = goal.to_vec();
         body_items[selected] = rewritten_raw;
@@ -1192,12 +1157,30 @@ fn elab_rewrite_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>
         let symm_goal = RawTerm::List(vec![RawTerm::Atom("Eq".into()), step[1].clone(), to_raw.clone(), from_raw.clone()]);
         let reversed = elab_symm_proof(&symm_raw, &symm_goal, scope).ok_or("internal rewrite symmetry error")??;
         let a1 = shift(&step_ty, 0, 1)?;
-        let selected_term = elab_term(&goal[selected], scope)?;
         let other_term = elab_term(&goal[other], scope)?;
-        let lifted_selected = shift(&selected_term, 0, 2)?;
-        let (motive_endpoint, motive_found) = replace_rewrite_term(&lifted_selected, &from, &Term::Bound(1), 0, 2)?;
+        let seed = RawTerm::List(vec![goal[selected].clone(), from_raw.clone(), to_raw.clone()]);
+        let target_name = fresh_anonymous_name(&seed, scope);
+        let target_raw = RawTerm::Atom(target_name.clone());
+        let (motive_raw, motive_found) = {
+            scope.push(target_name.clone());
+            let proof_name = fresh_anonymous_name(&seed, scope);
+            scope.push(proof_name);
+            let result = replace_rewrite_raw(&goal[selected], from_raw, &target_raw, scope);
+            scope.pop();
+            scope.pop();
+            result?
+        };
         if !motive_found { return Err("rewrite FROM does not occur in the selected endpoint".into()); }
-        let motive = Term::Lam("_rewrite_target".into(), Box::new(a1), Box::new(Term::Lam(
+        let motive_endpoint = {
+            scope.push(target_name.clone());
+            let proof_name = fresh_anonymous_name(&seed, scope);
+            scope.push(proof_name);
+            let result = elab_term(&motive_raw, scope);
+            scope.pop();
+            scope.pop();
+            result?
+        };
+        let motive = Term::Lam(target_name, Box::new(a1), Box::new(Term::Lam(
             "_rewrite_eq".into(), Box::new(Term::Eq(Box::new(shift(&step_ty, 0, 1)?), Box::new(shift(&to, 0, 1)?), Box::new(Term::Bound(0)))),
             Box::new(Term::Eq(Box::new(shift(&ty, 0, 2)?),
                 Box::new(if right_side { shift(&other_term, 0, 2)? } else { motive_endpoint.clone() }),

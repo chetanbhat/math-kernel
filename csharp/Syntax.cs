@@ -784,15 +784,15 @@ public static class Syntax
             scope.RemoveAt(scope.Count - 1);
             throw new KernelException("have binder takes no value");
         }
-        try
-        {
-            if (items[1] is not RawTerm.Seq(var binder) || binder.Length != 3)
-                throw new KernelException("have binder must be `(NAME : TYPE)`");
-            Term proof = ElabProof(items[2], binder[2], scope);
-            Term body = ElabProof(items[3], expected, scope);
-            return new Term.Let(name, ty, proof, body);
-        }
+        scope.RemoveAt(scope.Count - 1); // A Let value is outside its own binder.
+        if (items[1] is not RawTerm.Seq(var binder) || binder.Length != 3)
+            throw new KernelException("have binder must be `(NAME : TYPE)`");
+        Term proof = ElabProof(items[2], binder[2], scope);
+        scope.Add(name);
+        Term body;
+        try { body = ElabProof(items[3], expected, scope); }
         finally { scope.RemoveAt(scope.Count - 1); }
+        return new Term.Let(name, ty, proof, body);
     }
 
     /// <summary>Rewrite the left endpoint of an equality goal through EqRec.</summary>
@@ -811,10 +811,10 @@ public static class Syntax
         stepTy = ElabTerm(step[1], scope);
         Term from = ElabTerm(step[2], scope);
         Term to = ElabTerm(step[3], scope);
-        Term equality = ElabProof(items[2], items[1], scope);
+        ElabProof(items[2], items[1], scope);
         int selected = rightSide ? 3 : 2;
         int other = rightSide ? 2 : 3;
-        (RawTerm rewrittenRaw, bool rawFound) = ReplaceRewriteRaw(goal[selected], step[2], step[3], from, scope, 0);
+        (RawTerm rewrittenRaw, bool rawFound) = ReplaceRewriteRaw(goal[selected], step[2], step[3], scope);
         if (!rawFound) throw new KernelException("rewrite FROM does not occur in the selected endpoint");
         RawTerm[] bodyItems = goal.ToArray();
         bodyItems[selected] = rewrittenRaw;
@@ -823,11 +823,23 @@ public static class Syntax
         Term reversed = ElabSymmProof(new RawTerm.Seq([new RawTerm.Atom("symm"), items[2]]),
             new RawTerm.Seq([new RawTerm.Atom("Eq"), step[1], step[3], step[2]]), scope)
             ?? throw new KernelException("internal rewrite symmetry error");
-        Term selectedTerm = ElabTerm(goal[selected], scope);
         Term otherTerm = ElabTerm(goal[other], scope);
-        (Term motiveEndpoint, bool motiveFound) = ReplaceRewriteTerm(Kernel.Shift(selectedTerm, 0, 2), from, new Term.Bound(1), 0, 2);
-        if (!motiveFound) throw new KernelException("rewrite FROM does not occur in the selected endpoint");
-        var motive = new Term.Lam("_rewrite_target", Kernel.Shift(stepTy, 0, 1),
+        var seed = new RawTerm.Seq([goal[selected], step[2], step[3]]);
+        string targetName = FreshAnonymousName(seed, scope);
+        var targetRaw = new RawTerm.Atom(targetName);
+        (RawTerm motiveRaw, bool motiveFound) result;
+        scope.Add(targetName);
+        string proofName = FreshAnonymousName(seed, scope);
+        scope.Add(proofName);
+        try { result = ReplaceRewriteRaw(goal[selected], step[2], targetRaw, scope); }
+        finally { scope.RemoveRange(scope.Count - 2, 2); }
+        if (!result.motiveFound) throw new KernelException("rewrite FROM does not occur in the selected endpoint");
+        Term motiveEndpoint;
+        scope.Add(targetName);
+        scope.Add(proofName);
+        try { motiveEndpoint = ElabTerm(result.motiveRaw, scope); }
+        finally { scope.RemoveRange(scope.Count - 2, 2); }
+        var motive = new Term.Lam(targetName, Kernel.Shift(stepTy, 0, 1),
             new Term.Lam("_rewrite_eq",
                 new Term.Eq(Kernel.Shift(stepTy, 0, 1), Kernel.Shift(to, 0, 1), new Term.Bound(0)),
                 new Term.Eq(Kernel.Shift(ty, 0, 2),
@@ -836,24 +848,20 @@ public static class Syntax
         return new Term.EqRec(stepTy, to, motive, body, from, reversed);
     }
 
-    private static (RawTerm, bool) ReplaceRewriteRaw(RawTerm raw, RawTerm fromRaw, RawTerm toRaw, Term from, List<string> scope, int depth)
+    private static (RawTerm, bool) ReplaceRewriteRaw(RawTerm raw, RawTerm fromRaw, RawTerm toRaw, List<string> scope)
     {
-        try
-        {
-            if (ElabTerm(raw, scope).Equals(Kernel.Shift(from, 0, depth))) return (toRaw, true);
-        }
-        catch (KernelException) { }
+        if (raw.Equals(fromRaw)) return (toRaw, true);
         if (raw is not RawTerm.Seq(var items)) return (raw, false);
         string head = items.Length > 0 && items[0] is RawTerm.Atom(var h) ? h : "";
         if (items.Length == 3 && head is ("lam" or "pi" or "Sigma" or "Prop.Forall" or "Prop.Exists") &&
             items[1] is RawTerm.Seq(var binder) && binder.Length == 3 && binder[0] is RawTerm.Atom(var name))
         {
-            var (domain, domainFound) = ReplaceRewriteRaw(binder[2], fromRaw, toRaw, from, scope, depth);
+            var (domain, domainFound) = ReplaceRewriteRaw(binder[2], fromRaw, toRaw, scope);
             var newBinder = new RawTerm.Seq([binder[0], binder[1], domain]);
             bool capture = RawContainsAtom(fromRaw, name) || RawContainsAtom(toRaw, name);
             scope.Add(name);
             (RawTerm body, bool bodyFound) result;
-            try { result = capture ? (items[2], false) : ReplaceRewriteRaw(items[2], fromRaw, toRaw, from, scope, checked(depth + 1)); }
+            try { result = capture ? (items[2], false) : ReplaceRewriteRaw(items[2], fromRaw, toRaw, scope); }
             finally { scope.RemoveAt(scope.Count - 1); }
             return (new RawTerm.Seq([items[0], newBinder, result.body]), domainFound || result.bodyFound);
         }
@@ -861,42 +869,11 @@ public static class Syntax
         bool found = false;
         var replaced = items.Select(item =>
         {
-            var (result, hit) = ReplaceRewriteRaw(item, fromRaw, toRaw, from, scope, depth);
+            var (result, hit) = ReplaceRewriteRaw(item, fromRaw, toRaw, scope);
             found |= hit;
             return result;
         }).ToArray();
         return (new RawTerm.Seq(replaced), found);
-    }
-
-    private static (Term, bool) ReplaceRewriteTerm(Term term, Term from, Term to, int depth, int offset)
-    {
-        Term liftedFrom = Kernel.Shift(from, 0, checked(depth + offset));
-        if (term.Equals(liftedFrom)) return (Kernel.Shift(to, 0, depth), true);
-        (Term, bool) R(Term t) => ReplaceRewriteTerm(t, from, to, depth, offset);
-        (Term, bool) B(Term t) => ReplaceRewriteTerm(t, from, to, checked(depth + 1), offset);
-        switch (term)
-        {
-            case Term.Lam(var name, var domain, var body): { var (d,i)=R(domain); var (b,j)=B(body); return (new Term.Lam(name,d,b),i||j); }
-            case Term.Pi(var name, var domain, var body): { var (d,i)=R(domain); var (b,j)=B(body); return (new Term.Pi(name,d,b),i||j); }
-            case Term.Sigma(var domain, var body): { var (d,i)=R(domain); var (b,j)=B(body); return (new Term.Sigma(d,b),i||j); }
-            case Term.Let: return (term, false);
-            case Term.App(var f, var a): { var (x, i) = R(f); var (y, j) = R(a); return (new Term.App(x, y), i || j); }
-            case Term.Succ(var n): { var (x, i) = R(n); return (new Term.Succ(x), i); }
-            case Term.NatRec(var m, var z, var s, var n): { var (a,i)=R(m); var (b,j)=R(z); var (c,k)=R(s); var (d,q)=R(n); return (new Term.NatRec(a,b,c,d),i||j||k||q); }
-            case Term.Eq(var a, var x, var y): { var (i,p)=R(a); var (j,q)=R(x); var (k,r)=R(y); return (new Term.Eq(i,j,k),p||q||r); }
-            case Term.Refl(var a, var x): { var (i,p)=R(a); var (j,q)=R(x); return (new Term.Refl(i,j),p||q); }
-            case Term.EqRec(var a,var l,var m,var h,var x,var e): { var (i,p)=R(a); var (j,q)=R(l); var (k,r)=R(m); var (u,s)=R(h); var (v,t)=R(x); var (w,z)=R(e); return (new Term.EqRec(i,j,k,u,v,w),p||q||r||s||t||z); }
-            case Term.EmptyRec(var m,var h): { var (i,p)=R(m); var (j,q)=R(h); return (new Term.EmptyRec(i,j),p||q); }
-            case Term.UnitRec(var m,var h,var u): { var (i,p)=R(m); var (j,q)=R(h); var (k,r)=R(u); return (new Term.UnitRec(i,j,k),p||q||r); }
-            case Term.Pair(var s,var a,var b): { var (i,p)=R(s); var (j,q)=R(a); var (k,r)=R(b); return (new Term.Pair(i,j,k),p||q||r); }
-            case Term.Fst(var p): { var (x,i)=R(p); return (new Term.Fst(x),i); }
-            case Term.Snd(var p): { var (x,i)=R(p); return (new Term.Snd(x),i); }
-            case Term.Sum(var a,var b): { var (i,p)=R(a); var (j,q)=R(b); return (new Term.Sum(i,j),p||q); }
-            case Term.Inl(var s,var a): { var (i,p)=R(s); var (j,q)=R(a); return (new Term.Inl(i,j),p||q); }
-            case Term.Inr(var s,var a): { var (i,p)=R(s); var (j,q)=R(a); return (new Term.Inr(i,j),p||q); }
-            case Term.SumRec(var m,var l,var r,var s): { var (i,p)=R(m); var (j,q)=R(l); var (k,u)=R(r); var (v,w)=R(s); return (new Term.SumRec(i,j,k,v),p||q||u||w); }
-            default: return (term, false);
-        }
     }
 
     /// <summary>Elaborate conjunction introduction through its Sigma encoding.</summary>

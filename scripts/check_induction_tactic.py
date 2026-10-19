@@ -109,17 +109,22 @@ require("C# calc chains", csharp,
         'Atom("calc")', 'new RawTerm.Atom("trans")', "ElabProof(Build(1), expected, scope)")
 require("Rust local proof facts", rust,
         "fn elab_have_proof(", 'h == "have"', "Term::Let(",
-        "elab_proof(&args[1], binder_ty, scope)")
+        "scope.pop(); // The Let value is outside its own binder.",
+        "elab_proof(&args[1], binder_ty, scope)", "scope.push(name.clone())")
 require("C# local proof facts", csharp,
         "ElabHaveProof(RawTerm raw, RawTerm expected, List<string> scope)",
-        'Atom("have")', "new Term.Let(", "finally { scope.RemoveAt(scope.Count - 1); }")
+        'Atom("have")', "new Term.Let(",
+        "scope.RemoveAt(scope.Count - 1); // A Let value is outside its own binder.",
+        "Term proof = ElabProof(items[2], binder[2], scope)",
+        "finally { scope.RemoveAt(scope.Count - 1); }")
 require("Rust equality rewriting", rust,
         "fn elab_rewrite_proof(", 'h == "rewrite-rhs"', "replace_rewrite_raw(",
-        "Term::EqRec(", "_rewrite_eq")
+        "fresh_anonymous_name(&seed, scope)", "elab_term(&motive_raw, scope)",
+        "Term::EqRec(")
 require("C# equality rewriting", csharp,
         "ElabRewriteProof(RawTerm raw, RawTerm expected, List<string> scope)",
-        '"rewrite" or "rewrite-rhs"', "ReplaceRewriteRaw(", "new Term.EqRec(",
-        "ReplaceRewriteTerm(")
+        '"rewrite" or "rewrite-rhs"', "ReplaceRewriteRaw(", "FreshAnonymousName(seed, scope)",
+        "ElabTerm(result.motiveRaw, scope)", "new Term.EqRec(")
 require("Lean equality symmetry expansion model", lean,
         "def proofSymmMotive", "def proofSymmExpansion",
         "proofSymmExpansion_erases", "proofSymmExpansion_hasType")

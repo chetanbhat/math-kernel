@@ -109,7 +109,17 @@
   (pi (x : Nat) (pi (y : Nat) (pi (z : Nat)
     (pi (xy : (Eq Nat x y)) (pi (yz : (Eq Nat y z)) (Eq Nat x z))))))
   (intro (intro (intro (intro (intro (trans y xy yz)))))))
+(def transByCalcAndHave
+  (pi (x : Nat) (pi (y : Nat) (pi (z : Nat)
+    (pi (xy : (Eq Nat x y)) (pi (yz : (Eq Nat y z)) (Eq Nat x z))))))
+  (intro (intro (intro (intro (intro
+    (have (h : (Eq Nat x z))
+      (calc (step y xy) (step z yz) (done rfl))
+      h)))))))
 (check (app (app (app (app (app transSurface 4) 4) 4)
+              (refl Nat 4)) (refl Nat 4))
+       (Eq Nat 4 4))
+(check (app (app (app (app (app transByCalcAndHave 4) 4) 4)
               (refl Nat 4)) (refl Nat 4))
        (Eq Nat 4 4))
 
