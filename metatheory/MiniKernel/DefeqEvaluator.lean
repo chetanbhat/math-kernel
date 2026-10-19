@@ -8261,6 +8261,40 @@ def rustInferPrimitiveSumTreeApplicationFuelled (maxLevel fuel : Nat)
                       if comparison.equal then some (substTop arg codomain) else none
           | _ => none
 
+/-- Runtime-context application model. Unlike the assumption-only slice above,
+this follows stored global and local definitions during function-type WHNF
+and argument-domain comparison. -/
+def rustInferPrimitiveSumTreeApplicationRuntimeFuelled (maxLevel fuel : Nat)
+    (runtimeContext : RustRuntimeContext) (fn arg : RustTerm) : Option RustTerm :=
+  let context := contextTypes runtimeContext
+  match rustInferPrimitiveSumTree maxLevel context fn with
+  | none => none
+  | some fnType =>
+      match rustWhnfFuel runtimeContext [] fuel fnType with
+      | none => none
+      | some whnfResult =>
+          match whnfResult.term with
+          | .pi _ domain codomain =>
+              match rustInferPrimitiveSumTree maxLevel context arg with
+              | none => none
+              | some argType =>
+                  match rustDefeqFuel runtimeContext [] whnfResult.remaining.val
+                      argType domain with
+                  | none => none
+                  | some comparison =>
+                      if comparison.equal then some (substTop arg codomain) else none
+          | _ => none
+
+/-- A runtime context matching the two validated declarations `NatAlias` and
+`idNatAlias` from the shared executable regression. -/
+def globalDefinitionApplicationContext : RustRuntimeContext :=
+  [ ⟨.pi "n" (.bound 0) (.bound 1),
+      some (.lam "n" (.bound 0) (.bound 0))⟩
+  , ⟨.sort 1, some .natTy⟩ ]
+
+#guard rustInferPrimitiveSumTreeApplicationRuntimeFuelled 8 100
+  globalDefinitionApplicationContext (.bound 0) .zero = some (.bound 1)
+
 /-- Regression input whose function domain computes to `Nat` by beta. The
 older recursive reference application branch rejects this exact case because
 it compares inferred types syntactically; the operation-level model below

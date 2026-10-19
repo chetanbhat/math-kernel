@@ -435,8 +435,11 @@ if "#print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveSumTree_succes
     errors.append("Instantiated-definition fuelled check contract is missing from the axiom audit")
 for marker in (
     "def rustInferPrimitiveSumTreeApplicationFuelled",
+    "def rustInferPrimitiveSumTreeApplicationRuntimeFuelled",
     "theorem rustInferPrimitiveSumTreeApplicationFuelled_sound",
     "#guard rustInferPrimitiveSumTreeApplicationFuelled 8 100",
+    "#guard rustInferPrimitiveSumTreeApplicationRuntimeFuelled 8 100",
+    "globalDefinitionApplicationContext (.bound 0) .zero = some (.bound 1)",
     "[.natTy] rustApplicationConvertibleNatFunction (.bound 0)",
 ):
     if marker not in defeq_lean:

@@ -874,7 +874,10 @@ comparison receives exactly the remainder from function-type WHNF. This is an
 explicit first slice. The root application operation and its soundness theorem
 now also cover assumption contexts, with regressions for both a closed argument
 and a local variable. Recursive inference correspondence and shared fuel
-through inference remain open.
+through inference remain open. A separate runtime-context evaluator model and
+guard now mirror the executable regression where global definitions unfold in
+both the application domain and result type. This new runtime-context slice is
+currently a regression model; its soundness theorem remains open.
 
 ## Cross-implementation verification record
 
