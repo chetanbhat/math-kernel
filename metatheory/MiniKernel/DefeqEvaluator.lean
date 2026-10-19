@@ -4164,6 +4164,153 @@ theorem rustDefeqFuel_sigmaBranch_success_sound
   subst result
   exact ⟨rfl, hconv, hleftScoped, hrightScoped⟩
 
+/-- A successful projection comparison is sound when its projected values
+compare successfully. -/
+theorem rustDefeqFuel_fstBranch_success_sound
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right pairLeft pairRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {pairResult : RustDefeqFuelResult rightResult.remaining.val}
+    {result : RustDefeqFuelResult (fuel + 1)}
+    (hsyntax : left ≠ right) (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .fst pairLeft)
+    (hrightShape : rightResult.term = .fst pairRight)
+    (hpair : rustDefeqFuel context [] rightResult.remaining.val pairLeft pairRight = some pairResult)
+    (hpairTrue : pairResult.equal = true)
+    (hih : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      subFuel < fuel + 1 → rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true → MiniKernel.DependentPi.ScopedConv
+        (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase subLeft))
+        (instantiateRuntimeTerm context (erase subRight)))
+    (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
+    result.equal = true ∧ MiniKernel.DependentPi.ScopedConv
+      (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hcontrol : rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨pairResult.remaining.val, by
+        have hl := leftResult.remaining.isLt
+        have hr := rightResult.remaining.isLt
+        have hp := pairResult.remaining.isLt
+        omega⟩⟩ := by
+    have hpairNe : pairLeft ≠ pairRight := by
+      intro heq
+      apply hpostSyntax
+      rw [hleftShape, hrightShape, heq]
+    rw [rustDefeqFuel.eq_2]
+    simp [rustNatValueU64, rustNatValue, beq_iff_eq, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+      hrightShape, hpairNe, hpair, hpairTrue, RustDefeqFuelResult.weakenTo]
+  have hpairFuel : rightResult.remaining.val < fuel + 1 := by
+    have hr := rightResult.remaining.isLt
+    omega
+  have hpairConv := (hih hpairFuel hpair hpairTrue).1
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left (.fst pairLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right (.fst pairRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound context []
+      leftResult.remaining.val right hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightOuter := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  have hleftShapeConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left))
+      (.fst (instantiateRuntimeTerm context (erase pairLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_fst]
+      using hleftOuter.1
+  have hrightShapeConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right))
+      (.fst (instantiateRuntimeTerm context (erase pairRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_fst]
+      using hrightOuter.1
+  rw [hcontrol] at heval
+  injection heval with heq
+  subst result
+  exact ⟨rfl, MiniKernel.DependentPi.Conv.trans hleftShapeConv
+    (MiniKernel.DependentPi.Conv.trans (MiniKernel.DependentPi.Conv.fst hpairConv)
+      (MiniKernel.DependentPi.Conv.symm hrightShapeConv)), hleftScoped, hrightScoped⟩
+
+
+/-- A successful projection comparison is sound when its projected values
+compare successfully. -/
+theorem rustDefeqFuel_sndBranch_success_sound
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right pairLeft pairRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {pairResult : RustDefeqFuelResult rightResult.remaining.val}
+    {result : RustDefeqFuelResult (fuel + 1)}
+    (hsyntax : left ≠ right) (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .snd pairLeft)
+    (hrightShape : rightResult.term = .snd pairRight)
+    (hpair : rustDefeqFuel context [] rightResult.remaining.val pairLeft pairRight = some pairResult)
+    (hpairTrue : pairResult.equal = true)
+    (hih : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      subFuel < fuel + 1 → rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true → MiniKernel.DependentPi.ScopedConv
+        (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase subLeft))
+        (instantiateRuntimeTerm context (erase subRight)))
+    (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
+    result.equal = true ∧ MiniKernel.DependentPi.ScopedConv
+      (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hcontrol : rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨pairResult.remaining.val, by
+        have hl := leftResult.remaining.isLt
+        have hr := rightResult.remaining.isLt
+        have hp := pairResult.remaining.isLt
+        omega⟩⟩ := by
+    have hpairNe : pairLeft ≠ pairRight := by
+      intro heq
+      apply hpostSyntax
+      rw [hleftShape, hrightShape, heq]
+    rw [rustDefeqFuel.eq_2]
+    simp [rustNatValueU64, rustNatValue, beq_iff_eq, hsyntax, hleftWhnf, hrightWhnf, hleftShape,
+      hrightShape, hpairNe, hpair, hpairTrue, RustDefeqFuelResult.weakenTo]
+  have hpairFuel : rightResult.remaining.val < fuel + 1 := by
+    have hr := rightResult.remaining.isLt
+    omega
+  have hpairConv := (hih hpairFuel hpair hpairTrue).1
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left (.snd pairLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right (.snd pairRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound context []
+      leftResult.remaining.val right hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightOuter := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  have hleftShapeConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left))
+      (.snd (instantiateRuntimeTerm context (erase pairLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_snd]
+      using hleftOuter.1
+  have hrightShapeConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right))
+      (.snd (instantiateRuntimeTerm context (erase pairRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_snd]
+      using hrightOuter.1
+  rw [hcontrol] at heval
+  injection heval with heq
+  subst result
+  exact ⟨rfl, MiniKernel.DependentPi.Conv.trans hleftShapeConv
+    (MiniKernel.DependentPi.Conv.trans (MiniKernel.DependentPi.Conv.snd hpairConv)
+      (MiniKernel.DependentPi.Conv.symm hrightShapeConv)), hleftScoped, hrightScoped⟩
+
 
 /-- Exact syntax is accepted before consulting fuel, leaving the budget intact. -/
 theorem rustDefeqFuel_syntax_fastPath (context : RustRuntimeContext)
