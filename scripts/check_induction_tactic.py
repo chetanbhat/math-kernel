@@ -149,10 +149,12 @@ require("C# calc chains", csharp,
         "BuildRelation(firstStep, lhs!)", "ElabProof(trans is null ? BuildEquality(firstStep)")
 require("Rust bounded Nat arithmetic certificates", rust,
         "fn elab_norm_num_proof(", "const NORM_NUM_MAX: u64 = 10_000", "raw_nat_value(",
-        '"leAddRight".into()', '"norm_num found the order goal false')
+        '"leAddRight".into()', 'relation == "Divides"', '"mul".into()',
+        '"norm_num found the order goal false')
 require("C# bounded Nat arithmetic certificates", csharp,
         "ElabNormNumProof(RawTerm raw, RawTerm expected", "private const ulong NormNumMax = 10_000",
-        "NatValue(", 'new RawTerm.Atom("leAddRight")', "norm_num found the order goal false")
+        "NatValue(", 'new RawTerm.Atom("leAddRight")', 'relation == "Divides"',
+        'new RawTerm.Atom("mul")', "norm_num found the order goal false")
 require("Rust local proof facts", rust,
         "fn elab_have_proof(", 'h == "have"', "Term::Let(",
         "have binder may not shadow an existing name", "proof_search_context(scope, facts)",
@@ -298,6 +300,8 @@ require("Shared induction regression", example,
         "(check (norm_num) (Eq Nat (app (app mul 6) 7) 42))",
         "(check (norm_num) (Eq Nat (app (app pow 2) 5) 32))",
         "(check (norm_num) (app (app Le 23) 42))",
+        "(def Divides", "(check (norm_num) (app (app Divides 3) 12))",
+        "(check (norm_num) (app (app Divides 7) (app (app mul 3) 7)))",
         "(app (app Le (app (app add 2) 3)) (app (app mul 4) 2)",
         "(check (norm_num) (app (app Lt 23) 42))",
         "(app (app Lt (app (app mul 2) 3)) (app (app pow 2) 4)",
@@ -458,5 +462,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust/C# goal-directed and local Nat induction, context-aware assumption/contradiction/apply search, goal and hypothesis simp/rewrite, bounded dependent apply search, Nat/Sum/Unit/equality elimination, equality and relational calc, closed Nat norm_num certificates, have, specialize, obtain, change, Sigma construction, and capture-aware rewriting are covered by shared regressions.")
+print("Proof-sugar guard passed: Rust/C# goal-directed and local Nat induction, context-aware assumption/contradiction/apply search, goal and hypothesis simp/rewrite, bounded dependent apply search, Nat/Sum/Unit/equality elimination, equality and relational calc, bounded closed-Nat norm_num equality/order/divisibility certificates, have, specialize, obtain, change, Sigma construction, and capture-aware rewriting are covered by shared regressions.")
 print("This source guard and shared examples are regression evidence, not a proof of arbitrary parser refinement.")

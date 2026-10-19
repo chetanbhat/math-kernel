@@ -30,6 +30,11 @@
         (lam (p : Nat) (lam (r : Nat) (app (app add m) r)))
         n))))
 
+; Divisibility carries a quotient and its multiplication certificate.
+(def Divides (pi (d : Nat) (pi (n : Nat) (Type 0)))
+  (lam (d : Nat) (lam (n : Nat)
+    (Sigma (q : Nat) (Eq Nat (app (app mul d) q) n)))))
+
 ; Exponentiation recurses on the exponent using multiplication.
 (def pow (pi (a : Nat) (pi (n : Nat) Nat))
   (lam (a : Nat)
@@ -634,6 +639,9 @@
 (check (norm_num) (Eq Nat (app (app mul 6) 7) 42))
 (check (norm_num) (Eq Nat (app (app pow 2) 5) 32))
 (check (norm_num) (app (app Le 23) 42))
+(check (norm_num) (app (app Divides 3) 12))
+(check (norm_num) (app (app Divides 7) (app (app mul 3) 7)))
+(check (norm_num) (app (app Divides 0) 0))
 (check (norm_num)
   (app (app Le (app (app add 2) 3)) (app (app mul 4) 2)))
 (def leAntisymm

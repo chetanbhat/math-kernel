@@ -99,7 +99,7 @@ elaboration, and the kernel never sees them again.
   `intro`, Nat induction and cases, reflexivity, equality symmetry, and
   transitivity and equality `calc` chains, relational `calc` chains using an
   explicit transitivity theorem, and bounded `(norm_num)` certificates for
-  closed Nat equality and order goals. These tactics construct ordinary proof
+  closed Nat equality, order, and quotient-based divisibility goals. These tactics construct ordinary proof
   terms that the kernel checks. It also covers local proof facts with `have`,
   left- and right-side equality rewriting inside application and lambda
   endpoints, multi-step `rw` and `rw-rhs` chains by explicit typed steps or

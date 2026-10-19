@@ -1074,16 +1074,31 @@ fn elab_norm_num_proof(
             }
         }
         let Some((relation, lhs_raw, rhs_raw)) = raw_binary_args(expected) else {
-            return Err("norm_num supports Nat equality, Le, and Lt goals".into());
+            return Err("norm_num supports Nat equality, Le, Lt, and Divides goals".into());
         };
-        let RawTerm::Atom(relation) = relation else { return Err("norm_num supports Nat equality, Le, and Lt goals".into()); };
+        let RawTerm::Atom(relation) = relation else { return Err("norm_num supports Nat equality, Le, Lt, and Divides goals".into()); };
         let lhs = raw_nat_value(lhs_raw).ok_or("norm_num supports closed Nat expressions up to 10000")?;
         let rhs = raw_nat_value(rhs_raw).ok_or("norm_num supports closed Nat expressions up to 10000")?;
+        if relation == "Divides" {
+            let quotient = if lhs == 0 {
+                if rhs != 0 { return Err(format!("norm_num found that {lhs} does not divide {rhs}")); }
+                0
+            } else {
+                if rhs % lhs != 0 { return Err(format!("norm_num found that {lhs} does not divide {rhs}")); }
+                rhs / lhs
+            };
+            let product = RawTerm::List(vec![RawTerm::Atom("app".into()),
+                RawTerm::List(vec![RawTerm::Atom("app".into()), RawTerm::Atom("mul".into()), nat_literal_raw(lhs)]),
+                nat_literal_raw(quotient)]);
+            let equality_proof = RawTerm::List(vec![RawTerm::Atom("refl".into()), RawTerm::Atom("Nat".into()), product]);
+            let certificate = RawTerm::List(vec![RawTerm::Atom("pair".into()), expected.clone(), nat_literal_raw(quotient), equality_proof]);
+            return elab_proof(&certificate, expected, scope, facts);
+        }
         let start = match relation.as_str() {
             "Le" if lhs <= rhs => lhs,
             "Lt" if lhs < rhs => lhs.checked_add(1).ok_or("norm_num arithmetic overflow")?,
             "Le" | "Lt" => return Err(format!("norm_num found the order goal false for {lhs} and {rhs}")),
-            _ => return Err("norm_num supports Nat equality, Le, and Lt goals".into()),
+            _ => return Err("norm_num supports Nat equality, Le, Lt, and Divides goals".into()),
         };
         let witness = rhs - start;
         let proof = RawTerm::List(vec![RawTerm::Atom("app".into()),
@@ -3884,6 +3899,9 @@ mod tests {
         let over_bound = format!("{source}\n(check (norm_num) (Eq Nat 10001 10001))");
         let error = elaborate_source(&over_bound).unwrap_err();
         assert!(error.contains("closed Nat expressions up to 10000"), "{error}");
+        let nondivisor = format!("{source}\n(check (norm_num) (app (app Divides 5) 12))");
+        let error = elaborate_source(&nondivisor).unwrap_err();
+        assert!(error.contains("does not divide"), "{error}");
     }
 
     #[test]

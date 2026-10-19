@@ -1211,6 +1211,8 @@ public static class SelfTest
                 Syntax.ElaborateSource(nat + "\n(check (norm_num) (Eq Nat 1 2))\n"));
             ExpectFail("norm_num_rejects_values_above_certificate_bound", () =>
                 Syntax.ElaborateSource(nat + "\n(check (norm_num) (Eq Nat 10001 10001))\n"));
+            ExpectFail("norm_num_rejects_nondivisor", () =>
+                Syntax.ElaborateSource(nat + "\n(check (norm_num) (app (app Divides 5) 12))\n"));
             string arithmetic = File.ReadAllText(Path.Combine(examples, "prime-factorization.mk"));
             string composite = File.ReadAllText(Path.Combine(examples, "..", "tests", "fixtures", "prime-four.mk"));
             ExpectFail("rejects_composite_prime_certificate", () =>

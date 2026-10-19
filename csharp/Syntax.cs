@@ -778,10 +778,29 @@ public static class Syntax
         }
         var parts = RawBinaryArgs(expected);
         if (parts is null || parts.Value.Head is not RawTerm.Atom(var relation)
-            || relation is not ("Le" or "Lt"))
-            throw new KernelException("norm_num supports Nat equality, Le, and Lt goals");
+            || relation is not ("Le" or "Lt" or "Divides"))
+            throw new KernelException("norm_num supports Nat equality, Le, Lt, and Divides goals");
         ulong a = NatValue(parts.Value.Left) ?? throw new KernelException("norm_num supports closed Nat expressions up to 10000");
         ulong b = NatValue(parts.Value.Right) ?? throw new KernelException("norm_num supports closed Nat expressions up to 10000");
+        if (relation == "Divides")
+        {
+            ulong quotient;
+            if (a == 0)
+            {
+                if (b != 0) throw new KernelException($"norm_num found that {a} does not divide {b}");
+                quotient = 0;
+            }
+            else
+            {
+                if (b % a != 0) throw new KernelException($"norm_num found that {a} does not divide {b}");
+                quotient = b / a;
+            }
+            RawTerm product = new RawTerm.Seq([new RawTerm.Atom("app"),
+                new RawTerm.Seq([new RawTerm.Atom("app"), new RawTerm.Atom("mul"), NatRaw(a)]), NatRaw(quotient)]);
+            RawTerm equalityProof = new RawTerm.Seq([new RawTerm.Atom("refl"), new RawTerm.Atom("Nat"), product]);
+            RawTerm certificate = new RawTerm.Seq([new RawTerm.Atom("pair"), expected, NatRaw(quotient), equalityProof]);
+            return ElabProof(certificate, expected, scope, facts);
+        }
         ulong start;
         if (relation == "Le" && a <= b) start = a;
         else if (relation == "Lt" && a < b) start = checked(a + 1);
