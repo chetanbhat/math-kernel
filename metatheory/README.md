@@ -210,6 +210,9 @@ Sum formation while preserving the inferred universe level.
 `inlType_sound` handles let-chains in both summands of an `inl` annotation,
 transporting the payload type and inferred Sum result.
 `inrType_sound` proves the symmetric transport for `inr` annotations.
+`pairComponents_sound` lifts let-chains through both components of a
+dependent pair, transporting the second component's codomain type along the
+first component's reduction.
 `unitRecProof_sound` lifts proof-field let-chains without changing the result
 type, and `unitRecMotive_sound` transports the base proof and dependent result
 type across a motive reduction.

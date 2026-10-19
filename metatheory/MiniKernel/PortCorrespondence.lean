@@ -8957,6 +8957,90 @@ theorem RustLetChainInferFragment.inrType_sound {maxLevel : Nat}
     exact hsteps
   · simpa [erase] using hinjectionTyped'
 
+/-- Let-chains in both components of a dependent pair reduce compatibly.
+When the first component changes, its conversion is substituted through the
+Sigma codomain to recover the dependent type required by the second. -/
+theorem RustLetChainInferFragment.pairComponents_sound {maxLevel : Nat}
+    {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {domain codomain first second : RustTerm}
+    {domainLevel codomainLevel : Nat}
+    (hdomain : RustSumInferFragment maxLevel context domain (.sort domainLevel))
+    (hcodomain : RustSumInferFragment maxLevel (domain :: context) codomain
+      (.sort codomainLevel))
+    (hfirst : RustLetChainInferFragment maxLevel context first domain)
+    (hsecond : RustLetChainInferFragment maxLevel context second
+      (substTop first codomain)) :
+    ∃ reducedFirst reducedSecond,
+      MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase (.pair (.sigma domain codomain) first second))
+        (.pair (.sigma (erase domain) (erase codomain))
+          reducedFirst reducedSecond) ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase)
+        (.pair (.sigma (erase domain) (erase codomain))
+          reducedFirst reducedSecond)
+        (.sigma (erase domain) (erase codomain)) := by
+  have hdomainTyped := hdomain.sound
+  have hbodyContext := MiniKernel.DependentPi.ContextOKSum.extend
+    hcontext hdomainTyped
+  have hcodomainTyped := hcodomain.sound
+  obtain ⟨reducedFirst, hfirstSteps, hfirstTyped⟩ := hfirst.sound hcontext
+  obtain ⟨reducedSecond, hsecondSteps, hsecondTyped⟩ :=
+    hsecond.sound hcontext
+  have hfirstTyped' : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      reducedFirst (erase domain) := by simpa [erase] using hfirstTyped
+  have hcodomainTyped' : MiniKernel.DependentPi.HasTypeSum
+      (erase domain :: context.map erase) (erase codomain)
+      (.sort codomainLevel) := by simpa [erase] using hcodomainTyped
+  have hsecondTyped' : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      reducedSecond (MiniKernel.substTop (erase first) (erase codomain)) := by
+    simpa [erase_substTop] using hsecondTyped
+  have hfirstConversion : MiniKernel.DependentPi.Conv
+      (erase first) reducedFirst := hfirstSteps.toCompatibleConv.toConv
+  have hfirstSourceScope : MiniKernel.Scoped (context.map erase).length
+      (erase first) := by simpa using hfirst.source_scoped hcontext
+  have hfirstReducedScope :=
+    MiniKernel.DependentPi.HasTypeSum.scoped hfirstTyped' hcontext.scoped
+  have hcodomainScope :=
+    MiniKernel.DependentPi.HasTypeSum.scoped hcodomainTyped' hbodyContext.scoped
+  have hsourceSecondScope : MiniKernel.Scoped (context.map erase).length
+      (MiniKernel.substTop (erase first) (erase codomain)) :=
+    MiniKernel.substTop_preserves_scoped (context.map erase).length
+      (erase first) (erase codomain) hfirstSourceScope hcodomainScope.1
+  have hdependentConversion : MiniKernel.DependentPi.Conv
+      (MiniKernel.substTop (erase first) (erase codomain))
+      (MiniKernel.substTop reducedFirst (erase codomain)) := by
+    simpa only [MiniKernel.substTop] using
+      hfirstConversion.substAt_replacement (term := erase codomain) 0
+  have hdependentScopedConversion : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length
+      (MiniKernel.substTop (erase first) (erase codomain))
+      (MiniKernel.substTop reducedFirst (erase codomain)) :=
+    ⟨hdependentConversion, hsourceSecondScope,
+      MiniKernel.substTop_preserves_scoped (context.map erase).length
+        reducedFirst (erase codomain) hfirstReducedScope.1 hcodomainScope.1⟩
+  have hsecondTyped'' := MiniKernel.DependentPi.HasTypeSum.convert
+    hsecondTyped' hdependentScopedConversion
+  have hpairTyped := MiniKernel.DependentPi.HasTypeSum.pair
+    hdomainTyped hcodomainTyped' hfirstTyped' hsecondTyped''
+  have hfirstPairSteps := hfirstSteps.map
+    (fun next => .pair (.sigma (erase domain) (erase codomain)) next
+      (erase second))
+    (by intro a b hab; exact .pairFirst hab)
+  have hsecondPairSteps := hsecondSteps.map
+    (fun next => .pair (.sigma (erase domain) (erase codomain))
+      reducedFirst next)
+    (by intro a b hab; exact .pairSecond hab)
+  have hsteps := hfirstPairSteps.trans hsecondPairSteps
+  refine ⟨reducedFirst, reducedSecond, ?_, ?_⟩
+  · change MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+      (.pair (.sigma (erase domain) (erase codomain))
+        (erase first) (erase second))
+      (.pair (.sigma (erase domain) (erase codomain))
+        reducedFirst reducedSecond)
+    exact hsteps
+  · simpa [erase] using hpairTyped
+
 /-- A recursive let-chain in the operand of first projection reduces under
 `fst`; a scoped Sigma conversion supplies the projection's typing rule. -/
 theorem RustLetChainInferFragment.firstProjection_sound {maxLevel : Nat}

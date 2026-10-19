@@ -477,6 +477,7 @@ import MiniKernel.SyntaxSugar
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.sumFormation_sound
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.inlType_sound
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.inrType_sound
+#print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.pairComponents_sound
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.firstProjection_sound
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.secondProjection_sound
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.lambdaBody_sound
