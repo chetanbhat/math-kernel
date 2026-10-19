@@ -945,6 +945,29 @@ public static class Syntax
         return new Term.Let("_change_goal", goalTy, proof, new Term.Bound(0));
     }
 
+    private static Term? AutoApplyFrom(Term function, Term functionType, Term targetType,
+        List<string> scope, List<LocalFact> facts, int steps, ref int budget)
+    {
+        if (functionType == targetType) return function;
+        if (steps >= 256 || budget <= 0 || functionType is not Term.Pi(_, var domain, var codomain)) return null;
+        foreach (LocalFact fact in facts.AsEnumerable().Reverse())
+        {
+            if (budget <= 0) return null;
+            if (fact.Depth <= 0 || fact.Depth > scope.Count
+                || scope[fact.Depth - 1] != fact.Name
+                || scope.Skip(fact.Depth).Contains(fact.Name)) continue;
+            budget--;
+            int shift = scope.Count - fact.Depth;
+            if (Kernel.Shift(fact.Type, 0, shift) != domain) continue;
+            Term argument = new Term.Bound(shift);
+            Term nextType = Kernel.SubstTop(argument, codomain);
+            Term nextFunction = new Term.App(function, argument);
+            Term? result = AutoApplyFrom(nextFunction, nextType, targetType, scope, facts, steps + 1, ref budget);
+            if (result is not null) return result;
+        }
+        return null;
+    }
+
     /// <summary>Elaborate explicit theorem application; kernel checks the resulting term.</summary>
     private static Term? ElabApplyProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
@@ -955,39 +978,22 @@ public static class Syntax
             if (items[1] is not RawTerm.Atom(var name))
                 throw new KernelException("automatic apply currently requires a local theorem name");
             LocalFact? functionFact = facts.AsEnumerable().Reverse().FirstOrDefault(fact =>
-                fact.Name == name && fact.Depth > 0 && fact.Depth <= scope.Count
-                && scope[fact.Depth - 1] == fact.Name
-                && !scope.Skip(fact.Depth).Contains(fact.Name));
-            if (functionFact is null) throw new KernelException($"no local function `{name}` is available");
-            int functionShift = scope.Count - functionFact.Depth;
-            Term functionType = Kernel.Shift(functionFact.Type, 0, functionShift);
-            Term function = new Term.Bound(functionShift);
+                fact.Name == name && (fact.Depth == 0
+                    ? !scope.Contains(fact.Name)
+                    : fact.Depth <= scope.Count && scope[fact.Depth - 1] == fact.Name
+                        && !scope.Skip(fact.Depth).Contains(fact.Name)));
+            if (functionFact is null) throw new KernelException($"no function `{name}` is available");
+            int functionShift = functionFact.Depth == 0 ? 0 : scope.Count - functionFact.Depth;
+            Term functionType = functionFact.Depth == 0
+                ? functionFact.Type : Kernel.Shift(functionFact.Type, 0, functionShift);
+            Term function = functionFact.Depth == 0
+                ? new Term.Const(name) : new Term.Bound(functionShift);
             Term targetType = ElabTerm(expected, scope);
             if (functionType is not Term.Pi)
                 throw new KernelException($"local `{name}` does not have a Pi type");
-            while (functionType != targetType)
-            {
-                if (functionType is not Term.Pi(_, var domain, var codomain))
-                    throw new KernelException("automatic apply result does not match the goal");
-                Term? argument = null;
-                foreach (LocalFact fact in facts.AsEnumerable().Reverse())
-                {
-                    if (fact.Depth <= 0 || fact.Depth > scope.Count
-                        || scope[fact.Depth - 1] != fact.Name
-                        || scope.Skip(fact.Depth).Contains(fact.Name)) continue;
-                    int shift = scope.Count - fact.Depth;
-                    if (Kernel.Shift(fact.Type, 0, shift) == domain)
-                    {
-                        argument = new Term.Bound(shift);
-                        break;
-                    }
-                }
-                if (argument is null)
-                    throw new KernelException("automatic apply has no local proof of a required premise");
-                functionType = Kernel.SubstTop(argument, codomain);
-                function = new Term.App(function, argument);
-            }
-            return function;
+            int budget = 4096;
+            return AutoApplyFrom(function, functionType, targetType, scope, facts, 0, ref budget)
+                ?? throw new KernelException("automatic apply could not match all premises and the goal");
         }
         RawTerm application = items[1];
         for (int i = 2; i < items.Length; i++)
@@ -1222,6 +1228,7 @@ public static class Syntax
         List<RawDecl> decls = ParseFile(src);
         var env = new Env();
         var log = new List<string>();
+        var globalFacts = new List<LocalFact>();
         for (int i = 0; i < decls.Count; i++)
         {
             int tag = i + 1;
@@ -1233,20 +1240,22 @@ public static class Syntax
                     {
                         Term ty = ElabTerm(tyRaw, new List<string>());
                         env.PushAxiom(name, ty);
+                        globalFacts.Add(new LocalFact(name, ty, 0));
                         log.Add($"{tag}: ok axiom {name}");
                         break;
                     }
                     case RawDecl.Def(var name, var tyRaw, var bodyRaw):
                     {
                         Term ty = ElabTerm(tyRaw, new List<string>());
-                        Term body = ElabProof(bodyRaw, tyRaw, new List<string>(), new List<LocalFact>());
+                        Term body = ElabProof(bodyRaw, tyRaw, new List<string>(), new List<LocalFact>(globalFacts));
                         env.PushDef(name, ty, body);
+                        globalFacts.Add(new LocalFact(name, ty, 0));
                         log.Add($"{tag}: ok def {name}");
                         break;
                     }
                     case RawDecl.Check(var termRaw, var tyRaw):
                     {
-                        Term term = ElabProof(termRaw, tyRaw, new List<string>(), new List<LocalFact>());
+                        Term term = ElabProof(termRaw, tyRaw, new List<string>(), new List<LocalFact>(globalFacts));
                         Term ty = ElabTerm(tyRaw, new List<string>());
                         Typer.Check(env, Ctx.Empty, term, ty, Fuel.Fresh());
                         log.Add($"{tag}: ok check");

@@ -137,7 +137,9 @@ require("C# convertible goal change", csharp,
         'Atom("change")', '"_change_goal"', "new Term.Bound(0)")
 require("Rust explicit theorem application", rust,
         "fn elab_apply_proof(", 'h == "apply"', '"app".into()',
-        'usage: (apply FUNCTION [ARGUMENT...])', 'automatic apply has no local proof')
+        'usage: (apply FUNCTION [ARGUMENT...])', 'fn auto_apply_from(',
+        'automatic apply could not match all premises and the goal',
+        'let mut global_facts = Vec::new()')
 require("Rust goal-directed Nat induction branches", rust,
         "fn substitute_raw_name(", 'substitute_raw_name(&motive_raw, &name, &zero)',
         "elab_proof(&args[0], &base_goal, scope, facts)",
@@ -164,7 +166,8 @@ require("C# goal-directed Sum case branches", csharp,
 require("C# explicit theorem application", csharp,
         "ElabApplyProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)", 'Atom("apply")',
         'new RawTerm.Atom("app")', 'usage: (apply FUNCTION [ARGUMENT...])',
-        'automatic apply has no local proof of a required premise')
+        'AutoApplyFrom(', 'automatic apply could not match all premises and the goal',
+        'var globalFacts = new List<LocalFact>()')
 require("Rust equality rewriting", rust,
         "fn elab_rewrite_proof(", 'h == "rewrite-rhs"', "replace_rewrite_raw(",
         "fresh_anonymous_name(&seed, scope)", "elab_term(&motive_raw, scope)",
@@ -238,7 +241,8 @@ require("Shared checked assumption regressions", (ROOT / "examples/logic-sugar.m
         "andLeftByObtain", "(exists w assumption)")
 require("Shared local apply regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(apply h)", "(pi (hp : P) (pi (hq : Q) R))", "(apply f)",
-        "(pi (h : (Eq Nat x x)) (Eq Nat x x))")
+        "(pi (h : (Eq Nat x x)) (Eq Nat x x))", "andLeftByAutoApply",
+        "(apply andLeftByObtain)")
 require("Shared Sigma constructor regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(check (constructor 2 rfl)", "(Sigma (n : Nat) (Eq Nat n n))")
 require("Shared dependent-pair regression", (ROOT / "examples/logic-sugar.mk").read_text(),
@@ -278,5 +282,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust/C# goal-directed induction, assumption search, Nat and Sum cases, calc, have, obtain, change, apply, and capture-aware equality rewrite branches and shared regressions are present alongside the existing proof forms.")
+print("Proof-sugar guard passed: Rust/C# goal-directed induction, assumption search, global/local apply with bounded premise search, Nat and Sum cases, calc, have, obtain, change, Sigma construction, and capture-aware equality rewrite branches and shared regressions are present alongside the existing proof forms.")
 print("This source guard and shared examples are regression evidence, not a proof of arbitrary parser refinement.")

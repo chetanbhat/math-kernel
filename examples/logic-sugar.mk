@@ -64,6 +64,9 @@
 (def andLeftByExplicitApply
   (pi (p : Prop) (pi (q : Prop) (pi (h : (Prop.And p q)) p)))
   (intro (intro (intro (apply andLeftByObtain p q h)))))
+(def andLeftByAutoApply
+  (pi (p : Prop) (pi (q : Prop) (pi (h : (Prop.And p q)) p)))
+  (intro (intro (intro (apply andLeftByObtain)))))
 (check
   (intro (intro (intro (intro (intro (intro (apply h)))))))
   (pi (P : Prop) (pi (Q : Prop) (pi (R : Prop)

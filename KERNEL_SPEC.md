@@ -112,11 +112,12 @@ This search does not use definitional equality. A `have` name cannot shadow an a
 surface goal is elaborated outside the generated `Let` binder. The tactic
 `(constructor WITNESS EVIDENCE)` infers its `Sigma` annotation from the goal,
 substitutes the witness into the dependent codomain for the evidence goal, and
-emits the existing checked `Pair` term. `(apply LOCAL_FUNCTION)` can consume
-successive Pi premises by finding structurally matching local facts, including
-dependent premises after substitution. This automatic mode is currently
-limited to local function names and syntactic core-type matches; the existing
-explicit `(apply FUNCTION ARGUMENT...)` form remains available. Equality rewriting uses
+emits the existing checked `Pair` term. `(apply FUNCTION)` can consume
+successive Pi premises of an earlier global theorem or a local function by
+searching local facts, including dependent premises after substitution. The
+search backtracks across ambiguous matching facts and is bounded; it uses
+syntactic core-type matching, while explicit `(apply FUNCTION ARGUMENT...)`
+remains available. Equality rewriting uses
 `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`. On equality goals, `rewrite`
 rewrites the left endpoint and `rewrite-rhs` rewrites the right endpoint. On
 other goals, either form replaces matching occurrences in the goal type. The

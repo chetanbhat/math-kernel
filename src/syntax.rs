@@ -39,7 +39,8 @@
 //! `(induction BASE STEP)`, `(cases ZERO_CASE SUCCESSOR_CASE)` for Nat,
 //! `(calc (step MID PROOF)... (done PROOF))`, `(have (NAME : TYPE) PROOF BODY)`,
 //! and `(obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)`,
-//! `(change GOAL PROOF)`, and `(apply FUNCTION ARGUMENT...)`,
+//! `(change GOAL PROOF)`, `(apply FUNCTION ARGUMENT...)`, or
+//! `(apply LOCAL_OR_GLOBAL_FUNCTION)` with bounded premise search,
 //! `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`, and `(symm PROOF)` for equality
 //! symmetry
 //! ```
@@ -357,7 +358,7 @@ fn raw_contains_free_atom(raw: &RawTerm, name: &str) -> bool {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 struct LocalFact {
     name: String,
     ty: Term,
@@ -1611,7 +1612,38 @@ fn elab_change_proof(
     })())
 }
 
-/// Apply a local theorem explicitly, or solve its Pi premises from local facts.
+fn auto_apply_from(
+    function: Term,
+    function_ty: Term,
+    target_ty: &Term,
+    scope: &[String],
+    facts: &[LocalFact],
+    steps: usize,
+    budget: &mut usize,
+) -> Option<Term> {
+    if &function_ty == target_ty { return Some(function); }
+    if steps >= 256 || *budget == 0 { return None; }
+    let Term::Pi(_, domain, codomain) = function_ty else { return None; };
+    for fact in facts.iter().rev() {
+        if *budget == 0 { return None; }
+        if fact.depth == 0 || fact.depth > scope.len()
+            || scope[fact.depth - 1] != fact.name
+            || scope[fact.depth..].iter().any(|n| n == &fact.name) { continue; }
+        *budget -= 1;
+        let delta = scope.len() - fact.depth;
+        let Some(fact_ty) = shift(&fact.ty, 0, delta as isize).ok() else { continue; };
+        if fact_ty != *domain { continue; }
+        let argument = Term::Bound(delta);
+        let Ok(next_ty) = subst_top(&argument, &codomain) else { continue; };
+        let next_function = Term::App(Box::new(function.clone()), Box::new(argument));
+        if let Some(result) = auto_apply_from(
+            next_function, next_ty, target_ty, scope, facts, steps + 1, budget,
+        ) { return Some(result); }
+    }
+    None
+}
+
+/// Apply a theorem explicitly, or solve its Pi premises from local facts.
 fn elab_apply_proof(
     raw: &RawTerm,
     expected: &RawTerm,
@@ -1637,36 +1669,30 @@ fn elab_apply_proof(
             };
             let find_fact = || -> Option<(usize, Term)> {
                 facts.iter().rev().find_map(|fact| {
-                    if fact.depth == 0 || fact.depth > scope.len()
+                    if fact.name != *name {
+                        return None;
+                    }
+                    if fact.depth == 0 {
+                        if scope.iter().any(|local| local == name) { return None; }
+                        return Some((usize::MAX, fact.ty.clone()));
+                    }
+                    if fact.depth > scope.len()
                         || scope[fact.depth - 1] != fact.name
-                        || scope[fact.depth..].iter().any(|n| n == &fact.name)
-                        || fact.name != *name { return None; }
+                        || scope[fact.depth..].iter().any(|n| n == &fact.name) { return None; }
                     let delta = scope.len() - fact.depth;
                     let ty = shift(&fact.ty, 0, delta as isize).ok()?;
                     Some((delta, ty))
                 })
             };
-            let (function_index, mut function_ty) = find_fact()
+            let (function_index, function_ty) = find_fact()
                 .filter(|(_, ty)| matches!(ty, Term::Pi(_, _, _)))
                 .ok_or_else(|| format!("no local function `{name}` has a Pi type"))?;
-            let mut function = Term::Bound(function_index);
+            let function = if function_index == usize::MAX { Term::Const(name.clone()) }
+                else { Term::Bound(function_index) };
             let target_ty = elab_term(expected, scope)?;
-            loop {
-                if function_ty == target_ty { return Ok(function); }
-                let Term::Pi(_, domain, codomain) = function_ty else {
-                    return Err("automatic apply result does not match the goal".into());
-                };
-                let argument = facts.iter().rev().find_map(|fact| {
-                    if fact.depth == 0 || fact.depth > scope.len()
-                        || scope[fact.depth - 1] != fact.name
-                        || scope[fact.depth..].iter().any(|n| n == &fact.name) { return None; }
-                    let delta = scope.len() - fact.depth;
-                    let ty = shift(&fact.ty, 0, delta as isize).ok()?;
-                    (ty == *domain).then_some(Term::Bound(delta))
-                }).ok_or_else(|| "automatic apply has no local proof of a required premise".to_string())?;
-                function_ty = subst_top(&argument, &codomain)?;
-                function = Term::App(Box::new(function), Box::new(argument));
-            }
+            let mut budget = 4096;
+            return auto_apply_from(function, function_ty, &target_ty, scope, facts, 0, &mut budget)
+                .ok_or_else(|| "automatic apply could not match all premises and the goal".into());
         }
         let mut application = args[0].clone();
         for argument in &args[1..] {
@@ -2191,26 +2217,29 @@ pub fn elaborate_source(src: &str) -> Result<(Env, Vec<String>), String> {
     let decls = parse_file(src)?;
     let mut env = Env::new();
     let mut log = Vec::new();
+    let mut global_facts = Vec::new();
     for (i, d) in decls.iter().enumerate() {
         let tag = i + 1;
         match d {
             RawDecl::Axiom { name, ty } => {
                 let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
-                env.push_axiom(name.clone(), ty)
+                env.push_axiom(name.clone(), ty.clone())
                     .map_err(|e| ctx_err(tag, e))?;
+                global_facts.push(LocalFact { name: name.clone(), ty, depth: 0 });
                 log.push(format!("{tag}: ok axiom {name}"));
             }
             RawDecl::Def { name, ty, body } => {
                 let expected_raw = ty;
                 let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
-                let body = elab_proof(body, expected_raw, &mut Vec::new(), &mut Vec::new())
+                let body = elab_proof(body, expected_raw, &mut Vec::new(), &mut global_facts.clone())
                     .map_err(|e| ctx_err(tag, e))?;
-                env.push_def(name.clone(), ty, body)
+                env.push_def(name.clone(), ty.clone(), body)
                     .map_err(|e| ctx_err(tag, e))?;
+                global_facts.push(LocalFact { name: name.clone(), ty, depth: 0 });
                 log.push(format!("{tag}: ok def {name}"));
             }
             RawDecl::Check { term, ty } => {
-                let term = elab_proof(term, ty, &mut Vec::new(), &mut Vec::new())
+                let term = elab_proof(term, ty, &mut Vec::new(), &mut global_facts.clone())
                     .map_err(|e| ctx_err(tag, e))?;
                 let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
                 let mut fuel = 100_000u64;
