@@ -665,7 +665,11 @@ dependent step, and target, using the evaluator's audited scoped-conversion
 theorem. Relating those fuelled runs to executable Rust/C# results remains
 open. The dependent fixture's base comparison is now proved at fuel 6, with
 both WHNF runs reaching `Eq Nat zero zero` and one fuel unit remaining. A
-matching concrete run for the nested dependent step is still outstanding.
+matching concrete nested-step theorem now composes the outer and inner Pi
+branches with equality-family beta comparisons at both binder depths. It
+proves the Lean evaluator model returns true at fuel 16 with zero remaining;
+both the base and step result theorems appear in the axiom audit. This does
+not yet establish that executable Rust/C# runs follow the Lean model.
 The recursive reference evaluator now also has an exact-shape `sumRec` case.
 Its premise-extraction theorem exposes the precise motive, branch, and target
 inference results required by `RustSumInferFragment.sumRec`; the tree

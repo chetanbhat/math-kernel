@@ -995,8 +995,13 @@ scoped. The global evaluator-to-conversion soundness theorem supplies each
 premise; proving the fuelled model matches executable Rust/C# runs remains a
 separate obligation. The fixture's base check now has a concrete fuel-accounted
 proof: both WHNF runs reach `Eq Nat zero zero`, and `rustDefeqFuel` returns true
-at fuel 6 with one unit remaining. The corresponding nested dependent-step
-comparison still lacks a concrete fuel-result theorem.
+at fuel 6 with one unit remaining. The nested dependent-step comparison is
+also concrete: `rustDefeqFuel` compares the outer and inner Pi fields, then
+the equality-family beta redexes beneath their local contexts, and returns
+true at fuel 16 with zero remaining. Both concrete result theorems are in the
+axiom audit. These results strengthen the Lean reference model only; proving
+the fuelled model matches executable Rust/C# runs remains a separate
+obligation.
 This is a Lean
 reference-model theorem, not yet a proof that Rust or C# execution follows
 the model. The shared executable corpus now pins a genuinely dependent NatRec
