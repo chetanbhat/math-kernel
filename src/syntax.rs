@@ -1965,10 +1965,15 @@ fn elab_sigma_constructor_proof(
         if args.len() != 2 {
             return Err("usage: (constructor WITNESS EVIDENCE)".into());
         }
+        if matches!(expected, RawTerm::List(items) if items.len() == 3 && matches!(&items[0], RawTerm::Atom(head) if head == "Prop.And")) {
+            let split = RawTerm::List(vec![RawTerm::Atom("split".into()), args[0].clone(), args[1].clone()]);
+            return elab_split_proof(&split, expected, scope, facts)
+                .ok_or_else(|| "internal conjunction constructor dispatch error".to_string())?;
+        }
         let items = match expected {
             RawTerm::List(items)
                 if items.len() == 3 && matches!(&items[0], RawTerm::Atom(head) if head == "Sigma") => items,
-            _ => return Err("constructor expects a Sigma goal".into()),
+            _ => return Err("constructor expects a conjunction or Sigma goal".into()),
         };
         let binder = match &items[1] {
             RawTerm::List(binder) if binder.len() == 3 => binder,
@@ -2434,6 +2439,7 @@ mod tests {
     #[test]
     fn constructor_proof_sugar_infers_dependent_sigma_goal() {
         elaborate_source("(check (constructor 2 rfl) (Sigma (n : Nat) (Eq Nat n n)))").unwrap();
+        elaborate_source("(check (constructor (lam (e : Empty) e) (lam (e : Empty) e)) (Prop.And Prop.True Prop.True))").unwrap();
         assert!(elaborate_source("(check (constructor 2 rfl) (Eq Nat 2 2))").is_err());
     }
 

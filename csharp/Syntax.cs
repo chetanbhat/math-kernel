@@ -1135,9 +1135,12 @@ public static class Syntax
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
             || items[0] is not RawTerm.Atom("constructor")) return null;
         if (items.Length != 3) throw new KernelException("usage: (constructor WITNESS EVIDENCE)");
+        if (expected is RawTerm.Seq(var conjunction) && conjunction.Length == 3
+            && conjunction[0] is RawTerm.Atom("Prop.And"))
+            return ElabSplitProof(new RawTerm.Seq([new RawTerm.Atom("split"), items[1], items[2]]), expected, scope, facts);
         if (expected is not RawTerm.Seq(var sigma) || sigma.Length != 3
             || sigma[0] is not RawTerm.Atom("Sigma"))
-            throw new KernelException("constructor expects a Sigma goal");
+            throw new KernelException("constructor expects a conjunction or Sigma goal");
         if (sigma[1] is not RawTerm.Seq(var binder) || binder.Length != 3
             || binder[0] is not RawTerm.Atom(var name))
             throw new KernelException("Sigma goal binder must be `(NAME : TYPE)`");

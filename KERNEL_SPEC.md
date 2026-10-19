@@ -110,9 +110,10 @@ type is structurally equal to the goal type. It elaborates to that bound
 variable; the ordinary kernel checker still verifies the resulting proof.
 This search does not use definitional equality. A `have` name cannot shadow an active binder, because the
 surface goal is elaborated outside the generated `Let` binder. The tactic
-`(constructor WITNESS EVIDENCE)` infers its `Sigma` annotation from the goal,
-substitutes the witness into the dependent codomain for the evidence goal, and
-emits the existing checked `Pair` term. `(apply FUNCTION)` can consume
+`(constructor FIRST SECOND)` uses the goal to build either a `Prop.And` pair
+or a `Sigma` pair. For a `Sigma` goal it substitutes the witness into the
+dependent codomain for the evidence goal, then emits the existing checked
+`Pair` term. `(apply FUNCTION)` can consume
 successive Pi premises of an earlier global theorem or a local function by
 searching local facts, including dependent premises after substitution. The
 search backtracks across ambiguous matching facts and is bounded; it uses

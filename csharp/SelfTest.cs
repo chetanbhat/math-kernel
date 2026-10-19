@@ -137,6 +137,8 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (intro (intro (intro assumption))) (pi (P : Prop) (pi (hp : P) (pi (n : Nat) P))))"));
         ExpectOk("constructor_infers_dependent_sigma_goal", () =>
             Syntax.ElaborateSource("(check (constructor 2 rfl) (Sigma (n : Nat) (Eq Nat n n)))"));
+        ExpectOk("constructor_builds_conjunction", () =>
+            Syntax.ElaborateSource("(check (constructor (lam (e : Empty) e) (lam (e : Empty) e)) (Prop.And Prop.True Prop.True))"));
         ExpectFail("constructor_requires_sigma_goal", () =>
             Syntax.ElaborateSource("(check (constructor 2 rfl) (Eq Nat 2 2))"));
         ExpectOk("apply_discharges_pi_premises_from_local_facts", () =>

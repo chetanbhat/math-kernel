@@ -244,7 +244,9 @@ require("Shared local apply regression", (ROOT / "examples/logic-sugar.mk").read
         "(pi (h : (Eq Nat x x)) (Eq Nat x x))", "andLeftByAutoApply",
         "(apply andLeftByObtain)")
 require("Shared Sigma constructor regression", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "(check (constructor 2 rfl)", "(Sigma (n : Nat) (Eq Nat n n))")
+        "(check (constructor 2 rfl)", "(Sigma (n : Nat) (Eq Nat n n))",
+        "(constructor (lam (e : Empty) e) (lam (e : Empty) e))",
+        "(Prop.And Prop.True Prop.True)")
 require("Shared dependent-pair regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "andLeftByObtain", "existsRepackByObtain", "(obtain (hp : p) (hq : q)",
         "(obtain (w : Nat)")
