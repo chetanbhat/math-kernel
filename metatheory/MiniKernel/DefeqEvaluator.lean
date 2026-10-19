@@ -8174,6 +8174,58 @@ theorem rustInferPrimitiveSumTree_successfulCheck_fuelled_resolvedAxioms
   · simpa [erase, erase_contextTypes] using hexpectedTyped
   · simpa [erase, erase_contextTypes] using hchecked
 
+/-- Fuelled recursive inference and conversion establish the public check
+contract after validated global definitions are unfolded into the evaluator's
+runtime context. This covers value-bearing certified environments without
+identifying their declaration context with the instantiated context. -/
+theorem rustInferPrimitiveSumTree_successfulCheck_fuelled_resolvedInstantiated
+    {maxLevel : Nat} {environment : RustEnvironment}
+    {term inferred expected : RustTerm} {level fuel : Nat}
+    {comparison : RustDefeqFuelResult fuel}
+    (hcert : CertifiedGlobalEnvironment environment)
+    (htermClosed : MiniKernel.Scoped 0 (erase term))
+    (hexpectedClosed : MiniKernel.Scoped 0 (erase expected))
+    (hvalue : rustInferPrimitiveSumTree maxLevel
+      (contextTypes (resolvedRuntimeContext environment))
+      (resolveGlobalNames environment 0 term) = some inferred)
+    (hcompare : rustDefeqFuel (resolvedRuntimeContext environment) [] fuel inferred
+      (resolveGlobalNames environment 0 expected) = some comparison)
+    (hequal : comparison.equal = true)
+    (hexpected : rustInferPrimitiveSumTree maxLevel
+      (contextTypes (resolvedRuntimeContext environment))
+      (resolveGlobalNames environment 0 expected) = some (.sort level)) :
+    SuccessfulCheckAfterInstantiation environment term expected := by
+  let runtimeContext := resolvedRuntimeContext environment
+  have hcontext : MiniKernel.DependentPi.ContextOKSum
+      ((contextTypes runtimeContext).map erase) := by
+    simpa [erase_contextTypes] using hcert.runtimeContextOK.toContextOKSum
+  have hvalueTyping := (rustInferPrimitiveSumTree_sound hcontext hvalue).sound
+  have hexpectedTyping := (rustInferPrimitiveSumTree_sound hcontext hexpected).sound
+  have hvalueTyping' : MiniKernel.DependentPi.HasTypeSum
+      (eraseRuntimeContextTypes runtimeContext)
+      (erase (resolveGlobalNames environment 0 term)) (erase inferred) := by
+    simpa [erase_contextTypes] using hvalueTyping
+  have hexpectedTyping' : MiniKernel.DependentPi.HasTypeSum
+      (eraseRuntimeContextTypes runtimeContext)
+      (erase (resolveGlobalNames environment 0 expected)) (erase (.sort level)) := by
+    simpa [erase_contextTypes] using hexpectedTyping
+  have hvalueInst := hcert.runtimeContextOK.instantiation_preserves_typing hvalueTyping'
+  have hexpectedInst := hcert.runtimeContextOK.instantiation_preserves_typing hexpectedTyping'
+  have hinferredScoped :=
+    MiniKernel.DependentPi.HasTypeSum.scoped hvalueInst
+      hcert.runtimeContextOK.instantiated_contextOK.scoped
+  have hexpectedScoped :=
+    MiniKernel.DependentPi.HasTypeSum.scoped hexpectedInst
+      hcert.runtimeContextOK.instantiated_contextOK.scoped
+  have hconversion := rustDefeqFuel_success_scopedConv runtimeContext
+    hcompare hequal hinferredScoped.2 hexpectedScoped.1
+  have hchecked := MiniKernel.DependentPi.HasTypeSum.convert hvalueInst hconversion
+  refine SuccessfulCheckAfterInstantiation.returnsUnit
+    (level := level) htermClosed hexpectedClosed ?_ ?_
+  · simpa [runtimeContext, instantiateRuntimeTerm, instantiateRuntimeTermAux, erase]
+      using hexpectedInst
+  · simpa [runtimeContext] using hchecked
+
 /-- A root-application model layered over the recursive inference reference.
 It follows the executable order for application: infer the function, WHNF its
 type, infer the argument, then run definitional equality on the argument type

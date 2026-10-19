@@ -3766,6 +3766,28 @@ inductive SuccessfulCheck (environment : RustEnvironment)
         (erase (resolveGlobalNames environment 0 expected)) →
       SuccessfulCheck environment term expected
 
+/-- Success contract for the checker after stored global definitions have
+been instantiated. This is the semantic context used by the fuelled runtime
+evaluator; it is distinct from the source declaration context. -/
+inductive SuccessfulCheckAfterInstantiation (environment : RustEnvironment)
+    (term expected : RustTerm) : Prop where
+  | returnsUnit {level : Nat} :
+      MiniKernel.Scoped 0 (erase term) →
+      MiniKernel.Scoped 0 (erase expected) →
+      MiniKernel.DependentPi.HasTypeSum
+        (instantiatedRuntimeContext (resolvedRuntimeContext environment))
+        (instantiateRuntimeTerm (resolvedRuntimeContext environment)
+          (erase (resolveGlobalNames environment 0 expected)))
+        (instantiateRuntimeTerm (resolvedRuntimeContext environment)
+          (erase (.sort level))) →
+      MiniKernel.DependentPi.HasTypeSum
+        (instantiatedRuntimeContext (resolvedRuntimeContext environment))
+        (instantiateRuntimeTerm (resolvedRuntimeContext environment)
+          (erase (resolveGlobalNames environment 0 term)))
+        (instantiateRuntimeTerm (resolvedRuntimeContext environment)
+          (erase (resolveGlobalNames environment 0 expected))) →
+      SuccessfulCheckAfterInstantiation environment term expected
+
 /-- The source-scope premise rules out a local variable accidentally becoming
 well typed by aliasing the first global entry after name resolution. -/
 theorem SuccessfulSortOf.rejects_open_bound

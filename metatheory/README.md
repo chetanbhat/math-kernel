@@ -854,9 +854,13 @@ type and expected type, covering every constructor implemented by that
 recursive reference function rather than only application. The same check
 contract now works in certified resolved environments when every global
 entry is an assumption: name resolution, recursive inference, fuelled
-comparison, and expected-type validation compose together. Environments with
-let-valued global definitions still need the conversion/typing instantiation
-bridge.
+comparison, and expected-type validation compose together. For let-valued
+definitions, a separate `SuccessfulCheckAfterInstantiation` contract records
+the successful check in the evaluator's unfolded runtime context. Its theorem
+composes certified definition typing, global instantiation, recursive
+inference, and fuelled conversion. The original `SuccessfulCheck` contract
+continues to describe typing in the declaration context; the two contexts are
+not conflated.
 
 To close the recursive model's exact-shape application gap without changing
 its established soundness proof, `rustInferPrimitiveSumTreeApplicationFuelled`
