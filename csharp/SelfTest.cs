@@ -170,6 +170,49 @@ public static class SelfTest
             }
         });
 
+        ExpectOk("defeq_shared_fuel_model_fixtures", () =>
+        {
+            bool Compare(Term left, Term right, long budget) =>
+                Kernel.Defeq(env, Ctx.Empty, left, right, new Fuel(budget));
+            void MustExhaust(Term left, Term right, long budget)
+            {
+                try
+                {
+                    Compare(left, right, budget);
+                }
+                catch (KernelException)
+                {
+                    return;
+                }
+                throw new KernelException($"comparison unexpectedly fit in {budget} fuel");
+            }
+
+            // Exact syntax consumes no fuel, as it does in Rust and the Lean model.
+            if (!Compare(new Term.Zero(), new Term.Zero(), 0))
+                throw new KernelException("zero-fuel exact comparison failed");
+
+            // Comparator debit and both WHNF runs share one budget.
+            var applied = new Term.App(LamIdNat(), new Term.Zero());
+            if (!Compare(applied, new Term.Zero(), 5))
+                throw new KernelException("beta comparison failed at its modeled budget");
+            MustExhaust(applied, new Term.Zero(), 4);
+
+            // Alpha-renamed binders use the same recursive fuel behavior.
+            var leftLam = new Term.Lam("x", new Term.NatTy(), new Term.Bound(0));
+            var rightLam = new Term.Lam("y", new Term.NatTy(), new Term.Bound(0));
+            if (!Compare(leftLam, rightLam, 4))
+                throw new KernelException("alpha comparison failed at its modeled budget");
+            MustExhaust(leftLam, rightLam, 2);
+
+            // Mixed numerals and a value mismatch have the same exact thresholds.
+            if (!Compare(One(), new Term.NatLit(1), 3))
+                throw new KernelException("mixed numeral comparison failed");
+            MustExhaust(One(), new Term.NatLit(1), 2);
+            if (Compare(new Term.Zero(), new Term.NatLit(1), 3))
+                throw new KernelException("different numerals compared equal");
+            MustExhaust(new Term.Zero(), new Term.NatLit(1), 2);
+        });
+
         ExpectOk("whnf_root_reduction_cases_match_the_model", () =>
         {
             Term Eval(Term term) => Kernel.Whnf(env, Ctx.Empty, term, Fuel.Fresh());

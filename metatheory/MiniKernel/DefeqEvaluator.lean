@@ -4574,13 +4574,20 @@ theorem rustDefeqFuel_syntax_fastPath_sound (context : RustRuntimeContext)
 
 #guard (rustDefeqFuel [] [] 5
   (.app (.lam "x" .natTy (.bound 0)) .zero) .zero).map (·.equal) = some true
+#guard (rustDefeqFuel [] [] 5
+  (.app (.lam "x" .natTy (.bound 0)) .zero) .zero).map (·.remaining.val) = some 0
 
 #guard (rustDefeqFuel [] [] 4
   (.lam "x" .natTy (.bound 0))
   (.lam "y" .natTy (.bound 0))).map (·.equal) = some true
+#guard (rustDefeqFuel [] [] 4
+  (.lam "x" .natTy (.bound 0))
+  (.lam "y" .natTy (.bound 0))).map (·.remaining.val) = some 1
 
 #guard (rustDefeqFuel [] [] 3 (.succ .zero) (.natLit 1)).map (·.equal) = some true
+#guard (rustDefeqFuel [] [] 3 (.succ .zero) (.natLit 1)).map (·.remaining.val) = some 0
 
 #guard (rustDefeqFuel [] [] 3 .zero (.natLit 1)).map (·.equal) = some false
+#guard (rustDefeqFuel [] [] 3 .zero (.natLit 1)).map (·.remaining.val) = some 0
 
 end MiniKernel.PortCorrespondence
