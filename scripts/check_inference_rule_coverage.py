@@ -234,6 +234,14 @@ if "theorem rustInferPrimitive_sound" not in lean:
     errors.append("Lean primitive inference model lacks its fragment soundness proof")
 if "theorem rustInferPrimitive_typed" not in lean:
     errors.append("Lean primitive inference model lacks its typing corollary")
+for theorem in (
+    "rustInferPrimitive_successfulSortOf_resolvedContext",
+    "rustInferPrimitive_successfulCheck_resolvedContext",
+):
+    if f"theorem {theorem}" not in lean:
+        errors.append(f"Lean primitive inference model lacks its resolved-global contract: {theorem}")
+if "theorem RustFragmentValidationTrace.certifiedEnvironment" not in lean:
+    errors.append("Lean inference fragments do not compose into a certified global environment")
 if "theorem RustInferFragment.application_ofScopedConversions" not in lean:
     errors.append("Lean application bridge lacks conversion-aware inference premises")
 if "theorem RustAppInfer.successfulCheck_empty" not in lean:

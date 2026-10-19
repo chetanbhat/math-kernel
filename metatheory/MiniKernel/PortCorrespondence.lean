@@ -8422,6 +8422,42 @@ theorem RustInferFragment.successfulCheck_resolvedContext {maxLevel : Nat}
   · simpa [erase, erase_contextTypes] using hexpected.sound
   · simpa [erase, erase_contextTypes] using hchecked
 
+/-- A direct successful result from the Lean primitive inference evaluator
+supplies the public sort contract over resolved globals. This removes the
+intermediate inference-fragment premise for the evaluator's covered branch
+subset. -/
+theorem rustInferPrimitive_successfulSortOf_resolvedContext {maxLevel : Nat}
+    {environment : RustEnvironment} {term : RustTerm} {level : Nat}
+    (hresult : rustInferPrimitive maxLevel
+      (contextTypes (resolvedRuntimeContext environment))
+      (resolveGlobalNames environment 0 term) = some (.sort level))
+    (hclosed : MiniKernel.Scoped 0 (erase term)) :
+    SuccessfulSortOf environment term level := by
+  exact RustInferFragment.successfulSortOf_resolvedContext
+    (rustInferPrimitive_sound hresult) hclosed
+
+/-- Two successful primitive-inference results plus modeled conversion yield
+the public check contract over resolved globals. The expected type's separate
+sort validation and both raw-closure conditions remain explicit. -/
+theorem rustInferPrimitive_successfulCheck_resolvedContext {maxLevel : Nat}
+    {environment : RustEnvironment} {term expected inferred : RustTerm}
+    {level : Nat}
+    (hvalue : rustInferPrimitive maxLevel
+      (contextTypes (resolvedRuntimeContext environment))
+      (resolveGlobalNames environment 0 term) = some inferred)
+    (hconversion : MiniKernel.DependentPi.ScopedConv
+      ((contextTypes (resolvedRuntimeContext environment)).map erase).length
+      (erase inferred) (erase (resolveGlobalNames environment 0 expected)))
+    (hexpected : rustInferPrimitive maxLevel
+      (contextTypes (resolvedRuntimeContext environment))
+      (resolveGlobalNames environment 0 expected) = some (.sort level))
+    (htermClosed : MiniKernel.Scoped 0 (erase term))
+    (hexpectedClosed : MiniKernel.Scoped 0 (erase expected)) :
+    SuccessfulCheck environment term expected := by
+  exact RustInferFragment.successfulCheck_resolvedContext
+    (rustInferPrimitive_sound hvalue) hconversion
+    (rustInferPrimitive_sound hexpected) htermClosed hexpectedClosed
+
 /-- Algorithm-shaped evidence for validating a sequence of global
 declarations. A definition records inference of its annotation and body plus
 the successful conversion used by public `check`; all source terms retain the

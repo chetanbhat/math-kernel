@@ -601,6 +601,11 @@ definition appends. Its soundness theorem yields
 whole sequence. This advances the model from isolated checker results to
 multi-declaration environments; executable Rust/C# returns are not yet shown
 to supply the trace evidence.
+For the branch subset covered by `rustInferPrimitive`, direct corollaries now
+take successful evaluator results into the resolved-global public sort/check
+contracts, avoiding an intermediate fragment witness. The check corollary
+still takes the expected-type result and conversion evidence explicitly; the
+Lean evaluator is not yet a model of all executable fuel and error behavior.
 The semantic conversion premises are present, but correspondence of the
 executable WHNF and definitional-equality procedures, global resolution during
 checking, conversion-driven EqRec motive shapes, Sigma pair inference with

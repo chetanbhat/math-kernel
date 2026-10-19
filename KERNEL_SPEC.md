@@ -1159,6 +1159,11 @@ definition appends. Its audited soundness theorem produces the semantic
 validation trace and certified-global invariant for the complete environment;
 the executable validator still needs a refinement proof to establish those
 premises from actual Rust/C# results.
+For the constructor subset represented by `rustInferPrimitive`, direct
+successful-result corollaries now derive the resolved-global sort/check
+contracts. The check result still assumes a successful expected-type inference
+and scoped conversion, and the primitive model does not cover executable fuel,
+errors, or every conversion-driven inference branch.
 The contract formally rejects a source `Bound(0)` for both `sort_of` and
 `check`, preventing it from becoming a seemingly valid global reference after
 resolution. The trace theorem lifts this to the whole accepted environment:
