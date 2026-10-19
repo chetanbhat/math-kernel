@@ -65,6 +65,49 @@ def proofOrRightExpansion (left right proof : RustTerm) : RustTerm :=
 def proofAbsurdExpansion (target proof : RustTerm) : RustTerm :=
   .emptyRec target proof
 
+/-- Nat induction elaborates to a target lambda containing the core NatRec.
+The motive, base, and step are lifted under the generated target binder. -/
+def proofNatInductionExpansion (name : String) (motive base step : RustTerm) : RustTerm :=
+  .lam name .natTy (.natRec
+    (lift (.lam name .natTy motive) 0 1)
+    (lift base 0 1) (lift step 0 1) (.bound 0))
+
+theorem proofNatInductionExpansion_erases (name : String)
+    (motive base step : RustTerm) :
+    erase (proofNatInductionExpansion name motive base step) =
+      .lam .natTy (.natRec
+        (erase (lift (.lam name .natTy motive) 0 1))
+        (erase (lift base 0 1)) (erase (lift step 0 1)) (.var 0)) := rfl
+
+/-- The generated Nat-induction lambda is well typed when its lifted motive,
+base, step, and target satisfy the existing NatRec rule. -/
+theorem proofNatInductionExpansion_hasType
+    {context : List CoreTerm} {name : String}
+    {motive base step : RustTerm} {motiveLevel : Nat}
+    (hnat : HasTypeSum context .natTy (.sort 1))
+    (hmotive : HasTypeSum (.natTy :: context)
+      (erase (lift (.lam name .natTy motive) 0 1))
+      (.pi .natTy (.sort motiveLevel)))
+    (hbase : HasTypeSum (.natTy :: context)
+      (erase (lift base 0 1))
+      (.app (erase (lift (.lam name .natTy motive) 0 1)) .zero))
+    (hstep : HasTypeSum (.natTy :: context)
+      (erase (lift step 0 1))
+      (.pi .natTy
+        (.pi (.app
+          (MiniKernel.liftBy 1 0 (erase (lift (.lam name .natTy motive) 0 1)))
+          (.var 0))
+          (.app
+            (MiniKernel.liftBy 2 0 (erase (lift (.lam name .natTy motive) 0 1)))
+            (.succ (.var 1))))))
+    (htarget : HasTypeSum (.natTy :: context) (.var 0) .natTy) :
+    HasTypeSum context
+      (erase (proofNatInductionExpansion name motive base step))
+      (.pi .natTy
+        (.app (erase (lift (.lam name .natTy motive) 0 1)) (.var 0))) := by
+  rw [proofNatInductionExpansion_erases]
+  exact .lam hnat (.natRec hmotive hbase hstep htarget)
+
 /-- Sum cases introduce the target binder and lift all generated body terms
 under it before applying the core dependent SumRec eliminator. -/
 def proofSumCasesExpansion (name : String) (domain motive left right : RustTerm) : RustTerm :=

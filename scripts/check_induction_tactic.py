@@ -8,6 +8,10 @@ ROOT = Path(__file__).resolve().parents[1]
 rust = (ROOT / "src/syntax.rs").read_text()
 csharp = (ROOT / "csharp/Syntax.cs").read_text()
 example = (ROOT / "examples/nat.mk").read_text()
+lean = (ROOT / "metatheory/MiniKernel/SyntaxSugar.lean").read_text()
+audit = (ROOT / "metatheory/AxiomAudit.lean").read_text()
+lean = (ROOT / "metatheory/MiniKernel/SyntaxSugar.lean").read_text()
+audit = (ROOT / "metatheory/AxiomAudit.lean").read_text()
 
 errors = []
 
@@ -27,6 +31,18 @@ require("C# induction expansion", csharp,
         '"pi" or "Prop.Forall"', "new Term.NatRec(", "new Term.Bound(0)",
         "Kernel.Shift(ElabTerm(items[1], scope), 0, 1)",
         "Kernel.Shift(ElabTerm(items[2], scope), 0, 1)")
+require("Lean Nat induction proof model", lean,
+        "def proofNatInductionExpansion", "proofNatInductionExpansion_erases",
+        "proofNatInductionExpansion_hasType")
+require("Nat induction theorem audit", audit,
+        "#print axioms MiniKernel.PortCorrespondence.proofNatInductionExpansion_erases",
+        "#print axioms MiniKernel.PortCorrespondence.proofNatInductionExpansion_hasType")
+require("Lean Nat induction proof model", lean,
+        "def proofNatInductionExpansion", "proofNatInductionExpansion_erases",
+        "proofNatInductionExpansion_hasType")
+require("Nat induction theorem audit", audit,
+        "#print axioms MiniKernel.PortCorrespondence.proofNatInductionExpansion_erases",
+        "#print axioms MiniKernel.PortCorrespondence.proofNatInductionExpansion_hasType")
 require("Rust Nat cases expansion", rust,
         "fn elab_nat_cases_proof(", 'if head != "cases"', "shift(&motive, 0, 1)?",
         "Box::new(Term::Bound(0))",
