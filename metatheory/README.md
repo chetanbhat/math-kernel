@@ -540,7 +540,7 @@ through core automation. The metatheory project declares no axioms of its own.
 ## Cross-implementation verification record
 
 The latest `./scripts/verify_all.sh` run on 2026-10-18 passed the Rust suite
-(35 tests), C# self-test (72 checks), Lean build and axiom-hole audit, and all
+(38 tests), C# self-test (72 checks), Lean build and axiom-hole audit, and all
 structural source guards, including 28-constructor AST and binder parity.
 These checks are regression evidence; the source guards do not prove that the
 implementations satisfy the calculus specification, and this gate does not

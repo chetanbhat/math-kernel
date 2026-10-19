@@ -263,6 +263,23 @@ fn exact_sum_injections_infer_their_annotations() {
 }
 
 #[test]
+fn exact_sumrec_checks_both_dependent_branches_and_target() {
+    let env = Env::new();
+    let sum = Term::Sum(Box::new(Term::NatTy), Box::new(Term::NatTy));
+    let motive = Term::Lam("n".into(), Box::new(sum.clone()),
+        Box::new(Term::Sort(1)));
+    let left = Term::Lam("a".into(), Box::new(Term::NatTy),
+        Box::new(Term::NatTy));
+    let right = Term::Lam("b".into(), Box::new(Term::NatTy),
+        Box::new(Term::NatTy));
+    let target = Term::Inl(Box::new(sum.clone()), Box::new(Term::Zero));
+    let recursor = Term::SumRec(Box::new(motive.clone()), Box::new(left),
+        Box::new(right), Box::new(target.clone()));
+    assert_eq!(infer(&env, &Ctx::default(), &recursor, &mut fuel()).unwrap(),
+        Term::App(Box::new(motive), Box::new(target)));
+}
+
+#[test]
 fn universe_successor_does_not_wrap() {
     let env = Env::new();
     let ctx = Ctx::default();
