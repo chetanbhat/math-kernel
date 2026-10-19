@@ -8069,6 +8069,52 @@ theorem rustInferPrimitiveSumTree_application_fuelled_successfulCheck_empty
     hfnFragment hargFragment hwhnf hshape hshapeScoped hargCompare hargEqual
     hresultCompare hresultEqual hexpectedFragment.sound
 
+/-- General empty-environment check contract for the recursive Sum-aware
+inference model. Unlike the exact-result contract, the inferred and requested
+types may differ: a successful fuelled comparison supplies their conversion.
+This models `check`'s two inference operations, conversion check, and
+expected-type sort check for every constructor implemented by the recursive
+reference function. -/
+theorem rustInferPrimitiveSumTree_successfulCheck_fuelled_empty
+    {maxLevel : Nat} {term inferred expected : RustTerm} {level fuel : Nat}
+    {comparison : RustDefeqFuelResult fuel}
+    (hvalue : rustInferPrimitiveSumTree maxLevel [] term = some inferred)
+    (hcompare : rustDefeqFuel [] [] fuel inferred expected = some comparison)
+    (hequal : comparison.equal = true)
+    (hexpected : rustInferPrimitiveSumTree maxLevel [] expected = some (.sort level)) :
+    SuccessfulCheck [] term expected := by
+  have hcontext : MiniKernel.DependentPi.ContextOKSum
+      (([] : RustContext).map erase) :=
+    .base MiniKernel.DependentPi.ContextOKConv.nil
+  have hvalueFragment := rustInferPrimitiveSumTree_sound hcontext hvalue
+  have hexpectedFragment := rustInferPrimitiveSumTree_sound hcontext hexpected
+  have hvalueTyped := hvalueFragment.sound
+  have hexpectedTyped := hexpectedFragment.sound
+  have hvalueScopes := MiniKernel.DependentPi.HasTypeSum.scoped hvalueTyped
+    MiniKernel.DependentPi.ContextScoped.nil
+  have hexpectedScopes := MiniKernel.DependentPi.HasTypeSum.scoped hexpectedTyped
+    MiniKernel.DependentPi.ContextScoped.nil
+  have hconversion : MiniKernel.DependentPi.ScopedConv 0
+      (erase inferred) (erase expected) := by
+    simpa [instantiateRuntimeTerm, instantiatedRuntimeContext,
+      instantiateRuntimeTermAux, instantiateRuntimeTypesAux,
+      eraseRuntimeContextTypes] using
+      rustDefeqFuel_success_scopedConv [] hcompare hequal
+        (by simpa [instantiateRuntimeTerm, instantiatedRuntimeContext,
+          instantiateRuntimeTermAux, instantiateRuntimeTypesAux,
+          eraseRuntimeContextTypes] using hvalueScopes.2)
+        (by simpa [instantiateRuntimeTerm, instantiatedRuntimeContext,
+          instantiateRuntimeTermAux, instantiateRuntimeTypesAux,
+          eraseRuntimeContextTypes] using hexpectedScopes.1)
+  refine SuccessfulCheck.returnsUnit (level := level) ?_ ?_ ?_ ?_
+  · simpa [erase] using hvalueScopes.1
+  · simpa [erase] using hexpectedScopes.1
+  · simpa [erase, resolveGlobalNames_nil, resolvedRuntimeContext,
+      runtimeEnvironmentContext, eraseRuntimeContextTypes] using hexpectedTyped
+  · simpa [erase, resolveGlobalNames_nil, resolvedRuntimeContext,
+      runtimeEnvironmentContext, eraseRuntimeContextTypes] using
+      (MiniKernel.DependentPi.HasTypeSum.convert hvalueTyped hconversion)
+
 /-- Connect the NatRec relation's conversion premises to successful fuelled
 Rust definitional-equality checks. The child inference derivations and scope
 proofs remain explicit; each equality result is obtained from the evaluator

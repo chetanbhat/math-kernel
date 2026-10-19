@@ -848,7 +848,10 @@ The resulting public contract includes expected-type sort validation. The
 theorem is included in `AxiomAudit.lean` and guarded by
 `check_inference_rule_coverage.py`. This closes a composition gap in the Lean
 checker model; it still does not establish that either executable port follows
-the model.
+the model. A separate generic empty-environment `check` theorem now composes
+recursive inference with a successful fuelled comparison for the inferred
+type and expected type, covering every constructor implemented by that
+recursive reference function rather than only application.
 
 ## Cross-implementation verification record
 
