@@ -417,7 +417,8 @@ require("Shared generalized local Nat cases regression", logic_example,
 require("Shared generalized local Sum cases regression", logic_example,
         "sumCasesGeneralizesDependentFact", "(cases s (generalize h)")
 require("Shared generalized local equality cases regression", logic_example,
-        "equalityCasesGeneralizesDependentFact", "(casesEq h (generalize k)")
+        "equalityCasesGeneralizesDependentFact", "equalityCasesGeneralizesProofDependentFact",
+        "(casesEq h (generalize k)")
 require("Shared generalized local Unit cases regression", logic_example,
         "unitCasesGeneralizesDependentFact", "(cases u (generalize h)")
 require("Exact Rust induction expansion regression", rust,
