@@ -15,6 +15,12 @@
   (lam (n : Nat) (refl Nat n)))
 ; apply infers the parameter from the equality goal and emits a checked term.
 (check (apply reflexiveEquality) (Eq Nat 4 4))
+(def andDiagonal
+(pi (P : Prop) (pi (h : P) (Prop.And P P)))
+  (lam (P : Prop) (lam (h : P) (pair (Prop.And P P) h h))))
+(def equalityEvidenceZero (Eq Nat 0 0) (refl Nat 0))
+(check (apply andDiagonal)
+  (Prop.And (Eq Nat 0 0) (Eq Nat 0 0)))
 (def requiresReflexivity
   (pi (h : (Eq Nat 4 4)) (Eq Nat 5 5))
   (lam (h : (Eq Nat 4 4)) (refl Nat 5)))

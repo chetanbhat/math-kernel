@@ -1243,25 +1243,32 @@ public static class Syntax
     private static Term? InferApplyArguments(Term function, Term functionType, Term targetType,
         List<string> scope, List<LocalFact> facts, List<string> usedGlobals, int initialSteps, ref int budget)
     {
-        bool Match(Term pattern, Term target, List<(string Name, Term? Value)> holes)
+        bool Match(Term pattern, Term target, List<(string Name, Term? Value)> holes, int depth)
         {
             if (pattern is Term.Const(var name))
             {
                 int index = holes.FindIndex(hole => hole.Name == name);
                 if (index >= 0)
                 {
-                    if (holes[index].Value is Term previous) return previous == target;
-                    holes[index] = (name, target);
+                    Term value;
+                    try { value = Kernel.Shift(target, 0, -depth); }
+                    catch (KernelException) { return false; }
+                    if (holes[index].Value is Term previous) return previous == value;
+                    holes[index] = (name, value);
                     return true;
                 }
             }
             return (pattern, target) switch
             {
-                (Term.App(var f, var a), Term.App(var g, var b)) => Match(f, g, holes) && Match(a, b, holes),
-                (Term.Eq(var a, var l, var r), Term.Eq(var b, var m, var n)) => Match(a, b, holes) && Match(l, m, holes) && Match(r, n, holes),
-                (Term.Succ(var a), Term.Succ(var b)) => Match(a, b, holes),
-                (Term.Fst(var a), Term.Fst(var b)) => Match(a, b, holes),
-                (Term.Snd(var a), Term.Snd(var b)) => Match(a, b, holes),
+                (Term.App(var f, var a), Term.App(var g, var b)) => Match(f, g, holes, depth) && Match(a, b, holes, depth),
+                (Term.Eq(var a, var l, var r), Term.Eq(var b, var m, var n)) => Match(a, b, holes, depth) && Match(l, m, holes, depth) && Match(r, n, holes, depth),
+                (Term.Succ(var a), Term.Succ(var b)) => Match(a, b, holes, depth),
+                (Term.Fst(var a), Term.Fst(var b)) => Match(a, b, holes, depth),
+                (Term.Snd(var a), Term.Snd(var b)) => Match(a, b, holes, depth),
+                (Term.Sigma(var a, var b), Term.Sigma(var c, var d)) => Match(a, c, holes, depth) && Match(b, d, holes, depth + 1),
+                (Term.Pi(_, var a, var b), Term.Pi(_, var c, var d)) => Match(a, c, holes, depth) && Match(b, d, holes, depth + 1),
+                (Term.Lam(_, var a, var b), Term.Lam(_, var c, var d)) => Match(a, c, holes, depth) && Match(b, d, holes, depth + 1),
+                (Term.Let(_, var a, var v, var b), Term.Let(_, var c, var w, var d)) => Match(a, c, holes, depth) && Match(v, w, holes, depth) && Match(b, d, holes, depth + 1),
                 _ => pattern == target
             };
         }
@@ -1286,7 +1293,7 @@ public static class Syntax
                 else name = $"$mini_apply_rigid_{index}";
                 resultType = Kernel.SubstTop(new Term.Const(name), codomain);
             }
-            if (!Match(resultType, targetType, holes) || holes.Any(hole => hole.Value is null)) continue;
+            if (!Match(resultType, targetType, holes, 0) || holes.Any(hole => hole.Value is null)) continue;
 
             Term application = function;
             Term currentType = functionType;

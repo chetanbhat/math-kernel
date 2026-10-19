@@ -2065,17 +2065,24 @@ fn infer_apply_arguments(
     scope: &[String], facts: &[LocalFact], used_globals: &mut Vec<String>,
     initial_steps: usize, budget: &mut usize,
 ) -> Option<Term> {
-    fn match_pattern(pattern: &Term, target: &Term, holes: &mut [(String, Option<Term>)]) -> bool {
+    fn match_pattern(pattern: &Term, target: &Term, holes: &mut [(String, Option<Term>)], depth: usize) -> bool {
         if let Term::Const(name) = pattern {
             if let Some((_, slot)) = holes.iter_mut().find(|(hole, _)| hole == name) {
-                return match slot { Some(value) => value == target, None => { *slot = Some(target.clone()); true } };
+                let Ok(delta) = isize::try_from(depth) else { return false; };
+                let Ok(value) = shift(target, 0, -delta) else { return false; };
+                return match slot { Some(previous) => *previous == value, None => { *slot = Some(value); true } };
             }
         }
         match (pattern, target) {
-            (Term::App(f, a), Term::App(g, b)) => match_pattern(f, g, holes) && match_pattern(a, b, holes),
-            (Term::Eq(a, l, r), Term::Eq(b, m, n)) => match_pattern(a, b, holes) && match_pattern(l, m, holes) && match_pattern(r, n, holes),
-            (Term::Succ(a), Term::Succ(b)) => match_pattern(a, b, holes),
-            (Term::Fst(a), Term::Fst(b)) | (Term::Snd(a), Term::Snd(b)) => match_pattern(a, b, holes),
+            (Term::App(f, a), Term::App(g, b)) => match_pattern(f, g, holes, depth) && match_pattern(a, b, holes, depth),
+            (Term::Eq(a, l, r), Term::Eq(b, m, n)) => match_pattern(a, b, holes, depth) && match_pattern(l, m, holes, depth) && match_pattern(r, n, holes, depth),
+            (Term::Succ(a), Term::Succ(b)) => match_pattern(a, b, holes, depth),
+            (Term::Fst(a), Term::Fst(b)) | (Term::Snd(a), Term::Snd(b)) => match_pattern(a, b, holes, depth),
+            (Term::Sigma(a, b), Term::Sigma(c, d)) => match_pattern(a, c, holes, depth) && match_pattern(b, d, holes, depth + 1),
+            (Term::Pi(_, a, b), Term::Pi(_, c, d)) | (Term::Lam(_, a, b), Term::Lam(_, c, d)) =>
+                match_pattern(a, c, holes, depth) && match_pattern(b, d, holes, depth + 1),
+            (Term::Let(_, a, v, b), Term::Let(_, c, w, d)) => match_pattern(a, c, holes, depth)
+                && match_pattern(v, w, holes, depth) && match_pattern(b, d, holes, depth + 1),
             _ => pattern == target,
         }
     }
@@ -2095,7 +2102,7 @@ fn infer_apply_arguments(
             } else { format!("$mini_apply_rigid_{index}") };
             ty = subst_top(&Term::Const(marker), &codomain).ok()?;
         }
-        if !match_pattern(&ty, target_ty, &mut holes) || holes.iter().any(|(_, v)| v.is_none()) { continue; }
+        if !match_pattern(&ty, target_ty, &mut holes, 0) || holes.iter().any(|(_, v)| v.is_none()) { continue; }
         let mut result = function.clone();
         let mut current_ty = function_ty.clone();
         let mut valid = true;

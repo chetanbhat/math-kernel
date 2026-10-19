@@ -136,9 +136,11 @@ and is bounded; it uses
 syntactic core-type matching, while explicit `(apply FUNCTION ARGUMENT...)`
 remains available. It can infer a prefix of Pi arguments from an equality
 conclusion both for the requested theorem and for candidate theorems used to
-discharge its premises. Matching is first-order over equality, application,
-successor, and projections; it does not unfold definitions or solve
-higher-order constraints. Equality rewriting uses
+discharge its premises. Matching is structural over equality, application,
+successor, projections, and the binder forms Pi, lambda, Sigma, and let. A
+candidate inferred beneath binders is lowered only when it is independent of
+those binders; otherwise that match fails. It does not unfold definitions or
+solve higher-order constraints. Equality rewriting uses
 `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`. On equality goals, `rewrite`
 rewrites the left endpoint and `rewrite-rhs` rewrites the right endpoint. On
 other goals, either form replaces matching occurrences in the goal type. The
