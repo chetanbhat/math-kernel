@@ -113,8 +113,9 @@ elaboration, and the kernel never sees them again.
   power identities checked by induction and theorem application. It proves
   the power of a product law by rearranging factors with checked associativity
   and commutativity. It encodes natural `<=` as a witness-carrying Sigma
-  relation and proves reflexivity, additive introduction, transitivity, and
-  left-addition monotonicity using `obtain`, `have`, and `calc`.
+  relation and proves reflexivity, additive introduction, transitivity,
+  addition monotonicity, and multiplication monotonicity in both arguments
+  using `obtain`, `have`, and `calc`.
   It proves `0 + n = n` and exercises nested binder lifting in induction and
   cases expansions.
 - [`arithmetic/README.md`](arithmetic/README.md) — the proof map and

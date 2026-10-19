@@ -565,6 +565,54 @@
 (check (app (app (app (app leAddLeftMono 2) 3) 4)
         (app (app leAddRight 2) 1))
   (app (app Le (app (app add 2) 4)) (app (app add 3) 4)))
+(def leMulRightMono
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (hab : (app (app Le a) b))
+      (app (app Le (app (app mul a) c)) (app (app mul b) c))))))
+  (intro
+    (intro
+      (intro
+        (intro
+          (obtain (x : Nat) (hx : (Eq Nat (app (app add a) x) b)) hab
+            (change (Prop.Exists (k : Nat)
+                (Eq Nat (app (app add (app (app mul a) c)) k)
+                  (app (app mul b) c)))
+              (exists (app (app mul x) c)
+                (calc
+                  (step (app (app mul (app (app add a) x)) c)
+                    (symm (apply mulDistribLeft a x c)))
+                  (step (app (app mul b) c)
+                    (apply congr Nat Nat
+                      (lam (z : Nat) (app (app mul z) c))
+                      (app (app add a) x) b hx))
+                  (done rfl))))))))))
+(check (app (app (app (app leMulRightMono 2) 3) 4)
+        (app (app leAddRight 2) 1))
+  (app (app Le (app (app mul 2) 4)) (app (app mul 3) 4)))
+(def leMulLeftMono
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (hab : (app (app Le a) b))
+      (app (app Le (app (app mul c) a)) (app (app mul c) b))))))
+  (intro
+    (intro
+      (intro
+        (intro
+          (obtain (x : Nat) (hx : (Eq Nat (app (app add a) x) b)) hab
+            (change (Prop.Exists (k : Nat)
+                (Eq Nat (app (app add (app (app mul c) a)) k)
+                  (app (app mul c) b)))
+              (exists (app (app mul c) x)
+                (calc
+                  (step (app (app mul c) (app (app add a) x))
+                    (symm (apply mulDistribRight c a x)))
+                  (step (app (app mul c) b)
+                    (apply congr Nat Nat
+                      (lam (z : Nat) (app (app mul c) z))
+                      (app (app add a) x) b hx))
+                  (done rfl))))))))))
+(check (app (app (app (app leMulLeftMono 2) 3) 4)
+        (app (app leAddRight 2) 1))
+  (app (app Le (app (app mul 4) 2)) (app (app mul 4) 3)))
 
 (check (app addZeroLeft 5) (Eq Nat (app (app add zero) 5) 5))
 
