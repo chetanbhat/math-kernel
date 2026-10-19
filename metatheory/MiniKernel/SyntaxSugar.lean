@@ -61,6 +61,52 @@ def proofOrLeftExpansion (left right proof : RustTerm) : RustTerm :=
 def proofOrRightExpansion (left right proof : RustTerm) : RustTerm :=
   .inr (propOrExpansion left right) proof
 
+/-- The symmetry macro's dependent identity-elimination motive. -/
+def proofSymmMotive (type right : RustTerm) : RustTerm :=
+  .lam "_symm_target" type
+    (.lam "_symm_eq"
+      (.eq (lift type 0 1) (lift right 0 1) (.bound 0))
+      (.eq (lift type 0 2) (.bound 1) (lift right 0 2)))
+
+/-- Equality symmetry expands through the existing EqRec constructor. -/
+def proofSymmExpansion (type left right proof : RustTerm) : RustTerm :=
+  .eqRec type right (proofSymmMotive type right)
+    (.refl type right) left proof
+
+theorem proofSymmExpansion_erases (type left right proof : RustTerm) :
+    erase (proofSymmExpansion type left right proof) =
+      .eqRec (erase type) (erase right) (erase (proofSymmMotive type right))
+        (.refl (erase type) (erase right)) (erase left) (erase proof) := rfl
+
+/-- The transitivity macro's dependent motive eliminates the left equality
+while retaining the right proof as a function argument. -/
+def proofTransMotive (type left right : RustTerm) : RustTerm :=
+  .lam "_trans_target" type
+    (.lam "_trans_left"
+      (.eq (lift type 0 1) (lift left 0 1) (.bound 0))
+      (.pi "_trans_right"
+        (.eq (lift type 0 2) (.bound 1) (lift right 0 2))
+        (.eq (lift type 0 3) (lift left 0 3) (lift right 0 3))))
+
+/-- Equality transitivity expands through EqRec followed by application of the
+retained right proof. -/
+def proofTransExpansion
+    (type left midpoint right proofLeft proofRight : RustTerm) : RustTerm :=
+  .app
+    (.eqRec type left (proofTransMotive type left right)
+      (.lam "_trans_base" (.eq type left right) (.bound 0))
+      midpoint proofLeft)
+    proofRight
+
+theorem proofTransExpansion_erases
+    (type left midpoint right proofLeft proofRight : RustTerm) :
+    erase (proofTransExpansion type left midpoint right proofLeft proofRight) =
+      .app
+        (.eqRec (erase type) (erase left) (erase (proofTransMotive type left right))
+          (.lam (.eq (erase type) (erase left) (erase right)) (.var 0))
+          (erase midpoint) (erase proofLeft))
+        (erase proofRight) := rfl
+
 /-- Empty elimination elaborates directly to the existing EmptyRec rule. -/
 def proofAbsurdExpansion (target proof : RustTerm) : RustTerm :=
   .emptyRec target proof

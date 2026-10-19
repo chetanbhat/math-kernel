@@ -160,6 +160,30 @@ target satisfy its premises in the target-extended context. These statements
 concern the modeled expansions; arbitrary Rust/C# parser-to-AST refinement remains open. Shared examples, AST tests, and
 source guards provide additional regression evidence only.
 
+Equality symmetry and transitivity also have explicit Lean expansion models.
+Their erasure equations record the dependent `EqRec` motives and transitivity's
+application of the retained right proof. These equations specify the modeled
+core-term shapes; they do not yet establish typing for those models or general
+Rust/C# source-to-AST refinement.
+
+## Gate for broadening the foundation
+
+The next foundation expansion is gated on audited calculus results, rather
+than implementation coverage alone: evaluator-to-conversion soundness,
+soundness of the executable typing checker with respect to the declarative
+typing rules, and typing theorems for the existing Nat induction and cases
+expansions. The Nat tactic typing results are now in place, and the Lean
+development has substantial conversion metatheory. Executable checker
+soundness and complete Rust/C# source refinement remain open, so the gate has
+not yet been met.
+
+After that gate, extend the allowed foundation incrementally: exercise the
+existing Nat eliminator tactics against the calculus theorems, then add
+induction for other inductive types only alongside an audited typing theorem
+and matching Rust and C# sugar. Each tactic remains an untrusted producer of
+ordinary core terms checked by the same kernel. Tactics must not add trusted
+checking rules.
+
 A total Lean `rustDefeqFuel` model now mirrors Rust's shared comparison fuel,
 sequential WHNF calls, numeral fast path (including the `u64` bound),
 short-circuit field order, and binder-context extension. Compiled `#guard`

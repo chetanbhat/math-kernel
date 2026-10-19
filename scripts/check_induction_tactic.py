@@ -10,8 +10,6 @@ csharp = (ROOT / "csharp/Syntax.cs").read_text()
 example = (ROOT / "examples/nat.mk").read_text()
 lean = (ROOT / "metatheory/MiniKernel/SyntaxSugar.lean").read_text()
 audit = (ROOT / "metatheory/AxiomAudit.lean").read_text()
-lean = (ROOT / "metatheory/MiniKernel/SyntaxSugar.lean").read_text()
-audit = (ROOT / "metatheory/AxiomAudit.lean").read_text()
 
 errors = []
 
@@ -103,6 +101,16 @@ require("C# transitivity expansion", csharp,
         "ElabTransProof(RawTerm raw, RawTerm expected, List<string> scope)",
         'Atom("trans")', "new Term.EqRec(", "_trans_right",
         "usage: (trans MIDPOINT LEFT_PROOF RIGHT_PROOF)")
+require("Lean equality symmetry expansion model", lean,
+        "def proofSymmMotive", "def proofSymmExpansion",
+        "proofSymmExpansion_erases")
+require("Equality symmetry expansion audit", audit,
+        "#print axioms MiniKernel.PortCorrespondence.proofSymmExpansion_erases")
+require("Lean equality transitivity expansion model", lean,
+        "def proofTransMotive", "def proofTransExpansion",
+        "proofTransExpansion_erases")
+require("Equality transitivity expansion audit", audit,
+        "#print axioms MiniKernel.PortCorrespondence.proofTransExpansion_erases")
 require("Rust conjunction split expansion", rust,
         "fn elab_split_proof(", 'head == "split"', "Term::Pair(",
         'head == "Prop.And"', "usage: (split LEFT_PROOF RIGHT_PROOF)")

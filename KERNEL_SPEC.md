@@ -87,6 +87,12 @@ witness. A further theorem types the Sum-cases lambda from the dependent
 extended context. These are theorems about the model expansions; arbitrary
 Rust/C# source-to-AST refinement remains open.
 
+Equality symmetry and transitivity also have independent Lean expansion
+models whose erasure equations specify the dependent `EqRec` motives and
+transitivity's final application. These equations establish the modeled
+core-term shapes; typing for these expansions and parser refinement remain
+open.
+
 ## Built-in type rules
 
 `Nat : Type(0)`, with `zero : Nat`, `succ n : Nat`, and natural recursion:
@@ -250,6 +256,17 @@ gate is `scripts/verify_metatheory.sh`: it builds the Lean project, evaluates
 a theorem depends on them.
 For the combined executable and formal gate, run `scripts/verify_all.sh`; it
 also runs the Rust test suite and C# self-tests.
+
+Foundation expansion has an additional trust gate: establish audited
+evaluator-to-conversion soundness, soundness of the executable typing checker
+with respect to the declarative rules, and typing theorems for the current Nat
+induction and cases expansions before broadening the supported inductive
+mathematics. The Nat typing results and substantial conversion metatheory are
+present; executable checker soundness and complete Rust/C# source refinement
+remain open. Once the gate is met, add further inductive types and tactics in
+small steps, with a Lean typing theorem and Rust/C# parity evidence for each.
+Tactics remain untrusted term producers; the existing kernel remains the only
+checker.
 
 1. **Freeze the core rules and syntax correspondence.** Keep this specification
    synchronized with the Rust and C# implementations; check every constructor,
