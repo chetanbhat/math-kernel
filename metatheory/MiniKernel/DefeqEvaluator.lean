@@ -8147,7 +8147,7 @@ theorem rustDefeqFuel_eqFamilyBeta (context : RustRuntimeContext)
 
 /-- Fuelled conversion of the two dependent function fields in the NatRec
 step fixture. -/
-theorem dependentEqNatRecStep_fuelledDefeq :
+theorem dependentEqNatRecStep_closedMotive_fuelledDefeq :
     rustDefeqFuel [] [] 16
       (.pi "n" .natTy
         (.pi "ih" (.eq .natTy (.bound 0) (.bound 0))
@@ -8222,6 +8222,21 @@ theorem dependentEqNatRecStep_fuelledDefeq :
     (by simp [left, right, innerLeft, innerRight]) houterLeft houterRight rfl rfl
     hnat rfl hinner rfl
   simpa [left, right, innerLeft, innerRight] using houter
+
+/-- The same concrete result stated with the exact one- and two-binder lifts
+used by the NatRec step rule. The fixture motive is closed, so both lifts
+compute to the closed motive. -/
+theorem dependentEqNatRecStep_fuelledDefeq :
+    rustDefeqFuel [] [] 16
+      (.pi "n" .natTy
+        (.pi "ih" (.eq .natTy (.bound 0) (.bound 0))
+          (.eq .natTy (.succ (.bound 1)) (.succ (.bound 1)))))
+      (.pi "n" .natTy
+        (.pi "ih" (.app (lift dependentEqNatMotive 0 1) (.bound 0))
+          (.app (lift dependentEqNatMotive 0 2) (.succ (.bound 1))))) =
+      some ⟨true, ⟨0, by omega⟩⟩ := by
+  simpa [dependentEqNatMotive, lift, mapVars] using
+    dependentEqNatRecStep_closedMotive_fuelledDefeq
 
 
 
