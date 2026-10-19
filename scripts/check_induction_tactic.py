@@ -76,6 +76,10 @@ require("Rust equality cases expansion", rust,
         "fn elab_equality_cases_proof(", "Term::EqRec(")
 require("C# equality cases expansion", csharp,
         "ElabEqualityCasesProof(", "new Term.EqRec(")
+require("Rust local Sum cases expansion", rust,
+        "fn elab_sum_fact_cases_proof(", "Term::SumRec(")
+require("C# local Sum cases expansion", csharp,
+        "ElabSumFactCasesProof(", "new Term.SumRec(")
 require("C# Nat cases expansion", csharp,
         "private static Term? ElabNatCasesProof(", 'Atom("cases")',
         "Kernel.Shift(motive, 0, 1)", "new Term.Bound(0)",
@@ -272,6 +276,8 @@ require("Shared Unit and Empty cases regressions", logic_example,
         "(cases (refl Unit star))", "(check (cases) (pi (e : Empty) Nat))")
 require("Shared equality cases regressions", logic_example,
         "equalityCasesProofDependent", "(cases h rfl)")
+require("Shared local Sum cases regression", logic_example,
+        "sumFactCases", "(cases s (intro zero) (intro zero))")
 require("Shared rfl regression", example, "(check rfl", "(Eq Nat (app (app add one) one) two)")
 require("Shared symmetry regression", example, "(symm h)", "symmetricByIntro")
 require("Shared transitivity regression", example,
@@ -347,5 +353,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust/C# goal-directed induction, assumption search, global/local apply with bounded premise search, Nat and Sum cases, calc, have, obtain, change, Sigma construction, and capture-aware equality rewrite branches and shared regressions are present alongside the existing proof forms.")
+print("Proof-sugar guard passed: Rust/C# goal-directed induction, assumption search, global/local apply with bounded premise search, Nat and Sum cases including independent-goal local Sum elimination, calc, have, obtain, change, Sigma construction, and capture-aware equality rewrite branches and shared regressions are present alongside the existing proof forms.")
 print("This source guard and shared examples are regression evidence, not a proof of arbitrary parser refinement.")

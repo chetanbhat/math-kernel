@@ -628,6 +628,35 @@ public static class Syntax
         return new Term.Refl(ElabTerm(items[1], scope), ElabTerm(items[2], scope));
     }
 
+    /// <summary>Eliminate a local Sum fact into a goal independent of that fact.</summary>
+    private static Term? ElabSumFactCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length != 4 || items[0] is not RawTerm.Atom("cases")
+            || items[1] is not RawTerm.Atom(var factName)) return null;
+        LocalFact? fact = facts.LastOrDefault(candidate => candidate.Name == factName);
+        if (fact is null) throw new KernelException($"cases expects a local Sum fact `{factName}`");
+        if (fact.Depth <= 0 || fact.Depth > scope.Count || scope[fact.Depth - 1] != fact.Name
+            || scope.Skip(fact.Depth).Contains(fact.Name))
+            throw new KernelException($"cases Sum fact `{factName}` is shadowed or not local");
+        if (fact.RawType is not RawTerm.Seq(var sumItems) || sumItems.Length != 3
+            || sumItems[0] is not RawTerm.Atom("Sum" or "Prop.Or"))
+            throw new KernelException($"cases expects a Sum fact, got `{factName}`");
+        if (RawContainsFreeAtom(expected, factName))
+            throw new KernelException("cases on a local Sum fact requires a goal independent of that fact");
+        Term left = ElabTerm(sumItems[1], scope), right = ElabTerm(sumItems[2], scope);
+        Term expectedType = ElabTerm(expected, scope);
+        string motiveName = FreshAnonymousName(raw, scope);
+        Term motive = new Term.Lam(motiveName, new Term.Sum(left, right), Kernel.Shift(expectedType, 0, 1));
+        string branchName = FreshAnonymousName(raw, scope);
+        RawTerm leftGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
+            new RawTerm.Seq([new RawTerm.Atom(branchName), new RawTerm.Atom(":"), sumItems[1]]), expected]);
+        RawTerm rightGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
+            new RawTerm.Seq([new RawTerm.Atom(branchName), new RawTerm.Atom(":"), sumItems[2]]), expected]);
+        Term leftBranch = Kernel.Shift(ElabProof(items[2], leftGoal, scope, facts), 0, 1);
+        Term rightBranch = Kernel.Shift(ElabProof(items[3], rightGoal, scope, facts), 0, 1);
+        return new Term.SumRec(motive, leftBranch, rightBranch, new Term.Bound(scope.Count - fact.Depth));
+    }
+
     /// <summary>Elaborate Sum elimination with branch proofs checked against the substituted motive.</summary>
     private static Term? ElabSumCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
@@ -1363,6 +1392,7 @@ public static class Syntax
     {
         Term? elaborated = ElabAssumptionProof(raw, expected, scope, facts)
             ?? ElabIntroProof(raw, expected, scope, facts)
+            ?? ElabSumFactCasesProof(raw, expected, scope, facts)
             ?? ElabSumCasesProof(raw, expected, scope, facts)
             ?? ElabUnitCasesProof(raw, expected, scope, facts)
             ?? ElabEmptyCasesProof(raw, expected, scope)

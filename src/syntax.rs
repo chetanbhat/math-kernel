@@ -949,7 +949,6 @@ fn elab_sum_cases_proof(
             (&items[1], &items[2])
         }
         _ if matches!(expected, RawTerm::Atom(name) if name == "Nat") => return Some(Err("cases proof expects an outer `(pi (n : Nat) MOTIVE)` goal".to_string())),
-        _ if matches!(expected, RawTerm::Atom(name) if name == "Nat") => return Some(Err("cases proof expects an outer `(pi (n : Nat) MOTIVE)` goal".to_string())),
         _ => return None,
     };
     let binder_items = match binder {
@@ -1038,6 +1037,52 @@ fn elab_sum_cases_proof(
             Box::new(Term::Bound(0)),
         );
         Ok(Term::Lam(name, Box::new(domain), Box::new(cases)))
+    })())
+}
+
+/// Eliminate a local Sum fact into a goal independent of that fact.
+/// Dependent goal transport is intentionally deferred; every branch still
+/// checks against the goal under its corresponding constructor payload.
+fn elab_sum_fact_cases_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    let items = match raw {
+        RawTerm::List(items) if items.len() == 4 && matches!(&items[0], RawTerm::Atom(h) if h == "cases") => items,
+        _ => return None,
+    };
+    let fact_name = match &items[1] { RawTerm::Atom(name) => name, _ => return None };
+    let fact = match facts.iter().rev().find(|fact| fact.name == *fact_name).cloned() {
+        Some(fact) => fact,
+        None => return Some(Err(format!("cases expects a local Sum fact `{fact_name}`"))),
+    };
+    Some((|| {
+        if fact.depth == 0 || fact.depth > scope.len() || scope[fact.depth - 1] != fact.name
+            || scope[fact.depth..].contains(&fact.name) {
+            return Err(format!("cases Sum fact `{fact_name}` is shadowed or not local"));
+        }
+        let raw_ty = fact.raw_ty.as_ref().ok_or_else(|| "cases Sum fact needs an explicit type".to_string())?;
+        let (left_ty, right_ty) = match raw_ty {
+            RawTerm::List(parts) if parts.len() == 3 && matches!(&parts[0], RawTerm::Atom(h) if h == "Sum" || h == "Prop.Or") => (&parts[1], &parts[2]),
+            _ => return Err(format!("cases expects a Sum fact, got `{fact_name}`")),
+        };
+        if raw_contains_free_atom(expected, fact_name) {
+            return Err("cases on a local Sum fact requires a goal independent of that fact".into());
+        }
+        let left = elab_term(left_ty, scope)?;
+        let right = elab_term(right_ty, scope)?;
+        let motive_name = fresh_anonymous_name(raw, scope);
+        let expected_term = elab_term(expected, scope)?;
+        let motive = Term::Lam(motive_name, Box::new(Term::Sum(Box::new(left.clone()), Box::new(right.clone()))), Box::new(shift(&expected_term, 0, 1)?));
+        let branch_name = fresh_anonymous_name(raw, scope);
+        let left_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()), RawTerm::List(vec![RawTerm::Atom(branch_name.clone()), RawTerm::Atom(":".into()), left_ty.clone()]), expected.clone()]);
+        let right_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()), RawTerm::List(vec![RawTerm::Atom(branch_name), RawTerm::Atom(":".into()), right_ty.clone()]), expected.clone()]);
+        let left_branch = shift(&elab_proof(&items[2], &left_goal, scope, facts)?, 0, 1)?;
+        let right_branch = shift(&elab_proof(&items[3], &right_goal, scope, facts)?, 0, 1)?;
+        let proof = Term::Bound(scope.len() - fact.depth);
+        Ok(Term::SumRec(Box::new(motive), Box::new(left_branch), Box::new(right_branch), Box::new(proof)))
     })())
 }
 
@@ -2449,6 +2494,9 @@ fn elab_proof(
     if let Some(result) = elab_intro_proof(raw, expected, scope, facts) {
         return result;
     }
+    if let Some(result) = elab_sum_fact_cases_proof(raw, expected, scope, facts) {
+        return result;
+    }
     if let Some(result) = elab_sum_cases_proof(raw, expected, scope, facts) {
         return result;
     }
@@ -2941,6 +2989,16 @@ mod tests {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
         let absent = elaborate_source("(check (cases missing rfl) (Eq Nat zero zero))").unwrap_err();
         assert!(absent.contains("not a local fact"), "{absent}");
+    }
+
+    #[test]
+    fn sum_fact_cases_lowers_to_checked_sumrec() {
+        elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
+        assert!(elaborate_source("(check (intro (cases s (intro zero) (intro zero))) (pi (s : (Sum Nat Nat)) Nat))").is_ok());
+        let dependent = elaborate_source("(check (intro (cases s (intro zero) (intro zero))) (pi (s : (Sum Nat Nat)) (Eq (Sum Nat Nat) s s)))").unwrap_err();
+        assert!(dependent.contains("independent of that fact"), "{dependent}");
+        let non_sum = elaborate_source("(check (intro (cases n zero zero)) (pi (n : Nat) Nat))").unwrap_err();
+        assert!(non_sum.contains("expects a Sum fact"), "{non_sum}");
     }
 
     #[test]

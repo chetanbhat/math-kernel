@@ -149,6 +149,13 @@ capturing names in the expected type. No kernel rule is added. Shared Rust/C#
 examples cover conjunction projection and repackaging a dependent existential;
 source parity is checked, while a formal source-to-AST refinement remains open.
 
+The proof form `(cases SUM_FACT LEFT_BRANCH RIGHT_BRANCH)` eliminates a local
+`Sum` or `Prop.Or` fact through the existing `SumRec`. Each branch is checked
+at a function type from its constructor payload to the expected goal. The
+current form requires the goal to be independent of the eliminated fact;
+dependent transport and local dependent-pair elimination remain separate
+elaboration work. It introduces no trusted typing rule.
+
 The proof form `(change GOAL PROOF)` checks `PROOF` against the explicitly
 written `GOAL`, then emits a `Let` whose body is the bound proof. The ordinary
 kernel checks that the proof has type `GOAL` and that this type converts to the

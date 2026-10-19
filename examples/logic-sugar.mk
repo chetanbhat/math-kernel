@@ -188,9 +188,13 @@
   (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y))
     (Eq (Eq Nat x y) h h))))
   (intro (intro (intro (cases h rfl)))))
+(def sumFactCases
+  (pi (s : (Sum Nat Nat)) Nat)
+  (intro (cases s (intro zero) (intro zero))))
 (check (app (app (app equalityCases 1) 1) (refl Nat 1)) (Eq Nat 1 1))
 (check (app (app (app equalityCasesProofDependent 1) 1) (refl Nat 1))
   (Eq (Eq Nat 1 1) (refl Nat 1) (refl Nat 1)))
+(check (app sumFactCases (inl (Sum Nat Nat) 2)) Nat)
 
 ; Empty elimination is available as proof sugar for any expected proposition.
 (def falseElim
