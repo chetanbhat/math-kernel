@@ -193,6 +193,8 @@ The separate `natRecBase_sound` result lifts a let-chain in NatRec's base case
 under the recursor while keeping its inferred result type unchanged.
 `natRecStep_sound` proves the corresponding result for the successor case,
 preserving NatRec's dependent result type.
+`natRecMotive_sound` transports the base and step case typings across a
+let-chain reduction in the motive and converts the dependent result type back.
 
 ## Gate for broadening the foundation
 

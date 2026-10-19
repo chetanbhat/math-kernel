@@ -1312,6 +1312,9 @@ type along that reduction.
 the NatRec result type fixed.
 `natRecStep_sound` handles the successor case and preserves the dependent
 result type through the step-field reduction.
+`natRecMotive_sound` transports the base and step case typings when a let-chain
+reduces the motive, then converts the dependent result type back to the source
+motive's inferred type.
 `unitRecTarget_sound` proves the corresponding dependent result transport for
 the Unit recursor. `emptyRecProof_sound` lifts proof-term reductions under
 empty elimination while retaining the motive as its result type.
