@@ -44,7 +44,8 @@
 //! `(cases LEFT_CASE RIGHT_CASE)` for Sum,
 //! `(calc (step MID PROOF)... (done PROOF))`, `(have (NAME : TYPE) PROOF BODY)`,
 //! and `(obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)`,
-//! `(change GOAL PROOF)`, `(apply FUNCTION ARGUMENT...)`, or
+//! `(change GOAL PROOF)`, `contradiction` from a local Empty fact,
+//! `(apply FUNCTION ARGUMENT...)`, or
 //! `(apply LOCAL_OR_GLOBAL_FUNCTION)` with bounded premise search,
 //! `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`, multi-step `(rw STEP...
 //! BODY)` / `(rw-rhs STEP... BODY)` chains (a step may name a local equality
@@ -2755,6 +2756,30 @@ fn elab_assumption_proof(
     })())
 }
 
+/// Close any goal from a local proof of Empty using the existing eliminator.
+fn elab_contradiction_proof(
+    raw: &RawTerm, expected: &RawTerm, scope: &[String], facts: &[LocalFact],
+) -> Option<Result<Term, String>> {
+    if !matches!(raw, RawTerm::Atom(name) if name == "contradiction") { return None; }
+    Some((|| {
+        let target = elab_term(expected, &mut scope.to_vec())?;
+        let env = facts.iter().rev().find_map(|fact| fact.environment.as_ref())
+            .map(|env| env.borrow().clone()).unwrap_or_default();
+        for fact in facts.iter().rev() {
+            if fact.depth == 0 || fact.depth > scope.len()
+                || scope[fact.depth - 1] != fact.name
+                || scope[fact.depth..].iter().any(|name| name == &fact.name) { continue; }
+            let shift_by = scope.len() - fact.depth;
+            let candidate_ty = shift(&fact.ty, 0, shift_by as isize)?;
+            let mut conversion_fuel = 100_000;
+            if defeq(&env, &Ctx::default(), &candidate_ty, &Term::Empty, &mut conversion_fuel).unwrap_or(false) {
+                return Ok(Term::EmptyRec(Box::new(target), Box::new(Term::Bound(shift_by))));
+            }
+        }
+        Err("no local contradiction proves Empty".into())
+    })())
+}
+
 fn elab_proof(
     raw: &RawTerm,
     expected: &RawTerm,
@@ -2768,6 +2793,9 @@ fn elab_proof(
             }
             return elab_term(&xs[1], scope);
         }
+    }
+    if let Some(result) = elab_contradiction_proof(raw, expected, scope, facts) {
+        return result;
     }
     if let Some(result) = elab_assumption_proof(raw, expected, scope, facts) {
         return result;
@@ -3099,6 +3127,12 @@ mod tests {
             panic!("expected direct check declaration")
         };
         assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap());
+    }
+
+    #[test]
+    fn contradiction_sugar_uses_checked_emptyrec() {
+        elaborate_source("(def EmptyAlias Prop Empty) (check (intro contradiction) (pi (h : EmptyAlias) Nat))").unwrap();
+        assert!(elaborate_source("(check contradiction Nat)").unwrap_err().contains("no local contradiction"));
     }
 
     #[test]

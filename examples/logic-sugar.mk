@@ -8,6 +8,8 @@
 (check (intro assumption) (pi (h : Nat) Nat))
 (def NatAlias (Type 0) Nat)
 (check (intro assumption) (pi (n : NatAlias) Nat))
+(def EmptyAlias Prop Empty)
+(check (intro contradiction) (pi (impossible : EmptyAlias) Nat))
 (check (intro (intro (intro assumption)))
   (pi (P : Prop) (pi (hp : P) (pi (n : Nat) P))))
 (check (lam (n : Nat) (refl Nat n))

@@ -98,7 +98,11 @@ constructs its existing `Sigma` pair. `(exists WITNESS PROOF)` accepts
 validates the witness and proof at the substituted codomain. `(left PROOF)` and `(right PROOF)` accept
 `Prop.Or` or `Sum` goals and construct the corresponding injections.
 `(absurd EMPTY_PROOF)` constructs `EmptyRec` at the expected goal type. The
-ordinary checker validates every generated term. These forms are untrusted
+atom `contradiction` searches local facts for a type definitionally equal to
+`Empty`, then constructs the same checked eliminator application. It handles
+an explicit local empty proof, including one typed through a transparent
+alias; it does not infer contradictions from arbitrary pairs of propositions.
+The ordinary checker validates every generated term. These forms are untrusted
 syntax sugar: they add no typing rule or trusted kernel operation. Nested
 tactic forms elaborate recursively when they take proof children; automatic
 goal solving and induction over other datatypes are not provided. In the independent

@@ -137,6 +137,10 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (have (h : (Eq Nat 4 4)) rfl assumption) (Eq Nat 4 4))"));
         ExpectOk("intro_assumption_shorthand_uses_kernel_checked_bound", () =>
             Syntax.ElaborateSource("(check (intro assumption) (pi (h : Nat) Nat))"));
+        ExpectOk("contradiction_sugar_uses_kernel_emptyrec", () =>
+            Syntax.ElaborateSource("(def EmptyAlias Prop Empty) (check (intro contradiction) (pi (h : EmptyAlias) Nat))"));
+        ExpectFail("contradiction_requires_local_empty_fact", () =>
+            Syntax.ElaborateSource("(check contradiction Nat)"));
         ExpectFail("intro_assumption_shorthand_is_kernel_type_checked", () =>
             Syntax.ElaborateSource("(check (intro assumption) (pi (h : Nat) (Eq Nat h h)))"));
         ExpectOk("assumption_search_shifts_outer_facts", () =>

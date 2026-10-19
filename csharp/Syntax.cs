@@ -1619,6 +1619,26 @@ public static class Syntax
         throw new KernelException("no local assumption has the expected type");
     }
 
+    /// <summary>Eliminate a local proof of Empty into the expected goal.</summary>
+    private static Term? ElabContradictionProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        if (raw is not RawTerm.Atom("contradiction")) return null;
+        Term target = ElabTerm(expected, scope);
+        Env env = facts.AsEnumerable().Reverse().FirstOrDefault(fact => fact.Depth == 0 && fact.Environment is not null)?.Environment ?? new Env();
+        for (int i = facts.Count - 1; i >= 0; i--)
+        {
+            LocalFact fact = facts[i];
+            if (fact.Depth <= 0 || fact.Depth > scope.Count
+                || scope[fact.Depth - 1] != fact.Name
+                || scope.Skip(fact.Depth).Contains(fact.Name)) continue;
+            int shift = scope.Count - fact.Depth;
+            Term candidateType = Kernel.Shift(fact.Type, 0, shift);
+            if (Kernel.Defeq(env, Ctx.Empty, candidateType, new Term.Empty(), Fuel.Fresh()))
+                return new Term.EmptyRec(target, new Term.Bound(shift));
+        }
+        throw new KernelException("no local contradiction proves Empty");
+    }
+
     private static Term ElabProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is RawTerm.Seq(var exactItems) && exactItems.Length > 0
@@ -1627,7 +1647,8 @@ public static class Syntax
             if (exactItems.Length != 2) throw new KernelException("usage: (exact TERM)");
             return ElabTerm(exactItems[1], scope);
         }
-        Term? elaborated = ElabAssumptionProof(raw, expected, scope, facts)
+        Term? elaborated = ElabContradictionProof(raw, expected, scope, facts)
+            ?? ElabAssumptionProof(raw, expected, scope, facts)
             ?? ElabIntroProof(raw, expected, scope, facts)
             ?? ElabSumFactCasesProof(raw, expected, scope, facts)
             ?? ElabNatFactCasesProof(raw, expected, scope, facts)
