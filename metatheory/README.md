@@ -166,6 +166,8 @@ The identity-type branch extends the same proof pattern to its carrier and
 both endpoints, composing their conversions through `Conv.eq`.
 The reflexivity-term branch handles the analogous carrier/value pair through
 `Conv.reflTerm`.
+The NatRec branch composes motive, base, step, and target conversions through
+`Conv.natRec`.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.

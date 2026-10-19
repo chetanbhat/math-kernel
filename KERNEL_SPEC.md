@@ -458,6 +458,7 @@ The identity-type branch similarly composes its carrier and endpoint
 conversions through `Conv.eq`.
 The reflexivity-term branch composes the carrier and value conversions
 through `Conv.reflTerm`.
+The NatRec branch composes its four field conversions through `Conv.natRec`.
 This is metatheory work and does not
 change the executable kernel's trusted checker.
 
