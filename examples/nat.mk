@@ -646,6 +646,12 @@
         (app leRefl 3))
         (app leRefl 3))
   (Eq Nat 3 3))
+(def leZeroEq
+  (pi (a : Nat) (pi (h : (app (app Le a) zero)) (Eq Nat a zero)))
+  (intro (intro
+    (obtain (k : Nat) (hk : (Eq Nat (app (app add a) k) zero)) h
+      (apply addEqZeroLeft a k hk)))))
+(check (app leZeroEq 0 (app (app leRefl 0))) (Eq Nat 0 0))
 (def leAddLeftMono
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (hab : (app (app Le a) b))
