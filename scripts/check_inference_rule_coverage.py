@@ -59,6 +59,38 @@ def rust_arm_body(header):
                 return rust_infer[opening + 1:index]
     return None
 
+
+def csharp_method_body(header):
+    """Return a C# method body, ignoring braces inside quoted strings."""
+    start = csharp.find(header)
+    if start < 0:
+        return None
+    opening = csharp.find("{", start + len(header))
+    if opening < 0:
+        return None
+    depth = 0
+    in_string = False
+    escaped = False
+    for index in range(opening, len(csharp)):
+        char = csharp[index]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            continue
+        if char == '"':
+            in_string = True
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return csharp[opening + 1:index]
+    return None
+
 rules = {
     "Sort": "erased_sort_rule_sum",
     "Bound": "erased_variable_typing_sum",
@@ -344,6 +376,48 @@ for header, markers in rust_arm_contracts.items():
     for marker in markers:
         if marker not in arm:
             errors.append(f"Rust inference {header} arm is missing: {marker}")
+
+# The C# implementation has separate methods for these Sum rules. Check the
+# operations in each owning method so other branches cannot satisfy the guard.
+csharp_sum_contracts = {
+    "private static Term InferSum(": (
+        "SortOf(env, ctx, a, fuel)",
+        "SortOf(env, ctx, b, fuel)",
+        "new Term.Sort(Math.Max(i, j))",
+    ),
+    "private static Term InferInl(": (
+        "SortOf(env, ctx, s, fuel)",
+        "Kernel.Whnf(env, ctx, s, fuel)",
+        "Term.Sum(var dom, _)",
+        "CheckKnownType(env, ctx, a, dom, fuel)",
+        "return s;",
+    ),
+    "private static Term InferInr(": (
+        "SortOf(env, ctx, s, fuel)",
+        "Kernel.Whnf(env, ctx, s, fuel)",
+        "Term.Sum(_, var cod)",
+        "CheckKnownType(env, ctx, b, cod, fuel)",
+        "return s;",
+    ),
+    "private static Term InferSumRec(": (
+        "Kernel.Whnf(env, ctx, Infer(env, ctx, m, fuel), fuel)",
+        "Kernel.Whnf(env, ctx1, c, fuel) is Term.Sort",
+        "Term.Sum(var la, var rb)",
+        "CheckKnownType(env, ctx, l, leftTy, fuel)",
+        "CheckKnownType(env, ctx, r, rightTy, fuel)",
+        "CheckKnownType(env, ctx, s, dom, fuel)",
+        "return new Term.App(m, s);",
+    ),
+}
+for header, markers in csharp_sum_contracts.items():
+    method = csharp_method_body(header)
+    if method is None:
+        errors.append(f"C# Sum method body is missing: {header}")
+        continue
+    for marker in markers:
+        if marker not in method:
+            errors.append(f"C# {header} is missing operation: {marker}")
+
 # The Sigma rules have an important semantic distinction from Pi and a
 # dependent substitution obligation in the pair branch. Guard both executable
 # ports' actual formulas and tests, in addition to Lean's soundness cases.

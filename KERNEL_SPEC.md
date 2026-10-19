@@ -801,7 +801,10 @@ models a syntactic Sum motive domain, exact dependent branch types, and an
 exact target type, returning `motive target`. Under a conversion-well-formed
 context, its soundness theorem constructs the SumRec derivation. The helper
 does not yet establish that Rust WHNF or definitional equality produces its
-shape premises.
+shape premises. The cross-language source guard now checks the Sum operations
+within their owning Rust match arms and C# methods. These checks localize
+implementation drift but remain source inspection rather than an operational
+simulation proof.
 The primitive inference slice now also has a total Lean reference function for
 sorts, local-variable lookup, Nat constructors, Pi, lambda, and Sigma, with a
 theorem that every successful result builds `RustInferFragment` evidence and
