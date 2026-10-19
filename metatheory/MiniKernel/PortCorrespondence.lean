@@ -3092,6 +3092,18 @@ theorem instantiateRuntimeTermAux_eq (context : RustRuntimeContext) (cutoff : Na
       cases hvalue : entry.value <;>
         simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
 
+/-- Runtime instantiation preserves the annotation and value of reflexivity. -/
+theorem instantiateRuntimeTermAux_refl (context : RustRuntimeContext) (cutoff : Nat)
+    (type value : MiniKernel.Term) :
+    instantiateRuntimeTermAux context cutoff (.refl type value) =
+      .refl (instantiateRuntimeTermAux context cutoff type)
+        (instantiateRuntimeTermAux context cutoff value) := by
+  induction context generalizing cutoff type value with
+  | nil => rfl
+  | cons entry older ih =>
+      cases hvalue : entry.value <;>
+        simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
+
 theorem instantiateRuntimeTermAux_fst (context : RustRuntimeContext) (cutoff : Nat)
     (pair : MiniKernel.Term) :
     instantiateRuntimeTermAux context cutoff (.fst pair) =

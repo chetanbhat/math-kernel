@@ -2475,6 +2475,61 @@ theorem rustDefeq_eq_afterFuelledWhnf
         (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
     hleftScoped, hrightScoped⟩
 
+/-- Reflexivity comparison composes recursive conversions of its type
+annotation and value. -/
+theorem rustDefeq_refl_afterFuelledWhnf
+    (runtimeContext : RustRuntimeContext)
+    {left right typeLeft valueLeft typeRight valueRight : RustTerm}
+    {leftFuel rightFuel : Nat}
+    {leftResult : WhnfFuelResult leftFuel} {rightResult : WhnfFuelResult rightFuel}
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase right)))
+    (hleftWhnf : rustWhnfFuel runtimeContext [] leftFuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel runtimeContext [] rightFuel right = some rightResult)
+    (hleftShape : leftResult.term = .refl typeLeft valueLeft)
+    (hrightShape : rightResult.term = .refl typeRight valueRight)
+    (htypeConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm runtimeContext (erase typeLeft))
+      (instantiateRuntimeTerm runtimeContext (erase typeRight)))
+    (hvalueConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm runtimeContext (erase valueLeft))
+      (instantiateRuntimeTerm runtimeContext (erase valueRight))) :
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase left))
+      (instantiateRuntimeTerm runtimeContext (erase right)) := by
+  have hleftTrace : RustRuntimeWhnfMultiStep runtimeContext [] left
+      (.refl typeLeft valueLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound runtimeContext [] leftFuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep runtimeContext [] right
+      (.refl typeRight valueRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound runtimeContext [] rightFuel right hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightOuter := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  have hleftOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm runtimeContext (erase left))
+      (.refl (instantiateRuntimeTerm runtimeContext (erase typeLeft))
+        (instantiateRuntimeTerm runtimeContext (erase valueLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_refl] using
+      hleftOuter.1
+  have hrightOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm runtimeContext (erase right))
+      (.refl (instantiateRuntimeTerm runtimeContext (erase typeRight))
+        (instantiateRuntimeTerm runtimeContext (erase valueRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_refl] using
+      hrightOuter.1
+  have hreflConv : MiniKernel.DependentPi.Conv
+      (.refl (instantiateRuntimeTerm runtimeContext (erase typeLeft))
+        (instantiateRuntimeTerm runtimeContext (erase valueLeft)))
+      (.refl (instantiateRuntimeTerm runtimeContext (erase typeRight))
+        (instantiateRuntimeTerm runtimeContext (erase valueRight))) :=
+    MiniKernel.DependentPi.Conv.reflTerm htypeConv hvalueConv
+  exact ⟨MiniKernel.DependentPi.Conv.trans hleftOuterConv
+      (MiniKernel.DependentPi.Conv.trans hreflConv
+        (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
+    hleftScoped, hrightScoped⟩
+
 /-- Algorithm-shaped application case for definitional comparison. Each whole
 term WHNF reaches an application; the recursive function and argument
 comparisons may each normalize to their own common term. Congruence combines

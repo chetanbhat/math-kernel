@@ -188,7 +188,8 @@ Lean conversion even when the syntax differs. Rust's checked-`u64` resource
 limit remains outside this mathematical value theorem. First and second
 projections now derive their operand conversions from fuelled WHNF and use
 the matching congruence rules. Equality-type comparison now composes recursive
-conversions of the carrier and both endpoints.
+conversions of the carrier and both endpoints; reflexivity comparison composes
+its type and value conversions.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes
