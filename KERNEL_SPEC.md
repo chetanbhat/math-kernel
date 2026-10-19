@@ -449,6 +449,9 @@ pointwise scoped conversions from a true field-list result under a recursive
 soundness premise. Establishing that premise for every evaluator case remains
 open. A successor-branch induction step similarly composes predecessor
 conversion through `Conv.succ` when the bounded numeric path is unavailable.
+The dependent-pair induction step obtains sound conversions for its three
+ordered fields from the bounded field fold, then composes them through
+`Conv.pair`.
 This is metatheory work and does not
 change the executable kernel's trusted checker.
 

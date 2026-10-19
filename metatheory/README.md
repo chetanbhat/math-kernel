@@ -157,7 +157,9 @@ true field list into pointwise scoped conversions, given a soundness premise
 for its recursive comparisons. Closing that premise for all evaluator cases
 remains open. A successor-branch induction step also composes a smaller-fuel
 predecessor conversion through `Conv.succ` when the bounded numeral fast path
-does not apply.
+does not apply. The dependent-pair branch uses a bounded field fold to obtain
+conversions for its annotation and both components, then composes them through
+`Conv.pair`.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.
