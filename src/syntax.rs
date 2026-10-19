@@ -33,7 +33,8 @@
 //! (Sigma (X : A) B) | (pair S A B) | (fst P) | (snd P)
 //! (Sum A B) | (inl S A) | (inr S B) | (sumRec M L R S)
 //! Prop aliases: Prop.True, Prop.False, (Prop.And A B), (Prop.Or A B),
-//! (Prop.Not A), (Prop.Forall (X : A) B), and (Prop.Exists (X : A) B)
+//! (Prop.Imp A B), (Prop.Iff A B), (Prop.Not A),
+//! (Prop.Forall (X : A) B), and (Prop.Exists (X : A) B)
 //! ```
 //!
 //! A list headed by anything else, e.g. `(add x y)`, is left-nested
@@ -328,6 +329,16 @@ fn elab_under_anonymous_binder(raw: &RawTerm, scope: &mut Vec<String>) -> Result
     result
 }
 
+fn elab_nondependent_implication(
+    domain: &RawTerm,
+    codomain: &RawTerm,
+    scope: &mut Vec<String>,
+) -> Result<Term, String> {
+    let domain = elab_term(domain, scope)?;
+    let codomain = elab_under_anonymous_binder(codomain, scope)?;
+    Ok(Term::Pi("_imp".to_string(), Box::new(domain), Box::new(codomain)))
+}
+
 /// Keep optional surface aliases out of the main recursive elaboration match.
 /// This limits the stack frame used by deeply nested core syntax.
 fn elab_prop_alias(
@@ -366,6 +377,28 @@ fn elab_prop_alias(
             };
             elab_under_anonymous_binder(&args[1], scope)
                 .map(|b| Term::Sigma(Box::new(a), Box::new(b)))
+        }
+        "Prop.Imp" => {
+            if args.len() != 2 {
+                return Some(Err("usage: (Prop.Imp A B)".to_string()));
+            }
+            elab_nondependent_implication(&args[0], &args[1], scope)
+        }
+        "Prop.Iff" => {
+            if args.len() != 2 {
+                return Some(Err("usage: (Prop.Iff A B)".to_string()));
+            }
+            let forward = match elab_nondependent_implication(&args[0], &args[1], scope) {
+                Ok(term) => term,
+                Err(error) => return Some(Err(error)),
+            };
+            let backward_raw = RawTerm::List(vec![
+                RawTerm::Atom("Prop.Imp".to_string()),
+                args[1].clone(),
+                args[0].clone(),
+            ]);
+            let backward = elab_under_anonymous_binder(&backward_raw, scope);
+            backward.map(|backward| Term::Sigma(Box::new(forward), Box::new(backward)))
         }
         "Prop.Or" => {
             if args.len() != 2 {
@@ -796,6 +829,25 @@ mod tests {
             Term::Sigma(
                 Box::new(Term::Bound(0)),
                 Box::new(Term::Const("__mini_kernel_anon_0".to_string()))
+            )
+        );
+
+        let iff = parse_file("(check (Prop.Iff P Q) Prop)").unwrap();
+        let RawDecl::Check { term, .. } = &iff[0] else { panic!() };
+        let mut scope = vec!["P".to_string(), "Q".to_string()];
+        assert_eq!(
+            elab_term(term, &mut scope).unwrap(),
+            Term::Sigma(
+                Box::new(Term::Pi(
+                    "_imp".to_string(),
+                    Box::new(Term::Bound(1)),
+                    Box::new(Term::Bound(1)),
+                )),
+                Box::new(Term::Pi(
+                    "_imp".to_string(),
+                    Box::new(Term::Bound(1)),
+                    Box::new(Term::Bound(3)),
+                )),
             )
         );
     }

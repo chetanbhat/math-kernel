@@ -651,6 +651,14 @@ public static class SelfTest
                     new Term.Const("__mini_kernel_anon_0"));
                 if (!collisionTerm.Equals(collisionExpected))
                     throw new KernelException("anonymous And binder captured a source name");
+
+                var iff = (RawDecl.Check)Syntax.ParseFile("(check (Prop.Iff P Q) Prop)")[0];
+                Term iffTerm = Syntax.ElabTerm(iff.Term, new List<string> { "P", "Q" });
+                var iffExpected = new Term.Sigma(
+                    new Term.Pi("_imp", new Term.Bound(1), new Term.Bound(1)),
+                    new Term.Pi("_imp", new Term.Bound(1), new Term.Bound(3)));
+                if (!iffTerm.Equals(iffExpected))
+                    throw new KernelException($"Iff expanded with incorrect scope: {Typer.Pp(iffTerm)}");
             });
 
             ExpectOk("variable_operations_agree_with_name_resolution", () =>

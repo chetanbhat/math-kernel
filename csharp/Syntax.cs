@@ -267,6 +267,14 @@ public static class Syntax
         }
     }
 
+    private static Term ElabNondependentImplication(RawTerm domain, RawTerm codomain,
+        List<string> scope)
+    {
+        Term domainType = ElabTerm(domain, scope);
+        Term codomainType = ElabUnderAnonymousBinder(codomain, scope);
+        return new Term.Pi("_imp", domainType, codomainType);
+    }
+
     private static Term ElabSeq(RawTerm[] items, List<string> scope)
     {
         if (items.Length == 0)
@@ -382,6 +390,21 @@ public static class Syntax
                     return new Term.Sigma(Elab(0), ElabUnderAnonymousBinder(args[1], scope));
                 case "Prop.And":
                     throw new KernelException("usage: (Prop.And A B)");
+                case "Prop.Imp" when args.Length == 2:
+                    return ElabNondependentImplication(args[0], args[1], scope);
+                case "Prop.Imp":
+                    throw new KernelException("usage: (Prop.Imp A B)");
+                case "Prop.Iff" when args.Length == 2:
+                {
+                    Term forward = ElabNondependentImplication(args[0], args[1], scope);
+                    RawTerm backward = new RawTerm.Seq(new RawTerm[]
+                    {
+                        new RawTerm.Atom("Prop.Imp"), args[1], args[0],
+                    });
+                    return new Term.Sigma(forward, ElabUnderAnonymousBinder(backward, scope));
+                }
+                case "Prop.Iff":
+                    throw new KernelException("usage: (Prop.Iff A B)");
                 case "Prop.Or" when args.Length == 2:
                     return new Term.Sum(Elab(0), Elab(1));
                 case "Prop.Or":

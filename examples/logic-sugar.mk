@@ -17,3 +17,8 @@
   (Prop.Forall (P : Prop) (Prop.Forall (hp : P) (Prop.And P P))))
 (check (inl (Prop.Or Prop.True Prop.False) (lam (e : Empty) e)) (Prop.Or Prop.True Prop.False))
 (check (lam (e : Empty) e) (Prop.Not Empty))
+
+; Implication and equivalence use binder-shifted Pi types and a Sigma pair.
+(check (lam (P : Prop) (pair (Prop.Iff P P)
+  (lam (hp : P) hp) (lam (hp : P) hp)))
+  (Prop.Forall (P : Prop) (Prop.Iff P P)))
