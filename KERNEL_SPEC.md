@@ -73,6 +73,13 @@ same dependent Nat induction using `NatRec`: it substitutes zero and
 successor into the local goal, and checks `STEP` at
 `Pi (n : Nat), Pi (ih : P n), P (succ n)`. The local proof remains in the
 context as the recursor target; this form adds no trusted rule.
+To generalize one existing local proof while inducting, write
+`(induction NAT_FACT (generalize LOCAL_FACT) BASE STEP)`. The local fact must
+have a source type available to the elaborator. The generated motive quantifies
+over that fact's type after substituting the induction variable; the resulting
+recursor is applied to the original proof. This supports dependent local facts
+without adding a kernel rule, and branch proofs introduce the generalized fact
+with `intro`.
 For Nat `cases`, `ZERO_CASE` is checked at the zero instance and
 `SUCCESSOR_CASE` at `Pi (n : Nat), P (succ n)`; the generated `NatRec` step
 ignores its induction-hypothesis argument. Both branches can use recursive

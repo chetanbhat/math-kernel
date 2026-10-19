@@ -568,16 +568,39 @@ public static class Syntax
     /// <summary>Elaborate local dependent Nat induction through the existing NatRec.</summary>
     private static Term? ElabLocalInductionProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
-        if (raw is not RawTerm.Seq(var items) || items.Length != 4 || items[0] is not RawTerm.Atom("induction")
+        if (raw is not RawTerm.Seq(var items) || items.Length is not (4 or 5) || items[0] is not RawTerm.Atom("induction")
             || items[1] is not RawTerm.Atom(var factName)) return null;
         LocalFact? fact = facts.LastOrDefault(candidate => candidate.Name == factName);
         if (fact?.RawType is not RawTerm.Atom("Nat")) return null;
+        string? generalizedName = null;
+        RawTerm baseRaw = items[2], stepRaw = items[3];
+        if (items.Length == 5)
+        {
+            if (items[2] is not RawTerm.Seq(var generalize) || generalize.Length != 2
+                || generalize[0] is not RawTerm.Atom("generalize") || generalize[1] is not RawTerm.Atom(var name))
+                throw new KernelException("usage: (induction NAT_FACT (generalize LOCAL_FACT) BASE STEP)");
+            generalizedName = name;
+            baseRaw = items[3]; stepRaw = items[4];
+        }
+        LocalFact? generalizedFact = generalizedName is null ? null : facts.LastOrDefault(candidate => candidate.Name == generalizedName);
+        if (generalizedName is not null && generalizedFact?.RawType is null)
+            throw new KernelException($"cannot generalize local fact `{generalizedName}` without its source type");
         if (fact.Depth <= 0 || fact.Depth > scope.Count || scope[fact.Depth - 1] != fact.Name
             || scope.Skip(fact.Depth).Contains(fact.Name))
             throw new KernelException($"induction Nat fact `{factName}` is shadowed or not local");
-        RawTerm seed = new RawTerm.Seq([expected, items[2], items[3]]);
+        if (generalizedFact is not null && (generalizedFact.Depth <= 0 || generalizedFact.Depth > scope.Count
+            || scope[generalizedFact.Depth - 1] != generalizedFact.Name || scope.Skip(generalizedFact.Depth).Contains(generalizedFact.Name)
+            || generalizedFact.Name == factName))
+            throw new KernelException($"generalized fact `{generalizedName}` is shadowed or not local");
+        RawTerm seed = new RawTerm.Seq([expected, baseRaw, stepRaw]);
         string targetName = FreshAnonymousName(seed, scope);
         RawTerm motiveRaw = SubstituteRawName(expected, factName, new RawTerm.Atom(targetName));
+        if (generalizedFact is not null)
+        {
+            RawTerm factType = SubstituteRawName(generalizedFact.RawType!, factName, new RawTerm.Atom(targetName));
+            motiveRaw = new RawTerm.Seq([new RawTerm.Atom("pi"),
+                new RawTerm.Seq([new RawTerm.Atom(generalizedFact.Name), new RawTerm.Atom(":"), factType]), motiveRaw]);
+        }
         scope.Add(targetName);
         Term motiveBody;
         try { motiveBody = ElabTerm(motiveRaw, scope); }
@@ -593,9 +616,10 @@ public static class Syntax
             new RawTerm.Seq([new RawTerm.Atom(indexName), new RawTerm.Atom(":"), new RawTerm.Atom("Nat")]),
             new RawTerm.Seq([new RawTerm.Atom("pi"),
                 new RawTerm.Seq([new RawTerm.Atom(ihName), new RawTerm.Atom(":"), ihGoal]), successorGoal])]);
-        Term baseCase = ElabProof(items[2], zeroGoal, scope, facts);
-        Term stepCase = ElabProof(items[3], stepGoal, scope, facts);
-        return new Term.NatRec(motive, baseCase, stepCase, new Term.Bound(scope.Count - fact.Depth));
+        Term baseCase = ElabProof(baseRaw, zeroGoal, scope, facts);
+        Term stepCase = ElabProof(stepRaw, stepGoal, scope, facts);
+        Term rec = new Term.NatRec(motive, baseCase, stepCase, new Term.Bound(scope.Count - fact.Depth));
+        return generalizedFact is null ? rec : new Term.App(rec, new Term.Bound(scope.Count - generalizedFact.Depth));
     }
 
     private static Term? ElabInductionProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)

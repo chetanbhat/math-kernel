@@ -350,6 +350,9 @@
 (def natFactInduction
   (pi (n : Nat) (Eq Nat n n))
   (intro (induction n rfl (intro (intro (apply succCong n n ih))))))
+(def natInductionGeneralizesDependentFact
+  (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq (Eq Nat n n) h h)))
+  (intro (intro (induction n (generalize h) (intro rfl) (intro (intro (intro rfl)))))))
 (check (cases) (pi (e : Empty) Nat))
 (def equalityCases
   (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x y))))
