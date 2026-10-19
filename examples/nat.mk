@@ -106,6 +106,25 @@
   (pi (a : Nat) (pi (b : Nat)
     (pi (e : (Eq Nat (succ a) (succ b))) (Eq Nat a b))))
   (intro (intro (intro (apply congr Nat Nat pred (succ a) (succ b) e)))))
+(def addCancelLeft
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (e : (Eq Nat (app (app add a) b) (app (app add a) c))) (Eq Nat b c)))))
+  (intro (intro (intro (intro
+    (induction a (generalize b c e)
+      (intro (intro (intro
+        (calc
+          (step (app (app add zero) b) (eqSymm Nat (app (app add zero) b) b (addZeroLeft b)))
+          (step (app (app add zero) c) e)
+          (done (apply addZeroLeft c))))))
+      (intro (intro (intro (intro (intro
+        (have (stepEq : (Eq Nat (succ (app (app add a) b)) (succ (app (app add a) c))))
+            (trans (app (app add (succ a)) b)
+              (eqSymm Nat (app (app add (succ a)) b) (succ (app (app add a) b)) (addSuccLeft a b))
+              (trans (app (app add (succ a)) c)
+                e
+                (apply addSuccLeft a c)))
+          (apply ih b c (succInjective (app (app add a) b) (app (app add a) c) stepEq))))))))))))))
+(check (app (app (app (app addCancelLeft 2) 3) 3) (refl Nat 5)) (Eq Nat 3 3))
 (def transport
   (pi (P : (pi (n : Nat) Prop)) (pi (a : Nat) (pi (b : Nat)
     (pi (e : (Eq Nat a b)) (pi (h : (P a)) (P b))))))
