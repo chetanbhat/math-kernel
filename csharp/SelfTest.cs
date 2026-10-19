@@ -685,6 +685,8 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (induction (refl Nat zero) (intro (intro (refl Nat n)))) (pi (n : Nat) (Eq Nat n n)))"));
         ExpectFail("nat_cases_successor_is_checked_at_the_motive", () =>
             Syntax.ElaborateSource("(check (cases rfl (intro (refl Nat n))) (pi (n : Nat) (Eq Nat n n)))"));
+        ExpectFail("sum_cases_branch_is_checked_at_the_motive", () =>
+            Syntax.ElaborateSource("(check (cases (intro rfl) (intro rfl)) (pi (s : (Sum Nat Nat)) Nat))"));
 
         ExpectFail("cases_requires_universal_expected_type", () =>
             Syntax.ElaborateSource("(check (cases zero (lam (n : Nat) zero)) Nat)"));

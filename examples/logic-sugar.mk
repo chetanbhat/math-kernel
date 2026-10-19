@@ -86,6 +86,23 @@
         (pi (h : (Prop.Or P Q)) R))))))
   (intro (intro (intro (intro (intro (cases leftCase rightCase)))))))
 
+; Sum cases can recursively introduce each branch argument and apply a proof.
+(def orElimByCases
+  (pi (P : Prop) (pi (Q : Prop) (pi (R : Prop)
+    (pi (leftCase : (pi (hp : P) R))
+      (pi (rightCase : (pi (hq : Q) R))
+        (pi (h : (Prop.Or P Q)) R))))))
+  (intro (intro (intro (intro (intro
+    (cases
+      (intro (apply leftCase h))
+      (intro (apply rightCase h)))))))))
+(check
+  (cases (intro rfl) (intro rfl))
+  (pi (s : (Sum Nat Nat)) (Eq (Sum Nat Nat) s s)))
+(check
+  (cases (intro zero) (intro zero))
+  (pi (h : (Sum (pi (h : Nat) Nat) Nat)) Nat))
+
 ; Empty elimination is available as proof sugar for any expected proposition.
 (def falseElim
   (pi (P : Prop) (pi (e : Empty) P))

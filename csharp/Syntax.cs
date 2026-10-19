@@ -246,6 +246,24 @@ public static class Syntax
         _ => false,
     };
 
+    private static bool RawContainsFreeAtom(RawTerm raw, string name)
+    {
+        if (raw is RawTerm.Atom(var atom)) return atom == name;
+        var items = ((RawTerm.Seq)raw).Items;
+        if (items.Length == 3 && items[0] is RawTerm.Atom(var head)
+            && head is "lam" or "pi" or "Sigma" or "Prop.Forall" or "Prop.Exists"
+            && items[1] is RawTerm.Seq(var binder) && binder.Length >= 3
+            && binder[0] is RawTerm.Atom(var binderName))
+            return RawContainsFreeAtom(binder[2], name)
+                || (binderName != name && RawContainsFreeAtom(items[2], name));
+        if (items.Length == 3 && items[0] is RawTerm.Atom("let")
+            && items[1] is RawTerm.Seq(var letBinder) && letBinder.Length == 5
+            && letBinder[0] is RawTerm.Atom(var letName))
+            return RawContainsFreeAtom(letBinder[2], name) || RawContainsFreeAtom(letBinder[4], name)
+                || (letName != name && RawContainsFreeAtom(items[2], name));
+        return items.Any(item => RawContainsFreeAtom(item, name));
+    }
+
     private static string FreshAnonymousName(RawTerm raw, List<string> scope)
     {
         for (int index = 0; ; index++)
@@ -609,7 +627,7 @@ public static class Syntax
         return new Term.Refl(ElabTerm(items[1], scope), ElabTerm(items[2], scope));
     }
 
-    /// <summary>Elaborate Sum elimination from a universal goal.</summary>
+    /// <summary>Elaborate Sum elimination with branch proofs checked against the substituted motive.</summary>
     private static Term? ElabSumCasesProof(RawTerm raw, RawTerm expected, List<string> scope)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
@@ -625,6 +643,12 @@ public static class Syntax
             return null;
         if (items.Length != 3)
             throw new KernelException("usage: (cases LEFT_CASE RIGHT_CASE)");
+        string targetName = binderItems[0] is RawTerm.Atom(var target) ? target : "";
+        if (RawContainsFreeAtom(binderItems[2], targetName))
+            throw new KernelException("cases scrutinee binder occurs in its Sum domain");
+        var domainParts = ((RawTerm.Seq)binderItems[2]).Items;
+        RawTerm sumType = binderItems[2];
+        RawTerm motiveRaw = expectedItems[2];
         var (name, domain, value) = ElabBinder(expectedItems[1], scope);
         if (value is not null)
         {
@@ -641,8 +665,17 @@ public static class Syntax
             scope.RemoveAt(scope.Count - 1);
         }
         Term motive = Kernel.Shift(new Term.Lam(name, domain, motiveBody), 0, 1);
-        Term left = Kernel.Shift(ElabTerm(items[1], scope), 0, 1);
-        Term right = Kernel.Shift(ElabTerm(items[2], scope), 0, 1);
+        RawTerm caseVariable = new RawTerm.Atom(name);
+        RawTerm leftInjection = new RawTerm.Seq([new RawTerm.Atom("inl"), sumType, caseVariable]);
+        RawTerm rightInjection = new RawTerm.Seq([new RawTerm.Atom("inr"), sumType, caseVariable]);
+        RawTerm leftResult = SubstituteRawName(motiveRaw, name, leftInjection);
+        RawTerm rightResult = SubstituteRawName(motiveRaw, name, rightInjection);
+        RawTerm leftGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
+            new RawTerm.Seq([new RawTerm.Atom(name), new RawTerm.Atom(":"), domainParts[1]]), leftResult]);
+        RawTerm rightGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
+            new RawTerm.Seq([new RawTerm.Atom(name), new RawTerm.Atom(":"), domainParts[2]]), rightResult]);
+        Term left = Kernel.Shift(ElabProof(items[1], leftGoal, scope), 0, 1);
+        Term right = Kernel.Shift(ElabProof(items[2], rightGoal, scope), 0, 1);
         var sumCases = new Term.SumRec(motive, left, right, new Term.Bound(0));
         return new Term.Lam(name, domain, sumCases);
     }

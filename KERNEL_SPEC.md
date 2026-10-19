@@ -59,9 +59,11 @@ expected `Pi`/`Prop.Forall`: it introduces that type's binder, checks `BODY`
 against the codomain, and constructs an ordinary lambda. `(induction BASE
 STEP)` requires an expected outer `Pi`/`Prop.Forall` over `Nat`. `(cases LEFT
 RIGHT)` handles such Nat goals or an outer `Pi`/`Prop.Forall` over `Sum` or
-`Prop.Or`; for Nat, the successor branch ignores the generated induction
-hypothesis, while Sum branches are explicit functions and elaborate through
-`SumRec`. For `induction`, `BASE` is checked at the motive for zero and `STEP`
+`Prop.Or`. Both forms elaborate to the existing recursors. For Nat, the
+successor branch ignores the generated induction hypothesis. For Sum, `LEFT`
+and `RIGHT` are checked at `Pi` goals for each constructor, with the motive
+instantiated by the corresponding injection. For `induction`, `BASE` is
+checked at the motive for zero and `STEP`
 at the dependent step type containing both the induction index and hypothesis.
 Both branch proofs are recursively elaborated, so tactics such as `intro`,
 `rfl`, and explicit `apply` can compose inside them. The expected outer binder
@@ -70,6 +72,10 @@ For Nat `cases`, `ZERO_CASE` is checked at the zero instance and
 `SUCCESSOR_CASE` at `Pi (n : Nat), P (succ n)`; the generated `NatRec` step
 ignores its induction-hypothesis argument. Both branches can use recursive
 proof forms such as `intro`, `rfl`, and `apply`.
+For Sum cases, the selected value is replaced by `inl` or `inr` in the
+expected motive before each branch proof is checked. A source binder name
+appearing free in its own Sum domain is rejected to avoid capture in generated
+injection annotations; a same-named variable bound inside the domain is allowed.
 
 For an expected equality `(Eq A lhs rhs)`, `rfl` constructs `refl A lhs`; the
 ordinary checker still verifies `lhs` and `rhs` by definitional equality.

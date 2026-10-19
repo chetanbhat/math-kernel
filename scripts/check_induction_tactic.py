@@ -22,13 +22,13 @@ def require(label: str, source: str, *markers: str) -> None:
 require("Rust induction expansion", rust,
         "fn elab_induction_proof(", 'if head != "induction"',
         'h == "pi" || h == "Prop.Forall"', "Term::NatRec(", "Term::Bound(0)",
-        "shift(&elab_term(&args[0], scope)?, 0, 1)?",
-        "shift(&elab_term(&args[1], scope)?, 0, 1)?")
+        "substitute_raw_name(&motive_raw, &name, &zero)",
+        "elab_proof(&args[0], &base_goal, scope)", "elab_proof(&args[1], &step_goal, scope)")
 require("C# induction expansion", csharp,
         "private static Term? ElabInductionProof(", 'Atom("induction")',
         '"pi" or "Prop.Forall"', "new Term.NatRec(", "new Term.Bound(0)",
-        "Kernel.Shift(ElabTerm(items[1], scope), 0, 1)",
-        "Kernel.Shift(ElabTerm(items[2], scope), 0, 1)")
+        "SubstituteRawName(motiveRaw, name, zero)",
+        "ElabProof(items[1], baseGoal, scope)", "ElabProof(items[2], stepGoal, scope)")
 require("Lean Nat induction proof model", lean,
         "def proofNatInductionExpansion", "proofNatInductionExpansion_erases",
         "proofNatInductionExpansion_hasType")
@@ -61,20 +61,23 @@ require("Rust Nat cases expansion", rust,
         "fn elab_nat_cases_proof(", 'if head != "cases"', "shift(&motive, 0, 1)?",
         "Box::new(Term::Bound(0))",
         "Box::new(Term::Bound(1))", "Term::NatRec(",
-        "shift(&successor_case, 0, 3)?")
+        "shift(&successor_case, 0, 3)?",
+        "elab_proof(&args[0], &zero_goal, scope)")
 require("C# Nat cases expansion", csharp,
         "private static Term? ElabNatCasesProof(", 'Atom("cases")',
         "Kernel.Shift(motive, 0, 1)", "new Term.Bound(0)",
         "Kernel.Shift(successorCase, 0, 3)", "new Term.Bound(1)",
+        "ElabProof(items[1], zeroGoal, scope)",
         "new Term.NatRec(")
 require("Rust Sum cases expansion", rust,
         "fn elab_sum_cases_proof(", 'head == "cases"', "Term::SumRec(",
-        "shift(&elab_term(&args[0], scope)?, 0, 1)?", "shift(&elab_term(&args[1], scope)?, 0, 1)?")
+        "substitute_raw_name(&motive_raw, &name, &left_injection)",
+        "elab_proof(&args[0], &left_goal, scope)", "elab_proof(&args[1], &right_goal, scope)")
 require("C# Sum cases expansion", csharp,
         "ElabSumCasesProof(RawTerm raw, RawTerm expected, List<string> scope)",
         'Atom("cases")', "new Term.SumRec(",
-        "Kernel.Shift(ElabTerm(items[1], scope), 0, 1)",
-        "Kernel.Shift(ElabTerm(items[2], scope), 0, 1)")
+        "SubstituteRawName(motiveRaw, name, leftInjection)",
+        "ElabProof(items[1], leftGoal, scope)", "ElabProof(items[2], rightGoal, scope)")
 require("Rust rfl expansion", rust,
         "fn elab_rfl_proof(", 'name == "rfl"', 'head == "Eq"',
         "Term::Refl(", "fn elab_proof(", "elab_rfl_proof(raw, expected, scope)")
@@ -147,9 +150,17 @@ require("Rust goal-directed Nat case branches", rust,
         "fn elab_nat_cases_proof(",
         "elab_proof(&args[0], &zero_goal, scope)",
         "elab_proof(&args[1], &successor_goal, scope)")
+require("Rust goal-directed Sum case branches", rust,
+        "fn elab_sum_cases_proof(", "substitute_raw_name(&motive_raw, &name, &left_injection)",
+        "raw_contains_free_atom(domain_raw, target_name)",
+        "elab_proof(&args[0], &left_goal, scope)", "elab_proof(&args[1], &right_goal, scope)")
 require("C# goal-directed Nat case branches", csharp,
         "ElabNatCasesProof(RawTerm raw, RawTerm expected, List<string> scope)",
         "ElabProof(items[1], zeroGoal, scope)", "ElabProof(items[2], successorGoal, scope)")
+require("C# goal-directed Sum case branches", csharp,
+        "SubstituteRawName(motiveRaw, name, leftInjection)",
+        "RawContainsFreeAtom(binderItems[2], targetName)",
+        "ElabProof(items[1], leftGoal, scope)", "ElabProof(items[2], rightGoal, scope)")
 require("C# explicit theorem application", csharp,
         "ElabApplyProof(RawTerm raw, List<string> scope)", 'Atom("apply")',
         'new RawTerm.Atom("app")', 'usage: (apply FUNCTION ARGUMENT...)')
@@ -223,7 +234,8 @@ require("Shared conjunction regression", (ROOT / "examples/logic-sugar.mk").read
 require("Shared disjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(left hp)", "(right hq)", "orLeft", "orRight")
 require("Shared Sum-cases regression", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "(cases leftCase rightCase)", "orElimSurface", "Prop.Or")
+        "(cases leftCase rightCase)", "orElimSurface", "orElimByCases",
+        "(apply leftCase h)", "(cases (intro rfl) (intro rfl))", "Prop.Or")
 require("Shared empty-elimination regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(absurd e)", "falseElim", "emptyElimData")
 require("Nested binder regressions", example,
@@ -242,5 +254,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust/C# goal-directed induction and Nat cases, calc, have, obtain, change, apply, and capture-aware equality rewrite branches and shared regressions are present alongside the existing proof forms.")
+print("Proof-sugar guard passed: Rust/C# goal-directed induction, Nat and Sum cases, calc, have, obtain, change, apply, and capture-aware equality rewrite branches and shared regressions are present alongside the existing proof forms.")
 print("This source guard and shared examples are regression evidence, not a proof of arbitrary parser refinement.")

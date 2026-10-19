@@ -312,6 +312,27 @@ fn raw_contains_atom(raw: &RawTerm, name: &str) -> bool {
     }
 }
 
+fn raw_contains_free_atom(raw: &RawTerm, name: &str) -> bool {
+    match raw {
+        RawTerm::Atom(atom) => atom == name,
+        RawTerm::List(items) if items.len() == 3 && matches!(&items[0], RawTerm::Atom(h) if matches!(h.as_str(), "lam" | "pi" | "Sigma" | "Prop.Forall" | "Prop.Exists")) => {
+            let Some(RawTerm::List(binder)) = items.get(1) else { return items.iter().any(|x| raw_contains_free_atom(x, name)) };
+            if binder.len() < 3 { return items.iter().any(|x| raw_contains_free_atom(x, name)); }
+            let binder_name = match &binder[0] { RawTerm::Atom(n) => n, _ => return items.iter().any(|x| raw_contains_free_atom(x, name)) };
+            raw_contains_free_atom(&binder[2], name)
+                || (binder_name != name && raw_contains_free_atom(&items[2], name))
+        }
+        RawTerm::List(items) if items.len() == 3 && matches!(&items[0], RawTerm::Atom(h) if h == "let") => {
+            let Some(RawTerm::List(binder)) = items.get(1) else { return items.iter().any(|x| raw_contains_free_atom(x, name)) };
+            if binder.len() != 5 { return items.iter().any(|x| raw_contains_free_atom(x, name)); }
+            let binder_name = match &binder[0] { RawTerm::Atom(n) => n, _ => return items.iter().any(|x| raw_contains_free_atom(x, name)) };
+            raw_contains_free_atom(&binder[2], name) || raw_contains_free_atom(&binder[4], name)
+                || (binder_name != name && raw_contains_free_atom(&items[2], name))
+        }
+        RawTerm::List(items) => items.iter().any(|item| raw_contains_free_atom(item, name)),
+    }
+}
+
 fn fresh_anonymous_name(raw: &RawTerm, scope: &[String]) -> String {
     let mut index = 0usize;
     loop {
@@ -819,7 +840,7 @@ fn elab_rfl_proof(
 }
 
 /// Elaborate Sum elimination from an expected universal goal over `Sum` or
-/// `Prop.Or`. Branches are explicit functions, checked by the kernel.
+/// `Prop.Or`, checking branch proofs against the substituted motive.
 fn elab_sum_cases_proof(
     raw: &RawTerm,
     expected: &RawTerm,
@@ -850,6 +871,18 @@ fn elab_sum_cases_proof(
         if args.len() != 2 {
             return Err("usage: (cases LEFT_CASE RIGHT_CASE)".to_string());
         }
+        let target_name = match &binder_items[0] {
+            RawTerm::Atom(n) => n,
+            _ => return Err("cases binder must have a name".into()),
+        };
+        if raw_contains_free_atom(domain_raw, target_name) {
+            return Err("cases scrutinee binder occurs in its Sum domain".into());
+        }
+        let (_sum_head, left_domain, right_domain) = match domain_raw {
+            RawTerm::List(xs) if xs.len() == 3 => (&xs[0], &xs[1], &xs[2]),
+            _ => return Err("cases expects a Sum domain".into()),
+        };
+        let motive_raw = motive_body.clone();
         let (name, domain, value) = elab_binder(binder, scope, false)?;
         if value.is_some() {
             scope.pop();
@@ -859,8 +892,17 @@ fn elab_sum_cases_proof(
         scope.pop();
         let motive_body = motive_body?;
         let motive = shift(&Term::Lam(name.clone(), Box::new(domain.clone()), Box::new(motive_body)), 0, 1)?;
-        let left = shift(&elab_term(&args[0], scope)?, 0, 1)?;
-        let right = shift(&elab_term(&args[1], scope)?, 0, 1)?;
+        let case_var = RawTerm::Atom(name.clone());
+        let left_injection = RawTerm::List(vec![RawTerm::Atom("inl".into()), domain_raw.clone(), case_var.clone()]);
+        let right_injection = RawTerm::List(vec![RawTerm::Atom("inr".into()), domain_raw.clone(), case_var]);
+        let left_result = substitute_raw_name(&motive_raw, &name, &left_injection)?;
+        let right_result = substitute_raw_name(&motive_raw, &name, &right_injection)?;
+        let left_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+            RawTerm::List(vec![RawTerm::Atom(name.clone()), RawTerm::Atom(":".into()), left_domain.clone()]), left_result]);
+        let right_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+            RawTerm::List(vec![RawTerm::Atom(name.clone()), RawTerm::Atom(":".into()), right_domain.clone()]), right_result]);
+        let left = shift(&elab_proof(&args[0], &left_goal, scope)?, 0, 1)?;
+        let right = shift(&elab_proof(&args[1], &right_goal, scope)?, 0, 1)?;
         let cases = Term::SumRec(
             Box::new(motive), Box::new(left), Box::new(right), Box::new(Term::Bound(0)),
         );
@@ -1702,6 +1744,8 @@ mod tests {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
         let error = elaborate_source("(check (cases zero zero) Nat)").unwrap_err();
         assert!(error.contains("cases proof expects an outer"), "{error}");
+        assert!(elaborate_source("(check (cases (intro rfl) (intro rfl)) (pi (s : (Sum Nat Nat)) (Eq (Sum Nat Nat) s s)))").is_ok());
+        assert!(elaborate_source("(check (cases (intro rfl) (intro rfl)) (pi (s : (Sum Nat Nat)) Nat))").is_err());
     }
 
     #[test]
