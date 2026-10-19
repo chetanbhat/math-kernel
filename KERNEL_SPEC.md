@@ -808,7 +808,12 @@ including the dependent result type of `snd`; its fragment soundness proves
 these outputs satisfy the declarative projection rules. Projection types that
 require conversion to Sigma remain outside this executable slice, and the
 source guard still does not establish equivalence between Rust execution and
-the Lean reference function.
+the Lean reference function. Exact Sigma annotated pair construction is also
+covered: domain and codomain must infer to universes, the first component must
+have the domain type, and the second must have the dependent codomain after
+substitution. Its typing proof recovers Sigma formation from the annotation's
+proved typing derivation. Sigma annotations requiring WHNF or conversion remain
+outside the model.
 One conversion path is now connected: a finite modeled Rust WHNF sequence in
 an empty global environment yields Lean `ScopedConv` when both endpoints are
 scoped, and the sequence preserves scope from its source. `RustAppInfer` now

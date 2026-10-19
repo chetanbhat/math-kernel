@@ -6195,6 +6195,13 @@ inductive RustInferFragment (maxLevel : Nat) :
       RustInferFragment maxLevel context second (substTop first codomain) →
       RustInferFragment maxLevel context
         (.pair (.sigma domain codomain) first second) (.sigma domain codomain)
+  | pairTyped {context : RustContext} {domain codomain first second : RustTerm}
+      {level : Nat} :
+      RustInferFragment maxLevel context (.sigma domain codomain) (.sort level) →
+      RustInferFragment maxLevel context first domain →
+      RustInferFragment maxLevel context second (substTop first codomain) →
+      RustInferFragment maxLevel context
+        (.pair (.sigma domain codomain) first second) (.sigma domain codomain)
   | fst {context : RustContext} {pair pairType domain codomain : RustTerm} :
       RustInferFragment maxLevel context pair pairType →
       MiniKernel.DependentPi.ScopedConv context.length (erase pairType)
@@ -6301,6 +6308,16 @@ theorem RustInferFragment.sound {maxLevel : Nat} {context : RustContext}
         simpa only [erase_substTop] using hsecond.sound
       exact MiniKernel.DependentPi.HasTypeSum.pair
         hdomain.sound hcodomain.sound hfirst.sound hsecond' 
+  | pairTyped hannotation hfirst hsecond =>
+      rename_i domain codomain first second level
+      obtain ⟨i, j, hdomain, hcodomain, _⟩ :=
+        MiniKernel.DependentPi.HasTypeSum.invert_sigma_general
+          hannotation.sound rfl
+      have hsecond' : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+          (erase second) (MiniKernel.substTop (erase first) (erase codomain)) := by
+        simpa only [erase_substTop] using hsecond.sound
+      exact MiniKernel.DependentPi.HasTypeSum.pair
+        hdomain hcodomain hfirst.sound hsecond'
   | fst hpair hshape =>
       rename_i pair pairType codomain
       have hpairType : MiniKernel.DependentPi.HasTypeSum (context.map erase)
@@ -6395,6 +6412,19 @@ def rustInferPrimitive (maxLevel : Nat) (context : RustContext) :
               some (.sort (MiniKernel.DependentPi.sigmaLevel domainLevel codomainLevel))
           | _ => none
       | _ => none
+  | .pair (.sigma domain codomain) first second =>
+      match rustInferPrimitive maxLevel context domain with
+      | some (.sort _) =>
+          match rustInferPrimitive maxLevel (domain :: context) codomain with
+          | some (.sort _) =>
+              if rustInferPrimitive maxLevel context first == some domain then
+                if rustInferPrimitive maxLevel context second ==
+                    some (substTop first codomain) then
+                  some (.sigma domain codomain)
+                else none
+              else none
+          | _ => none
+      | _ => none
   | .fst pair =>
       match rustInferPrimitive maxLevel context pair with
       | some (.sigma domain _) => some domain
@@ -6426,6 +6456,12 @@ example : rustInferPrimitive 8 [.sigma .natTy (.bound 0)] (.fst (.bound 0)) =
 
 example : rustInferPrimitive 8 [.sigma .natTy (.bound 0)] (.snd (.bound 0)) =
     some (.fst (.bound 0)) := rfl
+
+example : rustInferPrimitive 8 []
+    (.pair (.sigma .natTy .natTy) .zero (.natLit 4)) =
+    some (.sigma .natTy .natTy) := by
+  simp [rustInferPrimitive, checkedUniverseSucc, MiniKernel.DependentPi.sigmaLevel,
+    substTop, substAt, mapVars, lift]
 
 /-- Every successful result of the primitive executable reference model
 constructs the corresponding algorithm-shaped inference evidence. -/
@@ -6514,6 +6550,41 @@ theorem rustInferPrimitive_sound {maxLevel : Nat} {context : RustContext}
                       exact .sigma (ihDomain hdomain) (ihCodomain hcodomain)
                   | _ => simp [hdomain, hcodomain] at hresult
           | _ => simp [hdomain] at hresult
+  | pair annotation first second ihAnnotation ihFirst ihSecond =>
+      cases annotation with
+      | sigma domain codomain =>
+          unfold rustInferPrimitive at hresult
+          cases hdomain : rustInferPrimitive maxLevel context domain with
+          | none => simp [hdomain] at hresult
+          | some domainType =>
+              cases domainType with
+              | sort domainLevel =>
+                  cases hcodomain : rustInferPrimitive maxLevel (domain :: context) codomain with
+                  | none => simp [hdomain, hcodomain] at hresult
+                  | some codomainType =>
+                      cases codomainType with
+                      | sort codomainLevel =>
+                          by_cases hfirst : rustInferPrimitive maxLevel context first == some domain
+                          · have hfirstCheck : rustInferPrimitive maxLevel context first = some domain :=
+                              beq_iff_eq.mp hfirst
+                            by_cases hsecond : rustInferPrimitive maxLevel context second ==
+                                some (substTop first codomain)
+                            · have hsecondCheck : rustInferPrimitive maxLevel context second =
+                                  some (substTop first codomain) := beq_iff_eq.mp hsecond
+                              simp [hdomain, hcodomain, hfirst, hsecond] at hresult
+                              cases hresult
+                              have hannotResult : rustInferPrimitive maxLevel context
+                                  (.sigma domain codomain) = some (.sort
+                                    (MiniKernel.DependentPi.sigmaLevel domainLevel codomainLevel)) := by
+                                simp [rustInferPrimitive, hdomain, hcodomain,
+                                  MiniKernel.DependentPi.sigmaLevel]
+                              exact .pairTyped (ihAnnotation hannotResult)
+                                (ihFirst hfirstCheck) (ihSecond hsecondCheck)
+                            · simp [hdomain, hcodomain, hfirst, hsecond] at hresult
+                          · simp [hdomain, hcodomain, hfirst] at hresult
+                      | _ => simp [hdomain, hcodomain] at hresult
+              | _ => simp [hdomain] at hresult
+      | _ => simp [rustInferPrimitive] at hresult
   | fst pair ihPair =>
       unfold rustInferPrimitive at hresult
       cases hpair : rustInferPrimitive maxLevel context pair with
@@ -6702,6 +6773,16 @@ theorem RustInferFragment.soundConv {maxLevel : Nat} {context : RustContext}
         simpa only [erase_substTop] using hsecond.soundConv
       exact MiniKernel.DependentPi.HasTypeConv.pair
         hdomain.soundConv hcodomain.soundConv hfirst.soundConv hsecond' 
+  | pairTyped hannotation hfirst hsecond =>
+      rename_i domain codomain first second level
+      obtain ⟨i, j, hdomain, hcodomain, _⟩ :=
+        MiniKernel.DependentPi.HasTypeConv.invert_sigma_general
+          hannotation.soundConv rfl
+      have hsecond' : MiniKernel.DependentPi.HasTypeConv (context.map erase)
+          (erase second) (MiniKernel.substTop (erase first) (erase codomain)) := by
+        simpa only [erase_substTop] using hsecond.soundConv
+      exact MiniKernel.DependentPi.HasTypeConv.pair
+        hdomain hcodomain hfirst.soundConv hsecond'
   | fst hpair hshape =>
       rename_i pair pairType codomain
       have hpairType : MiniKernel.DependentPi.HasTypeConv (context.map erase)

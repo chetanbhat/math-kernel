@@ -139,6 +139,7 @@ for marker in (
     "| .pi name domain codomain =>",
     "| .lam name domain body =>",
     "| .sigma domain codomain =>",
+    "| .pair (.sigma domain codomain) first second =>",
     "| .fst pair =>",
     "| .snd pair =>",
     "| some (.sigma domain codomain) => some (substTop (.fst pair) codomain)",
