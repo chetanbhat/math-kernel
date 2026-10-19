@@ -1959,6 +1959,109 @@ theorem rustDefeq_pi_afterFuelledWhnf
         (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
     hleftScoped, hrightScoped⟩
 
+/-- Dependent Pi comparison derives domain and codomain conversions from
+fuelled WHNF runs, comparing codomains beneath a fresh assumption. -/
+theorem rustDefeq_pi_fields_afterFuelledWhnf
+    (runtimeContext : RustRuntimeContext)
+    {left right domainLeft codomainLeft domainRight codomainRight : RustTerm}
+    {leftName rightName : String}
+    {leftFuel rightFuel domainLeftFuel domainRightFuel codomainLeftFuel codomainRightFuel : Nat}
+    {leftResult : WhnfFuelResult leftFuel} {rightResult : WhnfFuelResult rightFuel}
+    {domainLeftResult : WhnfFuelResult domainLeftFuel}
+    {domainRightResult : WhnfFuelResult domainRightFuel}
+    {codomainLeftResult : WhnfFuelResult codomainLeftFuel}
+    {codomainRightResult : WhnfFuelResult codomainRightFuel}
+    {domainCommon codomainCommon : RustTerm}
+    (hvalues : ∀ entry ∈ runtimeContext, entry.value = none)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase right)))
+    (hleftWhnf : rustWhnfFuel runtimeContext [] leftFuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel runtimeContext [] rightFuel right = some rightResult)
+    (hleftShape : leftResult.term = .pi leftName domainLeft codomainLeft)
+    (hrightShape : rightResult.term = .pi rightName domainRight codomainRight)
+    (hdomainLeftWhnf : rustWhnfFuel runtimeContext [] domainLeftFuel domainLeft =
+      some domainLeftResult)
+    (hdomainRightWhnf : rustWhnfFuel runtimeContext [] domainRightFuel domainRight =
+      some domainRightResult)
+    (hdomainLeftShape : domainLeftResult.term = domainCommon)
+    (hdomainRightShape : domainRightResult.term = domainCommon)
+    (hcodomainLeftWhnf : rustWhnfFuel
+      ({ ty := domainLeft, value := none } :: runtimeContext) [] codomainLeftFuel codomainLeft =
+        some codomainLeftResult)
+    (hcodomainRightWhnf : rustWhnfFuel
+      ({ ty := domainLeft, value := none } :: runtimeContext) [] codomainRightFuel codomainRight =
+        some codomainRightResult)
+    (hcodomainLeftShape : codomainLeftResult.term = codomainCommon)
+    (hcodomainRightShape : codomainRightResult.term = codomainCommon) :
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase left))
+      (instantiateRuntimeTerm runtimeContext (erase right)) := by
+  have hleftTrace : RustRuntimeWhnfMultiStep runtimeContext [] left
+      (.pi leftName domainLeft codomainLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound runtimeContext [] leftFuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep runtimeContext [] right
+      (.pi rightName domainRight codomainRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound runtimeContext [] rightFuel right hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightOuter := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  have hleftPiScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (.pi (erase domainLeft) (erase codomainLeft)) := by
+    simpa [erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_pi,
+      instantiateRuntimeTermAux_of_noValues hvalues] using hleftOuter.2.2
+  have hrightPiScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (.pi (erase domainRight) (erase codomainRight)) := by
+    simpa [erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_pi,
+      instantiateRuntimeTermAux_of_noValues hvalues] using hrightOuter.2.2
+  have hdomainLeftScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase domainLeft)) := by
+    simpa [instantiateRuntimeTerm, instantiateRuntimeTermAux_of_noValues hvalues] using
+      hleftPiScoped.1
+  have hdomainRightScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase domainRight)) := by
+    simpa [instantiateRuntimeTerm, instantiateRuntimeTermAux_of_noValues hvalues] using
+      hrightPiScoped.1
+  have hdomainConv := rustWhnfFuel_commonTarget_instantiated_scopedConv runtimeContext
+    hdomainLeftScoped hdomainRightScoped hdomainLeftWhnf hdomainRightWhnf
+      hdomainLeftShape hdomainRightShape
+  let binderContext : RustRuntimeContext :=
+    ({ ty := domainLeft, value := none } : RustContextEntry) :: runtimeContext
+  have hbinderValues : ∀ entry ∈ binderContext, entry.value = none := by
+    intro entry hentry
+    simp only [binderContext, List.mem_cons] at hentry
+    rcases hentry with rfl | hentry
+    · rfl
+    · exact hvalues entry hentry
+  have hbinderContextLength : (instantiatedRuntimeContext binderContext).length =
+      (instantiatedRuntimeContext runtimeContext).length + 1 := by
+    rw [instantiatedRuntimeContext_of_noValues hbinderValues,
+      instantiatedRuntimeContext_of_noValues hvalues]
+    simp [binderContext, eraseRuntimeContextTypes]
+  have hcodomainLeftInst : instantiateRuntimeTerm binderContext (erase codomainLeft) =
+      instantiateRuntimeTermAux runtimeContext 1 (erase codomainLeft) := by
+    rfl
+  have hcodomainRightInst : instantiateRuntimeTerm binderContext (erase codomainRight) =
+      instantiateRuntimeTermAux runtimeContext 1 (erase codomainRight) := by
+    rfl
+  have hcodomainLeftScoped : MiniKernel.Scoped (instantiatedRuntimeContext binderContext).length
+      (instantiateRuntimeTerm binderContext (erase codomainLeft)) := by
+    rw [hbinderContextLength, hcodomainLeftInst]
+    simpa [instantiateRuntimeTermAux_of_noValues hvalues] using hleftPiScoped.2
+  have hcodomainRightScoped : MiniKernel.Scoped (instantiatedRuntimeContext binderContext).length
+      (instantiateRuntimeTerm binderContext (erase codomainRight)) := by
+    rw [hbinderContextLength, hcodomainRightInst]
+    simpa [instantiateRuntimeTermAux_of_noValues hvalues] using hrightPiScoped.2
+  have hcodomainConv := rustWhnfFuel_commonTarget_instantiated_scopedConv binderContext
+    hcodomainLeftScoped hcodomainRightScoped hcodomainLeftWhnf hcodomainRightWhnf
+      hcodomainLeftShape hcodomainRightShape
+  have hcodomainConv' : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTermAux runtimeContext 1 (erase codomainLeft))
+      (instantiateRuntimeTermAux runtimeContext 1 (erase codomainRight)) := by
+    simpa [hcodomainLeftInst, hcodomainRightInst] using hcodomainConv.1
+  exact rustDefeq_pi_afterFuelledWhnf runtimeContext hleftScoped hrightScoped
+    hleftWhnf hrightWhnf hleftShape hrightShape hdomainConv.1 hcodomainConv'
+
 /-- Algorithm-shaped application case for definitional comparison. Each whole
 term WHNF reaches an application; the recursive function and argument
 comparisons may each normalize to their own common term. Congruence combines
