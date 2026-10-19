@@ -11127,6 +11127,17 @@ theorem RustRuntimeWhnfMultiStep.empty_instantiated_toCompatibleMulti
       · rw [heq]
         exact ih
 
+/-- Even for unscoped inputs, an empty-environment runtime WHNF trace yields
+Lean conversion after local-definition instantiation. Scope is needed only to
+upgrade this conversion to `ScopedConv`. -/
+theorem RustRuntimeWhnfMultiStep.empty_instantiated_conv
+    {context : RustRuntimeContext} {source target : RustTerm}
+    (htrace : RustRuntimeWhnfMultiStep context [] source target) :
+    MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase source))
+      (instantiateRuntimeTerm context (erase target)) := by
+  exact htrace.empty_instantiated_toCompatibleMulti.toCompatibleConv.toConv
+
 /-- Typed runtime WHNF traces preserve typing after local-definition
 instantiation in the empty-global case. The explicit target context invariant
 makes the preservation boundary visible to callers. -/

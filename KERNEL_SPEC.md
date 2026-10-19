@@ -468,6 +468,9 @@ EqRec composes all six ordered fields through `Conv.eqRec`, also conditional
 on the smaller-fuel induction hypothesis.
 The `inl` and `inr` branches compose their sum type and payload fields through
 `Conv.inl` and `Conv.inr`; these remain conditional induction steps.
+An unscoped runtime WHNF trace also gives `Conv` after local instantiation.
+This separates recursive conversion reasoning from the scope obligations in
+the final successful-comparison theorem.
 This is metatheory work and does not
 change the executable kernel's trusted checker.
 

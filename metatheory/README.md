@@ -180,6 +180,9 @@ endpoints, motive, proof, value, and equation. It remains conditional on the
 smaller-fuel induction hypothesis.
 The `inl` and `inr` branches each compare their sum annotation and payload,
 then use the matching conversion congruence under the same hypothesis.
+For assembling the mutual induction, runtime WHNF traces now expose an
+unscoped `Conv` bridge; scope is needed only for the outer theorem's
+`ScopedConv` conclusion, not for recursive branch conversions.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.
