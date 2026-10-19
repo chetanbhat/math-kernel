@@ -38,6 +38,8 @@
 //! Proof sugar: `rfl` for equality goals, `(intro BODY)` for Pi goals,
 //! `(induction BASE STEP)`, `(cases ZERO_CASE SUCCESSOR_CASE)` for Nat,
 //! and local dependent `(induction NAT_FACT BASE STEP)` with an `ih` binder,
+//! `(casesEq EQUALITY_FACT BASE)` disambiguates equality elimination into
+//! a goal that also matches an outer datatype-cases form,
 //! `(cases UNIT_CASE)` for Unit, `(cases)` for Empty, and
 //! `(cases LEFT_CASE RIGHT_CASE)` for Sum,
 //! `(calc (step MID PROOF)... (done PROOF))`, `(have (NAME : TYPE) PROOF BODY)`,
@@ -1321,30 +1323,37 @@ fn elab_equality_cases_proof(
     scope: &mut Vec<String>,
     facts: &mut Vec<LocalFact>,
 ) -> Option<Result<Term, String>> {
-    let args = match raw {
-        RawTerm::List(items)
-            if !items.is_empty() && matches!(&items[0], RawTerm::Atom(head) if head == "cases") =>
-        {
-            &items[1..]
-        }
+    let (head, args) = match raw {
+        RawTerm::List(items) if !items.is_empty() => match &items[0] {
+            RawTerm::Atom(head) if head == "cases" || head == "casesEq" => (head.as_str(), &items[1..]),
+            _ => return None,
+        },
         _ => return None,
     };
     if args.len() != 2 || !matches!(args[0], RawTerm::Atom(_)) {
         return None;
     }
-    if !matches!(expected, RawTerm::List(items) if items.first().is_some_and(|head| matches!(head, RawTerm::Atom(name) if name == "Eq" || name == "Prop.Forall" || name == "pi"))) {
-        return None;
-    }
+    let datatype_goal = matches!(expected, RawTerm::List(items)
+        if items.len() == 3
+            && matches!(&items[0], RawTerm::Atom(h) if h == "pi" || h == "Prop.Forall")
+            && matches!(&items[1], RawTerm::List(binder) if binder.len() >= 3 && (
+                matches!(&binder[2], RawTerm::Atom(t) if t == "Nat" || t == "Unit" || t == "Empty")
+                || matches!(&binder[2], RawTerm::List(sum) if sum.len() == 3 && matches!(&sum[0], RawTerm::Atom(s) if s == "Sum" || s == "Prop.Or"))
+            )));
+    if head == "cases" && datatype_goal { return None; }
     if matches!(&args[0], RawTerm::Atom(name) if name == "zero" || name == "succ" || name == "inl" || name == "inr") {
         return None;
     }
+    let fact_name = match &args[0] { RawTerm::Atom(name) => name, _ => unreachable!() };
+    let fact = match facts.iter().rev().find(|fact| fact.name == *fact_name).cloned() {
+        Some(fact) => fact,
+        None if head == "cases" && datatype_goal => return None,
+        None => return Some(Err(format!("cases equality `{fact_name}` is not a local fact"))),
+    };
+    if !matches!(fact.raw_ty, Some(RawTerm::List(ref items)) if items.len() == 4 && matches!(&items[0], RawTerm::Atom(head) if head == "Eq")) {
+        return None;
+    }
     Some((|| {
-        let fact_name = match &args[0] {
-            RawTerm::Atom(name) => name,
-            _ => unreachable!(),
-        };
-        let fact = facts.iter().rev().find(|fact| fact.name == *fact_name).cloned()
-            .ok_or_else(|| format!("cases equality `{fact_name}` is not a local fact"))?;
         if fact.depth == 0 || fact.depth > scope.len()
             || scope[fact.depth - 1] != fact.name
             || scope[fact.depth..].iter().any(|name| name == &fact.name)
@@ -2631,6 +2640,9 @@ fn elab_proof(
     if let Some(result) = elab_nat_fact_cases_proof(raw, expected, scope, facts) {
         return result;
     }
+    if let Some(result) = elab_equality_cases_proof(raw, expected, scope, facts) {
+        return result;
+    }
     if let Some(result) = elab_sum_cases_proof(raw, expected, scope, facts) {
         return result;
     }
@@ -2650,9 +2662,6 @@ fn elab_proof(
         return result;
     }
     if let Some(result) = elab_nat_cases_proof(raw, expected, scope, facts) {
-        return result;
-    }
-    if let Some(result) = elab_equality_cases_proof(raw, expected, scope, facts) {
         return result;
     }
     if let Some(result) = elab_rfl_proof(raw, expected, scope, facts) {
@@ -3145,6 +3154,8 @@ mod tests {
     #[test]
     fn equality_cases_lowers_to_checked_eqrec() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
+        elaborate_source("(check (intro (intro (intro (cases h zero)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) Nat))))").unwrap();
+        elaborate_source("(check (intro (intro (intro (casesEq h (intro zero))))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (pi (n : Nat) Nat)))))").unwrap();
         let absent = elaborate_source("(check (cases missing rfl) (Eq Nat zero zero))").unwrap_err();
         assert!(absent.contains("not a local fact"), "{absent}");
     }

@@ -200,6 +200,12 @@
   (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y))
     (Eq (Eq Nat x y) h h))))
   (intro (intro (intro (cases h rfl)))))
+(def equalityCasesIntoNat
+  (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) Nat)))
+  (intro (intro (intro (cases h zero)))))
+(def equalityCasesPi
+  (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (pi (n : Nat) Nat))))
+  (intro (intro (intro (casesEq h (intro zero))))))
 (def sumFactCases
   (pi (s : (Sum Nat Nat)) Nat)
   (intro (cases s (intro zero) (intro zero))))

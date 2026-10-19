@@ -209,6 +209,10 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (cases rfl) (pi (e : Empty) Nat))"));
         ExpectOk("equality_cases_uses_kernel_eqrec", () =>
             Syntax.ElaborateSource("(check (intro (intro (intro (cases h rfl)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x y)))))"));
+        ExpectOk("equality_cases_eliminates_into_non_equality_goal", () =>
+            Syntax.ElaborateSource("(check (intro (intro (intro (cases h zero)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) Nat))))"));
+        ExpectOk("casesEq_disambiguates_datatype_goal", () =>
+            Syntax.ElaborateSource("(check (intro (intro (intro (casesEq h (intro zero))))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (pi (n : Nat) Nat)))))"));
         ExpectFail("equality_cases_rejects_unknown_fact", () =>
             Syntax.ElaborateSource("(check (cases missing rfl) (Eq Nat zero zero))"));
         ExpectOk("sum_fact_cases_uses_kernel_sumrec", () =>

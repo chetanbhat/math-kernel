@@ -84,6 +84,12 @@ injection annotations; a same-named variable bound inside the domain is allowed.
 
 For an expected equality `(Eq A lhs rhs)`, `rfl` constructs `refl A lhs`; the
 ordinary checker still verifies `lhs` and `rhs` by definitional equality.
+The proof form `(cases EQUALITY_FACT BASE)` eliminates a local equality via
+the existing `EqRec`, checking `BASE` after substituting reflexivity and the
+common endpoint into the expected goal. The expected goal may have any type;
+the elaborator adds no equality-specific typing rule. Where that syntax would
+overlap with an outer datatype `cases` goal, `(casesEq EQUALITY_FACT BASE)`
+selects equality elimination explicitly.
 `(symm PROOF)` constructs symmetry through `EqRec`. `(trans MID LEFT RIGHT)`
 checks the two equality proofs around an explicit midpoint and composes them
 through `EqRec`. `(split LEFT RIGHT)` accepts an expected `(Prop.And P Q)` and

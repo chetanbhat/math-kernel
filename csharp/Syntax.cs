@@ -860,13 +860,25 @@ public static class Syntax
     /// <summary>Eliminate a local equality by kernel-checked path induction.</summary>
     private static Term? ElabEqualityCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
-        if (raw is not RawTerm.Seq(var items) || items.Length != 3 || items[0] is not RawTerm.Atom("cases")
+        if (raw is not RawTerm.Seq(var items) || items.Length != 3
+            || items[0] is not RawTerm.Atom("cases" or "casesEq")
             || items[1] is not RawTerm.Atom(var factName)) return null;
         if (items[1] is RawTerm.Atom("zero" or "succ" or "inl" or "inr")) return null;
-        if (expected is not RawTerm.Seq(var expectedShape) || expectedShape.Length == 0
-            || expectedShape[0] is not RawTerm.Atom("Eq" or "pi" or "Prop.Forall")) return null;
+        bool explicitEqualityCases = items[0] is RawTerm.Atom("casesEq");
+        bool datatypeGoal = expected is RawTerm.Seq(var goal) && goal.Length == 3
+            && goal[0] is RawTerm.Atom("pi" or "Prop.Forall")
+            && goal[1] is RawTerm.Seq(var binder) && binder.Length >= 3
+            && (binder[2] is RawTerm.Atom("Nat" or "Unit" or "Empty")
+                || binder[2] is RawTerm.Seq(var sum) && sum.Length == 3 && sum[0] is RawTerm.Atom("Sum" or "Prop.Or"));
+        if (!explicitEqualityCases && datatypeGoal) return null;
         LocalFact? fact = facts.LastOrDefault(candidate => candidate.Name == factName);
-        if (fact is null) throw new KernelException($"cases equality `{factName}` is not a local fact");
+        if (fact is null)
+        {
+            if (datatypeGoal) return null;
+            throw new KernelException($"cases equality `{factName}` is not a local fact");
+        }
+        if (fact.RawType is not RawTerm.Seq(var equalityShape) || equalityShape.Length != 4
+            || equalityShape[0] is not RawTerm.Atom("Eq")) return null;
         if (fact.Depth <= 0 || fact.Depth > scope.Count
             || scope[fact.Depth - 1] != fact.Name || scope.Skip(fact.Depth).Contains(fact.Name))
             throw new KernelException($"cases equality `{factName}` is shadowed or not local");
@@ -1489,6 +1501,7 @@ public static class Syntax
             ?? ElabIntroProof(raw, expected, scope, facts)
             ?? ElabSumFactCasesProof(raw, expected, scope, facts)
             ?? ElabNatFactCasesProof(raw, expected, scope, facts)
+            ?? ElabEqualityCasesProof(raw, expected, scope, facts)
             ?? ElabSumCasesProof(raw, expected, scope, facts)
             ?? ElabUnitCasesProof(raw, expected, scope, facts)
             ?? ElabUnitFactCasesProof(raw, expected, scope, facts)
@@ -1496,7 +1509,6 @@ public static class Syntax
             ?? ElabLocalInductionProof(raw, expected, scope, facts)
             ?? ElabInductionProof(raw, expected, scope, facts)
             ?? ElabNatCasesProof(raw, expected, scope, facts)
-            ?? ElabEqualityCasesProof(raw, expected, scope, facts)
             ?? ElabRflProof(raw, expected, scope, facts)
             ?? ElabSymmProof(raw, expected, scope, facts)
             ?? ElabTransProof(raw, expected, scope, facts)

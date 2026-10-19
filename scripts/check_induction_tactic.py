@@ -77,9 +77,9 @@ require("Rust Empty cases expansion", rust,
 require("C# Empty cases expansion", csharp,
         "ElabEmptyCasesProof(", 'Atom("Empty")', "new Term.EmptyRec(")
 require("Rust equality cases expansion", rust,
-        "fn elab_equality_cases_proof(", "Term::EqRec(")
+        "fn elab_equality_cases_proof(", 'head == "casesEq"', "Term::EqRec(")
 require("C# equality cases expansion", csharp,
-        "ElabEqualityCasesProof(", "new Term.EqRec(")
+        "ElabEqualityCasesProof(", 'Atom("casesEq")', "new Term.EqRec(")
 require("Rust local Sum cases expansion", rust,
         "fn elab_sum_fact_cases_proof(", "Term::SumRec(")
 require("C# local Sum cases expansion", csharp,
@@ -301,7 +301,8 @@ require("Nested-binder arithmetic proof uses local induction", example,
         "(def addAssoc", "(intro", "(intro", "(intro", "(induction c",
         "(app (app add a) (app (app add b) c))", "ih")
 require("Shared equality cases regressions", logic_example,
-        "equalityCasesProofDependent", "(cases h rfl)")
+        "equalityCasesProofDependent", "equalityCasesIntoNat", "equalityCasesPi",
+        "(cases h zero)", "(cases h rfl)", "(casesEq h (intro zero))")
 require("Shared local Sum cases regression", logic_example,
         "sumFactCases", "sumFactCasesDependent", "(cases s (intro zero) (intro zero))",
         "(cases s (intro rfl) (intro rfl))")
@@ -380,5 +381,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust/C# goal-directed and local Nat induction, assumption search, global/local apply with bounded premise search, Nat and Sum cases including dependent local Nat, Sum, and Unit elimination, calc, have, obtain, change, Sigma construction, and capture-aware equality rewrite branches and shared regressions are present alongside the existing proof forms.")
+print("Proof-sugar guard passed: Rust/C# goal-directed and local Nat induction, assumption search, global/local apply with bounded premise search, dependent Nat, Sum, Unit, and equality elimination, calc, have, obtain, change, Sigma construction, and capture-aware equality rewriting are present alongside the shared regressions and existing proof forms.")
 print("This source guard and shared examples are regression evidence, not a proof of arbitrary parser refinement.")
