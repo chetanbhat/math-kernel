@@ -274,6 +274,14 @@ conversions of the carrier and both endpoints; reflexivity comparison composes
 its type and value conversions. Pair comparison composes its dependent type
 annotation and both components.
 
+The dependent equality-family NatRec fixture now has concrete fuelled
+comparison theorems for both its base and step types. The step theorem follows
+the two nested Pi branches, including the equality-family beta comparisons
+under the corresponding local contexts, and records that fuel 16 succeeds
+with zero fuel remaining. These theorems prove the result of the Lean
+`rustDefeqFuel` model and are included in `AxiomAudit.lean`; they do not yet
+prove that either executable port returns the same result on those inputs.
+
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes
 with positive lifting and substitution at arbitrary binder depth. The static

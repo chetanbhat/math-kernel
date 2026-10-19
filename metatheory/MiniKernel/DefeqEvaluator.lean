@@ -8145,6 +8145,84 @@ theorem rustDefeqFuel_eqFamilyBeta (context : RustRuntimeContext)
     (by simp [equalityType, family]) hleft hright rfl rfl
   simpa [equalityType, family] using hcommon
 
+/-- Fuelled conversion of the two dependent function fields in the NatRec
+step fixture. -/
+theorem dependentEqNatRecStep_fuelledDefeq :
+    rustDefeqFuel [] [] 16
+      (.pi "n" .natTy
+        (.pi "ih" (.eq .natTy (.bound 0) (.bound 0))
+          (.eq .natTy (.succ (.bound 1)) (.succ (.bound 1)))))
+      (.pi "n" .natTy
+        (.pi "ih" (.app dependentEqNatMotive (.bound 0))
+          (.app (lift dependentEqNatMotive 0 1) (.succ (.bound 1))))) =
+      some ⟨true, ⟨0, by omega⟩⟩ := by
+  let innerLeft : RustTerm :=
+    .pi "ih" (.eq .natTy (.bound 0) (.bound 0))
+      (.eq .natTy (.succ (.bound 1)) (.succ (.bound 1)))
+  let innerRight : RustTerm :=
+    .pi "ih" (.app dependentEqNatMotive (.bound 0))
+      (.app (lift dependentEqNatMotive 0 1) (.succ (.bound 1)))
+  let left : RustTerm := .pi "n" .natTy innerLeft
+  let right : RustTerm := .pi "n" .natTy innerRight
+  have hmotive0 : dependentEqNatMotive =
+      .lam "n" .natTy (.eq .natTy (.bound 0) (.bound 0)) := rfl
+  have houterLeft : rustWhnfFuel [] [] 15 left =
+      some (⟨left, ⟨14, by omega⟩⟩ : WhnfFuelResult 15) := by
+    simp [rustWhnfFuel, left, innerLeft]
+  have houterRight : rustWhnfFuel [] [] 14 right =
+      some (⟨right, ⟨13, by omega⟩⟩ : WhnfFuelResult 14) := by
+    simp [rustWhnfFuel, right, innerRight]
+  have hnat : rustDefeqFuel [] [] 13 .natTy .natTy =
+      some (⟨true, ⟨13, by omega⟩⟩ : RustDefeqFuelResult 13) := by
+    simp [rustDefeqFuel]
+  have hinnerLeft : rustWhnfFuel [{ ty := .natTy, value := none }] [] 12 innerLeft =
+      some (⟨innerLeft, ⟨11, by omega⟩⟩ : WhnfFuelResult 12) := by
+    simp [rustWhnfFuel, innerLeft]
+  have hinnerRight : rustWhnfFuel [{ ty := .natTy, value := none }] [] 11 innerRight =
+      some (⟨innerRight, ⟨10, by omega⟩⟩ : WhnfFuelResult 11) := by
+    simp [rustWhnfFuel, innerRight]
+  let domainResult : RustDefeqFuelResult 10 := ⟨true, ⟨5, by omega⟩⟩
+  have hdomainFuel : domainResult.remaining.val = 5 := rfl
+  have hdomain := rustDefeqFuel_eqFamilyBeta
+    ([{ ty := .natTy, value := none }]) 5 (.bound 0)
+  have hbody := rustDefeqFuel_eqFamilyBeta
+    ([{ ty := .eq .natTy (.bound 0) (.bound 0), value := none },
+      { ty := .natTy, value := none }]) 0 (.succ (.bound 1))
+  have hinner := rustDefeqFuel_piBranch_control
+    ([{ ty := .natTy, value := none }])
+    (left := innerLeft) (right := innerRight)
+    (leftName := "ih") (rightName := "ih")
+    (domainLeft := .eq .natTy (.bound 0) (.bound 0))
+    (bodyLeft := .eq .natTy (.succ (.bound 1)) (.succ (.bound 1)))
+    (domainRight := .app dependentEqNatMotive (.bound 0))
+    (bodyRight := .app (lift dependentEqNatMotive 0 1) (.succ (.bound 1)))
+    (fuel := 12)
+    (leftResult := (⟨innerLeft, ⟨11, by omega⟩⟩ : WhnfFuelResult 12))
+    (rightResult := (⟨innerRight, ⟨10, by omega⟩⟩ : WhnfFuelResult 11))
+    (domainResult := domainResult)
+    (bodyResult := (⟨true, ⟨0, by omega⟩⟩ :
+      RustDefeqFuelResult domainResult.remaining.val))
+    (by simp [innerLeft, innerRight])
+    (by simp [innerLeft, innerRight]) hinnerLeft hinnerRight rfl rfl
+    (by simpa only [hmotive0] using hdomain)
+    rfl (by
+      cases hdomainFuel
+      simpa [dependentEqNatMotive, lift, mapVars] using hbody) rfl
+  have houter := rustDefeqFuel_piBranch_control []
+    (left := left) (right := right)
+    (leftName := "n") (rightName := "n")
+    (domainLeft := .natTy) (bodyLeft := innerLeft)
+    (domainRight := .natTy) (bodyRight := innerRight)
+    (fuel := 15)
+    (leftResult := (⟨left, ⟨14, by omega⟩⟩ : WhnfFuelResult 15))
+    (rightResult := (⟨right, ⟨13, by omega⟩⟩ : WhnfFuelResult 14))
+    (domainResult := (⟨true, ⟨13, by omega⟩⟩ : RustDefeqFuelResult 13))
+    (bodyResult := (⟨true, ⟨0, by omega⟩⟩ : RustDefeqFuelResult 13))
+    (by simp [left, right, innerLeft, innerRight])
+    (by simp [left, right, innerLeft, innerRight]) houterLeft houterRight rfl rfl
+    hnat rfl hinner rfl
+  simpa [left, right, innerLeft, innerRight] using houter
+
 
 
 end MiniKernel.PortCorrespondence
