@@ -168,6 +168,8 @@ The reflexivity-term branch handles the analogous carrier/value pair through
 `Conv.reflTerm`.
 The NatRec branch composes motive, base, step, and target conversions through
 `Conv.natRec`.
+The SumRec branch composes its motive, two handlers, and target through
+`Conv.sumRec`.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.
