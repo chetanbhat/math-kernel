@@ -1002,6 +1002,24 @@ public static class Syntax
     }
 
     /// <summary>Rewrite the left endpoint of an equality goal through EqRec.</summary>
+    private static Term? ElabRwChainProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0
+            || items[0] is not RawTerm.Atom("rw")) return null;
+        if (items.Length < 3)
+            throw new KernelException("usage: (rw ((Eq B FROM TO) EQUALITY_PROOF)... BODY)");
+        RawTerm expanded = items[^1];
+        for (int i = items.Length - 2; i >= 1; i--)
+        {
+            if (items[i] is not RawTerm.Seq(var pair) || pair.Length != 2)
+                throw new KernelException("rw steps must be `((Eq B FROM TO) EQUALITY_PROOF)`");
+            if (pair[0] is not RawTerm.Seq(var eq) || eq.Length != 4 || eq[0] is not RawTerm.Atom("Eq"))
+                throw new KernelException("rw step expects an explicit `(Eq B FROM TO)` type");
+            expanded = new RawTerm.Seq([new RawTerm.Atom("rewrite"), pair[0], pair[1], expanded]);
+        }
+        return ElabProof(expanded, expected, scope, facts);
+    }
+
     private static Term? ElabRewriteProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
@@ -1214,6 +1232,7 @@ public static class Syntax
             ?? ElabHaveProof(raw, expected, scope, facts)
             ?? ElabObtainProof(raw, expected, scope, facts)
             ?? ElabChangeProof(raw, expected, scope, facts)
+            ?? ElabRwChainProof(raw, expected, scope, facts)
             ?? ElabApplyProof(raw, expected, scope, facts)
             ?? ElabRewriteProof(raw, expected, scope, facts)
             ?? ElabSplitProof(raw, expected, scope, facts)

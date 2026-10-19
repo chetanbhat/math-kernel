@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 rust = (ROOT / "src/syntax.rs").read_text()
 csharp = (ROOT / "csharp/Syntax.cs").read_text()
 example = (ROOT / "examples/nat.mk").read_text()
+logic_example = (ROOT / "examples/logic-sugar.mk").read_text()
 lean = (ROOT / "metatheory/MiniKernel/SyntaxSugar.lean").read_text()
 audit = (ROOT / "metatheory/AxiomAudit.lean").read_text()
 
@@ -177,6 +178,12 @@ require("C# equality rewriting", csharp,
         "ElabRewriteProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
         '"rewrite" or "rewrite-rhs"', "ReplaceRewriteRaw(", "FreshAnonymousName(seed, scope)",
         "ElabTerm(motiveGoal, scope)", "int? selected = equalityGoal", "new Term.EqRec(")
+require("Rust rewrite chains", rust,
+        "fn elab_rw_chain_proof(", 'h == "rw"', 'RawTerm::Atom("rewrite".into())',
+        "elab_proof(&expanded, expected, scope, facts)")
+require("C# rewrite chains", csharp,
+        "ElabRwChainProof(", 'Atom("rw")', 'Atom("rewrite")',
+        "ElabProof(expanded, expected, scope, facts)")
 require("Lean equality symmetry expansion model", lean,
         "def proofSymmMotive", "def proofSymmExpansion",
         "proofSymmExpansion_erases", "proofSymmExpansion_hasType")
@@ -274,6 +281,8 @@ require("Shared equality-rewrite regressions", example,
         "(rewrite (Eq Nat x y) h rfl)", "(rewrite-rhs (Eq Nat x y) h rfl)")
 require("Shared arbitrary-goal rewrite regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "rewritePredicate", "(rewrite (Eq Nat x y) h hy)")
+require("Shared multi-step rewrite regression", logic_example,
+        "rewriteChain", "(rw ((Eq Nat x y) hxy) ((Eq Nat y z) hyz) rfl)")
 require("Shared conjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(split hp hp)", "andSplit", "Prop.And")
 require("Shared disjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),

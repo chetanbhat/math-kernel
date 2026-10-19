@@ -92,6 +92,22 @@
       (pi (hy : (app P y)) (app P x))))))
   (intro (intro (intro (intro (intro (rewrite (Eq Nat x y) h hy)))))))
 
+; A rewrite chain lowers to nested checked EqRec transport steps.
+(def rewriteChain
+  (pi (f : (pi (n : Nat) Nat)) (pi (x : Nat) (pi (y : Nat) (pi (z : Nat)
+    (pi (hxy : (Eq Nat x y)) (pi (hyz : (Eq Nat y z))
+      (Eq Nat (app f x) (app f z))))))))
+  (intro
+    (intro
+      (intro
+        (intro
+          (intro
+            (intro
+              (rw ((Eq Nat x y) hxy) ((Eq Nat y z) hyz) rfl))))))))
+(check (app (app (app (app (app (app rewriteChain (lam (n : Nat) n)) 1) 1) 1)
+        (refl Nat 1)) (refl Nat 1))
+  (Eq Nat 1 1))
+
 ; Disjunction introductions elaborate to the existing Sum injections.
 (def orLeft
   (pi (P : Prop) (pi (Q : Prop) (pi (hp : P) (Prop.Or P Q))))

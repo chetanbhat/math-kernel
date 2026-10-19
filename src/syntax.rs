@@ -1772,6 +1772,40 @@ fn replace_rewrite_raw(
 
 /// Rewrite occurrences in the left endpoint using an explicitly typed step.
 /// Rewrite a selected equality endpoint using an explicitly typed equality.
+fn elab_rw_chain_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    let items = match raw {
+        RawTerm::List(items) if !items.is_empty() && matches!(&items[0], RawTerm::Atom(h) if h == "rw") => items,
+        _ => return None,
+    };
+    Some((|| {
+        if items.len() < 3 {
+            return Err("usage: (rw ((Eq B FROM TO) EQUALITY_PROOF)... BODY)".into());
+        }
+        let mut expanded = items.last().unwrap().clone();
+        for step in items[1..items.len() - 1].iter().rev() {
+            let pair = match step {
+                RawTerm::List(pair) if pair.len() == 2 => pair,
+                _ => return Err("rw steps must be `((Eq B FROM TO) EQUALITY_PROOF)`".into()),
+            };
+            if !matches!(&pair[0], RawTerm::List(eq) if eq.len() == 4 && matches!(&eq[0], RawTerm::Atom(h) if h == "Eq")) {
+                return Err("rw step expects an explicit `(Eq B FROM TO)` type".into());
+            }
+            expanded = RawTerm::List(vec![
+                RawTerm::Atom("rewrite".into()),
+                pair[0].clone(),
+                pair[1].clone(),
+                expanded,
+            ]);
+        }
+        elab_proof(&expanded, expected, scope, facts)
+    })())
+}
+
 fn elab_rewrite_proof(
     raw: &RawTerm,
     expected: &RawTerm,
@@ -2185,6 +2219,9 @@ fn elab_proof(
     if let Some(result) = elab_change_proof(raw, expected, scope, facts) {
         return result;
     }
+    if let Some(result) = elab_rw_chain_proof(raw, expected, scope, facts) {
+        return result;
+    }
     if let Some(result) = elab_apply_proof(raw, expected, scope, facts) {
         return result;
     }
@@ -2585,6 +2622,14 @@ mod tests {
     #[test]
     fn rewrite_proof_sugar_transports_the_right_endpoint() {
         elaborate_source("(check (intro (intro (intro (intro (rewrite-rhs (Eq Nat x y) h rfl))))) (pi (f : (pi (n : Nat) Nat)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat (app f y) (app f x)))))))").unwrap();
+    }
+
+    #[test]
+    fn rw_chain_lowers_to_checked_rewrite_steps() {
+        elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
+        let malformed = elaborate_source("(check (rw nope rfl) (Eq Nat zero zero))")
+            .unwrap_err();
+        assert!(malformed.contains("rw steps must be"), "{malformed}");
     }
 
     #[test]

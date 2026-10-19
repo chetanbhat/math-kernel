@@ -132,6 +132,11 @@ conservative capture check. These are elaborator conveniences,
 not additions to the trusted typing rules, and their Rust/C# source
 correspondence is covered by shared examples and parity checks rather than a
 formal refinement theorem.
+The `(rw ((Eq B FROM TO) PROOF)... BODY)` form accepts one or more explicit
+rewrite-step pairs and expands them left to right into nested `rewrite` forms.
+Each intermediate goal is checked independently, and each step emits its own
+kernel-checked `EqRec`; a malformed step or an unmatched occurrence fails
+elaboration.
 
 The proof form `(obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)` checks
 `PAIR` at the dependent-pair type `(Sigma (WITNESS : TYPE) BODY)`, then binds
