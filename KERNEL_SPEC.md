@@ -808,6 +808,11 @@ results. This proves correspondence for that modeled execution slice, not the
 Rust or C# source itself. The cross-language source guard also checks the Sum
 operations within their owning Rust match arms and C# methods; those checks
 localize implementation drift but are not an operational simulation proof.
+The fuelled trace-to-conversion argument is now factored as
+`rustWhnfFuel_toScopedConversion_sum`. Given source and target scope evidence,
+it turns a successful no-global, assumption-only runtime trace into scoped
+conversion. The SumRec bridge uses this shared theorem, which is available for
+future application and eliminator shape cases under the same context limits.
 Fuelled WHNF now also preserves Sum-extended typing for resolved inputs over
 any successfully validated global environment: the environment is represented
 as checked runtime definitions, and local/global unfolding is covered by the

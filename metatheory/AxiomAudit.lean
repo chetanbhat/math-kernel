@@ -23,6 +23,7 @@ import MiniKernel.Sum
 #print axioms MiniKernel.PortCorrespondence.RustWhnfValue.erase_isExactEvalTerminal
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_empty_preserves_typing
 #print axioms MiniKernel.PortCorrespondence.RustRuntimeWhnfMultiStep.noValues_toEnv
+#print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_toScopedConversion_sum
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_emptyGlobals_preserves_typing_sum
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_resolvedGlobals_preserves_typing_sum
 #print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTermAux_of_noValues

@@ -1621,6 +1621,31 @@ theorem RustRuntimeWhnfMultiStep.noValues_toEnv {context : RustRuntimeContext}
   | refl term => exact .refl term
   | tail hstep _ ih => exact .tail (hstep.noValues_toEnv hvalues) ih
 
+/-- If a successful fuelled WHNF run reaches a known term shape, its source
+type is scoped-convertible to that shape in the runtime context. The context
+must be well formed and contain no let values, so the trace is interpreted as
+ordinary environment WHNF and preserved by compatible reduction. -/
+theorem rustWhnfFuel_toScopedConversion_sum
+    (runtimeContext : RustRuntimeContext)
+    (hvalues : ∀ index, lookupRuntimeValue runtimeContext index = none)
+    {sourceType target : RustTerm} (fuel : Nat)
+    {result : WhnfFuelResult fuel}
+    (hsourceScoped : MiniKernel.Scoped (contextTypes runtimeContext).length
+      (erase sourceType))
+    (htargetScoped : MiniKernel.Scoped (contextTypes runtimeContext).length
+      (erase target))
+    (heval : rustWhnfFuel runtimeContext [] fuel sourceType = some result)
+    (hshape : result.term = target) :
+    MiniKernel.DependentPi.ScopedConv (contextTypes runtimeContext).length
+      (erase sourceType) (erase target) := by
+  have htrace := rustWhnfFuel_sound runtimeContext [] fuel sourceType heval
+  have henvTrace := htrace.noValues_toEnv hvalues
+  have hshapeTrace : RustEnvWhnfMultiStep [] sourceType target := by
+    simpa [hshape] using henvTrace
+  have hconv := hshapeTrace.empty_scopedConv
+    (contextTypes runtimeContext).length hsourceScoped htargetScoped
+  exact hconv
+
 /-- A successful fuelled Rust WHNF run on an inferred SumRec motive type
 establishes the scoped conversion premise used by the SumRec typing bridge.
 The branch and target checks remain exact-shape model premises. -/
@@ -1650,12 +1675,12 @@ theorem RustSumInferFragment.sumRec_ofFuelledMotive
       some (.sum left right)) :
     RustSumInferFragment maxLevel (contextTypes runtimeContext)
       (.sumRec motive leftCase rightCase target) (.app motive target) := by
-  have hcontextSum : MiniKernel.DependentPi.ContextOKSum
-      ((contextTypes runtimeContext).map erase) := by
-    simpa [erase_contextTypes] using hcontext.toContextOKSum
   have hmotiveTyped : MiniKernel.DependentPi.HasTypeSum
       ((contextTypes runtimeContext).map erase) (erase motive) (erase motiveType) :=
     (rustInferPrimitive_sound hmotive).sound
+  have hcontextSum : MiniKernel.DependentPi.ContextOKSum
+      ((contextTypes runtimeContext).map erase) := by
+    simpa [erase_contextTypes] using hcontext.toContextOKSum
   have hmotiveScope : MiniKernel.Scoped (contextTypes runtimeContext).length
       (erase motiveType) := by
     simpa using (MiniKernel.DependentPi.HasTypeSum.scoped hmotiveTyped
@@ -1674,19 +1699,19 @@ theorem RustSumInferFragment.sumRec_ofFuelledMotive
   have hmotiveShapeScope : MiniKernel.Scoped (contextTypes runtimeContext).length
       (.pi (.sum (erase left) (erase right)) (.sort motiveLevel)) := by
     simpa [MiniKernel.Scoped] using hsumScope
-  have hruntimeTrace := rustWhnfFuel_sound runtimeContext [] fuel motiveType hmotiveWhnf
-  have henvironmentTrace := hruntimeTrace.noValues_toEnv hvalues
-  have hshapeTrace : RustEnvWhnfMultiStep [] motiveType
-      (.pi motiveName (.sum left right) (.sort motiveLevel)) := by
-    simpa [hmotiveShape] using henvironmentTrace
-  have hshape : MiniKernel.DependentPi.ScopedConv
+  have hmotiveShapeScope' : MiniKernel.Scoped (contextTypes runtimeContext).length
+      (erase (.pi motiveName (.sum left right) (.sort motiveLevel))) := by
+    simpa [erase] using hmotiveShapeScope
+  have hshape := rustWhnfFuel_toScopedConversion_sum runtimeContext hvalues
+    (target := .pi motiveName (.sum left right) (.sort motiveLevel)) fuel
+    hmotiveScope hmotiveShapeScope' hmotiveWhnf hmotiveShape
+  have hshape' : MiniKernel.DependentPi.ScopedConv
       (contextTypes runtimeContext).length (erase motiveType)
-      (.pi (.sum (erase left) (erase right)) (.sort motiveLevel)) :=
-    hshapeTrace.empty_scopedConv (contextTypes runtimeContext).length
-      hmotiveScope hmotiveShapeScope
+      (.pi (.sum (erase left) (erase right)) (.sort motiveLevel)) := by
+    simpa [erase] using hshape
   exact .sumRec (.core (rustInferPrimitive_sound hleft))
     (.core (rustInferPrimitive_sound hright)) (.core (rustInferPrimitive_sound hmotive))
-    hshape (.core (rustInferPrimitive_sound hleftCase))
+    hshape' (.core (rustInferPrimitive_sound hleftCase))
     (.core (rustInferPrimitive_sound hrightCase))
     (.core (rustInferPrimitive_sound htarget))
 

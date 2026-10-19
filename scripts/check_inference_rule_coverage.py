@@ -242,10 +242,12 @@ if ("def rustInferPrimitiveSumRec" not in lean
         or "theorem rustInferPrimitiveSumRec_sound" not in lean):
     errors.append("Lean exact SumRec reference lacks its soundness proof")
 for marker in (
-    "theorem RustSumInferFragment.sumRec_ofFuelledMotive",
-    "rustWhnfFuel_sound runtimeContext [] fuel motiveType hmotiveWhnf",
-    "hruntimeTrace.noValues_toEnv hvalues",
+    "theorem rustWhnfFuel_toScopedConversion_sum",
     "hshapeTrace.empty_scopedConv",
+    "theorem RustSumInferFragment.sumRec_ofFuelledMotive",
+    "rustWhnfFuel_sound runtimeContext [] fuel sourceType heval",
+    "htrace.noValues_toEnv hvalues",
+    "rustWhnfFuel_toScopedConversion_sum runtimeContext hvalues",
 ):
     if marker not in whnf_lean:
         errors.append(f"Lean fuelled SumRec correspondence is missing: {marker}")
