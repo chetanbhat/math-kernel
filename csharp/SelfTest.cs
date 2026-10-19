@@ -199,6 +199,10 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (cases (refl Unit star)) (pi (u : Unit) (Eq Unit u star)))"));
         ExpectFail("unit_cases_rejects_wrong_arity", () =>
             Syntax.ElaborateSource("(check (cases rfl rfl) (pi (u : Unit) (Eq Unit u star)))"));
+        ExpectOk("empty_cases_uses_kernel_emptyrec", () =>
+            Syntax.ElaborateSource("(check (cases) (pi (e : Empty) Nat))"));
+        ExpectFail("empty_cases_rejects_branches", () =>
+            Syntax.ElaborateSource("(check (cases rfl) (pi (e : Empty) Nat))"));
         ExpectFail("rewrite_rejects_invalid_equality_proof", () =>
             Syntax.ElaborateSource("(check (rewrite (Eq Nat zero 1) rfl rfl) (Eq Nat zero zero)"));
         ExpectFail("rewrite_rejects_capture_under_binder", () =>

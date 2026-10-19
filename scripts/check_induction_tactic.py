@@ -68,6 +68,10 @@ require("Rust Unit cases expansion", rust,
         "fn elab_unit_cases_proof(", 'head == "Unit"', "Term::UnitRec(")
 require("C# Unit cases expansion", csharp,
         "ElabUnitCasesProof(", 'Atom("Unit")', "new Term.UnitRec(")
+require("Rust Empty cases expansion", rust,
+        "fn elab_empty_cases_proof(", 'head == "Empty"', "Term::EmptyRec(")
+require("C# Empty cases expansion", csharp,
+        "ElabEmptyCasesProof(", 'Atom("Empty")', "new Term.EmptyRec(")
 require("C# Nat cases expansion", csharp,
         "private static Term? ElabNatCasesProof(", 'Atom("cases")',
         "Kernel.Shift(motive, 0, 1)", "new Term.Bound(0)",
@@ -260,6 +264,8 @@ require("Shared goal-directed Nat cases regression", example,
         "(cases", "(intro rfl)", "(app (app diagonalByCases 3) 2)")
 require("Shared cases regression", example,
         "(cases", "(Prop.Forall (n : Nat) (Eq Nat n n))")
+require("Shared Unit and Empty cases regressions", logic_example,
+        "(cases (refl Unit star))", "(check (cases) (pi (e : Empty) Nat))")
 require("Shared rfl regression", example, "(check rfl", "(Eq Nat (app (app add one) one) two)")
 require("Shared symmetry regression", example, "(symm h)", "symmetricByIntro")
 require("Shared transitivity regression", example,

@@ -180,6 +180,7 @@
   (pi (h : (Sum (pi (h : Nat) Nat) Nat)) Nat))
 (check (cases (refl Unit star))
   (Prop.Forall (u : Unit) (Eq Unit u star)))
+(check (cases) (pi (e : Empty) Nat))
 
 ; Empty elimination is available as proof sugar for any expected proposition.
 (def falseElim
