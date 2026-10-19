@@ -1192,7 +1192,7 @@ public static class Syntax
     }
 
     private static Term? AutoApplyFrom(Term function, Term functionType, Term targetType,
-        List<string> scope, List<LocalFact> facts, int steps, ref int budget)
+        List<string> scope, List<LocalFact> facts, List<string> usedGlobals, int steps, ref int budget)
     {
         if (functionType == targetType) return function;
         if (steps >= 256 || budget <= 0 || functionType is not Term.Pi(_, var domain, var codomain)) return null;
@@ -1216,17 +1216,31 @@ public static class Syntax
                 argument = new Term.Bound(shift);
             }
             budget--;
-            if (factType != domain) continue;
-            Term nextType = Kernel.SubstTop(argument, codomain);
-            Term nextFunction = new Term.App(function, argument);
-            Term? result = AutoApplyFrom(nextFunction, nextType, targetType, scope, facts, steps + 1, ref budget);
+            Term? proof = factType == domain
+                ? argument
+                : factType is Term.Pi && fact.Depth == 0 && !usedGlobals.Contains(fact.Name)
+                    ? RecurseGlobal(argument, factType, domain, fact.Name, scope, facts, usedGlobals, steps, ref budget)
+                    : null;
+            if (proof is null) continue;
+            Term nextType = Kernel.SubstTop(proof, codomain);
+            Term nextFunction = new Term.App(function, proof);
+            Term? result = AutoApplyFrom(nextFunction, nextType, targetType, scope, facts, usedGlobals, steps + 1, ref budget);
             if (result is not null) return result;
         }
         return null;
     }
 
+    private static Term? RecurseGlobal(Term function, Term functionType, Term targetType, string name,
+        List<string> scope, List<LocalFact> facts, List<string> usedGlobals, int steps, ref int budget)
+    {
+        usedGlobals.Add(name);
+        Term? result = AutoApplyFrom(function, functionType, targetType, scope, facts, usedGlobals, steps + 1, ref budget);
+        usedGlobals.RemoveAt(usedGlobals.Count - 1);
+        return result;
+    }
+
     private static Term? InferApplyArguments(Term function, Term functionType, Term targetType,
-        List<string> scope, List<LocalFact> facts)
+        List<string> scope, List<LocalFact> facts, string rootName)
     {
         bool Match(Term pattern, Term target, List<(string Name, Term? Value)> holes)
         {
@@ -1284,7 +1298,8 @@ public static class Syntax
             }
             if (!valid) continue;
             int budget = 4096;
-            Term? applied = AutoApplyFrom(application, currentType, targetType, scope, facts, inferredCount, ref budget);
+            var usedGlobals = new List<string> { rootName };
+            Term? applied = AutoApplyFrom(application, currentType, targetType, scope, facts, usedGlobals, inferredCount, ref budget);
             if (applied is not null) return applied;
         }
         return null;
@@ -1314,8 +1329,9 @@ public static class Syntax
             if (functionType is not Term.Pi)
                 throw new KernelException($"local `{name}` does not have a Pi type");
             int budget = 4096;
-            return InferApplyArguments(function, functionType, targetType, scope, facts)
-                ?? AutoApplyFrom(function, functionType, targetType, scope, facts, 0, ref budget)
+            var usedGlobals = new List<string> { name };
+            return InferApplyArguments(function, functionType, targetType, scope, facts, name)
+                ?? AutoApplyFrom(function, functionType, targetType, scope, facts, usedGlobals, 0, ref budget)
                 ?? throw new KernelException("automatic apply could not match all premises and the goal");
         }
         RawTerm application = items[1];

@@ -22,6 +22,14 @@
   (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n))))
 (def equalityEvidenceFour (Eq Nat 4 4) (refl Nat 4))
 (check (apply equalityUsesEvidence) (Eq Nat 4 4))
+(def equalityBridge
+  (pi (h : (Eq Nat 1 1)) (Eq Nat 0 0))
+  (lam (h : (Eq Nat 1 1)) (refl Nat 0)))
+(def equalityEvidenceOne (Eq Nat 1 1) (refl Nat 1))
+(def equalityUsesBridge
+  (pi (h : (Eq Nat 0 0)) (Eq Nat 2 2))
+  (lam (h : (Eq Nat 0 0)) (refl Nat 2)))
+(check (apply equalityUsesBridge) (Eq Nat 2 2))
 (check (exists 2 (refl Nat 2))
   (Prop.Exists (n : Nat) (Eq Nat n n)))
 (check (constructor 2 rfl)

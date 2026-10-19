@@ -2016,6 +2016,7 @@ fn auto_apply_from(
     target_ty: &Term,
     scope: &[String],
     facts: &[LocalFact],
+    used_globals: &mut Vec<String>,
     steps: usize,
     budget: &mut usize,
 ) -> Option<Term> {
@@ -2035,11 +2036,20 @@ fn auto_apply_from(
             (ty, Term::Bound(delta))
         };
         *budget -= 1;
-        if fact_ty != *domain { continue; }
-        let Ok(next_ty) = subst_top(&argument, &codomain) else { continue; };
-        let next_function = Term::App(Box::new(function.clone()), Box::new(argument));
+        let proof = if fact_ty == *domain {
+            Some(argument)
+        } else if matches!(&fact_ty, Term::Pi(_, _, _)) && fact.depth == 0
+            && !used_globals.iter().any(|n| n == &fact.name) {
+            used_globals.push(fact.name.clone());
+            let result = auto_apply_from(argument, fact_ty, &domain, scope, facts, used_globals, steps + 1, budget);
+            used_globals.pop();
+            result
+        } else { None };
+        let Some(proof) = proof else { continue; };
+        let Ok(next_ty) = subst_top(&proof, &codomain) else { continue; };
+        let next_function = Term::App(Box::new(function.clone()), Box::new(proof));
         if let Some(result) = auto_apply_from(
-            next_function, next_ty, target_ty, scope, facts, steps + 1, budget,
+            next_function, next_ty, target_ty, scope, facts, used_globals, steps + 1, budget,
         ) { return Some(result); }
     }
     None
@@ -2050,7 +2060,7 @@ fn auto_apply_from(
 /// ordinary terms and are checked by the kernel.
 fn infer_apply_arguments(
     function: Term, function_ty: &Term, target_ty: &Term,
-    scope: &[String], facts: &[LocalFact],
+    scope: &[String], facts: &[LocalFact], root_name: &str,
 ) -> Option<Term> {
     fn match_pattern(pattern: &Term, target: &Term, holes: &mut [(String, Option<Term>)]) -> bool {
         if let Term::Const(name) = pattern {
@@ -2094,7 +2104,8 @@ fn infer_apply_arguments(
         }
         if !valid { continue; }
         let mut budget = 4096;
-        if let Some(applied) = auto_apply_from(result, current_ty, target_ty, scope, facts, inferred_count, &mut budget) {
+        let mut used_globals = vec![root_name.to_owned()];
+        if let Some(applied) = auto_apply_from(result, current_ty, target_ty, scope, facts, &mut used_globals, inferred_count, &mut budget) {
             return Some(applied);
         }
     }
@@ -2149,8 +2160,9 @@ fn elab_apply_proof(
                 else { Term::Bound(function_index) };
             let target_ty = elab_term(expected, scope)?;
             let mut budget = 4096;
-            return infer_apply_arguments(function.clone(), &function_ty, &target_ty, scope, facts)
-                .or_else(|| auto_apply_from(function, function_ty, &target_ty, scope, facts, 0, &mut budget))
+            let mut used_globals = vec![name.clone()];
+            return infer_apply_arguments(function.clone(), &function_ty, &target_ty, scope, facts, name)
+                .or_else(|| auto_apply_from(function, function_ty, &target_ty, scope, facts, &mut used_globals, 0, &mut budget))
                 .ok_or_else(|| "automatic apply could not match all premises and the goal".into());
         }
         let mut application = args[0].clone();
