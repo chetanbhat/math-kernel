@@ -700,7 +700,7 @@ public static class Syntax
     /// <summary>Eliminate a local Sum fact through the existing SumRec.</summary>
     private static Term? ElabSumFactCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
-        if (raw is not RawTerm.Seq(var items) || items.Length != 4 || items[0] is not RawTerm.Atom("cases")
+        if (raw is not RawTerm.Seq(var items) || items.Length is not (4 or 5) || items[0] is not RawTerm.Atom("cases")
             || items[1] is not RawTerm.Atom(var factName)) return null;
         LocalFact? fact = facts.LastOrDefault(candidate => candidate.Name == factName);
         if (fact is null) throw new KernelException($"cases expects a local Sum fact `{factName}`");
@@ -710,10 +710,41 @@ public static class Syntax
         if (fact.RawType is not RawTerm.Seq(var sumItems) || sumItems.Length != 3
             || sumItems[0] is not RawTerm.Atom("Sum" or "Prop.Or"))
             return null;
+        var generalizedNames = new List<string>();
+        RawTerm leftRaw = items[2], rightRaw = items[3];
+        if (items.Length == 5)
+        {
+            if (items[2] is not RawTerm.Seq(var generalize) || generalize.Length < 2
+                || generalize[0] is not RawTerm.Atom("generalize") || generalize.Skip(1).Any(item => item is not RawTerm.Atom))
+                throw new KernelException("usage: (cases SUM_FACT (generalize LOCAL_FACT...) LEFT_CASE RIGHT_CASE)");
+            generalizedNames.AddRange(generalize.Skip(1).Cast<RawTerm.Atom>().Select(atom => atom.Text));
+            leftRaw = items[3]; rightRaw = items[4];
+        }
+        var generalizedFacts = new List<LocalFact>();
+        foreach (string generalizedName in generalizedNames)
+        {
+            LocalFact? generalizedFact = facts.LastOrDefault(candidate => candidate.Name == generalizedName);
+            if (generalizedFact?.RawType is null)
+                throw new KernelException($"cannot generalize local fact `{generalizedName}` without its source type");
+            generalizedFacts.Add(generalizedFact);
+        }
+        if (generalizedFacts.Zip(generalizedFacts.Skip(1)).Any(pair => pair.First.Depth >= pair.Second.Depth))
+            throw new KernelException("generalized local facts must be unique and listed in context order");
+        foreach (LocalFact generalizedFact in generalizedFacts)
+            if (generalizedFact.Depth <= 0 || generalizedFact.Depth > scope.Count
+                || scope[generalizedFact.Depth - 1] != generalizedFact.Name || scope.Skip(generalizedFact.Depth).Contains(generalizedFact.Name)
+                || generalizedFact.Name == factName || generalizedFact.Depth <= fact.Depth)
+                throw new KernelException($"generalized fact `{generalizedFact.Name}` is shadowed or not local");
         Term left = ElabTerm(sumItems[1], scope), right = ElabTerm(sumItems[2], scope);
-        RawTerm seed = new RawTerm.Seq([expected, fact.RawType!, items[2], items[3]]);
+        RawTerm seed = new RawTerm.Seq([expected, fact.RawType!, leftRaw, rightRaw]);
         string motiveName = FreshAnonymousName(seed, scope);
         RawTerm motiveRaw = SubstituteRawName(expected, factName, new RawTerm.Atom(motiveName));
+        foreach (LocalFact generalizedFact in generalizedFacts.AsEnumerable().Reverse())
+        {
+            RawTerm factType = SubstituteRawName(generalizedFact.RawType!, factName, new RawTerm.Atom(motiveName));
+            motiveRaw = new RawTerm.Seq([new RawTerm.Atom("pi"),
+                new RawTerm.Seq([new RawTerm.Atom(generalizedFact.Name), new RawTerm.Atom(":"), factType]), motiveRaw]);
+        }
         scope.Add(motiveName);
         Term motiveBody;
         try { motiveBody = ElabTerm(motiveRaw, scope); }
@@ -728,9 +759,12 @@ public static class Syntax
             new RawTerm.Seq([new RawTerm.Atom(branchName), new RawTerm.Atom(":"), sumItems[1]]), leftResult]);
         RawTerm rightGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
             new RawTerm.Seq([new RawTerm.Atom(branchName), new RawTerm.Atom(":"), sumItems[2]]), rightResult]);
-        Term leftBranch = Kernel.Shift(ElabProof(items[2], leftGoal, scope, facts), 0, 1);
-        Term rightBranch = Kernel.Shift(ElabProof(items[3], rightGoal, scope, facts), 0, 1);
-        return new Term.SumRec(motive, leftBranch, rightBranch, new Term.Bound(scope.Count - fact.Depth));
+        Term leftBranch = Kernel.Shift(ElabProof(leftRaw, leftGoal, scope, facts), 0, 1);
+        Term rightBranch = Kernel.Shift(ElabProof(rightRaw, rightGoal, scope, facts), 0, 1);
+        Term result = new Term.SumRec(motive, leftBranch, rightBranch, new Term.Bound(scope.Count - fact.Depth));
+        foreach (LocalFact generalizedFact in generalizedFacts)
+            result = new Term.App(result, new Term.Bound(scope.Count - generalizedFact.Depth));
+        return result;
     }
 
     /// <summary>Eliminate a local Nat fact by dependent cases using NatRec.</summary>

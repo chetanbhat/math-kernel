@@ -229,7 +229,12 @@ The proof form `(cases SUM_FACT LEFT_BRANCH RIGHT_BRANCH)` eliminates a local
 `Sum` or `Prop.Or` fact through the existing `SumRec`. Each branch is checked
 at a function type from its constructor payload to the expected goal with the
 scrutinee replaced by that constructor applied to the payload. It introduces
-no trusted typing rule.
+no trusted typing rule. The optional form
+`(cases SUM_FACT (generalize LOCAL_FACT...) LEFT_BRANCH RIGHT_BRANCH)`
+quantifies over distinct, typed local bindings listed in context order after
+the selected sum fact. It preserves dependencies in the generated motive and
+applies the eliminator to the original values. Branch proofs introduce the
+constructor payload and then the generalized bindings.
 
 The form `(cases UNIT_FACT BASE)` eliminates a local `Unit` fact with the
 existing `UnitRec`, substituting `star` into the expected goal for the base

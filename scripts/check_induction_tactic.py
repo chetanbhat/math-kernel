@@ -81,9 +81,9 @@ require("Rust equality cases expansion", rust,
 require("C# equality cases expansion", csharp,
         "ElabEqualityCasesProof(", 'Atom("casesEq")', "new Term.EqRec(")
 require("Rust local Sum cases expansion", rust,
-        "fn elab_sum_fact_cases_proof(", "Term::SumRec(")
+        "fn elab_sum_fact_cases_proof(", "Term::SumRec(", "let mut generalized_facts")
 require("C# local Sum cases expansion", csharp,
-        "ElabSumFactCasesProof(", "new Term.SumRec(")
+        "ElabSumFactCasesProof(", "new Term.SumRec(", "var generalizedFacts")
 require("Rust local Nat cases expansion", rust,
         "fn elab_nat_fact_cases_proof(", "Term::NatRec(", "_ignored_ih", "let mut generalized_facts")
 require("C# local Nat cases expansion", csharp,
@@ -414,6 +414,8 @@ require("Nested binder regressions", example,
         "(intro", "diagonalByInduction", "diagonalByCases", "(Eq Nat n n)")
 require("Shared generalized local Nat cases regression", logic_example,
         "casesGeneralizesObtainedSigmaFacts", "(cases n (generalize p m h)")
+require("Shared generalized local Sum cases regression", logic_example,
+        "sumCasesGeneralizesDependentFact", "(cases s (generalize h)")
 require("Exact Rust induction expansion regression", rust,
         "induction_proof_sugar_expands_to_natrec", "assert_eq!(actual, direct)")
 require("Exact Rust cases expansion regression", rust,

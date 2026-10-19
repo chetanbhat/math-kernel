@@ -404,6 +404,11 @@
 (def sumFactCasesDependent
   (pi (s : (Sum Nat Nat)) (Eq (Sum Nat Nat) s s))
   (intro (cases s (intro rfl) (intro rfl))))
+(def sumCasesGeneralizesDependentFact
+  (pi (s : (Sum Nat Nat))
+    (pi (h : (Eq (Sum Nat Nat) s s)) (Eq (Eq (Sum Nat Nat) s s) h h)))
+  (intro (intro
+    (cases s (generalize h) (intro (intro rfl)) (intro (intro rfl))))))
 (def sigmaFactEvidence
   (pi (p : (Sigma (n : Nat) (Eq Nat n n)))
     (Eq Nat (fst p) (fst p)))

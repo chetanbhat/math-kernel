@@ -1137,7 +1137,7 @@ fn elab_sum_fact_cases_proof(
     facts: &mut Vec<LocalFact>,
 ) -> Option<Result<Term, String>> {
     let items = match raw {
-        RawTerm::List(items) if items.len() == 4 && matches!(&items[0], RawTerm::Atom(h) if h == "cases") => items,
+        RawTerm::List(items) if (items.len() == 4 || items.len() == 5) && matches!(&items[0], RawTerm::Atom(h) if h == "cases") => items,
         _ => return None,
     };
     let fact_name = match &items[1] { RawTerm::Atom(name) => name, _ => return None };
@@ -1148,10 +1148,31 @@ fn elab_sum_fact_cases_proof(
     if !matches!(fact.raw_ty, Some(RawTerm::List(ref parts)) if parts.len() == 3 && matches!(&parts[0], RawTerm::Atom(h) if h == "Sum" || h == "Prop.Or")) {
         return None;
     }
+    let (generalized_names, left_raw, right_raw) = if items.len() == 5 {
+        let names = match &items[2] {
+            RawTerm::List(parts) if parts.len() >= 2 && matches!(&parts[0], RawTerm::Atom(h) if h == "generalize") =>
+                parts[1..].iter().map(|part| match part { RawTerm::Atom(n) => Some(n.clone()), _ => None }).collect::<Option<Vec<_>>>(),
+            _ => None,
+        }?;
+        (names, &items[3], &items[4])
+    } else { (Vec::new(), &items[2], &items[3]) };
+    let mut generalized_facts = Vec::new();
+    for name in &generalized_names {
+        generalized_facts.push(facts.iter().rev().find(|fact| fact.name == *name).cloned().filter(|fact| fact.raw_ty.is_some())?);
+    }
+    if generalized_facts.windows(2).any(|pair| pair[0].depth >= pair[1].depth) {
+        return Some(Err("generalized local facts must be unique and listed in context order".into()));
+    }
     Some((|| {
         if fact.depth == 0 || fact.depth > scope.len() || scope[fact.depth - 1] != fact.name
             || scope[fact.depth..].contains(&fact.name) {
             return Err(format!("cases Sum fact `{fact_name}` is shadowed or not local"));
+        }
+        for gfact in &generalized_facts {
+            if gfact.depth == 0 || gfact.depth > scope.len() || scope[gfact.depth - 1] != gfact.name
+                || scope[gfact.depth..].contains(&gfact.name) || gfact.name == *fact_name || gfact.depth <= fact.depth {
+                return Err(format!("generalized fact `{}` is shadowed or not local", gfact.name));
+            }
         }
         let raw_ty = fact.raw_ty.as_ref().ok_or_else(|| "cases Sum fact needs an explicit type".to_string())?;
         let (left_ty, right_ty) = match raw_ty {
@@ -1160,9 +1181,14 @@ fn elab_sum_fact_cases_proof(
         };
         let left = elab_term(left_ty, scope)?;
         let right = elab_term(right_ty, scope)?;
-        let seed = RawTerm::List(vec![expected.clone(), raw_ty.clone(), items[2].clone(), items[3].clone()]);
+        let seed = RawTerm::List(vec![expected.clone(), raw_ty.clone(), left_raw.clone(), right_raw.clone()]);
         let motive_name = fresh_anonymous_name(&seed, scope);
-        let motive_raw = substitute_raw_name(expected, fact_name, &RawTerm::Atom(motive_name.clone()))?;
+        let mut motive_raw = substitute_raw_name(expected, fact_name, &RawTerm::Atom(motive_name.clone()))?;
+        for gfact in generalized_facts.iter().rev() {
+            let fact_ty = substitute_raw_name(gfact.raw_ty.as_ref().unwrap(), fact_name, &RawTerm::Atom(motive_name.clone()))?;
+            motive_raw = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+                RawTerm::List(vec![RawTerm::Atom(gfact.name.clone()), RawTerm::Atom(":".into()), fact_ty]), motive_raw]);
+        }
         scope.push(motive_name.clone());
         let motive_body = elab_term(&motive_raw, scope);
         scope.pop();
@@ -1174,10 +1200,14 @@ fn elab_sum_fact_cases_proof(
         let right_result = substitute_raw_name(&motive_raw, &motive_name, &right_value)?;
         let left_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()), RawTerm::List(vec![RawTerm::Atom(branch_name.clone()), RawTerm::Atom(":".into()), left_ty.clone()]), left_result]);
         let right_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()), RawTerm::List(vec![RawTerm::Atom(branch_name), RawTerm::Atom(":".into()), right_ty.clone()]), right_result]);
-        let left_branch = shift(&elab_proof(&items[2], &left_goal, scope, facts)?, 0, 1)?;
-        let right_branch = shift(&elab_proof(&items[3], &right_goal, scope, facts)?, 0, 1)?;
+        let left_branch = shift(&elab_proof(left_raw, &left_goal, scope, facts)?, 0, 1)?;
+        let right_branch = shift(&elab_proof(right_raw, &right_goal, scope, facts)?, 0, 1)?;
         let proof = Term::Bound(scope.len() - fact.depth);
-        Ok(Term::SumRec(Box::new(motive), Box::new(left_branch), Box::new(right_branch), Box::new(proof)))
+        let mut result = Term::SumRec(Box::new(motive), Box::new(left_branch), Box::new(right_branch), Box::new(proof));
+        for gfact in generalized_facts {
+            result = Term::App(Box::new(result), Box::new(Term::Bound(scope.len() - gfact.depth)));
+        }
+        Ok(result)
     })())
 }
 
