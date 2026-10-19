@@ -3067,6 +3067,18 @@ theorem instantiateRuntimeTermAux_app (context : RustRuntimeContext) (cutoff : N
       cases hvalue : entry.value <;>
         simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
 
+/-- Runtime instantiation preserves the two fields of a Sum type. -/
+theorem instantiateRuntimeTermAux_sum (context : RustRuntimeContext) (cutoff : Nat)
+    (left right : MiniKernel.Term) :
+    instantiateRuntimeTermAux context cutoff (.sum left right) =
+      .sum (instantiateRuntimeTermAux context cutoff left)
+        (instantiateRuntimeTermAux context cutoff right) := by
+  induction context generalizing cutoff left right with
+  | nil => rfl
+  | cons entry older ih =>
+      cases hvalue : entry.value <;>
+        simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
+
 theorem instantiateRuntimeTermAux_fst (context : RustRuntimeContext) (cutoff : Nat)
     (pair : MiniKernel.Term) :
     instantiateRuntimeTermAux context cutoff (.fst pair) =

@@ -181,6 +181,8 @@ assumption. Both results support let-valued runtime contexts when the
 recursive fields are scoped in their instantiated contexts; they no longer
 require an assumption-only context. Sigma comparison now has the same
 domain/codomain treatment, including codomain runs beneath a fresh assumption.
+Sum comparison now derives both nonbinding components through independent
+fuelled WHNF runs.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes

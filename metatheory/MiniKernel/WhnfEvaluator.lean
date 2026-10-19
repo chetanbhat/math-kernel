@@ -2139,6 +2139,86 @@ theorem rustDefeq_sigma_fields_afterFuelledWhnf
   exact rustDefeq_sigma_afterFuelledWhnf runtimeContext hleftScoped hrightScoped
     hleftWhnf hrightWhnf hleftShape hrightShape hdomainConv.1 hcodomainConv'
 
+/-- Sum comparison derives both component conversions from fuelled WHNF runs
+in any runtime context. -/
+theorem rustDefeq_sum_afterFuelledWhnf
+    (runtimeContext : RustRuntimeContext)
+    {left right leftA leftB rightA rightB : RustTerm}
+    {leftFuel rightFuel leftAFuel rightAFuel leftBFuel rightBFuel : Nat}
+    {leftResult : WhnfFuelResult leftFuel} {rightResult : WhnfFuelResult rightFuel}
+    {leftAResult : WhnfFuelResult leftAFuel} {rightAResult : WhnfFuelResult rightAFuel}
+    {leftBResult : WhnfFuelResult leftBFuel} {rightBResult : WhnfFuelResult rightBFuel}
+    {commonA commonB : RustTerm}
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase right)))
+    (hleftWhnf : rustWhnfFuel runtimeContext [] leftFuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel runtimeContext [] rightFuel right = some rightResult)
+    (hleftShape : leftResult.term = .sum leftA leftB)
+    (hrightShape : rightResult.term = .sum rightA rightB)
+    (hleftAWhnf : rustWhnfFuel runtimeContext [] leftAFuel leftA = some leftAResult)
+    (hrightAWhnf : rustWhnfFuel runtimeContext [] rightAFuel rightA = some rightAResult)
+    (hleftAShape : leftAResult.term = commonA)
+    (hrightAShape : rightAResult.term = commonA)
+    (hleftBWhnf : rustWhnfFuel runtimeContext [] leftBFuel leftB = some leftBResult)
+    (hrightBWhnf : rustWhnfFuel runtimeContext [] rightBFuel rightB = some rightBResult)
+    (hleftBShape : leftBResult.term = commonB)
+    (hrightBShape : rightBResult.term = commonB) :
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase left))
+      (instantiateRuntimeTerm runtimeContext (erase right)) := by
+  have hleftTrace : RustRuntimeWhnfMultiStep runtimeContext [] left (.sum leftA leftB) := by
+    simpa [hleftShape] using rustWhnfFuel_sound runtimeContext [] leftFuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep runtimeContext [] right (.sum rightA rightB) := by
+    simpa [hrightShape] using rustWhnfFuel_sound runtimeContext [] rightFuel right hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightOuter := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  have hleftOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm runtimeContext (erase left))
+      (.sum (instantiateRuntimeTerm runtimeContext (erase leftA))
+        (instantiateRuntimeTerm runtimeContext (erase leftB))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_sum] using
+      hleftOuter.1
+  have hrightOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm runtimeContext (erase right))
+      (.sum (instantiateRuntimeTerm runtimeContext (erase rightA))
+        (instantiateRuntimeTerm runtimeContext (erase rightB))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_sum] using
+      hrightOuter.1
+  have hleftSumScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (.sum (instantiateRuntimeTerm runtimeContext (erase leftA))
+        (instantiateRuntimeTerm runtimeContext (erase leftB))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_sum] using
+      hleftOuter.2.2
+  have hrightSumScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (.sum (instantiateRuntimeTerm runtimeContext (erase rightA))
+        (instantiateRuntimeTerm runtimeContext (erase rightB))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_sum] using
+      hrightOuter.2.2
+  change MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase leftA)) ∧
+    MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase leftB)) at hleftSumScoped
+  change MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase rightA)) ∧
+    MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase rightB)) at hrightSumScoped
+  have hleftAConv := rustWhnfFuel_commonTarget_instantiated_scopedConv runtimeContext
+    hleftSumScoped.1 hrightSumScoped.1 hleftAWhnf hrightAWhnf hleftAShape hrightAShape
+  have hleftBConv := rustWhnfFuel_commonTarget_instantiated_scopedConv runtimeContext
+    hleftSumScoped.2 hrightSumScoped.2 hleftBWhnf hrightBWhnf hleftBShape hrightBShape
+  have hsumConv : MiniKernel.DependentPi.Conv
+      (.sum (instantiateRuntimeTerm runtimeContext (erase leftA))
+        (instantiateRuntimeTerm runtimeContext (erase leftB)))
+      (.sum (instantiateRuntimeTerm runtimeContext (erase rightA))
+        (instantiateRuntimeTerm runtimeContext (erase rightB))) :=
+    MiniKernel.DependentPi.Conv.sum hleftAConv.1 hleftBConv.1
+  exact ⟨MiniKernel.DependentPi.Conv.trans hleftOuterConv
+      (MiniKernel.DependentPi.Conv.trans hsumConv
+        (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
+    hleftScoped, hrightScoped⟩
+
 /-- Algorithm-shaped application case for definitional comparison. Each whole
 term WHNF reaches an application; the recursive function and argument
 comparisons may each normalize to their own common term. Congruence combines
