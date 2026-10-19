@@ -1347,7 +1347,7 @@ fn elab_unit_fact_cases_proof(
     facts: &mut Vec<LocalFact>,
 ) -> Option<Result<Term, String>> {
     let items = match raw {
-        RawTerm::List(items) if items.len() == 3 && matches!(&items[0], RawTerm::Atom(h) if h == "cases") => items,
+        RawTerm::List(items) if (items.len() == 3 || items.len() == 4) && matches!(&items[0], RawTerm::Atom(h) if h == "cases") => items,
         _ => return None,
     };
     let fact_name = match &items[1] { RawTerm::Atom(name) => name, _ => return None };
@@ -1356,21 +1356,58 @@ fn elab_unit_fact_cases_proof(
         None => return None,
     };
     if !matches!(fact.raw_ty, Some(RawTerm::Atom(ref ty)) if ty == "Unit") { return None; }
+    let (generalized_names, base_raw) = if items.len() == 4 {
+        let names = match &items[2] {
+            RawTerm::List(parts) if parts.len() >= 2 && matches!(&parts[0], RawTerm::Atom(h) if h == "generalize") =>
+                parts[1..].iter().map(|part| match part { RawTerm::Atom(n) => Some(n.clone()), _ => None }).collect::<Option<Vec<_>>>(),
+            _ => None,
+        }?;
+        (names, &items[3])
+    } else { (Vec::new(), &items[2]) };
+    let mut generalized_facts = Vec::new();
+    for name in &generalized_names {
+        generalized_facts.push(facts.iter().rev().find(|fact| fact.name == *name).cloned().filter(|fact| fact.raw_ty.is_some())?);
+    }
+    if generalized_facts.windows(2).any(|pair| pair[0].depth >= pair[1].depth) {
+        return Some(Err("generalized local facts must be unique and listed in context order".into()));
+    }
     Some((|| {
         if fact.depth == 0 || fact.depth > scope.len() || scope[fact.depth - 1] != fact.name
             || scope[fact.depth..].contains(&fact.name) {
             return Err(format!("cases Unit fact `{fact_name}` is shadowed or not local"));
         }
-        let seed = RawTerm::List(vec![expected.clone(), items[2].clone()]);
+        for gfact in &generalized_facts {
+            if gfact.depth == 0 || gfact.depth > scope.len() || scope[gfact.depth - 1] != gfact.name
+                || scope[gfact.depth..].contains(&gfact.name) || gfact.name == *fact_name || gfact.depth <= fact.depth {
+                return Err(format!("generalized fact `{}` is shadowed or not local", gfact.name));
+            }
+        }
+        let mut seed_items = vec![expected.clone(), base_raw.clone()];
+        seed_items.extend(generalized_facts.iter().filter_map(|fact| fact.raw_ty.clone()));
+        let seed = RawTerm::List(seed_items);
         let target_name = fresh_anonymous_name(&seed, scope);
-        let motive_raw = substitute_raw_name(expected, fact_name, &RawTerm::Atom(target_name.clone()))?;
+        let mut motive_raw = substitute_raw_name(expected, fact_name, &RawTerm::Atom(target_name.clone()))?;
+        for gfact in generalized_facts.iter().rev() {
+            let fact_ty = substitute_raw_name(gfact.raw_ty.as_ref().unwrap(), fact_name, &RawTerm::Atom(target_name.clone()))?;
+            motive_raw = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+                RawTerm::List(vec![RawTerm::Atom(gfact.name.clone()), RawTerm::Atom(":".into()), fact_ty]), motive_raw]);
+        }
         scope.push(target_name.clone());
         let motive_body = elab_term(&motive_raw, scope);
         scope.pop();
         let motive = Term::Lam(target_name.clone(), Box::new(Term::Unit), Box::new(motive_body?));
-        let base_goal = substitute_raw_name(&motive_raw, &target_name, &RawTerm::Atom("star".into()))?;
-        let base = elab_proof(&items[2], &base_goal, scope, facts)?;
-        Ok(Term::UnitRec(Box::new(motive), Box::new(base), Box::new(Term::Bound(scope.len() - fact.depth))))
+        let mut base_goal = substitute_raw_name(expected, fact_name, &RawTerm::Atom("star".into()))?;
+        for gfact in generalized_facts.iter().rev() {
+            let fact_ty = substitute_raw_name(gfact.raw_ty.as_ref().unwrap(), fact_name, &RawTerm::Atom("star".into()))?;
+            base_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+                RawTerm::List(vec![RawTerm::Atom(gfact.name.clone()), RawTerm::Atom(":".into()), fact_ty]), base_goal]);
+        }
+        let base = elab_proof(base_raw, &base_goal, scope, facts)?;
+        let mut result = Term::UnitRec(Box::new(motive), Box::new(base), Box::new(Term::Bound(scope.len() - fact.depth)));
+        for gfact in generalized_facts {
+            result = Term::App(Box::new(result), Box::new(Term::Bound(scope.len() - gfact.depth)));
+        }
+        Ok(result)
     })())
 }
 

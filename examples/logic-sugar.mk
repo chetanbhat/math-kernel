@@ -341,6 +341,9 @@
 (def unitFactCases
   (pi (u : Unit) (Eq Unit u star))
   (intro (cases u rfl)))
+(def unitCasesGeneralizesDependentFact
+  (pi (u : Unit) (pi (h : (Eq Unit u star)) (Eq (Eq Unit u star) h h)))
+  (intro (intro (cases u (generalize h) (intro rfl)))))
 (def natFactCases
   (pi (n : Nat) (Eq Nat n n))
   (intro (cases n rfl (intro rfl))))

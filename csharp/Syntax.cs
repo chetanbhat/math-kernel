@@ -917,23 +917,64 @@ public static class Syntax
     /// <summary>Eliminate a local Unit fact through UnitRec, including dependent goals.</summary>
     private static Term? ElabUnitFactCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
-        if (raw is not RawTerm.Seq(var items) || items.Length != 3 || items[0] is not RawTerm.Atom("cases")
+        if (raw is not RawTerm.Seq(var items) || items.Length is not (3 or 4) || items[0] is not RawTerm.Atom("cases")
             || items[1] is not RawTerm.Atom(var factName)) return null;
         LocalFact? fact = facts.LastOrDefault(candidate => candidate.Name == factName);
         if (fact?.RawType is not RawTerm.Atom("Unit")) return null;
         if (fact.Depth <= 0 || fact.Depth > scope.Count || scope[fact.Depth - 1] != fact.Name
             || scope.Skip(fact.Depth).Contains(fact.Name))
             throw new KernelException($"cases Unit fact `{factName}` is shadowed or not local");
-        string targetName = FreshAnonymousName(raw, scope);
+        var generalizedNames = new List<string>();
+        RawTerm baseRaw = items[2];
+        if (items.Length == 4)
+        {
+            if (items[2] is not RawTerm.Seq(var generalize) || generalize.Length < 2
+                || generalize[0] is not RawTerm.Atom("generalize") || generalize.Skip(1).Any(item => item is not RawTerm.Atom))
+                throw new KernelException("usage: (cases UNIT_FACT (generalize LOCAL_FACT...) BASE)");
+            generalizedNames.AddRange(generalize.Skip(1).Cast<RawTerm.Atom>().Select(atom => atom.Text));
+            baseRaw = items[3];
+        }
+        var generalizedFacts = new List<LocalFact>();
+        foreach (string generalizedName in generalizedNames)
+        {
+            LocalFact? generalizedFact = facts.LastOrDefault(candidate => candidate.Name == generalizedName);
+            if (generalizedFact?.RawType is null)
+                throw new KernelException($"cannot generalize local fact `{generalizedName}` without its source type");
+            generalizedFacts.Add(generalizedFact);
+        }
+        if (generalizedFacts.Zip(generalizedFacts.Skip(1)).Any(pair => pair.First.Depth >= pair.Second.Depth))
+            throw new KernelException("generalized local facts must be unique and listed in context order");
+        foreach (LocalFact generalizedFact in generalizedFacts)
+            if (generalizedFact.Depth <= 0 || generalizedFact.Depth > scope.Count
+                || scope[generalizedFact.Depth - 1] != generalizedFact.Name || scope.Skip(generalizedFact.Depth).Contains(generalizedFact.Name)
+                || generalizedFact.Name == factName || generalizedFact.Depth <= fact.Depth)
+                throw new KernelException($"generalized fact `{generalizedFact.Name}` is shadowed or not local");
+        RawTerm seed = new RawTerm.Seq(new[] { expected, baseRaw }.Concat(generalizedFacts.Select(item => item.RawType!)).ToArray());
+        string targetName = FreshAnonymousName(seed, scope);
         RawTerm motiveRaw = SubstituteRawName(expected, factName, new RawTerm.Atom(targetName));
+        foreach (LocalFact generalizedFact in generalizedFacts.AsEnumerable().Reverse())
+        {
+            RawTerm factType = SubstituteRawName(generalizedFact.RawType!, factName, new RawTerm.Atom(targetName));
+            motiveRaw = new RawTerm.Seq([new RawTerm.Atom("pi"),
+                new RawTerm.Seq([new RawTerm.Atom(generalizedFact.Name), new RawTerm.Atom(":"), factType]), motiveRaw]);
+        }
         scope.Add(targetName);
         Term motiveBody;
         try { motiveBody = ElabTerm(motiveRaw, scope); }
         finally { scope.RemoveAt(scope.Count - 1); }
         var motive = new Term.Lam(targetName, new Term.Unit(), motiveBody);
-        RawTerm baseGoal = SubstituteRawName(motiveRaw, targetName, new RawTerm.Atom("star"));
-        Term baseCase = ElabProof(items[2], baseGoal, scope, facts);
-        return new Term.UnitRec(motive, baseCase, new Term.Bound(scope.Count - fact.Depth));
+        RawTerm baseGoal = SubstituteRawName(expected, factName, new RawTerm.Atom("star"));
+        foreach (LocalFact generalizedFact in generalizedFacts.AsEnumerable().Reverse())
+        {
+            RawTerm factType = SubstituteRawName(generalizedFact.RawType!, factName, new RawTerm.Atom("star"));
+            baseGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
+                new RawTerm.Seq([new RawTerm.Atom(generalizedFact.Name), new RawTerm.Atom(":"), factType]), baseGoal]);
+        }
+        Term baseCase = ElabProof(baseRaw, baseGoal, scope, facts);
+        Term result = new Term.UnitRec(motive, baseCase, new Term.Bound(scope.Count - fact.Depth));
+        foreach (LocalFact generalizedFact in generalizedFacts)
+            result = new Term.App(result, new Term.Bound(scope.Count - generalizedFact.Depth));
+        return result;
     }
 
     /// <summary>Eliminate Empty from a universal goal with no branches.</summary>

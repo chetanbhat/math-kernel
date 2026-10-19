@@ -243,7 +243,10 @@ constructor payload and then the generalized bindings.
 
 The form `(cases UNIT_FACT BASE)` eliminates a local `Unit` fact with the
 existing `UnitRec`, substituting `star` into the expected goal for the base
-proof. This supports dependent goals without adding a kernel rule.
+proof. The optional `(cases UNIT_FACT (generalize LOCAL_FACT...) BASE)` form
+quantifies over typed local bindings after the Unit fact and applies the
+resulting `UnitRec` to their original values, preserving their dependencies.
+This supports dependent goals without adding a kernel rule.
 
 The form `(cases NAT_FACT ZERO_CASE SUCCESSOR_CASE)` eliminates a local `Nat`
 fact by `NatRec`. Branches are checked at `P zero` and `Pi (n : Nat), P

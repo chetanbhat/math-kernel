@@ -69,9 +69,9 @@ require("Rust Unit cases expansion", rust,
 require("C# Unit cases expansion", csharp,
         "ElabUnitCasesProof(", 'Atom("Unit")', "new Term.UnitRec(")
 require("Rust local Unit cases expansion", rust,
-        "fn elab_unit_fact_cases_proof(", "Term::UnitRec(")
+        "fn elab_unit_fact_cases_proof(", "Term::UnitRec(", "let mut generalized_facts")
 require("C# local Unit cases expansion", csharp,
-        "ElabUnitFactCasesProof(", "new Term.UnitRec(")
+        "ElabUnitFactCasesProof(", "new Term.UnitRec(", "var generalizedFacts")
 require("Rust Empty cases expansion", rust,
         "fn elab_empty_cases_proof(", 'head == "Empty"', "Term::EmptyRec(")
 require("C# Empty cases expansion", csharp,
@@ -418,6 +418,8 @@ require("Shared generalized local Sum cases regression", logic_example,
         "sumCasesGeneralizesDependentFact", "(cases s (generalize h)")
 require("Shared generalized local equality cases regression", logic_example,
         "equalityCasesGeneralizesDependentFact", "(casesEq h (generalize k)")
+require("Shared generalized local Unit cases regression", logic_example,
+        "unitCasesGeneralizesDependentFact", "(cases u (generalize h)")
 require("Exact Rust induction expansion regression", rust,
         "induction_proof_sugar_expands_to_natrec", "assert_eq!(actual, direct)")
 require("Exact Rust cases expansion regression", rust,
