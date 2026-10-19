@@ -533,6 +533,38 @@
         (app (app leAddRight 2) 1))
         (app (app leAddRight 3) 2))
   (app (app Le 2) 5))
+(def leAddLeftMono
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (hab : (app (app Le a) b))
+      (app (app Le (app (app add a) c)) (app (app add b) c))))))
+  (intro
+    (intro
+      (intro
+        (intro
+          (obtain (x : Nat) (hx : (Eq Nat (app (app add a) x) b)) hab
+            (change (Prop.Exists (k : Nat)
+                (Eq Nat (app (app add (app (app add a) c)) k)
+                  (app (app add b) c)))
+              (have (hcx : (Eq Nat (app (app add c) x) (app (app add x) c)))
+                (apply addComm c x)
+                (exists x
+                  (calc
+                    (step (app (app add a) (app (app add c) x))
+                      (apply addAssoc a c x))
+                    (step (app (app add a) (app (app add x) c))
+                      (apply congr Nat Nat
+                        (lam (z : Nat) (app (app add a) z))
+                        (app (app add c) x)
+                        (app (app add x) c)
+                        hcx))
+                    (step (app (app add (app (app add a) x)) c)
+                      (symm (apply addAssoc a x c)))
+                    (done (apply congr Nat Nat
+                      (lam (z : Nat) (app (app add z) c))
+                      (app (app add a) x) b hx))))))))))))
+(check (app (app (app (app leAddLeftMono 2) 3) 4)
+        (app (app leAddRight 2) 1))
+  (app (app Le (app (app add 2) 4)) (app (app add 3) 4)))
 
 (check (app addZeroLeft 5) (Eq Nat (app (app add zero) 5) 5))
 
