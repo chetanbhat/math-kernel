@@ -736,16 +736,47 @@ public static class Syntax
     /// <summary>Eliminate a local Nat fact by dependent cases using NatRec.</summary>
     private static Term? ElabNatFactCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
-        if (raw is not RawTerm.Seq(var items) || items.Length != 4 || items[0] is not RawTerm.Atom("cases")
+        if (raw is not RawTerm.Seq(var items) || items.Length is not (4 or 5) || items[0] is not RawTerm.Atom("cases")
             || items[1] is not RawTerm.Atom(var factName)) return null;
         LocalFact? fact = facts.LastOrDefault(candidate => candidate.Name == factName);
         if (fact?.RawType is not RawTerm.Atom("Nat")) return null;
         if (fact.Depth <= 0 || fact.Depth > scope.Count || scope[fact.Depth - 1] != fact.Name
             || scope.Skip(fact.Depth).Contains(fact.Name))
             throw new KernelException($"cases Nat fact `{factName}` is shadowed or not local");
-        RawTerm seed = new RawTerm.Seq([expected, items[2], items[3]]);
+        var generalizedNames = new List<string>();
+        RawTerm zeroRaw = items[2], successorRaw = items[3];
+        if (items.Length == 5)
+        {
+            if (items[2] is not RawTerm.Seq(var generalize) || generalize.Length < 2
+                || generalize[0] is not RawTerm.Atom("generalize") || generalize.Skip(1).Any(item => item is not RawTerm.Atom))
+                throw new KernelException("usage: (cases NAT_FACT (generalize LOCAL_FACT...) ZERO_CASE SUCCESSOR_CASE)");
+            generalizedNames.AddRange(generalize.Skip(1).Cast<RawTerm.Atom>().Select(atom => atom.Text));
+            zeroRaw = items[3]; successorRaw = items[4];
+        }
+        var generalizedFacts = new List<LocalFact>();
+        foreach (string generalizedName in generalizedNames)
+        {
+            LocalFact? generalizedFact = facts.LastOrDefault(candidate => candidate.Name == generalizedName);
+            if (generalizedFact?.RawType is null)
+                throw new KernelException($"cannot generalize local fact `{generalizedName}` without its source type");
+            generalizedFacts.Add(generalizedFact);
+        }
+        if (generalizedFacts.Zip(generalizedFacts.Skip(1)).Any(pair => pair.First.Depth >= pair.Second.Depth))
+            throw new KernelException("generalized local facts must be unique and listed in context order");
+        foreach (LocalFact generalizedFact in generalizedFacts)
+            if (generalizedFact.Depth <= 0 || generalizedFact.Depth > scope.Count
+                || scope[generalizedFact.Depth - 1] != generalizedFact.Name || scope.Skip(generalizedFact.Depth).Contains(generalizedFact.Name)
+                || generalizedFact.Name == factName || generalizedFact.Depth <= fact.Depth)
+                throw new KernelException($"generalized fact `{generalizedFact.Name}` is shadowed or not local");
+        RawTerm seed = new RawTerm.Seq([expected, zeroRaw, successorRaw]);
         string targetName = FreshAnonymousName(seed, scope);
         RawTerm motiveRaw = SubstituteRawName(expected, factName, new RawTerm.Atom(targetName));
+        foreach (LocalFact generalizedFact in generalizedFacts.AsEnumerable().Reverse())
+        {
+            RawTerm factType = SubstituteRawName(generalizedFact.RawType!, factName, new RawTerm.Atom(targetName));
+            motiveRaw = new RawTerm.Seq([new RawTerm.Atom("pi"),
+                new RawTerm.Seq([new RawTerm.Atom(generalizedFact.Name), new RawTerm.Atom(":"), factType]), motiveRaw]);
+        }
         scope.Add(targetName);
         Term motiveBody;
         try { motiveBody = ElabTerm(motiveRaw, scope); }
@@ -757,13 +788,16 @@ public static class Syntax
         RawTerm successorResult = SubstituteRawName(motiveRaw, targetName, successor);
         RawTerm successorGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
             new RawTerm.Seq([new RawTerm.Atom(branchName), new RawTerm.Atom(":"), new RawTerm.Atom("Nat")]), successorResult]);
-        Term baseCase = ElabProof(items[2], zeroGoal, scope, facts);
-        Term successorCase = ElabProof(items[3], successorGoal, scope, facts);
+        Term baseCase = ElabProof(zeroRaw, zeroGoal, scope, facts);
+        Term successorCase = ElabProof(successorRaw, successorGoal, scope, facts);
         Term ihType = new Term.App(Kernel.Shift(motive, 0, 1), new Term.Bound(0));
         Term successorBody = new Term.App(Kernel.Shift(successorCase, 0, 2), new Term.Bound(1));
         Term step = new Term.Lam("_case", new Term.NatTy(),
             new Term.Lam("_ignored_ih", ihType, successorBody));
-        return new Term.NatRec(motive, baseCase, step, new Term.Bound(scope.Count - fact.Depth));
+        Term result = new Term.NatRec(motive, baseCase, step, new Term.Bound(scope.Count - fact.Depth));
+        foreach (LocalFact generalizedFact in generalizedFacts)
+            result = new Term.App(result, new Term.Bound(scope.Count - generalizedFact.Depth));
+        return result;
     }
 
     /// <summary>Elaborate Sum elimination with branch proofs checked against the substituted motive.</summary>

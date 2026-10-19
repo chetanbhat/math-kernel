@@ -239,6 +239,13 @@ The form `(cases NAT_FACT ZERO_CASE SUCCESSOR_CASE)` eliminates a local `Nat`
 fact by `NatRec`. Branches are checked at `P zero` and `Pi (n : Nat), P
 (succ n)` respectively; the generated recursion step ignores its induction
 hypothesis. Thus this is dependent case analysis, not induction.
+The optional form `(cases NAT_FACT (generalize LOCAL_FACT...) ZERO_CASE
+SUCCESSOR_CASE)` quantifies over the listed local bindings in the motive and
+applies the resulting recursor to their existing values. As with generalized
+local induction, bindings must be distinct, have source types, follow the
+selected Nat fact in context order, and may depend on earlier generalized
+bindings. The successor branch introduces its index and then these bindings;
+there is no induction hypothesis.
 
 The proof form `(change GOAL PROOF)` checks `PROOF` against the explicitly
 written `GOAL`, then emits a `Let` whose body is the bound proof. The ordinary
