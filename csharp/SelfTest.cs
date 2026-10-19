@@ -259,6 +259,10 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (intro (cases s (intro rfl) (intro rfl))) (pi (s : (Sum Nat Nat)) (Eq (Sum Nat Nat) s s)))"));
         ExpectOk("nat_fact_cases_checks_dependent_goal", () =>
             Syntax.ElaborateSource("(check (intro (cases n rfl (intro rfl))) (pi (n : Nat) (Eq Nat n n)))"));
+        ExpectOk("nat_cases_names_successor_predecessor", () =>
+            Syntax.ElaborateSource("(check (intro (intro (cases n (generalize h) (as pred) (intro (refl Nat zero)) (intro (intro (refl Nat (succ pred))))))) (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n))))"));
+        ExpectFail("nat_cases_rejects_shadowed_successor_binder", () =>
+            Syntax.ElaborateSource("(check (intro (intro (cases n (generalize h) (as n) (intro (refl Nat zero)) (intro (intro (refl Nat (succ n))))))) (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n))))"));
         ExpectFail("local_nat_induction_rejects_missing_ih", () =>
             Syntax.ElaborateSource("(check (intro (induction n rfl (intro (intro assumption)))) (pi (n : Nat) (Eq Nat n n)))"));
         ExpectFail("rewrite_rejects_invalid_equality_proof", () =>

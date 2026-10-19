@@ -37,7 +37,9 @@
 //! (Prop.Forall (X : A) B), and (Prop.Exists (X : A) B)
 //! Proof sugar: `rfl` for equality goals, `(intro BODY)` for Pi goals,
 //! `(induction BASE STEP)`, `(cases ZERO_CASE SUCCESSOR_CASE)` for Nat,
-//! and local dependent `(induction NAT_FACT BASE STEP)` with an `ih` binder,
+//! and local dependent `(induction NAT_FACT BASE STEP)` with an `ih` binder;
+//! local Nat cases may name the predecessor with `(as PREDECESSOR)`
+//! after `(generalize LOCAL_FACT...)`,
 //! `(casesEq EQUALITY_FACT BASE)` disambiguates equality elimination into
 //! a goal that also matches an outer datatype-cases form,
 //! `(cases UNIT_CASE)` for Unit, `(cases)` for Empty, and
@@ -1220,7 +1222,7 @@ fn elab_nat_fact_cases_proof(
     facts: &mut Vec<LocalFact>,
 ) -> Option<Result<Term, String>> {
     let items = match raw {
-        RawTerm::List(items) if (items.len() == 4 || items.len() == 5) && matches!(&items[0], RawTerm::Atom(h) if h == "cases") => items,
+        RawTerm::List(items) if (items.len() == 4 || items.len() == 5 || items.len() == 6) && matches!(&items[0], RawTerm::Atom(h) if h == "cases") => items,
         _ => return None,
     };
     let fact_name = match &items[1] { RawTerm::Atom(name) => name, _ => return None };
@@ -1228,14 +1230,21 @@ fn elab_nat_fact_cases_proof(
         Some(fact) if matches!(fact.raw_ty, Some(RawTerm::Atom(ref ty)) if ty == "Nat") => fact,
         _ => return None,
     };
-    let (generalized_names, zero_raw, successor_raw) = if items.len() == 5 {
+    let (generalized_names, explicit_branch_name, zero_raw, successor_raw) = if items.len() >= 5 {
         let names = match &items[2] {
             RawTerm::List(parts) if parts.len() >= 2 && matches!(&parts[0], RawTerm::Atom(h) if h == "generalize") =>
                 parts[1..].iter().map(|part| match part { RawTerm::Atom(n) => Some(n.clone()), _ => None }).collect::<Option<Vec<_>>>(),
             _ => None,
         }?;
-        (names, &items[3], &items[4])
-    } else { (Vec::new(), &items[2], &items[3]) };
+        if items.len() == 6 {
+            let branch_name = match &items[3] {
+                RawTerm::List(parts) if parts.len() == 2 && matches!(&parts[0], RawTerm::Atom(h) if h == "as") =>
+                    match &parts[1] { RawTerm::Atom(name) => Some(name.clone()), _ => None },
+                _ => None,
+            }?;
+            (names, Some(branch_name), &items[4], &items[5])
+        } else { (names, None, &items[3], &items[4]) }
+    } else { (Vec::new(), None, &items[2], &items[3]) };
     let mut generalized_facts = Vec::new();
     for name in &generalized_names {
         generalized_facts.push(facts.iter().rev().find(|fact| fact.name == *name).cloned().filter(|fact| fact.raw_ty.is_some())?);
@@ -1267,7 +1276,12 @@ fn elab_nat_fact_cases_proof(
         scope.pop();
         let motive = Term::Lam(target_name.clone(), Box::new(Term::NatTy), Box::new(motive_body?));
         let zero_goal = substitute_raw_name(&motive_raw, &target_name, &RawTerm::Atom("zero".into()))?;
-        let branch_name = fresh_anonymous_name(&seed, scope);
+        let branch_name = match explicit_branch_name {
+            Some(name) if scope.iter().any(|existing| existing == &name) =>
+                return Err(format!("Nat successor branch binder `{name}` shadows an existing name")),
+            Some(name) => name,
+            None => fresh_anonymous_name(&seed, scope),
+        };
         let successor = RawTerm::List(vec![RawTerm::Atom("succ".into()), RawTerm::Atom(branch_name.clone())]);
         let successor_result = substitute_raw_name(&motive_raw, &target_name, &successor)?;
         let successor_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()), RawTerm::List(vec![RawTerm::Atom(branch_name.clone()), RawTerm::Atom(":".into()), RawTerm::Atom("Nat".into())]), successor_result]);
@@ -3512,6 +3526,15 @@ mod tests {
         let direct = parse_file("(check (natRec (lam (__mini_kernel_anon_0 : Nat) (Eq Nat __mini_kernel_anon_0 __mini_kernel_anon_0)) (refl Nat zero) (lam (n : Nat) (lam (ih : (Eq Nat n n)) (app (app (app succCong n) n) ih))) n) (Eq Nat n n))").unwrap();
         let RawDecl::Check { term, .. } = &direct[0] else { panic!("expected direct check") };
         assert_eq!(actual, elab_term(term, &mut scope).unwrap());
+    }
+
+    #[test]
+    fn nat_cases_can_name_the_successor_predecessor() {
+        let valid = "(check (intro (intro (cases n (generalize h) (as pred) (intro (refl Nat zero)) (intro (intro (refl Nat (succ pred))))))) (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n))))";
+        elaborate_source(valid).unwrap();
+        let shadowed = "(check (intro (intro (cases n (generalize h) (as n) (intro (refl Nat zero)) (intro (intro (refl Nat (succ n))))))) (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n))))";
+        let error = elaborate_source(shadowed).unwrap_err();
+        assert!(error.contains("shadows an existing name"), "{error}");
     }
 
     #[test]

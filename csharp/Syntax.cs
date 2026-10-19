@@ -770,7 +770,7 @@ public static class Syntax
     /// <summary>Eliminate a local Nat fact by dependent cases using NatRec.</summary>
     private static Term? ElabNatFactCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
-        if (raw is not RawTerm.Seq(var items) || items.Length is not (4 or 5) || items[0] is not RawTerm.Atom("cases")
+        if (raw is not RawTerm.Seq(var items) || items.Length is not (4 or 5 or 6) || items[0] is not RawTerm.Atom("cases")
             || items[1] is not RawTerm.Atom(var factName)) return null;
         LocalFact? fact = facts.LastOrDefault(candidate => candidate.Name == factName);
         if (fact?.RawType is not RawTerm.Atom("Nat")) return null;
@@ -778,14 +778,23 @@ public static class Syntax
             || scope.Skip(fact.Depth).Contains(fact.Name))
             throw new KernelException($"cases Nat fact `{factName}` is shadowed or not local");
         var generalizedNames = new List<string>();
+        string? explicitBranchName = null;
         RawTerm zeroRaw = items[2], successorRaw = items[3];
-        if (items.Length == 5)
+        if (items.Length >= 5)
         {
             if (items[2] is not RawTerm.Seq(var generalize) || generalize.Length < 2
                 || generalize[0] is not RawTerm.Atom("generalize") || generalize.Skip(1).Any(item => item is not RawTerm.Atom))
-                throw new KernelException("usage: (cases NAT_FACT (generalize LOCAL_FACT...) ZERO_CASE SUCCESSOR_CASE)");
+                throw new KernelException("usage: (cases NAT_FACT (generalize LOCAL_FACT...) [ (as PREDECESSOR) ] ZERO_CASE SUCCESSOR_CASE)");
             generalizedNames.AddRange(generalize.Skip(1).Cast<RawTerm.Atom>().Select(atom => atom.Text));
-            zeroRaw = items[3]; successorRaw = items[4];
+            if (items.Length == 6)
+            {
+                if (items[3] is not RawTerm.Seq(var binder) || binder.Length != 2
+                    || binder[0] is not RawTerm.Atom("as") || binder[1] is not RawTerm.Atom(var namedBranch))
+                    throw new KernelException("successor binder uses `(as NAME)`");
+                explicitBranchName = namedBranch;
+                zeroRaw = items[4]; successorRaw = items[5];
+            }
+            else { zeroRaw = items[3]; successorRaw = items[4]; }
         }
         var generalizedFacts = new List<LocalFact>();
         foreach (string generalizedName in generalizedNames)
@@ -817,7 +826,9 @@ public static class Syntax
         finally { scope.RemoveAt(scope.Count - 1); }
         Term motive = new Term.Lam(targetName, new Term.NatTy(), motiveBody);
         RawTerm zeroGoal = SubstituteRawName(motiveRaw, targetName, new RawTerm.Atom("zero"));
-        string branchName = FreshAnonymousName(seed, scope);
+        string branchName = explicitBranchName ?? FreshAnonymousName(seed, scope);
+        if (scope.Contains(branchName))
+            throw new KernelException($"Nat successor branch binder `{branchName}` shadows an existing name");
         RawTerm successor = new RawTerm.Seq([new RawTerm.Atom("succ"), new RawTerm.Atom(branchName)]);
         RawTerm successorResult = SubstituteRawName(motiveRaw, targetName, successor);
         RawTerm successorGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),

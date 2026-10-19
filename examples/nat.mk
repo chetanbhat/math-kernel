@@ -756,6 +756,30 @@
           (symm (apply addSuccLeft a k))
           hk)
         (absurd (apply addPositiveNe a k hne)))))))
+(def namedNatCaseBinder
+  (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n)))
+  (intro (intro
+    (cases n (generalize h) (as pred)
+      (intro (refl Nat zero))
+      (intro (intro (refl Nat (succ pred))))))))
+(check (app (app namedNatCaseBinder 4) (refl Nat 4)) (Eq Nat 4 4))
+(def leLtOrEq
+  (pi (a : Nat) (pi (b : Nat) (pi (h : (app (app Le a) b))
+    (Prop.Or (app (app Lt a) b) (Eq Nat a b)))))
+  (intro (intro (intro
+    (obtain (k : Nat) (hk : (Eq Nat (app (app add a) k) b)) h
+      (cases k (generalize hk) (as pred)
+        (intro (right
+          (trans (app (app add a) zero)
+            (symm (apply addZeroRight a))
+            hk)))
+        (intro (intro
+          (left
+            (change (Prop.Exists (j : Nat) (Eq Nat (app (app add (succ a)) j) b))
+              (exists pred
+                (trans (app (app add a) (succ pred))
+                  (apply addSuccLeft a pred)
+                  hk))))))))))))
 (def ltSucc
   (pi (a : Nat) (app (app Lt a) (succ a)))
   (intro (apply leRefl (succ a))))
