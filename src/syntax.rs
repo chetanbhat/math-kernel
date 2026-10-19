@@ -850,6 +850,30 @@ mod tests {
                 )),
             )
         );
+
+        let elaborate = |source: &str, scope: &mut Vec<String>| {
+            let declarations = parse_file(&format!("(check {source} Prop)")).unwrap();
+            let RawDecl::Check { term, .. } = &declarations[0] else { panic!() };
+            elab_term(term, scope).unwrap()
+        };
+        assert_eq!(elaborate("Prop.True", &mut vec![]), Term::Pi(
+            "_true".into(), Box::new(Term::Empty), Box::new(Term::Empty)));
+        assert_eq!(elaborate("Prop.False", &mut vec![]), Term::Empty);
+        assert_eq!(elaborate("(Prop.And P Q)", &mut vec!["P".into(), "Q".into()]),
+            Term::Sigma(Box::new(Term::Bound(1)), Box::new(Term::Bound(1))));
+        assert_eq!(elaborate("(Prop.Imp P Q)", &mut vec!["P".into(), "Q".into()]),
+            Term::Pi("_imp".into(), Box::new(Term::Bound(1)), Box::new(Term::Bound(1))));
+        assert_eq!(elaborate("(Prop.Or P Q)", &mut vec!["P".into(), "Q".into()]),
+            Term::Sum(Box::new(Term::Bound(1)), Box::new(Term::Bound(0))));
+        assert_eq!(elaborate("(Prop.Not P)", &mut vec!["P".into()]),
+            Term::Pi("_not".into(), Box::new(Term::Bound(0)), Box::new(Term::Empty)));
+        let forall = elaborate("(Prop.Forall (x : Nat) (Eq Nat x x))", &mut vec![]);
+        let expected_quantified = Term::Pi("x".into(), Box::new(Term::NatTy), Box::new(
+            Term::Eq(Box::new(Term::NatTy), Box::new(Term::Bound(0)), Box::new(Term::Bound(0)))));
+        assert_eq!(forall, expected_quantified);
+        let exists = elaborate("(Prop.Exists (x : Nat) (Eq Nat x x))", &mut vec![]);
+        assert_eq!(exists, Term::Sigma(Box::new(Term::NatTy), Box::new(
+            Term::Eq(Box::new(Term::NatTy), Box::new(Term::Bound(0)), Box::new(Term::Bound(0))))));
     }
 
     /// Deep-term tests bring their own stack: Rust test threads are 2 MiB.

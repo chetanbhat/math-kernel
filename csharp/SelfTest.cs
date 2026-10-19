@@ -908,6 +908,33 @@ public static class SelfTest
                     new Term.Pi("_imp", new Term.Bound(1), new Term.Bound(3)));
                 if (!iffTerm.Equals(iffExpected))
                     throw new KernelException($"Iff expanded with incorrect scope: {Typer.Pp(iffTerm)}");
+
+                static Term Elaborate(string source, params string[] names)
+                {
+                    var declaration = (RawDecl.Check)Syntax.ParseFile($"(check {source} Prop)")[0];
+                    return Syntax.ElabTerm(declaration.Term, names.ToList());
+                }
+                if (!Elaborate("Prop.True").Equals(new Term.Pi("_true", new Term.Empty(), new Term.Empty())) ||
+                    !Elaborate("Prop.False").Equals(new Term.Empty()))
+                    throw new KernelException("truth proposition aliases expanded incorrectly");
+                if (!Elaborate("(Prop.And P Q)", "P", "Q").Equals(
+                    new Term.Sigma(new Term.Bound(1), new Term.Bound(1))))
+                    throw new KernelException("And proposition alias expanded incorrectly");
+                if (!Elaborate("(Prop.Imp P Q)", "P", "Q").Equals(
+                    new Term.Pi("_imp", new Term.Bound(1), new Term.Bound(1))))
+                    throw new KernelException("Imp proposition alias expanded incorrectly");
+                if (!Elaborate("(Prop.Or P Q)", "P", "Q").Equals(
+                    new Term.Sum(new Term.Bound(1), new Term.Bound(0))))
+                    throw new KernelException("Or proposition alias expanded incorrectly");
+                if (!Elaborate("(Prop.Not P)", "P").Equals(
+                    new Term.Pi("_not", new Term.Bound(0), new Term.Empty())))
+                    throw new KernelException("Not proposition alias expanded incorrectly");
+                var quantifiedType = new Term.Eq(new Term.NatTy(), new Term.Bound(0), new Term.Bound(0));
+                if (!Elaborate("(Prop.Forall (x : Nat) (Eq Nat x x))").Equals(
+                    new Term.Pi("x", new Term.NatTy(), quantifiedType)) ||
+                    !Elaborate("(Prop.Exists (x : Nat) (Eq Nat x x))").Equals(
+                    new Term.Sigma(new Term.NatTy(), quantifiedType)))
+                    throw new KernelException("quantifier proposition aliases expanded incorrectly");
             });
 
             ExpectOk("variable_operations_agree_with_name_resolution", () =>

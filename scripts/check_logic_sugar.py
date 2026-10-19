@@ -63,9 +63,13 @@ for theorem in ("propTrueExpansion_erases", "propFalseExpansion_erases",
 
 require("Rust binder-shift regression", rust_tests,
         "proposition_sugar_elaborates_to_core_with_correct_binder_shifts",
-        'Term::Bound(2)', 'Term::Bound(3)')
+        'Term::Bound(2)', 'Term::Bound(3)', 'Prop.True', 'Prop.False',
+        'Prop.And', 'Prop.Imp', 'Prop.Iff', 'Prop.Or', 'Prop.Not',
+        'Prop.Forall', 'Prop.Exists')
 require("C# binder-shift regression", csharp_tests,
-        'ExpectOk("logic_sugar_binder_shifts"', 'new Term.Bound(2)', 'new Term.Bound(3)')
+        'ExpectOk("logic_sugar_binder_shifts"', 'new Term.Bound(2)', 'new Term.Bound(3)',
+        'Prop.True', 'Prop.False', 'Prop.And', 'Prop.Imp', 'Prop.Iff',
+        'Prop.Or', 'Prop.Not', 'Prop.Forall', 'Prop.Exists')
 
 if errors:
     print("Proposition-sugar parity guard failed:", file=sys.stderr)
