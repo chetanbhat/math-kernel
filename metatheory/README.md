@@ -150,8 +150,10 @@ function and argument comparisons, `Conv.app` combines them with the outer
 WHNF traces. A field-result decomposition theorem extracts the two successful
 recursive calls from an ordered application-field result. The application
 induction-step theorem then derives their conversions from a smaller-fuel
-soundness hypothesis. Closing that hypothesis for all evaluator cases remains
-open.
+soundness hypothesis. A reusable field-fold theorem now turns any successful
+true field list into pointwise scoped conversions, given a soundness premise
+for its recursive comparisons. Closing that premise for all evaluator cases
+remains open.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.

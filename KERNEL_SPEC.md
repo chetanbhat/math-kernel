@@ -442,8 +442,10 @@ scoped conversion for arbitrary runtime contexts. The application branch
 proves its control flow and composes recursive function/argument conversions
 with `Conv.app`. A field-result decomposition extracts successful recursive
 calls, and the application induction step derives their conversions from a
-smaller-fuel soundness hypothesis. Establishing that hypothesis for every
-evaluator case remains open. This is metatheory work and does not
+smaller-fuel soundness hypothesis. A reusable field-fold theorem produces
+pointwise scoped conversions from a true field-list result under a recursive
+soundness premise. Establishing that premise for every evaluator case remains
+open. This is metatheory work and does not
 change the executable kernel's trusted checker.
 
 The discarded bridge attempt exposed a witness-alignment issue: separately

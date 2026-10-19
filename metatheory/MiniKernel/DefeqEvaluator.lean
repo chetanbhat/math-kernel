@@ -597,6 +597,39 @@ theorem rustDefeqFields_true_cons_decompose
           simpa [hfields] using hresult
         exact False.elim (hfirstTrue hfirstResultTrue)
 
+inductive RustDefeqFieldConversions (context : RustRuntimeContext)
+    (contextDepth : Nat) : List (RustTerm × RustTerm) → Prop where
+  | nil : RustDefeqFieldConversions context contextDepth []
+  | cons {left right : RustTerm} {rest : List (RustTerm × RustTerm)} :
+      MiniKernel.DependentPi.ScopedConv contextDepth
+        (instantiateRuntimeTerm context (erase left))
+        (instantiateRuntimeTerm context (erase right)) →
+      RustDefeqFieldConversions context contextDepth rest →
+      RustDefeqFieldConversions context contextDepth ((left, right) :: rest)
+
+/-- A successful true field comparison yields a pointwise list of scoped
+conversions, assuming soundness for each recursive comparator call. -/
+theorem rustDefeqFields_true_scopedConv
+    (context : RustRuntimeContext) (environment : RustEnvironment)
+    {contextDepth fuel : Nat} {fields : List (RustTerm × RustTerm)}
+    {result : RustDefeqFuelResult fuel}
+    (hfields : rustDefeqFields context environment fuel fields = some result)
+    (hresult : result.equal = true)
+    (hpairSound : ∀ {subFuel : Nat} {left right : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      rustDefeqFuel context environment subFuel left right = some subResult →
+      subResult.equal = true →
+      MiniKernel.DependentPi.ScopedConv contextDepth
+        (instantiateRuntimeTerm context (erase left))
+        (instantiateRuntimeTerm context (erase right))) :
+    RustDefeqFieldConversions context contextDepth fields := by
+  induction fields generalizing fuel result with
+  | nil => exact .nil
+  | cons field rest ih =>
+      obtain ⟨firstResult, restResult, hfirst, hfirstTrue, hrest, hrestTrue⟩ :=
+        rustDefeqFields_true_cons_decompose context environment hfields hresult
+      exact .cons (hpairSound hfirst hfirstTrue) (ih hrest hrestTrue)
+
 /-- Application branch induction step: soundness for strictly smaller fuel
 calls supplies the function and argument conversions required by the
 compositional application theorem. -/

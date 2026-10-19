@@ -298,6 +298,7 @@ for theorem in (
     "theorem rustDefeqFuel_applicationBranch",
     "theorem rustDefeqFuel_applicationBranch_sound",
     "theorem rustDefeqFields_true_cons_decompose",
+    "theorem rustDefeqFields_true_scopedConv",
     "theorem rustDefeqFuel_applicationBranch_inductionStep",
     "theorem rustDefeqFuel_syntax_fastPath",
     "theorem rustDefeqFuel_syntax_fastPath_sound",
