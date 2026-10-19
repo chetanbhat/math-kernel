@@ -6206,6 +6206,13 @@ inductive RustInferFragment (maxLevel : Nat) :
         (.sigma (erase domain) (erase codomain)) →
       RustInferFragment maxLevel context (.snd pair)
         (substTop (.fst pair) codomain)
+  | fstExact {context : RustContext} {pair domain codomain : RustTerm} :
+      RustInferFragment maxLevel context pair (.sigma domain codomain) →
+      RustInferFragment maxLevel context (.fst pair) domain
+  | sndExact {context : RustContext} {pair domain codomain : RustTerm} :
+      RustInferFragment maxLevel context pair (.sigma domain codomain) →
+      RustInferFragment maxLevel context (.snd pair)
+        (substTop (.fst pair) codomain)
   | natRec {context : RustContext} {motive base step target : RustTerm}
       {level : Nat} :
       RustInferFragment maxLevel context motive
@@ -6307,6 +6314,11 @@ theorem RustInferFragment.sound {maxLevel : Nat} {context : RustContext}
         .convert hpair.sound (by simpa using hshape)
       simpa only [erase, erase_substTop] using
         (MiniKernel.DependentPi.HasTypeSum.snd hpairType)
+  | fstExact hpair =>
+      exact MiniKernel.DependentPi.HasTypeSum.fst hpair.sound
+  | sndExact hpair =>
+      simpa only [erase, erase_substTop] using
+        (MiniKernel.DependentPi.HasTypeSum.snd hpair.sound)
   | natRec hmotive hbase hstep htarget =>
       rename_i motive base step target level
       have hstep' : MiniKernel.DependentPi.HasTypeSum (context.map erase)
@@ -6383,6 +6395,14 @@ def rustInferPrimitive (maxLevel : Nat) (context : RustContext) :
               some (.sort (MiniKernel.DependentPi.sigmaLevel domainLevel codomainLevel))
           | _ => none
       | _ => none
+  | .fst pair =>
+      match rustInferPrimitive maxLevel context pair with
+      | some (.sigma domain _) => some domain
+      | _ => none
+  | .snd pair =>
+      match rustInferPrimitive maxLevel context pair with
+      | some (.sigma domain codomain) => some (substTop (.fst pair) codomain)
+      | _ => none
   | _ => none
 
 example : rustInferPrimitive 8 [] (.succ (.natLit 17)) = some .natTy := rfl
@@ -6400,6 +6420,12 @@ example : rustInferPrimitive 8 [] (.lam "n" .natTy (.bound 0)) =
 
 example : rustInferPrimitive 8 [] (.sigma .natTy .natTy) =
     some (.sort 1) := rfl
+
+example : rustInferPrimitive 8 [.sigma .natTy (.bound 0)] (.fst (.bound 0)) =
+    some .natTy := rfl
+
+example : rustInferPrimitive 8 [.sigma .natTy (.bound 0)] (.snd (.bound 0)) =
+    some (.fst (.bound 0)) := rfl
 
 /-- Every successful result of the primitive executable reference model
 constructs the corresponding algorithm-shaped inference evidence. -/
@@ -6488,6 +6514,28 @@ theorem rustInferPrimitive_sound {maxLevel : Nat} {context : RustContext}
                       exact .sigma (ihDomain hdomain) (ihCodomain hcodomain)
                   | _ => simp [hdomain, hcodomain] at hresult
           | _ => simp [hdomain] at hresult
+  | fst pair ihPair =>
+      unfold rustInferPrimitive at hresult
+      cases hpair : rustInferPrimitive maxLevel context pair with
+      | none => simp [hpair] at hresult
+      | some pairType =>
+          cases pairType with
+          | sigma domain codomain =>
+              simp [hpair] at hresult
+              cases hresult
+              exact .fstExact (ihPair hpair)
+          | _ => simp [hpair] at hresult
+  | snd pair ihPair =>
+      unfold rustInferPrimitive at hresult
+      cases hpair : rustInferPrimitive maxLevel context pair with
+      | none => simp [hpair] at hresult
+      | some pairType =>
+          cases pairType with
+          | sigma domain codomain =>
+              simp [hpair] at hresult
+              cases hresult
+              exact .sndExact (ihPair hpair)
+          | _ => simp [hpair] at hresult
   | _ => simp [rustInferPrimitive] at hresult
 
 /-- Successful primitive reference inference yields a declarative typing
@@ -6667,6 +6715,11 @@ theorem RustInferFragment.soundConv {maxLevel : Nat} {context : RustContext}
         .convert hpair.soundConv (by simpa using hshape)
       simpa only [erase, erase_substTop] using
         (MiniKernel.DependentPi.HasTypeConv.snd hpairType)
+  | fstExact hpair =>
+      exact MiniKernel.DependentPi.HasTypeConv.fst hpair.soundConv
+  | sndExact hpair =>
+      simpa only [erase, erase_substTop] using
+        (MiniKernel.DependentPi.HasTypeConv.snd hpair.soundConv)
   | natRec hmotive hbase hstep htarget =>
       rename_i motive base step target level
       have hstep' : MiniKernel.DependentPi.HasTypeConv (context.map erase)

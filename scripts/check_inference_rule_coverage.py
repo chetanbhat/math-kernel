@@ -139,6 +139,9 @@ for marker in (
     "| .pi name domain codomain =>",
     "| .lam name domain body =>",
     "| .sigma domain codomain =>",
+    "| .fst pair =>",
+    "| .snd pair =>",
+    "| some (.sigma domain codomain) => some (substTop (.fst pair) codomain)",
     "MiniKernel.DependentPi.piLevel domainLevel codomainLevel",
     "MiniKernel.DependentPi.sigmaLevel domainLevel codomainLevel",
 ):
@@ -148,6 +151,8 @@ if "theorem rustInferPrimitive_sound" not in lean:
     errors.append("Lean primitive inference model lacks its fragment soundness proof")
 if "theorem rustInferPrimitive_typed" not in lean:
     errors.append("Lean primitive inference model lacks its typing corollary")
+if "| fstExact hpair =>" not in lean or "| sndExact hpair =>" not in lean:
+    errors.append("Lean exact-shape Sigma projection fragment constructors are missing")
 if "def rustInferPrimitiveApplication" not in lean:
     errors.append("Lean primitive application reference function is missing")
 if "theorem rustInferPrimitiveApplication_typed" not in lean:

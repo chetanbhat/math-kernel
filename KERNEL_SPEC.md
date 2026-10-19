@@ -802,7 +802,13 @@ application slice: the modeled function type must be syntactically Pi and the
 modeled argument type must exactly equal its domain. Successful results are
 proved to satisfy the existing dependent application typing rule. This slice
 does not model WHNF or definitional equality and therefore excludes valid
-applications accepted through conversion.
+applications accepted through conversion. The same reference function now
+covers exact-shape first and second projections from inferred Sigma types,
+including the dependent result type of `snd`; its fragment soundness proves
+these outputs satisfy the declarative projection rules. Projection types that
+require conversion to Sigma remain outside this executable slice, and the
+source guard still does not establish equivalence between Rust execution and
+the Lean reference function.
 One conversion path is now connected: a finite modeled Rust WHNF sequence in
 an empty global environment yields Lean `ScopedConv` when both endpoints are
 scoped, and the sequence preserves scope from its source. `RustAppInfer` now
