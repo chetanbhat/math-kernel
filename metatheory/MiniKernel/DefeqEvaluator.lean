@@ -669,6 +669,70 @@ theorem rustDefeqFuel_natLitSuccBranch_conv
       (MiniKernel.DependentPi.Conv.trans (MiniKernel.DependentPi.Conv.succ hpredecessorConv)
         (MiniKernel.DependentPi.Conv.symm hrightOuter)))
 
+/-- Control-flow result for a unary successor compared with a compact
+numeral when the bounded fast path cannot recognize the successor. -/
+theorem rustDefeqFuel_succNatLitBranch_control
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right predecessor : RustTerm} {number : Nat}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {firstResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hsyntax : left ≠ right)
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .succ predecessor)
+    (hrightShape : rightResult.term = .natLit number)
+    (hleftValue : rustNatValueU64 leftResult.term = none)
+    (hrightValue : rustNatValueU64 rightResult.term = some number)
+    (hnumber : number ≠ 0)
+    (hrecursive : rustDefeqFuel context [] rightResult.remaining.val predecessor
+      (.natLit (number - 1)) = some firstResult) :
+    rustDefeqFuel context [] (fuel + 1) left right =
+      some (RustDefeqFuelResult.weakenTo firstResult (by
+        have hleft := leftResult.remaining.isLt
+        have hright := rightResult.remaining.isLt
+        omega)) := by
+  have hleftValue' : rustNatValueU64 (.succ predecessor) = none := by
+    simpa [hleftShape] using hleftValue
+  have hrightValue' : rustNatValueU64 (.natLit number) = some number := by
+    simpa [hrightShape] using hrightValue
+  rw [rustDefeqFuel.eq_2]
+  simp [beq_iff_eq, hsyntax, hleftWhnf, hrightWhnf,
+    hleftShape, hrightShape, hleftValue', hrightValue', hnumber,
+    hrecursive, RustDefeqFuelResult.weakenTo]
+
+/-- Mirror control-flow result for a compact numeral compared with a unary
+successor when the bounded fast path cannot recognize the successor. -/
+theorem rustDefeqFuel_natLitSuccBranch_control
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right predecessor : RustTerm} {number : Nat}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {firstResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hsyntax : left ≠ right)
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .natLit number)
+    (hrightShape : rightResult.term = .succ predecessor)
+    (hleftValue : rustNatValueU64 leftResult.term = some number)
+    (hrightValue : rustNatValueU64 rightResult.term = none)
+    (hnumber : number ≠ 0)
+    (hrecursive : rustDefeqFuel context [] rightResult.remaining.val
+      (.natLit (number - 1)) predecessor = some firstResult) :
+    rustDefeqFuel context [] (fuel + 1) left right =
+      some (RustDefeqFuelResult.weakenTo firstResult (by
+        have hleft := leftResult.remaining.isLt
+        have hright := rightResult.remaining.isLt
+        omega)) := by
+  have hleftValue' : rustNatValueU64 (.natLit number) = some number := by
+    simpa [hleftShape] using hleftValue
+  have hrightValue' : rustNatValueU64 (.succ predecessor) = none := by
+    simpa [hrightShape] using hrightValue
+  rw [rustDefeqFuel.eq_2]
+  simp [beq_iff_eq, hsyntax, hleftWhnf, hrightWhnf,
+    hleftShape, hrightShape, hleftValue', hrightValue', hnumber,
+    hrecursive, RustDefeqFuelResult.weakenTo]
+
 /-- The mutual induction's successful successor-versus-compact-numeral case
 is reduced to the predecessor conversion supplied by its induction
 hypothesis. -/
@@ -678,10 +742,12 @@ theorem rustDefeqFuel_succNatLit_success_inductionStep
     {leftResult : WhnfFuelResult fuel}
     {rightResult : WhnfFuelResult leftResult.remaining.val}
     {firstResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hsyntax : left ≠ right)
     (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
     (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
     (hleftShape : leftResult.term = .succ predecessor)
     (hrightShape : rightResult.term = .natLit number)
+    (hleftValue : rustNatValueU64 leftResult.term = none)
     (hrightValue : rustNatValueU64 rightResult.term = some number)
     (hnumber : number ≠ 0)
     (hrecursive : rustDefeqFuel context [] rightResult.remaining.val predecessor
@@ -693,10 +759,17 @@ theorem rustDefeqFuel_succNatLit_success_inductionStep
       MiniKernel.DependentPi.Conv
       (instantiateRuntimeTerm context (erase predecessor))
       (instantiateRuntimeTerm context (erase (.natLit (number - 1))))) :
+    (rustDefeqFuel context [] (fuel + 1) left right =
+      some (RustDefeqFuelResult.weakenTo firstResult (by
+        have hleft := leftResult.remaining.isLt
+        have hright := rightResult.remaining.isLt
+        omega))) ∧
     MiniKernel.DependentPi.Conv (instantiateRuntimeTerm context (erase left))
       (instantiateRuntimeTerm context (erase right)) := by
-  exact rustDefeqFuel_succNatLitBranch_conv context hleftWhnf hrightWhnf
-    hleftShape hrightShape hrightValue hnumber (hih hrecursive hrecursiveTrue)
+  exact ⟨rustDefeqFuel_succNatLitBranch_control context hsyntax hleftWhnf
+      hrightWhnf hleftShape hrightShape hleftValue hrightValue hnumber hrecursive,
+    rustDefeqFuel_succNatLitBranch_conv context hleftWhnf hrightWhnf
+      hleftShape hrightShape hrightValue hnumber (hih hrecursive hrecursiveTrue)⟩
 
 /-- Mirror induction case for a compact numeral compared with a successor. -/
 theorem rustDefeqFuel_natLitSucc_success_inductionStep
@@ -705,11 +778,13 @@ theorem rustDefeqFuel_natLitSucc_success_inductionStep
     {leftResult : WhnfFuelResult fuel}
     {rightResult : WhnfFuelResult leftResult.remaining.val}
     {firstResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hsyntax : left ≠ right)
     (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
     (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
     (hleftShape : leftResult.term = .natLit number)
     (hrightShape : rightResult.term = .succ predecessor)
     (hleftValue : rustNatValueU64 leftResult.term = some number)
+    (hrightValue : rustNatValueU64 rightResult.term = none)
     (hnumber : number ≠ 0)
     (hrecursive : rustDefeqFuel context [] rightResult.remaining.val
       (.natLit (number - 1)) predecessor = some firstResult)
@@ -720,10 +795,17 @@ theorem rustDefeqFuel_natLitSucc_success_inductionStep
       MiniKernel.DependentPi.Conv
       (instantiateRuntimeTerm context (erase (.natLit (number - 1))))
       (instantiateRuntimeTerm context (erase predecessor))) :
+    (rustDefeqFuel context [] (fuel + 1) left right =
+      some (RustDefeqFuelResult.weakenTo firstResult (by
+        have hleft := leftResult.remaining.isLt
+        have hright := rightResult.remaining.isLt
+        omega))) ∧
     MiniKernel.DependentPi.Conv (instantiateRuntimeTerm context (erase left))
       (instantiateRuntimeTerm context (erase right)) := by
-  exact rustDefeqFuel_natLitSuccBranch_conv context hleftWhnf hrightWhnf
-    hleftShape hrightShape hleftValue hnumber (hih hrecursive hrecursiveTrue)
+  exact ⟨rustDefeqFuel_natLitSuccBranch_control context hsyntax hleftWhnf
+      hrightWhnf hleftShape hrightShape hleftValue hrightValue hnumber hrecursive,
+    rustDefeqFuel_natLitSuccBranch_conv context hleftWhnf hrightWhnf
+      hleftShape hrightShape hleftValue hnumber (hih hrecursive hrecursiveTrue)⟩
 
 /-- Scoped form of the successor/numeral induction step. The caller supplies
 the source-scope facts from the surrounding typing derivation. -/
