@@ -17,6 +17,8 @@ namespace MiniKernel;
 /// it to lambda plus the existing <c>NatRec</c> constructor.
 /// <c>(cases ZERO_CASE SUCCESSOR_CASE)</c> similarly inserts an ignored
 /// induction-hypothesis binder and applies the supplied successor case.
+/// The top-level <c>rfl</c> form constructs <c>Refl</c> from the expected
+/// equality; conversion remains checked by the kernel.
 /// </summary>
 public abstract record RawTerm
 {
@@ -554,6 +556,19 @@ public static class Syntax
         return new Term.Lam(name, domain, induction);
     }
 
+    /// Elaborate reflexivity from an explicit expected Eq type. Definitional
+    /// equality of the endpoints is still checked by the trusted kernel.
+    private static Term? ElabRflProof(RawTerm raw, RawTerm expected)
+    {
+        if (raw is not RawTerm.Atom("rfl"))
+            return null;
+        if (expected is not RawTerm.Seq(var items) || items.Length != 4
+            || items[0] is not RawTerm.Atom("Eq"))
+            throw new KernelException("rfl proof expects an equality goal `(Eq A lhs rhs)`");
+        var scope = new List<string>();
+        return new Term.Refl(ElabTerm(items[1], scope), ElabTerm(items[2], scope));
+    }
+
     /// Elaborate Nat cases from a universal goal. The successor case is a
     /// function proving P (succ n); its motive-typed induction-hypothesis
     /// argument is introduced by the expansion and ignored.
@@ -626,6 +641,7 @@ public static class Syntax
                         Term ty = ElabTerm(tyRaw, new List<string>());
                         Term body = ElabInductionProof(bodyRaw, tyRaw)
                             ?? ElabNatCasesProof(bodyRaw, tyRaw)
+                            ?? ElabRflProof(bodyRaw, tyRaw)
                             ?? ElabTerm(bodyRaw, new List<string>());
                         env.PushDef(name, ty, body);
                         log.Add($"{tag}: ok def {name}");
@@ -635,6 +651,7 @@ public static class Syntax
                     {
                         Term term = ElabInductionProof(termRaw, tyRaw)
                             ?? ElabNatCasesProof(termRaw, tyRaw)
+                            ?? ElabRflProof(termRaw, tyRaw)
                             ?? ElabTerm(termRaw, new List<string>());
                         Term ty = ElabTerm(tyRaw, new List<string>());
                         Typer.Check(env, Ctx.Empty, term, ty, Fuel.Fresh());

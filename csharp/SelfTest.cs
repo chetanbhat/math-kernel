@@ -652,6 +652,9 @@ public static class SelfTest
         ExpectFail("cases_requires_universal_expected_type", () =>
             Syntax.ElaborateSource("(check (cases zero (lam (n : Nat) zero)) Nat)"));
 
+        ExpectFail("rfl_requires_equality_expected_type", () =>
+            Syntax.ElaborateSource("(check rfl Nat)"));
+
         ExpectFail("rejects_unknown_const", () =>
             Syntax.ElaborateSource("(check nosuchthing Nat)"));
 

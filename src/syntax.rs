@@ -35,8 +35,8 @@
 //! Prop aliases: Prop.True, Prop.False, (Prop.And A B), (Prop.Or A B),
 //! (Prop.Imp A B), (Prop.Iff A B), (Prop.Not A),
 //! (Prop.Forall (X : A) B), and (Prop.Exists (X : A) B)
-//! Top-level proof sugar: `(induction BASE STEP)` and
-//! `(cases ZERO_CASE SUCCESSOR_CASE)` against Pi goals over Nat
+//! Top-level proof sugar: `rfl` for equality goals, `(induction BASE STEP)`,
+//! and `(cases ZERO_CASE SUCCESSOR_CASE)` against Pi goals over Nat
 //! ```
 //!
 //! A list headed by anything else, e.g. `(add x y)`, is left-nested
@@ -44,6 +44,7 @@
 //! integers are `Nat` literals (`2` means `(succ (succ zero))`). The induction
 //! forms are accepted only as declaration bodies whose expected type is an
 //! outer `pi`/`Prop.Forall` over Nat; they elaborate to `lam` plus `natRec`.
+//! `rfl` elaborates to `refl` using the endpoints of an expected `Eq` type.
 //!
 //! # Elaboration: names to de Bruijn indices
 //!
@@ -739,6 +740,31 @@ fn elab_induction_proof(
     })())
 }
 
+/// Elaborate `rfl` from an explicit expected equality. The kernel checks that
+/// the two expected endpoints are convertible before accepting the `Refl`.
+fn elab_rfl_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+) -> Option<Result<Term, String>> {
+    if !matches!(raw, RawTerm::Atom(name) if name == "rfl") {
+        return None;
+    }
+    Some((|| {
+        let items = match expected {
+            RawTerm::List(items)
+                if items.len() == 4 && matches!(&items[0], RawTerm::Atom(head) if head == "Eq") =>
+            {
+                items
+            }
+            _ => return Err("rfl proof expects an equality goal `(Eq A lhs rhs)`".to_string()),
+        };
+        let ty = elab_term(&items[1], scope)?;
+        let lhs = elab_term(&items[2], scope)?;
+        Ok(Term::Refl(Box::new(ty), Box::new(lhs)))
+    })())
+}
+
 /// Elaborate a Nat case split from its expected universal type. `SUCCESSOR`
 /// proves `P (succ n)`; the generated NatRec step receives and ignores the
 /// induction hypothesis, so the ordinary kernel checks the branch result.
@@ -834,6 +860,7 @@ pub fn elaborate_source(src: &str) -> Result<(Env, Vec<String>), String> {
                 let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
                 let body = elab_induction_proof(body, expected_raw, &mut Vec::new())
                     .or_else(|| elab_nat_cases_proof(body, expected_raw, &mut Vec::new()))
+                    .or_else(|| elab_rfl_proof(body, expected_raw, &mut Vec::new()))
                     .unwrap_or_else(|| elab_term(body, &mut Vec::new()))
                     .map_err(|e| ctx_err(tag, e))?;
                 env.push_def(name.clone(), ty, body).map_err(|e| ctx_err(tag, e))?;
@@ -842,6 +869,7 @@ pub fn elaborate_source(src: &str) -> Result<(Env, Vec<String>), String> {
             RawDecl::Check { term, ty } => {
                 let term = elab_induction_proof(term, ty, &mut Vec::new())
                     .or_else(|| elab_nat_cases_proof(term, ty, &mut Vec::new()))
+                    .or_else(|| elab_rfl_proof(term, ty, &mut Vec::new()))
                     .unwrap_or_else(|| elab_term(term, &mut Vec::new()))
                     .map_err(|e| ctx_err(tag, e))?;
                 let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
@@ -939,6 +967,28 @@ mod tests {
             panic!("expected direct check declaration")
         };
         assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap());
+    }
+
+    #[test]
+    fn rfl_proof_sugar_uses_expected_equality() {
+        let declarations = parse_file("(check rfl (Eq Nat zero zero))").unwrap();
+        let RawDecl::Check { term, ty } = &declarations[0] else {
+            panic!("expected check declaration")
+        };
+        let actual = elab_rfl_proof(term, ty, &mut Vec::new())
+            .unwrap()
+            .unwrap();
+        let direct_declarations = parse_file("(check (refl Nat zero) (Eq Nat zero zero))").unwrap();
+        let RawDecl::Check { term, .. } = &direct_declarations[0] else {
+            panic!("expected direct check declaration")
+        };
+        assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap());
+    }
+
+    #[test]
+    fn rfl_proof_sugar_requires_equality_expected_type() {
+        let error = elaborate_source("(check rfl Nat)").unwrap_err();
+        assert!(error.contains("expects an equality goal"), "{error}");
     }
 
     #[test]

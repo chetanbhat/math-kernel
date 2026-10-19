@@ -36,19 +36,28 @@ require("C# Nat cases expansion", csharp,
         "Kernel.Shift(successorCase, 0, 2)", "new Term.Bound(1)",
         "new Term.NatRec(", "ElabNatCasesProof(bodyRaw, tyRaw)",
         "ElabNatCasesProof(termRaw, tyRaw)")
+require("Rust rfl expansion", rust,
+        "fn elab_rfl_proof(", 'name == "rfl"', 'head == "Eq"',
+        "Term::Refl(", "elab_rfl_proof(body, expected_raw", "elab_rfl_proof(term, ty")
+require("C# rfl expansion", csharp,
+        "private static Term? ElabRflProof(", 'Atom("rfl")', 'Atom("Eq")',
+        "new Term.Refl(", "ElabRflProof(bodyRaw, tyRaw)", "ElabRflProof(termRaw, tyRaw)")
 require("Shared induction regression", example,
         "(induction", "(def addZeroLeft", "(succCong", "(app addZeroLeft 5)")
 require("Shared cases regression", example,
         "(cases", "(Prop.Forall (n : Nat) (Eq Nat n n))")
+require("Shared rfl regression", example, "(check rfl", "(Eq Nat (app (app add one) one) two)")
 require("Exact Rust induction expansion regression", rust,
         "induction_proof_sugar_expands_to_natrec", "assert_eq!(actual, direct)")
 require("Exact Rust cases expansion regression", rust,
         "cases_proof_sugar_expands_to_natrec", "assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap())")
+require("Exact Rust rfl expansion regression", rust,
+        "rfl_proof_sugar_uses_expected_equality", "assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap())")
 
 if errors:
     print("Induction-sugar parity guard failed:", file=sys.stderr)
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Induction-sugar guard passed: Rust and C# expand Nat induction and cases forms to NatRec.")
+print("Proof-sugar guard passed: Rust and C# expand rfl, Nat induction, and cases to checked core terms.")
 print("This source guard and shared example are regression evidence, not a proof of arbitrary parser refinement.")

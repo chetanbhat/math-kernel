@@ -140,12 +140,13 @@ independent expansion evidence; it does not prove that the parsers or
 elaborators refine the Lean model for arbitrary source input.
 
 Rust and C# now accept top-level `(induction BASE STEP)` and
-`(cases ZERO_CASE SUCCESSOR_CASE)` proof bodies for universal Nat goals. Both
-elaborate them to explicit lambda and `NatRec` terms;
-`examples/nat.mk` uses the induction hypothesis to prove `0 + n = n`. This
-leaves the trusted calculus and its Lean metatheory unchanged. The shared
-fixture, exact Rust AST regressions, and source guard check these expansions,
-but arbitrary source-to-AST refinement remains open.
+`(cases ZERO_CASE SUCCESSOR_CASE)` proof bodies for universal Nat goals, plus
+`rfl` for a syntactically explicit equality goal. The Nat forms elaborate to
+lambda and `NatRec` terms; `rfl` elaborates to `Refl`, leaving endpoint
+conversion to the checker. `examples/nat.mk` uses the induction hypothesis to
+prove `0 + n = n`. This leaves the trusted calculus and Lean metatheory
+unchanged. Shared fixtures, exact Rust AST regressions, and a source guard
+check these expansions, but arbitrary source-to-AST refinement remains open.
 
 A total Lean `rustDefeqFuel` model now mirrors Rust's shared comparison fuel,
 sequential WHNF calls, numeral fast path (including the `u64` bound),

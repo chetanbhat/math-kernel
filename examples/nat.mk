@@ -63,11 +63,11 @@
 ; 1 + 1 is definitionally 2, so reflexivity is the proof. If you change two
 ; to (succ (succ (succ zero))), this fails with the inferred and expected
 ; types shown in the error — try it.
-(check (refl Nat (app (app add one) one))
+(check rfl
        (Eq Nat (app (app add one) one) two))
 
 ; Numerals work as literals too: 1 means (succ zero), elaborated identically.
-(check (refl Nat (app (app add 1) 1))
+(check rfl
        (Eq Nat (app (app add 1) 1) 2))
 
 ; Concrete left identity *by computation*: (add zero two) reduces through
