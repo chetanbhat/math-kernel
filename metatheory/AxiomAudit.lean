@@ -1354,3 +1354,4 @@ import MiniKernel.SyntaxSugar
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.eqRecEquation_sound
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.eqRecProof_sound
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.eqRecValue_sound
+#print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.eqRecLeft_sound
