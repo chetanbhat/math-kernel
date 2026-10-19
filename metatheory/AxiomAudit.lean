@@ -1327,3 +1327,9 @@ import MiniKernel.SyntaxSugar
 #print axioms MiniKernel.DependentPi.unitNatSum_right_iota_preserves_type
 #print axioms MiniKernel.DependentPi.unitNatSum_left_root_step_preserves
 #print axioms MiniKernel.DependentPi.unitNatSum_right_root_step_preserves
+
+#print axioms MiniKernel.PortCorrespondence.proofAndSplitExpansion_erases
+#print axioms MiniKernel.PortCorrespondence.proofOrLeftExpansion_erases
+#print axioms MiniKernel.PortCorrespondence.proofOrRightExpansion_erases
+#print axioms MiniKernel.PortCorrespondence.proofAbsurdExpansion_erases
+#print axioms MiniKernel.PortCorrespondence.proofSumCasesExpansion_erases

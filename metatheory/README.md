@@ -139,20 +139,20 @@ field shifts. A source guard checks the matching elaborator branches. This is
 independent expansion evidence; it does not prove that the parsers or
 elaborators refine the Lean model for arbitrary source input.
 
-Rust and C# now accept recursive `(intro BODY)` proofs for Pi goals, plus
-`(induction BASE STEP)`, `(cases ZERO_CASE SUCCESSOR_CASE)`, `rfl`, and
-`(symm PROOF)`, `(trans MID LEFT RIGHT)`, `(split LEFT RIGHT)`, and
-`(left PROOF)`/`(right PROOF)`, and `(absurd EMPTY_PROOF)` forms. Equality symmetry and transitivity
-expand through existing `EqRec` constructors with dependent motives;
-conjunction split expands through the existing dependent-pair constructor;
-disjunction introductions use existing Sum injections. The ordinary kernel
-checks every proof. They elaborate to ordinary lambda, `NatRec`, `Refl`,
-`EqRec`, `Pair`, `Inl`, `Inr`, `SumRec`, and `EmptyRec` terms; the
-kernel checks all generated terms and still decides endpoint conversion.
-`examples/nat.mk` proves `0 + n = n` and checks nested binder lifting for
-induction and cases. This leaves the trusted calculus and Lean metatheory
-unchanged. Shared fixtures, exact Rust AST regressions, and a source guard
-check these expansions, but arbitrary source-to-AST refinement remains open.
+Rust and C# now accept recursive `(intro BODY)` proofs for Pi goals, Nat
+induction and cases, Sum cases, `rfl`, equality symmetry/transitivity,
+conjunction split, disjunction introductions, and empty elimination. Each form
+expands to existing core constructors such as `lambda`, `NatRec`, `SumRec`,
+`EqRec`, `Pair`, injections, and `EmptyRec`; the ordinary kernel checks the
+result. Nested binder examples exercise the generated lifts.
+
+`SyntaxSugar.lean` contains an independent core-term model for the macro
+expansions of conjunction split, disjunction injections, empty elimination,
+and Sum cases. The audited erasure equations connect each model expression to
+the expected core constructors, including the target-binder lifts for Sum
+cases. This formalizes the specified expansion equations, but arbitrary
+Rust/C# parser-to-AST refinement remains open. Shared examples, AST tests, and
+source guards provide additional regression evidence only.
 
 A total Lean `rustDefeqFuel` model now mirrors Rust's shared comparison fuel,
 sequential WHNF calls, numeral fast path (including the `u64` bound),

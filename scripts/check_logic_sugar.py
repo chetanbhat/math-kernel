@@ -59,6 +59,11 @@ require("Lean expansion model", lean,
         "propIffExpansion_isProp", "propOrExpansion_isProp",
         "propNotExpansion_isProp", "propForallExpansion_isProp",
         "propExistsExpansion_isProp")
+require("Lean proof macro model", lean,
+        "def proofAndSplitExpansion", "def proofOrLeftExpansion",
+        "def proofOrRightExpansion", "def proofAbsurdExpansion",
+        "def proofSumCasesExpansion", "proofSumCasesExpansion_erases",
+        "proofAndSplitExpansion_erases", "proofAbsurdExpansion_erases")
 for theorem in re.findall(r"^theorem\s+(\w+)", lean, re.M):
     require("AxiomAudit", audit, f"#print axioms MiniKernel.PortCorrespondence.{theorem}")
 

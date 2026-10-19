@@ -56,31 +56,25 @@ assumption. Definitions are non-recursive and unfold by delta reduction.
 
 The surface proof form `(intro BODY)` recursively elaborates against an
 expected `Pi`/`Prop.Forall`: it introduces that type's binder, checks `BODY`
-against the codomain, and constructs an ordinary lambda. The forms
-`(induction BASE STEP)` requires an expected outer `Pi`/`Prop.Forall` over
-`Nat`. `(cases ZERO_CASE SUCCESSOR_CASE)` handles such Nat goals or an outer
-`Pi`/`Prop.Forall` over `Sum`/`Prop.Or`; for Sum goals, both branches are
-explicit functions and elaborate through `SumRec`. These forms can also appear
-inside recursively elaborated `intro` bodies. The induction form builds
-the lambda binder, motive, and `NatRec` target from that expected type. The
-cases form supplies a zero proof and a function proving the successor case;
-its expansion inserts and ignores the `NatRec` induction-hypothesis binder.
+against the codomain, and constructs an ordinary lambda. `(induction BASE
+STEP)` requires an expected outer `Pi`/`Prop.Forall` over `Nat`. `(cases LEFT
+RIGHT)` handles such Nat goals or an outer `Pi`/`Prop.Forall` over `Sum` or
+`Prop.Or`; for Nat, the successor branch ignores the generated induction
+hypothesis, while Sum branches are explicit functions and elaborate through
+`SumRec`. These forms can appear inside recursively elaborated `intro` bodies.
+
 For an expected equality `(Eq A lhs rhs)`, `rfl` constructs `refl A lhs`; the
 ordinary checker still verifies `lhs` and `rhs` by definitional equality.
-`(symm PROOF)` elaborates `PROOF` against `(Eq A rhs lhs)` and constructs the
-corresponding `EqRec` with motive `fun y e => Eq A y rhs`. `(trans MID LEFT
-RIGHT)` checks its subproofs against `(Eq A lhs MID)` and `(Eq A MID rhs)`,
-then composes them with an `EqRec` motive that retains the right proof.
-`(split LEFT RIGHT)` accepts an expected `(Prop.And P Q)` and elaborates the
-two proofs to the existing `Sigma` pair constructor. `(left PROOF)` and
-`(right PROOF)` accept `(Prop.Or P Q)` or `(Sum P Q)` goals and elaborate to
-the existing injections. `(absurd EMPTY_PROOF)` elaborates to `EmptyRec` at
-the expected goal type. The kernel checks all component types. These macros
-add no typing rule or trusted kernel operation. The ordinary checker validates
-every generated term. These macros are untrusted
-syntax sugar and add no typing rule or trusted kernel operation. Nested tactic
-blocks, automatic goal solving, and induction over other datatypes are not
-provided. The introduction form can nest; it adds no new typing rule.
+`(symm PROOF)` constructs symmetry through `EqRec`. `(trans MID LEFT RIGHT)`
+checks the two equality proofs around an explicit midpoint and composes them
+through `EqRec`. `(split LEFT RIGHT)` accepts an expected `(Prop.And P Q)` and
+constructs its existing `Sigma` pair. `(left PROOF)` and `(right PROOF)` accept
+`Prop.Or` or `Sum` goals and construct the corresponding injections.
+`(absurd EMPTY_PROOF)` constructs `EmptyRec` at the expected goal type. The
+ordinary checker validates every generated term. These forms are untrusted
+syntax sugar: they add no typing rule or trusted kernel operation. Nested
+tactic blocks, automatic goal solving, and induction over other datatypes are
+not provided; `intro` is the only recursively nestable form.
 
 ## Built-in type rules
 

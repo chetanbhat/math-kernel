@@ -49,6 +49,49 @@ def propForallExpansion (name : String) (domain body : RustTerm) : RustTerm :=
 at the scope already extended with the named binder. -/
 def propExistsExpansion (domain body : RustTerm) : RustTerm := .sigma domain body
 
+/-- The `split` proof form constructs the encoded dependent pair. -/
+def proofAndSplitExpansion (left right proofLeft proofRight : RustTerm) : RustTerm :=
+  .pair (propAndExpansion left right) proofLeft proofRight
+
+/-- The `left` proof form constructs the existing Sum injection. -/
+def proofOrLeftExpansion (left right proof : RustTerm) : RustTerm :=
+  .inl (propOrExpansion left right) proof
+
+/-- The `right` proof form constructs the existing Sum injection. -/
+def proofOrRightExpansion (left right proof : RustTerm) : RustTerm :=
+  .inr (propOrExpansion left right) proof
+
+/-- Empty elimination elaborates directly to the existing EmptyRec rule. -/
+def proofAbsurdExpansion (target proof : RustTerm) : RustTerm :=
+  .emptyRec target proof
+
+/-- Sum cases introduce the target binder and lift all generated body terms
+under it before applying the core dependent SumRec eliminator. -/
+def proofSumCasesExpansion (name : String) (domain motive left right : RustTerm) : RustTerm :=
+  .lam name domain (.sumRec (lift (.lam name domain motive) 0 1)
+    (lift left 0 1) (lift right 0 1) (.bound 0))
+
+theorem proofAndSplitExpansion_erases (left right proofLeft proofRight : RustTerm) :
+    erase (proofAndSplitExpansion left right proofLeft proofRight) =
+      .pair (erase (propAndExpansion left right)) (erase proofLeft) (erase proofRight) := rfl
+
+theorem proofOrLeftExpansion_erases (left right proof : RustTerm) :
+    erase (proofOrLeftExpansion left right proof) =
+      .inl (erase (propOrExpansion left right)) (erase proof) := rfl
+
+theorem proofOrRightExpansion_erases (left right proof : RustTerm) :
+    erase (proofOrRightExpansion left right proof) =
+      .inr (erase (propOrExpansion left right)) (erase proof) := rfl
+
+theorem proofAbsurdExpansion_erases (target proof : RustTerm) :
+    erase (proofAbsurdExpansion target proof) = .emptyRec (erase target) (erase proof) := rfl
+
+theorem proofSumCasesExpansion_erases (name : String) (domain motive left right : RustTerm) :
+    erase (proofSumCasesExpansion name domain motive left right) =
+      .lam (erase domain) (.sumRec
+        (erase (lift (.lam name domain motive) 0 1))
+        (erase (lift left 0 1)) (erase (lift right 0 1)) (.var 0)) := rfl
+
 theorem propTrueExpansion_erases : erase propTrueExpansion =
     .pi .empty .empty := rfl
 
