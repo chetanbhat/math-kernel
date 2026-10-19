@@ -4022,6 +4022,148 @@ theorem rustDefeqFuel_sigmaBranch_inductionStep_conv
     (MiniKernel.DependentPi.Conv.trans hlamConv
       (MiniKernel.DependentPi.Conv.symm hrightOuterConv))
 
+/-- Turn the lambda branch's evaluator control and semantic induction step into
+the success theorem consumed by the global fuel induction. -/
+theorem rustDefeqFuel_lambdaBranch_success_sound
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right : RustTerm} {leftName rightName : String}
+    {domainLeft bodyLeft domainRight bodyRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {domainResult : RustDefeqFuelResult rightResult.remaining.val}
+    {bodyResult : RustDefeqFuelResult domainResult.remaining.val}
+    {result : RustDefeqFuelResult (fuel + 1)}
+    (hsyntax : left ≠ right) (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .lam leftName domainLeft bodyLeft)
+    (hrightShape : rightResult.term = .lam rightName domainRight bodyRight)
+    (hdomain : rustDefeqFuel context [] rightResult.remaining.val domainLeft domainRight = some domainResult)
+    (hdomainTrue : domainResult.equal = true)
+    (hbody : rustDefeqFuel ({ ty := domainLeft, value := none } :: context) []
+      domainResult.remaining.val bodyLeft bodyRight = some bodyResult)
+    (hbodyTrue : bodyResult.equal = true)
+    (hih : ∀ {subContext : RustRuntimeContext} {subFuel : Nat}
+      {subLeft subRight : RustTerm} {subResult : RustDefeqFuelResult subFuel},
+      subFuel < fuel + 1 → rustDefeqFuel subContext [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true → MiniKernel.DependentPi.ScopedConv
+        (instantiatedRuntimeContext subContext).length
+        (instantiateRuntimeTerm subContext (erase subLeft))
+        (instantiateRuntimeTerm subContext (erase subRight)))
+    (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
+    result.equal = true ∧ MiniKernel.DependentPi.ScopedConv
+      (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hcontrol := rustDefeqFuel_lambdaBranch_control context hsyntax hpostSyntax
+    hleftWhnf hrightWhnf hleftShape hrightShape hdomain hdomainTrue hbody hbodyTrue
+  have hconv := rustDefeqFuel_lambdaBranch_inductionStep_conv context
+    hleftWhnf hrightWhnf hleftShape hrightShape hdomain hdomainTrue hbody hbodyTrue
+    (fun hlt heval' htrue => (hih hlt heval' htrue).1)
+  rw [hcontrol] at heval
+  injection heval with heq
+  subst result
+  exact ⟨rfl, hconv, hleftScoped, hrightScoped⟩
+
+
+/-- Turn the Pi branch's evaluator control and semantic induction step into
+the success theorem consumed by the global fuel induction. -/
+theorem rustDefeqFuel_piBranch_success_sound
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right : RustTerm} {leftName rightName : String}
+    {domainLeft bodyLeft domainRight bodyRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {domainResult : RustDefeqFuelResult rightResult.remaining.val}
+    {bodyResult : RustDefeqFuelResult domainResult.remaining.val}
+    {result : RustDefeqFuelResult (fuel + 1)}
+    (hsyntax : left ≠ right) (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .pi leftName domainLeft bodyLeft)
+    (hrightShape : rightResult.term = .pi rightName domainRight bodyRight)
+    (hdomain : rustDefeqFuel context [] rightResult.remaining.val domainLeft domainRight = some domainResult)
+    (hdomainTrue : domainResult.equal = true)
+    (hbody : rustDefeqFuel ({ ty := domainLeft, value := none } :: context) []
+      domainResult.remaining.val bodyLeft bodyRight = some bodyResult)
+    (hbodyTrue : bodyResult.equal = true)
+    (hih : ∀ {subContext : RustRuntimeContext} {subFuel : Nat}
+      {subLeft subRight : RustTerm} {subResult : RustDefeqFuelResult subFuel},
+      subFuel < fuel + 1 → rustDefeqFuel subContext [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true → MiniKernel.DependentPi.ScopedConv
+        (instantiatedRuntimeContext subContext).length
+        (instantiateRuntimeTerm subContext (erase subLeft))
+        (instantiateRuntimeTerm subContext (erase subRight)))
+    (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
+    result.equal = true ∧ MiniKernel.DependentPi.ScopedConv
+      (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hcontrol := rustDefeqFuel_piBranch_control context hsyntax hpostSyntax
+    hleftWhnf hrightWhnf hleftShape hrightShape hdomain hdomainTrue hbody hbodyTrue
+  have hconv := rustDefeqFuel_piBranch_inductionStep_conv context
+    hleftWhnf hrightWhnf hleftShape hrightShape hdomain hdomainTrue hbody hbodyTrue
+    (fun hlt heval' htrue => (hih hlt heval' htrue).1)
+  rw [hcontrol] at heval
+  injection heval with heq
+  subst result
+  exact ⟨rfl, hconv, hleftScoped, hrightScoped⟩
+
+
+/-- Turn the Sigma branch's evaluator control and semantic induction step into
+the success theorem consumed by the global fuel induction. -/
+theorem rustDefeqFuel_sigmaBranch_success_sound
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right : RustTerm} {domainLeft bodyLeft domainRight bodyRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {domainResult : RustDefeqFuelResult rightResult.remaining.val}
+    {bodyResult : RustDefeqFuelResult domainResult.remaining.val}
+    {result : RustDefeqFuelResult (fuel + 1)}
+    (hsyntax : left ≠ right) (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .sigma domainLeft bodyLeft)
+    (hrightShape : rightResult.term = .sigma domainRight bodyRight)
+    (hdomain : rustDefeqFuel context [] rightResult.remaining.val domainLeft domainRight = some domainResult)
+    (hdomainTrue : domainResult.equal = true)
+    (hbody : rustDefeqFuel ({ ty := domainLeft, value := none } :: context) []
+      domainResult.remaining.val bodyLeft bodyRight = some bodyResult)
+    (hbodyTrue : bodyResult.equal = true)
+    (hih : ∀ {subContext : RustRuntimeContext} {subFuel : Nat}
+      {subLeft subRight : RustTerm} {subResult : RustDefeqFuelResult subFuel},
+      subFuel < fuel + 1 → rustDefeqFuel subContext [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true → MiniKernel.DependentPi.ScopedConv
+        (instantiatedRuntimeContext subContext).length
+        (instantiateRuntimeTerm subContext (erase subLeft))
+        (instantiateRuntimeTerm subContext (erase subRight)))
+    (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
+    result.equal = true ∧ MiniKernel.DependentPi.ScopedConv
+      (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hcontrol := rustDefeqFuel_sigmaBranch_control context hsyntax hpostSyntax
+    hleftWhnf hrightWhnf hleftShape hrightShape hdomain hdomainTrue hbody hbodyTrue
+  have hconv := rustDefeqFuel_sigmaBranch_inductionStep_conv context
+    hleftWhnf hrightWhnf hleftShape hrightShape hdomain hdomainTrue hbody hbodyTrue
+    (fun hlt heval' htrue => (hih hlt heval' htrue).1)
+  rw [hcontrol] at heval
+  injection heval with heq
+  subst result
+  exact ⟨rfl, hconv, hleftScoped, hrightScoped⟩
+
 
 /-- Exact syntax is accepted before consulting fuel, leaving the budget intact. -/
 theorem rustDefeqFuel_syntax_fastPath (context : RustRuntimeContext)
