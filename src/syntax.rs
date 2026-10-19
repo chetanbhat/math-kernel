@@ -2734,6 +2734,67 @@ fn elab_rw_in_proof(
     })())
 }
 
+/// Repeatedly transport a local fact through applicable visible equalities,
+/// lowering each selected rewrite to the checked `rw-in`/`Let` expansion.
+fn elab_simp_in_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    let items = match raw {
+        RawTerm::List(items) if !items.is_empty() && matches!(&items[0], RawTerm::Atom(h) if h == "simp-in") => items,
+        _ => return None,
+    };
+    Some((|| {
+        if items.len() != 3 || !matches!(&items[1], RawTerm::Atom(_)) {
+            return Err("usage: (simp-in LOCAL_FACT BODY)".into());
+        }
+        let RawTerm::Atom(target_name) = &items[1] else { unreachable!() };
+        let target = facts.iter().rev().find(|fact| fact.name == *target_name && fact.depth > 0
+            && fact.depth <= scope.len() && scope[fact.depth - 1] == fact.name
+            && !scope[fact.depth..].iter().any(|name| name == &fact.name)
+            && fact.raw_ty.as_ref().is_some_and(|ty| scope[fact.depth..].iter().all(|name| !raw_contains_free_atom(ty, name))))
+            .ok_or_else(|| format!("simp-in target `{target_name}` is not a visible typed local fact"))?;
+        let mut goal = target.raw_ty.as_ref().unwrap().clone();
+        let mut steps = Vec::new();
+        let mut used_names = Vec::new();
+        let mut budget = 4096usize;
+        for _ in 0..facts.len() {
+            let mut changed = false;
+            for fact in facts.iter().rev() {
+                if budget == 0 { break; }
+                budget -= 1;
+                if fact.name == *target_name || used_names.contains(&fact.name) { continue; }
+                if fact.depth == 0 {
+                    if scope.iter().any(|name| name == &fact.name) { continue; }
+                } else if fact.depth > scope.len() || scope[fact.depth - 1] != fact.name
+                    || scope[fact.depth..].iter().any(|name| name == &fact.name)
+                    || fact.raw_ty.as_ref().is_some_and(|ty| scope[fact.depth..].iter().any(|name| raw_contains_free_atom(ty, name))) { continue; }
+                let Some(RawTerm::List(eq)) = &fact.raw_ty else { continue; };
+                if eq.len() != 4 || !matches!(&eq[0], RawTerm::Atom(head) if head == "Eq") { continue; }
+                let (forward, found) = replace_rewrite_raw(&goal, &eq[2], &eq[3], &mut scope.clone())?;
+                let rewritten = if found { Some(forward) } else {
+                    let (backward, found) = replace_rewrite_raw(&goal, &eq[3], &eq[2], &mut scope.clone())?;
+                    found.then_some(backward)
+                };
+                if let Some(rewritten) = rewritten {
+                    goal = rewritten;
+                    steps.push(fact.name.clone());
+                    used_names.push(fact.name.clone());
+                    changed = true;
+                }
+            }
+            if !changed || budget == 0 { break; }
+        }
+        let mut expanded = items[2].clone();
+        for equality in steps.iter().rev() {
+            expanded = RawTerm::List(vec![RawTerm::Atom("rw-in".into()), RawTerm::Atom(target_name.clone()), RawTerm::Atom(equality.clone()), expanded]);
+        }
+        elab_proof(&expanded, expected, &mut scope.clone(), &mut facts.clone())
+    })())
+}
+
 /// Elaborate conjunction introduction from the encoded `Sigma` pair.
 fn elab_split_proof(
     raw: &RawTerm,
@@ -3035,6 +3096,9 @@ fn elab_proof(
             }
             return elab_term(&xs[1], scope);
         }
+    }
+    if let Some(result) = elab_simp_in_proof(raw, expected, scope, facts) {
+        return result;
     }
     if let Some(result) = elab_rw_in_proof(raw, expected, scope, facts) {
         return result;

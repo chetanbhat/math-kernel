@@ -1793,6 +1793,54 @@ public static class Syntax
         throw new KernelException("no local contradiction proves Empty");
     }
 
+    private static Term? ElabSimpInProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0 || items[0] is not RawTerm.Atom("simp-in")) return null;
+        if (items.Length != 3 || items[1] is not RawTerm.Atom(var targetName))
+            throw new KernelException("usage: (simp-in LOCAL_FACT BODY)");
+        LocalFact? target = facts.LastOrDefault(fact => fact.Name == targetName && fact.Depth > 0
+            && fact.Depth <= scope.Count && scope[fact.Depth - 1] == fact.Name
+            && !scope.Skip(fact.Depth).Contains(fact.Name)
+            && (fact.RawType is not null && !scope.Skip(fact.Depth).Any(newName => RawContainsFreeAtom(fact.RawType, newName))));
+        if (target?.RawType is null) throw new KernelException($"simp-in target `{targetName}` is not a visible typed local fact");
+        RawTerm goal = target.RawType;
+        var steps = new List<string>();
+        var usedNames = new HashSet<string>();
+        int budget = 4096;
+        for (int pass = 0; pass < facts.Count; pass++)
+        {
+            bool changed = false;
+            foreach (LocalFact fact in facts.AsEnumerable().Reverse())
+            {
+                if (budget == 0) break;
+                budget--;
+                if (fact.Name == targetName || usedNames.Contains(fact.Name)) continue;
+                if (fact.Depth == 0)
+                {
+                    if (scope.Contains(fact.Name)) continue;
+                }
+                else if (fact.Depth > scope.Count || scope[fact.Depth - 1] != fact.Name
+                    || scope.Skip(fact.Depth).Contains(fact.Name)
+                    || fact.RawType is not null && scope.Skip(fact.Depth).Any(newName => RawContainsFreeAtom(fact.RawType, newName))) continue;
+                if (fact.RawType is not RawTerm.Seq(var eq) || eq.Length != 4 || eq[0] is not RawTerm.Atom("Eq")) continue;
+                var (forward, found) = ReplaceRewriteRaw(goal, eq[2], eq[3], new List<string>(scope));
+                RawTerm? rewritten = found ? forward : null;
+                if (!found)
+                {
+                    var (backward, reverseFound) = ReplaceRewriteRaw(goal, eq[3], eq[2], new List<string>(scope));
+                    if (reverseFound) rewritten = backward;
+                }
+                if (rewritten is not null)
+                { goal = rewritten; steps.Add(fact.Name); usedNames.Add(fact.Name); changed = true; }
+            }
+            if (!changed || budget == 0) break;
+        }
+        RawTerm expanded = items[2];
+        foreach (string equality in steps.AsEnumerable().Reverse())
+            expanded = new RawTerm.Seq([new RawTerm.Atom("rw-in"), new RawTerm.Atom(targetName), new RawTerm.Atom(equality), expanded]);
+        return ElabProof(expanded, expected, new List<string>(scope), new List<LocalFact>(facts));
+    }
+
     private static Term? ElabRwInProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0 || items[0] is not RawTerm.Atom("rw-in")) return null;
@@ -1853,7 +1901,8 @@ public static class Syntax
             if (exactItems.Length != 2) throw new KernelException("usage: (exact TERM)");
             return ElabTerm(exactItems[1], scope);
         }
-        Term? elaborated = ElabRwInProof(raw, expected, scope, facts)
+        Term? elaborated = ElabSimpInProof(raw, expected, scope, facts)
+            ?? ElabRwInProof(raw, expected, scope, facts)
             ?? ElabContradictionProof(raw, expected, scope, facts)
             ?? ElabAssumptionProof(raw, expected, scope, facts)
             ?? ElabIntroProof(raw, expected, scope, facts)
