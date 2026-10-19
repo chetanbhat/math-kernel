@@ -138,7 +138,9 @@ types into the declarative application rule, retaining dependent result-type
 substitution. A further theorem derives the function conversion from
 successful fuelled WHNF in an assumption-only runtime context, then composes
 the rule. The argument's check-conversion witness stays explicit. Executable
-`check` correspondence is still open.
+`check` correspondence is still open. For the empty global environment, a
+conversion-aware application derivation now packages into the successful
+public-check contract, including expected-type validation.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes

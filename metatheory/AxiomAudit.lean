@@ -27,6 +27,7 @@ import MiniKernel.Sum
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_emptyGlobals_preserves_typing_sum
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_resolvedGlobals_preserves_typing_sum
 #print axioms MiniKernel.PortCorrespondence.RustInferFragment.application_ofScopedConversions
+#print axioms MiniKernel.PortCorrespondence.RustAppInfer.successfulCheck_empty
 #print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTermAux_of_noValues
 #print axioms MiniKernel.substAt_eq_of_scoped
 #print axioms MiniKernel.Scoped.mono

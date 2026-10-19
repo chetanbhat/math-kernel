@@ -843,6 +843,10 @@ provide the function-shape premise; executable check success still needs its
 own correspondence proof. `application_ofFuelledFunctionType` now composes
 that WHNF-derived function shape with the conversion-aware application bridge.
 It retains the successful argument-check conversion as an explicit premise.
+In the empty global environment, `RustAppInfer.successfulCheck_empty` then
+turns the resulting application derivation and a well-typed expected type into
+the public `SuccessfulCheck` contract, including source closure and the
+mandatory expected-type validation premise.
 The
 same reference function now
 covers exact-shape first and second projections from inferred Sigma types,

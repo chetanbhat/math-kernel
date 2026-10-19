@@ -8257,6 +8257,32 @@ theorem RustAppInfer.sound {maxLevel : Nat} {context : RustContext}
         .convert harg.soundConv hargConv'
       exact erased_application_rule_sum context _ _ _ _ (.base hfn') (.base harg')
 
+/-- In the empty global context, a conversion-aware application derivation plus
+an expected type inhabiting a sort gives the public successful-check contract.
+This includes the checker's separate validation of the expected type. -/
+theorem RustAppInfer.successfulCheck_empty {maxLevel : Nat}
+    {term inferred expected : RustTerm} {level : Nat}
+    (hinfer : RustAppInfer maxLevel [] term inferred)
+    (hconversion : MiniKernel.DependentPi.ScopedConv 0
+      (erase inferred) (erase expected))
+    (hexpected : MiniKernel.DependentPi.HasTypeSum []
+      (erase expected) (.sort level)) :
+    SuccessfulCheck [] term expected := by
+  have htyped := hinfer.sound
+  have hchecked : MiniKernel.DependentPi.HasTypeSum []
+      (erase term) (erase expected) := .convert htyped hconversion
+  have htermScope := MiniKernel.DependentPi.HasTypeSum.scoped htyped
+    MiniKernel.DependentPi.ContextScoped.nil
+  have hexpectedScope := MiniKernel.DependentPi.HasTypeSum.scoped hexpected
+    MiniKernel.DependentPi.ContextScoped.nil
+  refine SuccessfulCheck.returnsUnit (level := level) ?_ ?_ ?_ ?_
+  · simpa [erase] using htermScope.1
+  · simpa [erase] using hexpectedScope.1
+  · simpa [erase, resolveGlobalNames_nil, resolvedRuntimeContext,
+      runtimeEnvironmentContext, eraseRuntimeContextTypes] using hexpected
+  · simpa [erase, resolveGlobalNames_nil, resolvedRuntimeContext,
+      runtimeEnvironmentContext, eraseRuntimeContextTypes] using hchecked
+
 /-- Sum-extended application inference uses the same scoped conversion
 premises, but recursive results may now include Sum formation and injections. -/
 inductive RustSumAppInfer (maxLevel : Nat) (context : RustContext) :
