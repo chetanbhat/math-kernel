@@ -1774,7 +1774,7 @@ theorem rustDefeqFuel_successorBranch_inductionStep
       subFuel < fuel + 1 →
       rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
       subResult.equal = true →
-      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+      MiniKernel.DependentPi.Conv
         (instantiateRuntimeTerm context (erase subLeft))
         (instantiateRuntimeTerm context (erase subRight))) :
     (rustDefeqFuel context [] (fuel + 1) left right =
@@ -1814,7 +1814,7 @@ theorem rustDefeqFuel_successorBranch_inductionStep
     hpredecessor hpredecessorEqual
   exact ⟨hmodel, ⟨MiniKernel.DependentPi.Conv.trans hleftOuterConv
       (MiniKernel.DependentPi.Conv.trans
-        (MiniKernel.DependentPi.Conv.succ hpredecessorConv.1)
+        (MiniKernel.DependentPi.Conv.succ hpredecessorConv)
         (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
     hleftScoped, hrightScoped⟩⟩
 
@@ -1848,7 +1848,7 @@ theorem rustDefeqFuel_successorBranch_success_sound
       subFuel < fuel + 1 →
       rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
       subResult.equal = true →
-      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+      MiniKernel.DependentPi.Conv
         (instantiateRuntimeTerm context (erase subLeft))
         (instantiateRuntimeTerm context (erase subRight)))
     (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
