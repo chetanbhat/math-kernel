@@ -2287,6 +2287,132 @@ theorem rustDefeq_numerals_byValue
       (MiniKernel.DependentPi.Conv.symm (rustNatValue_toConv hrightValue)),
     hleftScoped, hrightScoped⟩
 
+/-- Projection comparison derives the projected-term conversion from fuelled
+WHNF runs and composes it through `fst`. -/
+theorem rustDefeq_fst_afterFuelledWhnf
+    (runtimeContext : RustRuntimeContext)
+    {left right pairLeft pairRight : RustTerm}
+    {leftFuel rightFuel pairLeftFuel pairRightFuel : Nat}
+    {leftResult : WhnfFuelResult leftFuel} {rightResult : WhnfFuelResult rightFuel}
+    {pairLeftResult : WhnfFuelResult pairLeftFuel}
+    {pairRightResult : WhnfFuelResult pairRightFuel}
+    {pairCommon : RustTerm}
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase right)))
+    (hleftWhnf : rustWhnfFuel runtimeContext [] leftFuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel runtimeContext [] rightFuel right = some rightResult)
+    (hleftShape : leftResult.term = .fst pairLeft)
+    (hrightShape : rightResult.term = .fst pairRight)
+    (hpairLeftWhnf : rustWhnfFuel runtimeContext [] pairLeftFuel pairLeft =
+      some pairLeftResult)
+    (hpairRightWhnf : rustWhnfFuel runtimeContext [] pairRightFuel pairRight =
+      some pairRightResult)
+    (hpairLeftShape : pairLeftResult.term = pairCommon)
+    (hpairRightShape : pairRightResult.term = pairCommon) :
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase left))
+      (instantiateRuntimeTerm runtimeContext (erase right)) := by
+  have hleftTrace : RustRuntimeWhnfMultiStep runtimeContext [] left (.fst pairLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound runtimeContext [] leftFuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep runtimeContext [] right (.fst pairRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound runtimeContext [] rightFuel right hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightOuter := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  have hleftOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm runtimeContext (erase left))
+      (.fst (instantiateRuntimeTerm runtimeContext (erase pairLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_fst] using
+      hleftOuter.1
+  have hrightOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm runtimeContext (erase right))
+      (.fst (instantiateRuntimeTerm runtimeContext (erase pairRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_fst] using
+      hrightOuter.1
+  have hleftPairScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase pairLeft)) := by
+    simpa [MiniKernel.Scoped, hleftShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_fst] using hleftOuter.2.2
+  have hrightPairScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase pairRight)) := by
+    simpa [MiniKernel.Scoped, hrightShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_fst] using hrightOuter.2.2
+  have hpairConv := rustWhnfFuel_commonTarget_instantiated_scopedConv runtimeContext
+    hleftPairScoped hrightPairScoped hpairLeftWhnf hpairRightWhnf
+      hpairLeftShape hpairRightShape
+  have hfstConv : MiniKernel.DependentPi.Conv
+      (.fst (instantiateRuntimeTerm runtimeContext (erase pairLeft)))
+      (.fst (instantiateRuntimeTerm runtimeContext (erase pairRight))) :=
+    MiniKernel.DependentPi.Conv.fst hpairConv.1
+  exact ⟨MiniKernel.DependentPi.Conv.trans hleftOuterConv
+      (MiniKernel.DependentPi.Conv.trans hfstConv
+        (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
+    hleftScoped, hrightScoped⟩
+
+/-- Projection comparison derives the projected-term conversion from fuelled
+WHNF runs and composes it through `snd`. -/
+theorem rustDefeq_snd_afterFuelledWhnf
+    (runtimeContext : RustRuntimeContext)
+    {left right pairLeft pairRight : RustTerm}
+    {leftFuel rightFuel pairLeftFuel pairRightFuel : Nat}
+    {leftResult : WhnfFuelResult leftFuel} {rightResult : WhnfFuelResult rightFuel}
+    {pairLeftResult : WhnfFuelResult pairLeftFuel}
+    {pairRightResult : WhnfFuelResult pairRightFuel}
+    {pairCommon : RustTerm}
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase right)))
+    (hleftWhnf : rustWhnfFuel runtimeContext [] leftFuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel runtimeContext [] rightFuel right = some rightResult)
+    (hleftShape : leftResult.term = .snd pairLeft)
+    (hrightShape : rightResult.term = .snd pairRight)
+    (hpairLeftWhnf : rustWhnfFuel runtimeContext [] pairLeftFuel pairLeft =
+      some pairLeftResult)
+    (hpairRightWhnf : rustWhnfFuel runtimeContext [] pairRightFuel pairRight =
+      some pairRightResult)
+    (hpairLeftShape : pairLeftResult.term = pairCommon)
+    (hpairRightShape : pairRightResult.term = pairCommon) :
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase left))
+      (instantiateRuntimeTerm runtimeContext (erase right)) := by
+  have hleftTrace : RustRuntimeWhnfMultiStep runtimeContext [] left (.snd pairLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound runtimeContext [] leftFuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep runtimeContext [] right (.snd pairRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound runtimeContext [] rightFuel right hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightOuter := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  have hleftOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm runtimeContext (erase left))
+      (.snd (instantiateRuntimeTerm runtimeContext (erase pairLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_snd] using
+      hleftOuter.1
+  have hrightOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm runtimeContext (erase right))
+      (.snd (instantiateRuntimeTerm runtimeContext (erase pairRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_snd] using
+      hrightOuter.1
+  have hleftPairScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase pairLeft)) := by
+    simpa [MiniKernel.Scoped, hleftShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_snd] using hleftOuter.2.2
+  have hrightPairScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase pairRight)) := by
+    simpa [MiniKernel.Scoped, hrightShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_snd] using hrightOuter.2.2
+  have hpairConv := rustWhnfFuel_commonTarget_instantiated_scopedConv runtimeContext
+    hleftPairScoped hrightPairScoped hpairLeftWhnf hpairRightWhnf
+      hpairLeftShape hpairRightShape
+  have hsndConv : MiniKernel.DependentPi.Conv
+      (.snd (instantiateRuntimeTerm runtimeContext (erase pairLeft)))
+      (.snd (instantiateRuntimeTerm runtimeContext (erase pairRight))) :=
+    MiniKernel.DependentPi.Conv.snd hpairConv.1
+  exact ⟨MiniKernel.DependentPi.Conv.trans hleftOuterConv
+      (MiniKernel.DependentPi.Conv.trans hsndConv
+        (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
+    hleftScoped, hrightScoped⟩
+
 /-- Algorithm-shaped application case for definitional comparison. Each whole
 term WHNF reaches an application; the recursive function and argument
 comparisons may each normalize to their own common term. Congruence combines

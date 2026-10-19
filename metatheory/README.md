@@ -185,7 +185,9 @@ Sum comparison now derives both nonbinding components through independent
 fuelled WHNF runs. The numeral branch maps `Zero`, successor spines, and
 compact literals to canonical unary numerals; equal values therefore produce
 Lean conversion even when the syntax differs. Rust's checked-`u64` resource
-limit remains outside this mathematical value theorem.
+limit remains outside this mathematical value theorem. First and second
+projections now derive their operand conversions from fuelled WHNF and use
+the matching congruence rules.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes
