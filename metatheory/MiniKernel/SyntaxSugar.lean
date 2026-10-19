@@ -280,6 +280,28 @@ theorem proofAndSplitExpansion_hasType {context : List CoreTerm}
   rw [_root_.MiniKernel.liftBy_zero]
   exact hproofRight
 
+/-- Existential introduction uses the expected dependent Sigma annotation. -/
+def proofExistsExpansion (domain body witness proof : RustTerm) : RustTerm :=
+  .pair (propExistsExpansion domain body) witness proof
+
+theorem proofExistsExpansion_erases (domain body witness proof : RustTerm) :
+    erase (proofExistsExpansion domain body witness proof) =
+      .pair (erase (propExistsExpansion domain body)) (erase witness) (erase proof) := rfl
+
+/-- A generated existential pair is well typed when its witness inhabits the
+domain and its proof inhabits the codomain instantiated at that witness. -/
+theorem proofExistsExpansion_hasType {context : List CoreTerm}
+    {domain body witness proof : RustTerm} {domainLevel bodyLevel : Nat}
+    (hdomain : HasTypeSum context (erase domain) (.sort domainLevel))
+    (hbody : HasTypeSum (erase domain :: context) (erase body) (.sort bodyLevel))
+    (hwitness : HasTypeSum context (erase witness) (erase domain))
+    (hproof : HasTypeSum context (erase proof)
+      (_root_.MiniKernel.substTop (erase witness) (erase body))) :
+    HasTypeSum context (erase (proofExistsExpansion domain body witness proof))
+      (erase (propExistsExpansion domain body)) := by
+  rw [proofExistsExpansion_erases, propExistsExpansion_erases]
+  exact .pair hdomain hbody hwitness hproof
+
 /-- The left disjunction introduction has the encoded Sum type. -/
 theorem proofOrLeftExpansion_hasType {context : List CoreTerm}
     {left right proof : RustTerm} {leftLevel rightLevel : Nat}

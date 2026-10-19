@@ -141,19 +141,20 @@ elaborators refine the Lean model for arbitrary source input.
 
 Rust and C# now accept recursive `(intro BODY)` proofs for Pi goals, Nat
 induction and cases, Sum cases, `rfl`, equality symmetry/transitivity,
-conjunction split, disjunction introductions, and empty elimination. Each form
+conjunction split, existential introduction, disjunction introductions, and
+empty elimination. Each form
 expands to existing core constructors such as `lambda`, `NatRec`, `SumRec`,
 `EqRec`, `Pair`, injections, and `EmptyRec`; the ordinary kernel checks the
 result. Nested binder examples exercise the generated lifts.
 
 `SyntaxSugar.lean` contains an independent core-term model for the macro
-expansions of conjunction split, disjunction injections, empty elimination,
-and Sum cases. The audited erasure equations connect each model expression to
+expansions of conjunction split, existential introduction, disjunction
+injections, empty elimination, and Sum cases. The audited erasure equations connect each model expression to
 the expected core constructors, including the target-binder lifts for Sum
 cases. Audited typing theorems show the generated Nat-induction lambda and Nat-cases
 expansion are well typed from the existing `NatRec` premises. They also establish that the
-generated And pair, Or injections, and Empty elimination are well typed from
-their component typing premises. A further Sum-cases typing theorem applies the dependent
+generated And pair, existential Sigma pair, Or injections, and Empty
+elimination are well typed from their component typing premises. A further Sum-cases typing theorem applies the dependent
 `SumRec` rule to the generated lambda when the motive, lifted branches, and
 target satisfy its premises in the target-extended context. These statements
 concern the modeled expansions; arbitrary Rust/C# parser-to-AST refinement remains open. Shared examples, AST tests, and

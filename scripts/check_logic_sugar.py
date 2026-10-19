@@ -38,6 +38,9 @@ require("Rust proposition aliases", rust_aliases,
         'Term::Sum(Box::new(a), Box::new(b))')
 require("Rust proposition atoms", rust,
         '"Prop.True" => Ok(Term::Pi(', '"Prop.False" => Ok(Term::Empty)')
+require("Rust existential introduction", rust,
+        "fn elab_exists_proof(", 'head == "exists"', 'head == "Prop.Exists"',
+        "Term::Pair(Box::new(sigma_ty)")
 
 csharp_aliases = csharp.split('case "Prop.Forall" or "Prop.Exists"', 1)[1].split('case "Sigma" when', 1)[0]
 require("C# proposition aliases", csharp_aliases,
@@ -48,6 +51,9 @@ require("C# proposition aliases", csharp_aliases,
 require("C# proposition atoms", csharp,
         '"Prop.True" => new Term.Pi("_true", new Term.Empty(), new Term.Empty())',
         '"Prop.False" => new Term.Empty()')
+require("C# existential introduction", csharp,
+        "ElabExistsProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        'Atom("exists")', 'Atom("Prop.Exists")', "new Term.Pair(sigmaTy, witness, proof)")
 
 require("Lean expansion model", lean,
         "def propTrueExpansion", "def propFalseExpansion", "def propAndExpansion",
@@ -62,7 +68,9 @@ require("Lean expansion model", lean,
 require("Lean proof macro model", lean,
         "def proofAndSplitExpansion", "def proofOrLeftExpansion",
         "def proofOrRightExpansion", "def proofAbsurdExpansion",
-        "def proofSumCasesExpansion", "proofSumCasesExpansion_erases",
+        "def proofExistsExpansion", "proofExistsExpansion_erases",
+        "proofExistsExpansion_hasType", "def proofSumCasesExpansion",
+        "proofSumCasesExpansion_erases",
         "proofAndSplitExpansion_erases", "proofAbsurdExpansion_erases",
         "proofAndSplitExpansion_hasType", "proofOrLeftExpansion_hasType",
         "proofOrRightExpansion_hasType", "proofAbsurdExpansion_hasType",

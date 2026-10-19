@@ -7,7 +7,7 @@
 ; Forall and Exists elaborate to dependent Pi and Sigma.
 (check (lam (n : Nat) (refl Nat n))
   (Prop.Forall (n : Nat) (Eq Nat n n)))
-(check (pair (Prop.Exists (n : Nat) (Eq Nat n n)) 2 (refl Nat 2))
+(check (exists 2 (refl Nat 2))
   (Prop.Exists (n : Nat) (Eq Nat n n)))
 
 ; And and Or elaborate to Sigma and Sum. The And codomain is shifted beneath

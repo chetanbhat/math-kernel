@@ -1343,3 +1343,5 @@ import MiniKernel.SyntaxSugar
 #print axioms MiniKernel.PortCorrespondence.proofNatCasesStep_erases
 #print axioms MiniKernel.PortCorrespondence.proofNatCasesExpansion_erases
 #print axioms MiniKernel.PortCorrespondence.proofNatCasesExpansion_hasType
+#print axioms MiniKernel.PortCorrespondence.proofExistsExpansion_erases
+#print axioms MiniKernel.PortCorrespondence.proofExistsExpansion_hasType

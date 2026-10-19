@@ -767,6 +767,23 @@ public static class Syntax
         return new Term.Pair(sigmaTy, left, right);
     }
 
+    /// <summary>Elaborate existential introduction through the Sigma pair constructor.</summary>
+    private static Term? ElabExistsProof(RawTerm raw, RawTerm expected, List<string> scope)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0
+            || items[0] is not RawTerm.Atom("exists"))
+            return null;
+        if (items.Length != 3)
+            throw new KernelException("usage: (exists WITNESS PROOF)");
+        if (expected is not RawTerm.Seq(var expectedItems) || expectedItems.Length != 3
+            || expectedItems[0] is not RawTerm.Atom("Prop.Exists"))
+            throw new KernelException("exists proof expects a `(Prop.Exists (x : A) BODY)` goal");
+        Term sigmaTy = ElabTerm(expected, scope);
+        Term witness = ElabTerm(items[1], scope);
+        Term proof = ElabTerm(items[2], scope);
+        return new Term.Pair(sigmaTy, witness, proof);
+    }
+
     /// <summary>Elaborate disjunction introduction through Sum injections.</summary>
     private static Term? ElabOrIntroProof(RawTerm raw, RawTerm expected, List<string> scope)
     {
@@ -810,6 +827,7 @@ public static class Syntax
             ?? ElabTransProof(raw, expected, scope)
             ?? ElabSplitProof(raw, expected, scope)
             ?? ElabOrIntroProof(raw, expected, scope)
+            ?? ElabExistsProof(raw, expected, scope)
             ?? ElabAbsurdProof(raw, expected, scope);
         return elaborated ?? ElabTerm(raw, scope);
     }

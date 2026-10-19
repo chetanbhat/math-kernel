@@ -673,6 +673,9 @@ public static class SelfTest
         ExpectFail("absurd_requires_empty_proof", () =>
             Syntax.ElaborateSource("(check (absurd zero) Nat)"));
 
+        ExpectFail("exists_requires_exists_expected_type", () =>
+            Syntax.ElaborateSource("(check (exists zero zero) Nat)"));
+
         ExpectFail("rejects_unknown_const", () =>
             Syntax.ElaborateSource("(check nosuchthing Nat)"));
 

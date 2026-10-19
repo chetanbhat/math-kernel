@@ -68,7 +68,9 @@ ordinary checker still verifies `lhs` and `rhs` by definitional equality.
 `(symm PROOF)` constructs symmetry through `EqRec`. `(trans MID LEFT RIGHT)`
 checks the two equality proofs around an explicit midpoint and composes them
 through `EqRec`. `(split LEFT RIGHT)` accepts an expected `(Prop.And P Q)` and
-constructs its existing `Sigma` pair. `(left PROOF)` and `(right PROOF)` accept
+constructs its existing `Sigma` pair. `(exists WITNESS PROOF)` accepts
+`Prop.Exists` and supplies its dependent Sigma pair; the ordinary checker
+validates the witness and proof at the substituted codomain. `(left PROOF)` and `(right PROOF)` accept
 `Prop.Or` or `Sum` goals and construct the corresponding injections.
 `(absurd EMPTY_PROOF)` constructs `EmptyRec` at the expected goal type. The
 ordinary checker validates every generated term. These forms are untrusted
@@ -78,7 +80,9 @@ not provided; `intro` is the only recursively nestable form. In the independent
 Lean model, audited typing theorems show the generated Nat-induction lambda
 and Nat-cases expansion are well typed from the `NatRec` premises. The generated And pair, Or
 injections, and Empty elimination are well typed when their component terms
-have the stated types. A further theorem types the Sum-cases lambda from the dependent
+have the stated types. Existential introduction is well typed when the witness
+inhabits its domain and the proof inhabits the codomain instantiated at that
+witness. A further theorem types the Sum-cases lambda from the dependent
 `SumRec` rule's motive, lifted branches, and target premises in the target-
 extended context. These are theorems about the model expansions; arbitrary
 Rust/C# source-to-AST refinement remains open.

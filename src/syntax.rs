@@ -1057,6 +1057,33 @@ fn elab_split_proof(
     })())
 }
 
+/// Elaborate existential introduction into the existing dependent Sigma pair.
+fn elab_exists_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+) -> Option<Result<Term, String>> {
+    let args = match raw {
+        RawTerm::List(items) if !items.is_empty()
+            && matches!(&items[0], RawTerm::Atom(head) if head == "exists") => &items[1..],
+        _ => return None,
+    };
+    Some((|| {
+        if args.len() != 2 {
+            return Err("usage: (exists WITNESS PROOF)".to_string());
+        }
+        match expected {
+            RawTerm::List(items) if items.len() == 3
+                && matches!(&items[0], RawTerm::Atom(head) if head == "Prop.Exists") => {}
+            _ => return Err("exists proof expects a `(Prop.Exists (x : A) BODY)` goal".to_string()),
+        }
+        let sigma_ty = elab_term(expected, scope)?;
+        let witness = elab_term(&args[0], scope)?;
+        let proof = elab_term(&args[1], scope)?;
+        Ok(Term::Pair(Box::new(sigma_ty), Box::new(witness), Box::new(proof)))
+    })())
+}
+
 /// Elaborate either disjunction introduction into the existing Sum injections.
 fn elab_or_intro_proof(
     raw: &RawTerm,
@@ -1142,6 +1169,9 @@ fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Res
         return result;
     }
     if let Some(result) = elab_or_intro_proof(raw, expected, scope) {
+        return result;
+    }
+    if let Some(result) = elab_exists_proof(raw, expected, scope) {
         return result;
     }
     if let Some(result) = elab_absurd_proof(raw, expected, scope) {
@@ -1313,6 +1343,13 @@ mod tests {
             panic!("expected direct check declaration")
         };
         assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap());
+    }
+
+    #[test]
+    fn exists_proof_sugar_checks_dependent_pair() {
+        elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
+        let error = elaborate_source("(check (exists zero zero) Nat)").unwrap_err();
+        assert!(error.contains("expects a `(Prop.Exists"), "{error}");
     }
 
     #[test]
