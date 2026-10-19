@@ -91,11 +91,14 @@ The Rust and C# surface elaborators also accept `(calc (step MID PROOF)...
 (done PROOF))`, lowering an equality chain to nested checked transitivity,
 and `(have (NAME : TYPE) PROOF BODY)`, lowering a checked local fact to the
 existing `Let` term. Equality rewriting uses
-`(rewrite FROM TO EQUALITY_PROOF BODY)`: it checks the explicit equality and
+`(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`: it checks the explicit equality and
 the goal after replacing every occurrence of `FROM` in the left equality
-endpoint with `TO`, then constructs an `EqRec` transport. Replacement traverses
-nonbinding term constructors, including applications; it does not descend
-through lambda, Pi, let, or Sigma binders. These are elaborator conveniences,
+endpoint with `TO`, then constructs an `EqRec` transport. The explicit carrier
+`B` permits rewriting inside an endpoint whose carrier differs from the type
+of the rewritten subterm. Replacement traverses term constructors, including
+applications and lambda, Pi, and Sigma binders. It skips let bodies and skips
+a binder body when that binder's name appears in either raw rewrite term, a
+conservative capture check. These are elaborator conveniences,
 not additions to the trusted typing rules, and their Rust/C# source
 correspondence is covered by shared examples and parity checks rather than a
 formal refinement theorem.

@@ -800,45 +800,61 @@ public static class Syntax
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
             || items[0] is not RawTerm.Atom("rewrite")) return null;
-        if (items.Length != 5) throw new KernelException("usage: (rewrite FROM TO EQUALITY_PROOF BODY)");
+        if (items.Length != 4) throw new KernelException("usage: (rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)");
         if (expected is not RawTerm.Seq(var goal) || goal.Length != 4 || goal[0] is not RawTerm.Atom("Eq"))
             throw new KernelException("rewrite proof expects an equality goal `(Eq A lhs rhs)`");
         Term ty = ElabTerm(goal[1], scope);
-        Term from = ElabTerm(items[1], scope);
-        Term to = ElabTerm(items[2], scope);
         Term rhs = ElabTerm(goal[3], scope);
-        RawTerm equalityGoal = new RawTerm.Seq([new RawTerm.Atom("Eq"), goal[1], items[1], items[2]]);
-        Term equality = ElabProof(items[3], equalityGoal, scope);
-        (RawTerm rewrittenRaw, bool rawFound) = ReplaceRewriteRaw(goal[2], items[1], items[2]);
+        if (items[1] is not RawTerm.Seq(var step) || step.Length != 4 || step[0] is not RawTerm.Atom("Eq"))
+            throw new KernelException("rewrite expects an explicit `(Eq B FROM TO)` step");
+        Term stepTy = ElabTerm(step[1], scope);
+        Term from = ElabTerm(step[2], scope);
+        Term to = ElabTerm(step[3], scope);
+        Term equality = ElabProof(items[2], items[1], scope);
+        (RawTerm rewrittenRaw, bool rawFound) = ReplaceRewriteRaw(goal[2], step[2], step[3], from, scope, 0);
         if (!rawFound) throw new KernelException("rewrite FROM does not occur in the left endpoint");
         (Term rewritten, bool found) = ReplaceRewriteTerm(ElabTerm(goal[2], scope), from, to, 0, 0);
         if (!found) throw new KernelException("rewrite FROM does not occur in the left endpoint");
         RawTerm bodyGoal = new RawTerm.Seq([new RawTerm.Atom("Eq"), goal[1], rewrittenRaw, goal[3]]);
-        Term body = ElabProof(items[4], bodyGoal, scope);
-        Term reversed = ElabSymmProof(new RawTerm.Seq([new RawTerm.Atom("symm"), items[3]]),
-            new RawTerm.Seq([new RawTerm.Atom("Eq"), goal[1], items[2], items[1]]), scope)
+        Term body = ElabProof(items[3], bodyGoal, scope);
+        Term reversed = ElabSymmProof(new RawTerm.Seq([new RawTerm.Atom("symm"), items[2]]),
+            new RawTerm.Seq([new RawTerm.Atom("Eq"), step[1], step[3], step[2]]), scope)
             ?? throw new KernelException("internal rewrite symmetry error");
         (Term motiveLeft, bool motiveFound) = ReplaceRewriteTerm(Kernel.Shift(ElabTerm(goal[2], scope), 0, 2), from, new Term.Bound(1), 0, 2);
         if (!motiveFound) throw new KernelException("rewrite FROM does not occur in the left endpoint");
-        var motive = new Term.Lam("_rewrite_target", Kernel.Shift(ty, 0, 1),
+        var motive = new Term.Lam("_rewrite_target", Kernel.Shift(stepTy, 0, 1),
             new Term.Lam("_rewrite_eq",
-                new Term.Eq(Kernel.Shift(ty, 0, 1), Kernel.Shift(to, 0, 1), new Term.Bound(0)),
+                new Term.Eq(Kernel.Shift(stepTy, 0, 1), Kernel.Shift(to, 0, 1), new Term.Bound(0)),
                 new Term.Eq(Kernel.Shift(ty, 0, 2), motiveLeft, Kernel.Shift(rhs, 0, 2))));
-        return new Term.EqRec(ty, to, motive, body, from, reversed);
+        return new Term.EqRec(stepTy, to, motive, body, from, reversed);
     }
 
-    private static (RawTerm, bool) ReplaceRewriteRaw(RawTerm raw, RawTerm from, RawTerm to)
+    private static (RawTerm, bool) ReplaceRewriteRaw(RawTerm raw, RawTerm fromRaw, RawTerm toRaw, Term from, List<string> scope, int depth)
     {
-        if (raw.Equals(from)) return (to, true);
+        try
+        {
+            if (ElabTerm(raw, scope).Equals(Kernel.Shift(from, 0, depth))) return (toRaw, true);
+        }
+        catch (KernelException) { }
         if (raw is not RawTerm.Seq(var items)) return (raw, false);
-        if (items.Length > 0 && items[0] is RawTerm.Atom(var head) &&
-            head is "lam" or "pi" or "let" or "Sigma" or "Prop.And" or "Prop.Iff" or
-                "Prop.Imp" or "Prop.Not" or "Prop.Forall" or "Prop.Exists")
-            return (raw, false);
+        string head = items.Length > 0 && items[0] is RawTerm.Atom(var h) ? h : "";
+        if (items.Length == 3 && head is ("lam" or "pi" or "Sigma" or "Prop.Forall" or "Prop.Exists") &&
+            items[1] is RawTerm.Seq(var binder) && binder.Length == 3 && binder[0] is RawTerm.Atom(var name))
+        {
+            var (domain, domainFound) = ReplaceRewriteRaw(binder[2], fromRaw, toRaw, from, scope, depth);
+            var newBinder = new RawTerm.Seq([binder[0], binder[1], domain]);
+            bool capture = RawContainsAtom(fromRaw, name) || RawContainsAtom(toRaw, name);
+            scope.Add(name);
+            (RawTerm body, bool bodyFound) result;
+            try { result = capture ? (items[2], false) : ReplaceRewriteRaw(items[2], fromRaw, toRaw, from, scope, checked(depth + 1)); }
+            finally { scope.RemoveAt(scope.Count - 1); }
+            return (new RawTerm.Seq([items[0], newBinder, result.body]), domainFound || result.bodyFound);
+        }
+        if (head is "let" or "Prop.And" or "Prop.Iff" or "Prop.Imp" or "Prop.Not") return (raw, false);
         bool found = false;
         var replaced = items.Select(item =>
         {
-            var (result, hit) = ReplaceRewriteRaw(item, from, to);
+            var (result, hit) = ReplaceRewriteRaw(item, fromRaw, toRaw, from, scope, depth);
             found |= hit;
             return result;
         }).ToArray();
@@ -850,9 +866,13 @@ public static class Syntax
         Term liftedFrom = Kernel.Shift(from, 0, checked(depth + offset));
         if (term.Equals(liftedFrom)) return (Kernel.Shift(to, 0, depth), true);
         (Term, bool) R(Term t) => ReplaceRewriteTerm(t, from, to, depth, offset);
+        (Term, bool) B(Term t) => ReplaceRewriteTerm(t, from, to, checked(depth + 1), offset);
         switch (term)
         {
-            case Term.Lam or Term.Pi or Term.Let or Term.Sigma: return (term, false);
+            case Term.Lam(var name, var domain, var body): { var (d,i)=R(domain); var (b,j)=B(body); return (new Term.Lam(name,d,b),i||j); }
+            case Term.Pi(var name, var domain, var body): { var (d,i)=R(domain); var (b,j)=B(body); return (new Term.Pi(name,d,b),i||j); }
+            case Term.Sigma(var domain, var body): { var (d,i)=R(domain); var (b,j)=B(body); return (new Term.Sigma(d,b),i||j); }
+            case Term.Let: return (term, false);
             case Term.App(var f, var a): { var (x, i) = R(f); var (y, j) = R(a); return (new Term.App(x, y), i || j); }
             case Term.Succ(var n): { var (x, i) = R(n); return (new Term.Succ(x), i); }
             case Term.NatRec(var m, var z, var s, var n): { var (a,i)=R(m); var (b,j)=R(z); var (c,k)=R(s); var (d,q)=R(n); return (new Term.NatRec(a,b,c,d),i||j||k||q); }
