@@ -184,8 +184,11 @@ by converting the dependent motive type, reflexive proof type, and equation
 type across the endpoint reduction before applying the declarative EqRec rule.
 `eqRecMotive_sound` handles lets in the motive field, converting the proof
 premise and the dependent result type across the motive reduction. The EqRec
-type field, other nested-let positions, and correspondence to
-executable Rust/C# inference remain open.
+type field is now covered by `eqRecType_sound`, which transports the carrier-
+indexed left endpoint, motive, proof, value, and equation premises to the
+reduced carrier. This completes the let-chain field cases for EqRec in the
+fragment. Other nested-let positions and correspondence to executable Rust/C#
+inference remain open.
 
 ## Gate for broadening the foundation
 

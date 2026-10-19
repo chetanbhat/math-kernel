@@ -1321,8 +1321,10 @@ the equation premise and the dependent result type across the value reduction.
 `eqRecLeft_sound` converts the motive, proof, and equation premise types across
 a left-endpoint reduction before constructing the typed reduct. The EqRec type
 `eqRecMotive_sound` converts the proof premise and dependent result type across
-a motive reduction. The EqRec type field, other nested-let positions, and executable Rust/C#
-correspondence remain open.
+a motive reduction. `eqRecType_sound` transports the carrier-indexed premises
+to the reduced carrier. This completes the let-chain field cases for EqRec in
+the fragment. Other nested-let positions and executable Rust/C# correspondence
+remain open.
 
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself
