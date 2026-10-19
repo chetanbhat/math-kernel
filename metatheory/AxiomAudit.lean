@@ -1,6 +1,7 @@
 import MiniKernel
 import MiniKernel.Sum
 import MiniKernel.DefeqEvaluator
+import MiniKernel.SyntaxSugar
 
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_beta_identity_three_steps
@@ -495,6 +496,17 @@ import MiniKernel.DefeqEvaluator
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_eqRecNeutral_exactBoundary
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_neutralProjections_exactBoundary
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_natRecNeutral_exactBoundary
+#print axioms MiniKernel.PortCorrespondence.propAnd_outerBound_shift
+#print axioms MiniKernel.PortCorrespondence.propIff_two_outerBounds_shift
+#print axioms MiniKernel.PortCorrespondence.propTrueExpansion_erases
+#print axioms MiniKernel.PortCorrespondence.propFalseExpansion_erases
+#print axioms MiniKernel.PortCorrespondence.propAndExpansion_erases
+#print axioms MiniKernel.PortCorrespondence.propImpExpansion_erases
+#print axioms MiniKernel.PortCorrespondence.propIffExpansion_erases
+#print axioms MiniKernel.PortCorrespondence.propOrExpansion_erases
+#print axioms MiniKernel.PortCorrespondence.propNotExpansion_erases
+#print axioms MiniKernel.PortCorrespondence.propForallExpansion_erases
+#print axioms MiniKernel.PortCorrespondence.propExistsExpansion_erases
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_eqFamilyBeta
 #print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveSumTree_typed
 #print axioms MiniKernel.PortCorrespondence.RustSumInferFragment.sumRec_ofFuelledMotive

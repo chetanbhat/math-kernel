@@ -96,6 +96,18 @@ component. For `p : Sigma x:A, B x`, `fst p : A` and
 `Sum` elimination into data is allowed. There are no user-declared
 inductives, quotients, coercions, eta, or implicit arguments.
 
+The surface language also provides proposition aliases. `Prop.True` expands
+to `Pi (_ : Empty), Empty`; `Prop.False` to `Empty`; `Prop.And A B` to a
+dependent pair whose codomain is `B` lifted under its witness binder;
+`Prop.Imp A B` to a Pi with `B` lifted under its function binder; `Prop.Iff`
+to the pair of implications in both directions; `Prop.Or A B` to `Sum A B`;
+and `Prop.Not A` to `Pi (_ : A), Empty`. Named `Prop.Forall` and
+`Prop.Exists` expand to `Pi` and `Sigma`, respectively. The Lean
+`SyntaxSugar` model proves erasure equations for these encodings and exact
+outer-index shift examples for conjunction and equivalence. Rust and C# have
+matching binder regression tests and a source guard, but proof that either
+surface elaborator implements the model remains open.
+
 ## Conversion
 
 Conversion is alpha-insensitive structural comparison after weak-head

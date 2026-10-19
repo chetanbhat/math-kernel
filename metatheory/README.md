@@ -127,6 +127,15 @@ tests do not prove that either executable checker implements the Lean typing
 rules. Resource and termination behavior for arbitrary API-constructed terms
 also remains a separate system-level obligation.
 
+The proposition aliases now have a separate Lean `SyntaxSugar` model. It
+specifies the core `Pi`, `Sigma`, `Sum`, and `Empty` expansions, including the
+lift under generated anonymous binders, with erasure equations and exact And
+and Iff shift theorems in the audited set. Existing Rust and C# regression
+tests exercise nonempty scopes, anonymous-name collision avoidance, and Iff
+field shifts. A source guard checks the matching elaborator branches. This is
+independent expansion evidence; it does not prove that the parsers or
+elaborators refine the Lean model for arbitrary source input.
+
 A total Lean `rustDefeqFuel` model now mirrors Rust's shared comparison fuel,
 sequential WHNF calls, numeral fast path (including the `u64` bound),
 short-circuit field order, and binder-context extension. Compiled `#guard`
