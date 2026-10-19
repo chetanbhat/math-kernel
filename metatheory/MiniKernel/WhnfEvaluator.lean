@@ -1094,6 +1094,17 @@ theorem rustWhnfFuel_sumRecNeutral_exactBoundary :
   constructor <;> simp [rustWhnfFuel, deltaValue, lookupDeclaration,
     WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm]
 
+/-- NatRec with a neutral target preserves the recursor after target
+normalization, with the same shared-fuel boundary as the executable ports. -/
+theorem rustWhnfFuel_natRecNeutral_exactBoundary :
+    rustWhnfFuel [] [] 2
+      (.natRec (.const "m") (.const "b") (.const "step") (.const "n")) =
+      some (⟨.natRec (.const "m") (.const "b") (.const "step") (.const "n"), ⟨0, by omega⟩⟩ : WhnfFuelResult 2) ∧
+    rustWhnfFuel [] [] 1
+      (.natRec (.const "m") (.const "b") (.const "step") (.const "n")) = none := by
+  constructor <;> simp [rustWhnfFuel, deltaValue, lookupDeclaration,
+    WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm]
+
 /-- UnitRec on star returns and evaluates its proof using the shared
 remaining budget. -/
 theorem rustWhnfFuel_unitRecStarBranch (context : RustRuntimeContext)

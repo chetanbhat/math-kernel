@@ -500,6 +500,8 @@ fuel four returns the selected opaque handler application and fuel three
 exhausts. Rust and C# assert both handler selection and both fuel outcomes.
 EmptyRec with a neutral proof is also pinned: fuel two preserves the recursor
 and fuel one exhausts, with a Lean theorem and corresponding Rust/C# tests.
+NatRec with a neutral target now has the same exact stuck boundary: fuel two
+preserves the recursor and fuel one exhausts in Lean, Rust, and C#.
 UnitRec with a neutral target has the same complementary stuck boundary: fuel
 two preserves the recursor and fuel one exhausts in Lean, Rust, and C#.
 SumRec with a neutral target now has the same exact boundary, complementing

@@ -492,6 +492,18 @@ public static class SelfTest
                 if (e.Message != "reduction fuel exhausted") throw;
             }
             Equal(expectedLiteralSucc, Eval(natRecLiteralSucc));
+            var natRecNeutral = new Term.NatRec(motive, baseCase, step, Opaque("n"));
+            Equal(natRecNeutral, Kernel.Whnf(env, Ctx.Empty, natRecNeutral, new Fuel(2)));
+            try
+            {
+                Kernel.Whnf(env, Ctx.Empty, natRecNeutral, new Fuel(1));
+                throw new KernelException("insufficient NatRec neutral-target fuel was accepted");
+            }
+            catch (KernelException e) when (e.Message != "insufficient NatRec neutral-target fuel was accepted")
+            {
+                if (e.Message != "reduction fuel exhausted") throw;
+            }
+            Equal(natRecNeutral, Eval(natRecNeutral));
             var emptyRecNeutral = new Term.EmptyRec(Opaque("m"), Opaque("p"));
             Equal(emptyRecNeutral, Kernel.Whnf(env, Ctx.Empty, emptyRecNeutral, new Fuel(2)));
             try
