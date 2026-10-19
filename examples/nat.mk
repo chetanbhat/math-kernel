@@ -218,6 +218,12 @@
 (check (app (app (app addAssoc 1) 2) 3)
   (Eq Nat (app (app add (app (app add 1) 2)) 3)
     (app (app add 1) (app (app add 2) 3))))
+(def transportData
+  (pi (P : (pi (n : Nat) (Type 0))) (pi (a : Nat) (pi (b : Nat)
+    (pi (e : (Eq Nat a b)) (pi (h : (P a)) (P b))))))
+  (lam (P : (pi (n : Nat) (Type 0))) (lam (a : Nat) (lam (b : Nat)
+    (lam (e : (Eq Nat a b)) (lam (h : (P a))
+      (eqRec Nat a (lam (n : Nat) (lam (q : (Eq Nat a n)) (P n))) h b e)))))))
 (def addEqZeroRight
   (pi (b : Nat) (pi (a : Nat) (pi (e : (Eq Nat (app (app add a) b) zero)) (Eq Nat b zero))))
   (lam (b : Nat)
@@ -900,6 +906,28 @@
       (have (hcycle : (app (app Lt a) a))
         (apply leTrans (succ a) b a hab hba')
         (absurd (apply ltIrrefl a hcycle)))))))))
+(def leOrGt
+  (pi (a : Nat) (pi (b : Nat) (Sum (app (app Le a) b) (app (app Lt b) a))))
+  (intro (intro
+    (have (hOrder : (Prop.Or (app (app Le a) b) (app (app Le b) a)))
+      (app (app leTotal a) b)
+      (cases hOrder
+        (intro (left assumption))
+        (intro
+          (have (hba : (app (app Le b) a)) assumption
+            (apply orElimMixed
+              (app (app Lt b) a)
+              (Eq Nat b a)
+              (Sum (app (app Le a) b) (app (app Lt b) a))
+              (lam (h : (app (app Lt b) a))
+                (inr (Sum (app (app Le a) b) (app (app Lt b) a)) h))
+              (lam (e : (Eq Nat b a))
+                (inl (Sum (app (app Le a) b) (app (app Lt b) a))
+                  (transportData (lam (n : Nat) (app (app Le a) n))
+                    a b (eqSymm Nat b a e) (app leRefl a))))
+              (app (app (app leLtOrEq b) a) hba)))))))))
+(check (app (app leOrGt 2) 3)
+  (Sum (app (app Le 2) 3) (app (app Lt 3) 2)))
 (def leLtTrans
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (hab : (app (app Le a) b))
