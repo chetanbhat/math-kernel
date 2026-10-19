@@ -7985,53 +7985,78 @@ theorem rustDefeqFuel_success_scopedConv
 /-- A successful fuelled definitional-equality comparison between a let value's
 inferred type and its annotation supplies the conversion premise required by
 the general let-inference contract. This composes checker-shaped comparison
-evidence with the declarative let rule in the empty runtime context. -/
+evidence with the declarative let rule in an assumptions-only runtime context. -/
 theorem RustLetInfer.ofFuelledValueComparison {maxLevel fuel : Nat}
-    {name : String} {type value valueType body bodyType : RustTerm} {level : Nat}
+    {context : RustContext} {name : String}
+    {type value valueType body bodyType : RustTerm} {level : Nat}
     {comparison : RustDefeqFuelResult fuel}
-    (htype : RustInferFragment maxLevel [] type (.sort level))
-    (hvalue : RustInferFragment maxLevel [] value valueType)
-    (hcompare : rustDefeqFuel [] [] fuel valueType type = some comparison)
+    (hcontext : MiniKernel.DependentPi.ContextOKConv (context.map erase))
+    (htype : RustInferFragment maxLevel context type (.sort level))
+    (hvalue : RustInferFragment maxLevel context value valueType)
+    (hcompare : rustDefeqFuel (assumptionRuntimeContext context) [] fuel
+      valueType type = some comparison)
     (hequal : comparison.equal = true)
-    (hbody : RustInferFragment maxLevel (type :: []) body bodyType) :
-    RustLetInfer maxLevel [] (.letE name type value body)
+    (hbody : RustInferFragment maxLevel (type :: context) body bodyType) :
+    RustLetInfer maxLevel context (.letE name type value body)
       (substTop value bodyType) := by
   have hvalueScope := MiniKernel.DependentPi.HasTypeConv.scoped
-    hvalue.soundConv MiniKernel.DependentPi.ContextScoped.nil
+    hvalue.soundConv hcontext.scoped
   have htypeScope := MiniKernel.DependentPi.HasTypeConv.scoped
-    htype.soundConv MiniKernel.DependentPi.ContextScoped.nil
-  have hconversion : MiniKernel.DependentPi.ScopedConv 0
+    htype.soundConv hcontext.scoped
+  have hcontextNoValues : ∀ entry ∈ assumptionRuntimeContext context,
+      entry.value = none := by
+    intro entry hentry
+    simp only [assumptionRuntimeContext, List.mem_map] at hentry
+    rcases hentry with ⟨ty, _, rfl⟩
+    rfl
+  have hinstantiatedContext :
+      instantiatedRuntimeContext (assumptionRuntimeContext context) =
+        context.map erase := by
+    rw [instantiatedRuntimeContext_of_noValues hcontextNoValues]
+    simp [assumptionRuntimeContext, eraseRuntimeContextTypes]
+  have hvalueInstantiated : instantiateRuntimeTerm
+      (assumptionRuntimeContext context) (erase valueType) = erase valueType :=
+    instantiateRuntimeTerm_of_noValues hcontextNoValues
+  have htypeInstantiated : instantiateRuntimeTerm
+      (assumptionRuntimeContext context) (erase type) = erase type :=
+    instantiateRuntimeTerm_of_noValues hcontextNoValues
+  have hconversion : MiniKernel.DependentPi.ScopedConv context.length
       (erase valueType) (erase type) := by
-    simpa [instantiateRuntimeTerm, instantiatedRuntimeContext,
-      instantiateRuntimeTermAux, instantiateRuntimeTypesAux,
-      eraseRuntimeContextTypes] using
-      rustDefeqFuel_success_scopedConv [] hcompare hequal
-        (by simpa [instantiateRuntimeTerm, instantiatedRuntimeContext,
-          instantiateRuntimeTermAux, instantiateRuntimeTypesAux,
-          eraseRuntimeContextTypes] using hvalueScope.2)
-        (by simpa [instantiateRuntimeTerm, instantiatedRuntimeContext,
-          instantiateRuntimeTermAux, instantiateRuntimeTypesAux,
-          eraseRuntimeContextTypes] using htypeScope.1)
+    have hvalueScoped : MiniKernel.Scoped
+        (instantiatedRuntimeContext (assumptionRuntimeContext context)).length
+        (instantiateRuntimeTerm (assumptionRuntimeContext context) (erase valueType)) := by
+      rw [hinstantiatedContext, hvalueInstantiated]
+      exact hvalueScope.2
+    have htypeScoped : MiniKernel.Scoped
+        (instantiatedRuntimeContext (assumptionRuntimeContext context)).length
+        (instantiateRuntimeTerm (assumptionRuntimeContext context) (erase type)) := by
+      rw [hinstantiatedContext, htypeInstantiated]
+      exact htypeScope.1
+    have hconverted := rustDefeqFuel_success_scopedConv
+      (assumptionRuntimeContext context) hcompare hequal hvalueScoped htypeScoped
+    simpa [hinstantiatedContext, hvalueInstantiated, htypeInstantiated] using hconverted
   exact .letE htype hvalue hconversion hbody
 
 /-- Let inference whose value type is justified by the audited fuelled
 comparison has a typed zeta reduct at its substituted result type. -/
 theorem RustLetInfer.fuelledValueComparison_contract {maxLevel fuel : Nat}
-    {type value valueType body bodyType : RustTerm} {level : Nat}
+    {context : RustContext} {type value valueType body bodyType : RustTerm}
+    {level : Nat}
     {comparison : RustDefeqFuelResult fuel}
-    (hcontext : MiniKernel.DependentPi.ContextOKConv ([] : List MiniKernel.Term))
-    (htype : RustInferFragment maxLevel [] type (.sort level))
-    (hvalue : RustInferFragment maxLevel [] value valueType)
-    (hcompare : rustDefeqFuel [] [] fuel valueType type = some comparison)
+    (hcontext : MiniKernel.DependentPi.ContextOKConv (context.map erase))
+    (htype : RustInferFragment maxLevel context type (.sort level))
+    (hvalue : RustInferFragment maxLevel context value valueType)
+    (hcompare : rustDefeqFuel (assumptionRuntimeContext context) [] fuel
+      valueType type = some comparison)
     (hequal : comparison.equal = true)
-    (hbody : RustInferFragment maxLevel (type :: []) body bodyType) :
-    MiniKernel.DependentPi.HasTypeConv []
+    (hbody : RustInferFragment maxLevel (type :: context) body bodyType) :
+    MiniKernel.DependentPi.HasTypeConv (context.map erase)
       (erase (substTop value body)) (erase (substTop value bodyType)) := by
-  have hinfer : RustLetInfer maxLevel [] (.letE "" type value body)
+  have hinfer : RustLetInfer maxLevel context (.letE "" type value body)
       (substTop value bodyType) :=
     RustLetInfer.ofFuelledValueComparison (name := "")
-      htype hvalue hcompare hequal hbody
-  exact RustLetInfer.sound_contracts (context := ([] : RustContext)) hcontext hinfer
+      hcontext htype hvalue hcompare hequal hbody
+  exact RustLetInfer.sound_contracts hcontext hinfer
 
 /-- The empty-context Sum application contract can consume the successful
 results of the fuelled definitional-equality model directly. This composes

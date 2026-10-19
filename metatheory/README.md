@@ -181,8 +181,9 @@ branches are still not proved to refine this model.
 Separately, the general `RustLetInfer` contract now consumes successful
 fuelled definitional-equality evidence for a value type convertible to its
 annotation, producing a typed zeta reduct without assuming syntactic equality.
-This is a Lean-model result and does not yet connect the executable let branch
-to that comparison model.
+The comparison context may contain any well-formed local assumptions, modeled
+by an assumptions-only runtime context. This is still a Lean-model result and
+does not connect the executable let branch to that comparison model.
 
 The let-aware inference model now also covers recursive let-chains in the
 equation field of `EqRec`. Its audited theorem reduces that source field under

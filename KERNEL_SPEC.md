@@ -1289,7 +1289,8 @@ and C# source implementations have not been proved to refine it.
 The conversion-aware `RustLetInfer` contract also composes a successful
 fuelled definitional-equality model run with declarative let typing, covering
 the case where the inferred value type only converts to the annotation.
-Executable checker refinement remains open.
+The proof works in any well-formed local assumption context, encoded as an
+assumptions-only runtime context. Executable checker refinement remains open.
 The same fragment also proves that its unreduced source remains scoped in
 the typing context. This supplies the scope premise needed to compose
 let-chain reduction beneath application and other term constructors; it is
