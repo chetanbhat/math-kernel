@@ -909,6 +909,98 @@ theorem rustDefeqFuel_natLitSucc_success_inductionStep
     rustDefeqFuel_natLitSuccBranch_conv context hleftWhnf hrightWhnf
       hleftShape hrightShape hleftValue hnumber (hih hrecursive hrecursiveTrue)⟩
 
+/-- Result-agnostic scoped soundness for the successor/compact-numeral branch. -/
+theorem rustDefeqFuel_succNatLitBranch_success_sound
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right predecessor : RustTerm} {number : Nat}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {firstResult : RustDefeqFuelResult rightResult.remaining.val}
+    {result : RustDefeqFuelResult (fuel + 1)}
+    (hsyntax : left ≠ right)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .succ predecessor)
+    (hrightShape : rightResult.term = .natLit number)
+    (hleftValue : rustNatValueU64 leftResult.term = none)
+    (hrightValue : rustNatValueU64 rightResult.term = some number)
+    (hnumber : number ≠ 0)
+    (hrecursive : rustDefeqFuel context [] rightResult.remaining.val
+      predecessor (.natLit (number - 1)) = some firstResult)
+    (hrecursiveTrue : firstResult.equal = true)
+    (hih : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      subFuel < fuel + 1 → rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true → MiniKernel.DependentPi.ScopedConv
+        (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase subLeft))
+        (instantiateRuntimeTerm context (erase subRight)))
+    (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
+    result.equal = true ∧ MiniKernel.DependentPi.ScopedConv
+      (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hrecursiveFuelLt : rightResult.remaining.val < fuel + 1 := by
+    have hr := rightResult.remaining.isLt
+    omega
+  have hstep := rustDefeqFuel_succNatLit_success_inductionStep context hsyntax
+    hleftWhnf hrightWhnf hleftShape hrightShape hleftValue hrightValue hnumber
+    hrecursive hrecursiveTrue
+    (fun heval' htrue => (hih hrecursiveFuelLt heval' htrue).1)
+  exact rustDefeqFuel_actualResult_of_soundStep context [] heval
+    ⟨hstep.1, hstep.2, hleftScoped, hrightScoped⟩
+    (by simpa [RustDefeqFuelResult.weakenTo] using hrecursiveTrue)
+
+/-- Result-agnostic scoped soundness for the compact-numeral/successor branch. -/
+theorem rustDefeqFuel_natLitSuccBranch_success_sound
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right predecessor : RustTerm} {number : Nat}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {firstResult : RustDefeqFuelResult rightResult.remaining.val}
+    {result : RustDefeqFuelResult (fuel + 1)}
+    (hsyntax : left ≠ right)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .natLit number)
+    (hrightShape : rightResult.term = .succ predecessor)
+    (hleftValue : rustNatValueU64 leftResult.term = some number)
+    (hrightValue : rustNatValueU64 rightResult.term = none)
+    (hnumber : number ≠ 0)
+    (hrecursive : rustDefeqFuel context [] rightResult.remaining.val
+      (.natLit (number - 1)) predecessor = some firstResult)
+    (hrecursiveTrue : firstResult.equal = true)
+    (hih : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      subFuel < fuel + 1 → rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true → MiniKernel.DependentPi.ScopedConv
+        (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase subLeft))
+        (instantiateRuntimeTerm context (erase subRight)))
+    (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
+    result.equal = true ∧ MiniKernel.DependentPi.ScopedConv
+      (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hrecursiveFuelLt : rightResult.remaining.val < fuel + 1 := by
+    have hr := rightResult.remaining.isLt
+    omega
+  have hstep := rustDefeqFuel_natLitSucc_success_inductionStep context hsyntax
+    hleftWhnf hrightWhnf hleftShape hrightShape hleftValue hrightValue hnumber
+    hrecursive hrecursiveTrue
+    (fun heval' htrue => (hih hrecursiveFuelLt heval' htrue).1)
+  exact rustDefeqFuel_actualResult_of_soundStep context [] heval
+    ⟨hstep.1, hstep.2, hleftScoped, hrightScoped⟩
+    (by simpa [RustDefeqFuelResult.weakenTo] using hrecursiveTrue)
+
 /-- Scoped form of the successor/numeral induction step. The caller supplies
 the source-scope facts from the surrounding typing derivation. -/
 theorem rustDefeqFuel_succNatLit_success_scopedConv
