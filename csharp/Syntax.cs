@@ -38,7 +38,7 @@ public abstract record RawDecl
 
 public static class Syntax
 {
-    private sealed record LocalFact(string Name, Term Type, int Depth, RawTerm? RawType);
+    private sealed record LocalFact(string Name, Term Type, int Depth, RawTerm? RawType, Term? Value = null);
     /// Largest accepted <c>Nat</c> literal; larger magnitudes fail with
     /// <c>nat literal too large</c>. Matches the Rust
     /// <c>syntax::MAX_NAT_LITERAL</c> exactly.
@@ -1194,8 +1194,11 @@ public static class Syntax
     private static Term? AutoApplyFrom(Term function, Term functionType, Term targetType,
         List<string> scope, List<LocalFact> facts, List<string> usedGlobals, int steps, ref int budget)
     {
-        if (functionType == targetType) return function;
+        int unfoldFuel = 4096;
+        if (UnfoldApplyDefinitions(functionType, facts, ref unfoldFuel)
+            == UnfoldApplyDefinitions(targetType, facts, ref unfoldFuel)) return function;
         if (steps >= 256 || budget <= 0 || functionType is not Term.Pi(_, var domain, var codomain)) return null;
+        foreach (bool directPass in new[] { true, false })
         foreach (LocalFact fact in facts.AsEnumerable().Reverse())
         {
             if (budget <= 0) return null;
@@ -1215,8 +1218,13 @@ public static class Syntax
                 factType = Kernel.Shift(fact.Type, 0, shift);
                 argument = new Term.Bound(shift);
             }
+            unfoldFuel = 4096;
+            bool factMatches = UnfoldApplyDefinitions(factType, facts, ref unfoldFuel)
+                == UnfoldApplyDefinitions(domain, facts, ref unfoldFuel);
+            if (factMatches != directPass) continue;
+            if (budget <= 0) return null;
             budget--;
-            Term? proof = factType == domain
+            Term? proof = directPass
                 ? argument
                 : factType is Term.Pi && !usedGlobals.Contains(fact.Name)
                     ? RecurseFunctionFact(argument, factType, domain, fact.Name, scope, facts, usedGlobals, steps, ref budget)
@@ -1230,12 +1238,54 @@ public static class Syntax
         return null;
     }
 
+    private static Term UnfoldApplyDefinitions(Term term, List<LocalFact> facts, ref int fuel)
+    {
+        if (fuel <= 0) return term;
+        fuel--;
+        if (term is Term.Const(var name) && fuel > 0)
+        {
+            Term? value = facts.AsEnumerable().Reverse()
+                .FirstOrDefault(fact => fact.Depth == 0 && fact.Name == name)?.Value;
+            if (value is not null)
+            {
+                fuel--;
+                return UnfoldApplyDefinitions(value, facts, ref fuel);
+            }
+        }
+        return term switch
+        {
+            Term.App(var f, var a) => new Term.App(UnfoldApplyDefinitions(f, facts, ref fuel), UnfoldApplyDefinitions(a, facts, ref fuel)),
+            Term.Lam(var n, var a, var b) => new Term.Lam(n, UnfoldApplyDefinitions(a, facts, ref fuel), UnfoldApplyDefinitions(b, facts, ref fuel)),
+            Term.Pi(var n, var a, var b) => new Term.Pi(n, UnfoldApplyDefinitions(a, facts, ref fuel), UnfoldApplyDefinitions(b, facts, ref fuel)),
+            Term.Let(var n, var a, var v, var b) => new Term.Let(n, UnfoldApplyDefinitions(a, facts, ref fuel), UnfoldApplyDefinitions(v, facts, ref fuel), UnfoldApplyDefinitions(b, facts, ref fuel)),
+            Term.Succ(var a) => new Term.Succ(UnfoldApplyDefinitions(a, facts, ref fuel)),
+            Term.NatRec(var m, var z, var s, var n) => new Term.NatRec(UnfoldApplyDefinitions(m, facts, ref fuel), UnfoldApplyDefinitions(z, facts, ref fuel), UnfoldApplyDefinitions(s, facts, ref fuel), UnfoldApplyDefinitions(n, facts, ref fuel)),
+            Term.Eq(var a, var l, var r) => new Term.Eq(UnfoldApplyDefinitions(a, facts, ref fuel), UnfoldApplyDefinitions(l, facts, ref fuel), UnfoldApplyDefinitions(r, facts, ref fuel)),
+            Term.Refl(var a, var x) => new Term.Refl(UnfoldApplyDefinitions(a, facts, ref fuel), UnfoldApplyDefinitions(x, facts, ref fuel)),
+            Term.EqRec(var a, var l, var m, var h, var x, var e) => new Term.EqRec(UnfoldApplyDefinitions(a, facts, ref fuel), UnfoldApplyDefinitions(l, facts, ref fuel), UnfoldApplyDefinitions(m, facts, ref fuel), UnfoldApplyDefinitions(h, facts, ref fuel), UnfoldApplyDefinitions(x, facts, ref fuel), UnfoldApplyDefinitions(e, facts, ref fuel)),
+            Term.EmptyRec(var m, var h) => new Term.EmptyRec(UnfoldApplyDefinitions(m, facts, ref fuel), UnfoldApplyDefinitions(h, facts, ref fuel)),
+            Term.UnitRec(var m, var h, var u) => new Term.UnitRec(UnfoldApplyDefinitions(m, facts, ref fuel), UnfoldApplyDefinitions(h, facts, ref fuel), UnfoldApplyDefinitions(u, facts, ref fuel)),
+            Term.Sigma(var a, var b) => new Term.Sigma(UnfoldApplyDefinitions(a, facts, ref fuel), UnfoldApplyDefinitions(b, facts, ref fuel)),
+            Term.Pair(var s, var a, var b) => new Term.Pair(UnfoldApplyDefinitions(s, facts, ref fuel), UnfoldApplyDefinitions(a, facts, ref fuel), UnfoldApplyDefinitions(b, facts, ref fuel)),
+            Term.Fst(var p) => new Term.Fst(UnfoldApplyDefinitions(p, facts, ref fuel)),
+            Term.Snd(var p) => new Term.Snd(UnfoldApplyDefinitions(p, facts, ref fuel)),
+            Term.Sum(var a, var b) => new Term.Sum(UnfoldApplyDefinitions(a, facts, ref fuel), UnfoldApplyDefinitions(b, facts, ref fuel)),
+            Term.Inl(var s, var a) => new Term.Inl(UnfoldApplyDefinitions(s, facts, ref fuel), UnfoldApplyDefinitions(a, facts, ref fuel)),
+            Term.Inr(var s, var b) => new Term.Inr(UnfoldApplyDefinitions(s, facts, ref fuel), UnfoldApplyDefinitions(b, facts, ref fuel)),
+            Term.SumRec(var m, var l, var r, var s) => new Term.SumRec(UnfoldApplyDefinitions(m, facts, ref fuel), UnfoldApplyDefinitions(l, facts, ref fuel), UnfoldApplyDefinitions(r, facts, ref fuel), UnfoldApplyDefinitions(s, facts, ref fuel)),
+            _ => term
+        };
+    }
+
     private static Term? RecurseFunctionFact(Term function, Term functionType, Term targetType, string name,
         List<string> scope, List<LocalFact> facts, List<string> usedGlobals, int steps, ref int budget)
     {
         usedGlobals.Add(name);
-        Term? result = InferApplyArguments(function, functionType, targetType, scope, facts, usedGlobals, steps + 1, ref budget)
-            ?? AutoApplyFrom(function, functionType, targetType, scope, facts, usedGlobals, steps + 1, ref budget);
+        int branchBudget = Math.Min(budget, 24);
+        int remaining = branchBudget;
+        Term? result = InferApplyArguments(function, functionType, targetType, scope, facts, usedGlobals, steps + 1, ref remaining)
+            ?? AutoApplyFrom(function, functionType, targetType, scope, facts, usedGlobals, steps + 1, ref remaining);
+        budget -= branchBudget - remaining;
         usedGlobals.RemoveAt(usedGlobals.Count - 1);
         return result;
     }
@@ -1243,6 +1293,7 @@ public static class Syntax
     private static Term? InferApplyArguments(Term function, Term functionType, Term targetType,
         List<string> scope, List<LocalFact> facts, List<string> usedGlobals, int initialSteps, ref int budget)
     {
+        int unfoldFuel = 4096;
         bool Match(Term pattern, Term target, List<(string Name, Term? Value)> holes, int depth)
         {
             if (pattern is Term.Const(var name))
@@ -1258,7 +1309,8 @@ public static class Syntax
                     return true;
                 }
             }
-            return (pattern, target) switch
+            if (pattern == target) return true;
+            bool structural = (pattern, target) switch
             {
                 (Term.App(var f, var a), Term.App(var g, var b)) => Match(f, g, holes, depth) && Match(a, b, holes, depth),
                 (Term.NatRec(var m, var z, var s, var n), Term.NatRec(var m2, var z2, var s2, var n2)) => Match(m, m2, holes, depth) && Match(z, z2, holes, depth) && Match(s, s2, holes, depth) && Match(n, n2, holes, depth),
@@ -1279,8 +1331,30 @@ public static class Syntax
                 (Term.Pi(_, var a, var b), Term.Pi(_, var c, var d)) => Match(a, c, holes, depth) && Match(b, d, holes, depth + 1),
                 (Term.Lam(_, var a, var b), Term.Lam(_, var c, var d)) => Match(a, c, holes, depth) && Match(b, d, holes, depth + 1),
                 (Term.Let(_, var a, var v, var b), Term.Let(_, var c, var w, var d)) => Match(a, c, holes, depth) && Match(v, w, holes, depth) && Match(b, d, holes, depth + 1),
-                _ => pattern == target
+                _ => false
             };
+            if (structural) return true;
+            var snapshot = holes.ToArray();
+            if (pattern is Term.Const(var patternName) && unfoldFuel > 0)
+            {
+                Term? value = facts.AsEnumerable().Reverse().FirstOrDefault(fact => fact.Depth == 0 && fact.Name == patternName)?.Value;
+                if (value is not null)
+                {
+                    unfoldFuel--;
+                    if (Match(value, target, holes, depth)) return true;
+                    for (int i = 0; i < holes.Count; i++) holes[i] = snapshot[i];
+                }
+            }
+            if (target is Term.Const(var targetName) && unfoldFuel > 0)
+            {
+                Term? value = facts.AsEnumerable().Reverse().FirstOrDefault(fact => fact.Depth == 0 && fact.Name == targetName)?.Value;
+                if (value is not null)
+                {
+                    unfoldFuel--;
+                    if (Match(pattern, value, holes, depth)) return true;
+                }
+            }
+            return false;
         }
 
         int arity = 0;
@@ -1303,7 +1377,10 @@ public static class Syntax
                 else name = $"$mini_apply_rigid_{index}";
                 resultType = Kernel.SubstTop(new Term.Const(name), codomain);
             }
-            if (!Match(resultType, targetType, holes, 0) || holes.Any(hole => hole.Value is null)) continue;
+            int normFuel = 4096;
+            Term normalizedResult = UnfoldApplyDefinitions(resultType, facts, ref normFuel);
+            Term normalizedTarget = UnfoldApplyDefinitions(targetType, facts, ref normFuel);
+            if (!Match(normalizedResult, normalizedTarget, holes, 0) || holes.Any(hole => hole.Value is null)) continue;
 
             Term application = function;
             Term currentType = functionType;
@@ -1672,7 +1749,7 @@ public static class Syntax
                         Term ty = ElabTerm(tyRaw, new List<string>());
                         Term body = ElabProof(bodyRaw, tyRaw, new List<string>(), new List<LocalFact>(globalFacts));
                         env.PushDef(name, ty, body);
-                        globalFacts.Add(new LocalFact(name, ty, 0, tyRaw));
+                        globalFacts.Add(new LocalFact(name, ty, 0, tyRaw, body));
                         log.Add($"{tag}: ok def {name}");
                         break;
                     }

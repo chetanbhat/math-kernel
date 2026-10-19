@@ -140,8 +140,11 @@ discharge its premises. Matching is structural over equality, application,
 successor, projections, recursors, pairs, sums, and the binder forms Pi,
 lambda, Sigma, and let. A
 candidate inferred beneath binders is lowered only when it is independent of
-those binders; otherwise that match fails. It does not unfold definitions or
-solve higher-order constraints. Equality rewriting uses
+those binders; otherwise that match fails. Matching does not solve
+higher-order constraints. Before matching, bounded delta expansion
+replaces earlier transparent global definitions with their bodies; axioms stay
+opaque, and this matching expansion does not perform beta or recursor reduction.
+Equality rewriting uses
 `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`. On equality goals, `rewrite`
 rewrites the left endpoint and `rewrite-rhs` rewrites the right endpoint. On
 other goals, either form replaces matching occurrences in the goal type. The
