@@ -103,6 +103,14 @@
 (check (app mulZeroLeft 6) (Eq Nat (app (app mul zero) 6) zero))
 (check (app mulOneLeft 6) (Eq Nat (app (app mul one) 6) 6))
 (check rfl (Eq Nat (app (app mul 2) 3) 6))
+(def mulSuccRight
+  (pi (a : Nat) (pi (b : Nat)
+    (Eq Nat (app (app mul a) (succ b))
+      (app (app add a) (app (app mul a) b)))))
+  (intro (intro rfl)))
+(check (app (app mulSuccRight 2) 3)
+  (Eq Nat (app (app mul 2) (succ 3))
+    (app (app add 2) (app (app mul 2) 3))))
 (def addComm
   (pi (m : Nat) (pi (n : Nat)
     (Eq Nat (app (app add m) n) (app (app add n) m))))

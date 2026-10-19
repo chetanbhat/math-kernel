@@ -101,7 +101,8 @@ elaboration, and the kernel never sees them again.
   empty elimination. It also proves the general successor-addition lemma,
   commutativity, and associativity of addition by induction, theorem
   application, congruence, and equality transitivity. It defines multiplication
-  by recursion and proves its left zero and one identities.
+  by recursion and proves its left zero and one identities, with its successor
+  equation checked by definitional equality.
   It proves `0 + n = n` and exercises nested binder lifting in induction and
   cases expansions.
 - [`arithmetic/README.md`](arithmetic/README.md) — the proof map and
