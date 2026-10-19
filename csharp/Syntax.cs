@@ -1406,6 +1406,7 @@ public static class Syntax
             RawTerm goal = expected;
             var steps = items[1..].ToList();
             var usedNames = new HashSet<string>();
+            int rewriteBudget = 4096;
             bool canExtend = true;
             foreach (RawTerm step in items[1..])
             {
@@ -1416,18 +1417,25 @@ public static class Syntax
                 usedNames.Add(name);
                 if (TrySimpRewriteGoal(goal, explicitEq, scope, out RawTerm afterExplicit)) goal = afterExplicit;
             }
-            if (canExtend) foreach (LocalFact fact in facts.AsEnumerable().Reverse())
+            if (canExtend) for (int pass = 0; pass < facts.Count; pass++)
             {
-                if (usedNames.Contains(fact.Name)) continue;
-                if (fact.Depth == 0)
+                bool changed = false;
+                foreach (LocalFact fact in facts.AsEnumerable().Reverse())
                 {
-                    if (scope.Contains(fact.Name)) continue;
+                    if (rewriteBudget == 0) break;
+                    rewriteBudget--;
+                    if (usedNames.Contains(fact.Name)) continue;
+                    if (fact.Depth == 0)
+                    {
+                        if (scope.Contains(fact.Name)) continue;
+                    }
+                    else if (fact.Depth > scope.Count || scope[fact.Depth - 1] != fact.Name || scope.Skip(fact.Depth).Contains(fact.Name)
+                        || fact.RawType is not null && scope.Skip(fact.Depth).Any(newName => RawContainsFreeAtom(fact.RawType, newName))) continue;
+                    if (fact.RawType is not RawTerm.Seq(var eq) || eq.Length != 4 || eq[0] is not RawTerm.Atom("Eq")) continue;
+                    if (TrySimpRewriteGoal(goal, eq, scope, out RawTerm next))
+                    { goal = next; steps.Add(new RawTerm.Atom(fact.Name)); usedNames.Add(fact.Name); changed = true; }
                 }
-                else if (fact.Depth > scope.Count || scope[fact.Depth - 1] != fact.Name || scope.Skip(fact.Depth).Contains(fact.Name)
-                    || fact.RawType is not null && scope.Skip(fact.Depth).Any(newName => RawContainsFreeAtom(fact.RawType, newName))) continue;
-                if (fact.RawType is not RawTerm.Seq(var eq) || eq.Length != 4 || eq[0] is not RawTerm.Atom("Eq")) continue;
-                if (TrySimpRewriteGoal(goal, eq, scope, out RawTerm next))
-                { goal = next; steps.Add(new RawTerm.Atom(fact.Name)); }
+                if (!changed || rewriteBudget == 0) break;
             }
             if (steps.Count > 0)
             {

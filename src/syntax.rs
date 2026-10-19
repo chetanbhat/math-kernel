@@ -2428,7 +2428,12 @@ fn elab_simp_proof(
                 if let Some(next) = simp_rewrite_goal(&goal, eq, scope)? { goal = next; }
             }
             if can_extend {
+            let mut rewrite_budget = 4096usize;
+            for _ in 0..facts.len() {
+            let mut changed = false;
             for fact in facts.iter().rev() {
+                if rewrite_budget == 0 { break; }
+                rewrite_budget -= 1;
                 if used_names.contains(&fact.name) { continue; }
                 if fact.depth == 0 {
                     if scope.iter().any(|name| name == &fact.name) { continue; }
@@ -2440,7 +2445,11 @@ fn elab_simp_proof(
                 if let Some(rewritten) = simp_rewrite_goal(&goal, eq, scope)? {
                     goal = rewritten;
                     steps.push(RawTerm::Atom(fact.name.clone()));
+                    used_names.push(fact.name.clone());
+                    changed = true;
                 }
+            }
+            if !changed || rewrite_budget == 0 { break; }
             }
             }
             if !steps.is_empty() {

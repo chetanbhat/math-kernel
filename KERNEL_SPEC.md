@@ -180,8 +180,10 @@ The `(simp H...)` form expands each named local equality to a checked rewrite
 step, then tries local assumption search and reflexivity in that order. Bare
 Bare `(simp)` also scans visible local equality facts; with explicit hints it
 continues from those rewrites and uses other applicable local equalities. It
-uses a fact only when its left endpoint occurs in the current goal, in context
-order, before trying the same closers.
+repeats context scans when a rewrite makes a previously unmatched left
+endpoint applicable, uses each equality at most once to prevent cycles, and
+caps context-fact visits at 4096. Before trying the same closers, it rewrites
+only when a fact's left endpoint occurs in the current goal.
 The generated term uses only `EqRec`, local bound variables, and `Refl`; the
 kernel checks it at the requested goal.
 
