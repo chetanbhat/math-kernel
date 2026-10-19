@@ -12,6 +12,8 @@
   (Prop.Forall (n : Nat) (Eq Nat n n)))
 (check (exists 2 (refl Nat 2))
   (Prop.Exists (n : Nat) (Eq Nat n n)))
+(check (constructor 2 rfl)
+  (Sigma (n : Nat) (Eq Nat n n)))
 
 ; And and Or elaborate to Sigma and Sum. The And codomain is shifted beneath
 ; its anonymous binder, including when it refers to surrounding variables.

@@ -109,7 +109,10 @@ existing `Let` term. The atom `assumption` searches active facts introduced by
 type is structurally equal to the goal type. It elaborates to that bound
 variable; the ordinary kernel checker still verifies the resulting proof.
 This search does not use definitional equality. A `have` name cannot shadow an active binder, because the
-surface goal is elaborated outside the generated `Let` binder. Equality rewriting uses
+surface goal is elaborated outside the generated `Let` binder. The tactic
+`(constructor WITNESS EVIDENCE)` infers its `Sigma` annotation from the goal,
+substitutes the witness into the dependent codomain for the evidence goal, and
+emits the existing checked `Pair` term. Equality rewriting uses
 `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`. On equality goals, `rewrite`
 rewrites the left endpoint and `rewrite-rhs` rewrites the right endpoint. On
 other goals, either form replaces matching occurrences in the goal type. The

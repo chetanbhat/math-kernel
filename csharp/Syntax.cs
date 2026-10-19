@@ -1084,6 +1084,25 @@ public static class Syntax
         return new Term.Pair(sigmaTy, witness, proof);
     }
 
+    /// <summary>Build a dependent pair from its expected Sigma goal.</summary>
+    private static Term? ElabSigmaConstructorProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0
+            || items[0] is not RawTerm.Atom("constructor")) return null;
+        if (items.Length != 3) throw new KernelException("usage: (constructor WITNESS EVIDENCE)");
+        if (expected is not RawTerm.Seq(var sigma) || sigma.Length != 3
+            || sigma[0] is not RawTerm.Atom("Sigma"))
+            throw new KernelException("constructor expects a Sigma goal");
+        if (sigma[1] is not RawTerm.Seq(var binder) || binder.Length != 3
+            || binder[0] is not RawTerm.Atom(var name))
+            throw new KernelException("Sigma goal binder must be `(NAME : TYPE)`");
+        RawTerm proofGoal = SubstituteRawName(sigma[2], name, items[1]);
+        Term sigmaTy = ElabTerm(expected, scope);
+        Term witness = ElabTerm(items[1], scope);
+        Term proof = ElabProof(items[2], proofGoal, scope, facts);
+        return new Term.Pair(sigmaTy, witness, proof);
+    }
+
     /// <summary>Elaborate disjunction introduction through Sum injections.</summary>
     private static Term? ElabOrIntroProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
@@ -1150,6 +1169,7 @@ public static class Syntax
             ?? ElabApplyProof(raw, scope, facts)
             ?? ElabRewriteProof(raw, expected, scope, facts)
             ?? ElabSplitProof(raw, expected, scope, facts)
+            ?? ElabSigmaConstructorProof(raw, expected, scope, facts)
             ?? ElabOrIntroProof(raw, expected, scope, facts)
             ?? ElabExistsProof(raw, expected, scope, facts)
             ?? ElabAbsurdProof(raw, expected, scope, facts);

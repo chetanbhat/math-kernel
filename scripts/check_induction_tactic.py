@@ -226,9 +226,17 @@ require("Rust checked assumption shorthand", rust,
 require("C# checked assumption shorthand", csharp,
         'record LocalFact', 'RawTerm.Atom("assumption")', 'candidateType == expectedType',
         'new Term.Bound(shift)', 'facts.Add(new LocalFact')
+require("Rust dependent Sigma constructor", rust,
+        "fn elab_sigma_constructor_proof(", 'head == "constructor"',
+        "substitute_raw_name(&items[2], name, &args[0])?", "Term::Pair(")
+require("C# dependent Sigma constructor", csharp,
+        "ElabSigmaConstructorProof(", 'Atom("constructor")',
+        "SubstituteRawName(sigma[2], name, items[1])", "new Term.Pair(sigmaTy, witness, proof)")
 require("Shared checked assumption regressions", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(intro assumption)", "(pi (P : Prop) (pi (hp : P) (pi (n : Nat) P)))",
         "andLeftByObtain", "(exists w assumption)")
+require("Shared Sigma constructor regression", (ROOT / "examples/logic-sugar.mk").read_text(),
+        "(check (constructor 2 rfl)", "(Sigma (n : Nat) (Eq Nat n n))")
 require("Shared dependent-pair regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "andLeftByObtain", "existsRepackByObtain", "(obtain (hp : p) (hq : q)",
         "(obtain (w : Nat)")

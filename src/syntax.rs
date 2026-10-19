@@ -1879,6 +1879,48 @@ fn elab_split_proof(
     })())
 }
 
+/// Construct a dependent pair from the expected Sigma goal without requiring
+/// the user to repeat its annotation: `(constructor WITNESS EVIDENCE)`.
+fn elab_sigma_constructor_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    let args = match raw {
+        RawTerm::List(items)
+            if !items.is_empty()
+                && matches!(&items[0], RawTerm::Atom(head) if head == "constructor") =>
+        {
+            &items[1..]
+        }
+        _ => return None,
+    };
+    Some((|| {
+        if args.len() != 2 {
+            return Err("usage: (constructor WITNESS EVIDENCE)".into());
+        }
+        let items = match expected {
+            RawTerm::List(items)
+                if items.len() == 3 && matches!(&items[0], RawTerm::Atom(head) if head == "Sigma") => items,
+            _ => return Err("constructor expects a Sigma goal".into()),
+        };
+        let binder = match &items[1] {
+            RawTerm::List(binder) if binder.len() == 3 => binder,
+            _ => return Err("Sigma goal binder must be `(NAME : TYPE)`".into()),
+        };
+        let name = match &binder[0] {
+            RawTerm::Atom(name) => name,
+            _ => return Err("Sigma goal binder needs a name".into()),
+        };
+        let proof_goal = substitute_raw_name(&items[2], name, &args[0])?;
+        let sigma_ty = elab_term(expected, scope)?;
+        let witness = elab_term(&args[0], scope)?;
+        let proof = elab_proof(&args[1], &proof_goal, scope, facts)?;
+        Ok(Term::Pair(Box::new(sigma_ty), Box::new(witness), Box::new(proof)))
+    })())
+}
+
 /// Elaborate existential introduction into the existing dependent Sigma pair.
 fn elab_exists_proof(
     raw: &RawTerm,
@@ -2080,6 +2122,9 @@ fn elab_proof(
         return result;
     }
     if let Some(result) = elab_split_proof(raw, expected, scope, facts) {
+        return result;
+    }
+    if let Some(result) = elab_sigma_constructor_proof(raw, expected, scope, facts) {
         return result;
     }
     if let Some(result) = elab_or_intro_proof(raw, expected, scope, facts) {
@@ -2316,6 +2361,12 @@ mod tests {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
         let error = elaborate_source("(check (exists zero zero) Nat)").unwrap_err();
         assert!(error.contains("expects a `(Prop.Exists"), "{error}");
+    }
+
+    #[test]
+    fn constructor_proof_sugar_infers_dependent_sigma_goal() {
+        elaborate_source("(check (constructor 2 rfl) (Sigma (n : Nat) (Eq Nat n n)))").unwrap();
+        assert!(elaborate_source("(check (constructor 2 rfl) (Eq Nat 2 2))").is_err());
     }
 
     #[test]
