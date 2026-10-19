@@ -101,6 +101,25 @@ require("C# transitivity expansion", csharp,
         "ElabTransProof(RawTerm raw, RawTerm expected, List<string> scope)",
         'Atom("trans")', "new Term.EqRec(", "_trans_right",
         "usage: (trans MIDPOINT LEFT_PROOF RIGHT_PROOF)")
+require("Rust calc chains", rust,
+        "fn elab_calc_proof(", 'h == "calc"', 'Atom("trans".into())',
+        "elab_proof(&build(")
+require("C# calc chains", csharp,
+        "ElabCalcProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        'Atom("calc")', 'new RawTerm.Atom("trans")', "ElabProof(Build(1), expected, scope)")
+require("Rust local proof facts", rust,
+        "fn elab_have_proof(", 'h == "have"', "Term::Let(",
+        "elab_proof(&args[1], binder_ty, scope)")
+require("C# local proof facts", csharp,
+        "ElabHaveProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        'Atom("have")', "new Term.Let(", "finally { scope.RemoveAt(scope.Count - 1); }")
+require("Rust equality rewriting", rust,
+        "fn elab_rewrite_proof(", 'h == "rewrite-rhs"', "replace_rewrite_raw(",
+        "Term::EqRec(", "_rewrite_eq")
+require("C# equality rewriting", csharp,
+        "ElabRewriteProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        '"rewrite" or "rewrite-rhs"', "ReplaceRewriteRaw(", "new Term.EqRec(",
+        "ReplaceRewriteTerm(")
 require("Lean equality symmetry expansion model", lean,
         "def proofSymmMotive", "def proofSymmExpansion",
         "proofSymmExpansion_erases", "proofSymmExpansion_hasType")
@@ -142,6 +161,13 @@ require("Shared rfl regression", example, "(check rfl", "(Eq Nat (app (app add o
 require("Shared symmetry regression", example, "(symm h)", "symmetricByIntro")
 require("Shared transitivity regression", example,
         "(trans y xy yz)", "transSurface", "(refl Nat 4)")
+require("Shared calc regression", example,
+        "(calc (step 4 rfl) (done rfl))", "(step 4 rfl) (step 4 rfl)")
+require("Shared local-fact regression", example,
+        "(have (h : (Eq Nat 4 4)) rfl h)")
+require("Shared equality-rewrite regressions", example,
+        "rewriteLeft", "rewriteRight", "rewriteUnderLambda",
+        "(rewrite (Eq Nat x y) h rfl)", "(rewrite-rhs (Eq Nat x y) h rfl)")
 require("Shared conjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(split hp hp)", "andSplit", "Prop.And")
 require("Shared disjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
@@ -166,5 +192,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust and C# expand intro, rfl, equality symmetry/transitivity, conjunction split, disjunction introductions, empty elimination, and Nat induction and Nat/Sum cases to core terms.")
-print("This source guard and shared example are regression evidence, not a proof of arbitrary parser refinement.")
+print("Proof-sugar guard passed: Rust/C# calc, have, and capture-aware equality rewrite branches and shared regressions are present alongside the existing proof forms.")
+print("This source guard and shared examples are regression evidence, not a proof of arbitrary parser refinement.")
