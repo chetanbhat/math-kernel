@@ -2075,10 +2075,26 @@ fn infer_apply_arguments(
         }
         match (pattern, target) {
             (Term::App(f, a), Term::App(g, b)) => match_pattern(f, g, holes, depth) && match_pattern(a, b, holes, depth),
+            (Term::NatRec(m, z, s, n), Term::NatRec(m2, z2, s2, n2)) => match_pattern(m, m2, holes, depth)
+                && match_pattern(z, z2, holes, depth) && match_pattern(s, s2, holes, depth) && match_pattern(n, n2, holes, depth),
             (Term::Eq(a, l, r), Term::Eq(b, m, n)) => match_pattern(a, b, holes, depth) && match_pattern(l, m, holes, depth) && match_pattern(r, n, holes, depth),
+            (Term::Refl(a, x), Term::Refl(b, y)) => match_pattern(a, b, holes, depth) && match_pattern(x, y, holes, depth),
+            (Term::EqRec(a, l, m, h, x, e), Term::EqRec(a2, l2, m2, h2, x2, e2)) =>
+                match_pattern(a, a2, holes, depth) && match_pattern(l, l2, holes, depth)
+                && match_pattern(m, m2, holes, depth) && match_pattern(h, h2, holes, depth)
+                && match_pattern(x, x2, holes, depth) && match_pattern(e, e2, holes, depth),
+            (Term::EmptyRec(m, h), Term::EmptyRec(m2, h2)) => match_pattern(m, m2, holes, depth) && match_pattern(h, h2, holes, depth),
+            (Term::UnitRec(m, h, u), Term::UnitRec(m2, h2, u2)) => match_pattern(m, m2, holes, depth)
+                && match_pattern(h, h2, holes, depth) && match_pattern(u, u2, holes, depth),
+            (Term::Pair(s, a, b), Term::Pair(s2, a2, b2)) => match_pattern(s, s2, holes, depth)
+                && match_pattern(a, a2, holes, depth) && match_pattern(b, b2, holes, depth),
             (Term::Succ(a), Term::Succ(b)) => match_pattern(a, b, holes, depth),
             (Term::Fst(a), Term::Fst(b)) | (Term::Snd(a), Term::Snd(b)) => match_pattern(a, b, holes, depth),
             (Term::Sigma(a, b), Term::Sigma(c, d)) => match_pattern(a, c, holes, depth) && match_pattern(b, d, holes, depth + 1),
+            (Term::Sum(a, b), Term::Sum(c, d)) => match_pattern(a, c, holes, depth) && match_pattern(b, d, holes, depth),
+            (Term::Inl(s, a), Term::Inl(t, b)) | (Term::Inr(s, a), Term::Inr(t, b)) => match_pattern(s, t, holes, depth) && match_pattern(a, b, holes, depth),
+            (Term::SumRec(m, l, r, s), Term::SumRec(m2, l2, r2, s2)) => match_pattern(m, m2, holes, depth)
+                && match_pattern(l, l2, holes, depth) && match_pattern(r, r2, holes, depth) && match_pattern(s, s2, holes, depth),
             (Term::Pi(_, a, b), Term::Pi(_, c, d)) | (Term::Lam(_, a, b), Term::Lam(_, c, d)) =>
                 match_pattern(a, c, holes, depth) && match_pattern(b, d, holes, depth + 1),
             (Term::Let(_, a, v, b), Term::Let(_, c, w, d)) => match_pattern(a, c, holes, depth)

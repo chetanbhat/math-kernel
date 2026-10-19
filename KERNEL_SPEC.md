@@ -137,7 +137,8 @@ syntactic core-type matching, while explicit `(apply FUNCTION ARGUMENT...)`
 remains available. It can infer a prefix of Pi arguments from an equality
 conclusion both for the requested theorem and for candidate theorems used to
 discharge its premises. Matching is structural over equality, application,
-successor, projections, and the binder forms Pi, lambda, Sigma, and let. A
+successor, projections, recursors, pairs, sums, and the binder forms Pi,
+lambda, Sigma, and let. A
 candidate inferred beneath binders is lowered only when it is independent of
 those binders; otherwise that match fails. It does not unfold definitions or
 solve higher-order constraints. Equality rewriting uses

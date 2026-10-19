@@ -21,6 +21,19 @@
 (def equalityEvidenceZero (Eq Nat 0 0) (refl Nat 0))
 (check (apply andDiagonal)
   (Prop.And (Eq Nat 0 0) (Eq Nat 0 0)))
+(check (intro (intro (apply andDiagonal)))
+  (pi (P : Prop) (pi (h : P) (Prop.And P P))))
+(def recursorEquality
+  (pi (n : Nat)
+    (Eq Nat
+      (natRec (lam (_ : Nat) Nat) zero (lam (p : Nat) (lam (r : Nat) (succ r))) n)
+      (natRec (lam (_ : Nat) Nat) zero (lam (p : Nat) (lam (r : Nat) (succ r))) n)))
+  (lam (n : Nat)
+    (refl Nat (natRec (lam (_ : Nat) Nat) zero (lam (p : Nat) (lam (r : Nat) (succ r))) n))))
+(check (apply recursorEquality)
+  (Eq Nat
+    (natRec (lam (_ : Nat) Nat) zero (lam (p : Nat) (lam (r : Nat) (succ r))) 3)
+    (natRec (lam (_ : Nat) Nat) zero (lam (p : Nat) (lam (r : Nat) (succ r))) 3)))
 (def requiresReflexivity
   (pi (h : (Eq Nat 4 4)) (Eq Nat 5 5))
   (lam (h : (Eq Nat 4 4)) (refl Nat 5)))
