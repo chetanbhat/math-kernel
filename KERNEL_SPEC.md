@@ -456,6 +456,8 @@ The binary sum type branch composes its two field conversions through
 `Conv.sum`.
 The identity-type branch similarly composes its carrier and endpoint
 conversions through `Conv.eq`.
+The reflexivity-term branch composes the carrier and value conversions
+through `Conv.reflTerm`.
 This is metatheory work and does not
 change the executable kernel's trusted checker.
 
