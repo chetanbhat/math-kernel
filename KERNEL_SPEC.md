@@ -652,6 +652,12 @@ recursors. Soundness of declaration validation and source-level Rust/C# recursiv
 correspondence remain outside the proof. The Lean evaluator model itself has a
 proved shared-fuel theorem: every successful result is connected to its input
 by a finite runtime WHNF sequence and has no further runtime root step.
+For a successfully validated global environment, every complete global WHNF
+trace now resolves global names into the certified runtime context and
+instantiates to a Lean compatible-reduction sequence. Scoped sources therefore
+yield scoped conversion across global unfolding. This proves a bridge between
+the formal trace relations; executable Rust/C# trace production, fuel, and
+error correspondence remain open.
 In the empty global and runtime contexts, this sequence also proves that
 successful normalization preserves conversion-closed typing.
 The theorem extends to any well-formed runtime context with no stored values,

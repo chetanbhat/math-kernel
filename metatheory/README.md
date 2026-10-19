@@ -399,6 +399,12 @@ confirm Rust and C# WHNF recurse through those same positions. Application
 control flow is also modeled: normalize the function, beta-contract and then
 normalize the substituted body for a lambda, or return the application with
 the normalized non-lambda head. Source checks verify the Rust/C# branch shapes.
+For certified declarations, complete global WHNF traces now resolve names into
+the certified runtime context and then instantiate to Lean compatible
+reduction; scoped source terms therefore yield scoped conversion across global
+definition unfolding as well as local-let unfolding. This composes the formal
+trace relations and does not prove that either executable WHNF implementation
+produces the modeled traces.
 Let substitution and global definition unfolding now have sequence-level
 branch theorems: each contracts or unfolds once, then composes with the
 continuation sequence. EqRec-on-refl, both projections, both SumRec injections,
@@ -603,13 +609,17 @@ now translates these WHNF traces to typed compatible-reduction paths, and
 `empty_preserves_typing` composes that simulation with the Lean preservation
 theorem. The matching Sum-judgment preservation theorem is also proved, and
 `RustSumAppInfer.ofEmptyWhnf` composes Sum-fragment inference with the same
-finite function-type trace. Delta unfolding and let-bound runtime values still
-need the environment/context-aware conversion bridge. The certified-global
-delta endpoint theorem now also preserves arbitrary conversion-wrapped
+finite function-type trace. For a successfully validated environment, complete
+global WHNF traces now resolve into the certified runtime context and become
+Lean compatible-reduction paths after instantiation; scoped sources yield
+scoped conversion through global definitions and local lets. This composes
+formal trace relations but does not show the executable evaluators produce
+those traces or account for their fuel and errors. The certified-global delta
+endpoint theorem also preserves arbitrary conversion-wrapped
 constant typings under a well-formed local prefix, using the actual variable
 lookup type to align with the declaration-time type. This is a typed step
-result; full WHNF evaluator simulation across mixed global and local unfolding
-sequences remains open. Separately, every evaluator success on a value
+result. Source-level Rust/C# evaluator simulation across mixed global and local
+unfolding sequences remains open. Separately, every evaluator success on a value
 constructor is proved to return that exact constructor with no runtime root
 step. The general fuel soundness theorem now returns both a finite runtime
 reduction trace and proof that the result has no further runtime root step.

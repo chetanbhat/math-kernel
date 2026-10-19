@@ -11325,6 +11325,42 @@ theorem SuccessfulValidationTrace.envWhnfMultiStep_preserves_typing
   exact htrace.certifiedEnvironment.resolvedContext_trace_preserves_typing
     htyping (htrace.envWhnfMultiStep_resolves hsteps)
 
+/-- A global WHNF trace in a successfully validated environment resolves to a
+Lean compatible-reduction trace after global definitions are represented as
+runtime-context values. This composes global-name resolution with the existing
+local-definition instantiation bridge. -/
+theorem SuccessfulValidationTrace.envWhnfMultiStep_toCompatibleMulti
+    {environment : RustEnvironment}
+    (htrace : SuccessfulValidationTrace environment)
+    {source target : RustTerm}
+    (hsteps : RustEnvWhnfMultiStep environment source target) :
+    MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+      (instantiateRuntimeTerm (resolvedRuntimeContext environment)
+        (erase (resolveGlobalNames environment 0 source)))
+      (instantiateRuntimeTerm (resolvedRuntimeContext environment)
+        (erase (resolveGlobalNames environment 0 target))) := by
+  exact (htrace.envWhnfMultiStep_resolves hsteps).empty_instantiated_toCompatibleMulti
+
+/-- Scoped endpoints upgrade the resolved global WHNF simulation to scoped
+conversion in Lean's conversion-closed typing relation. -/
+theorem SuccessfulValidationTrace.envWhnfMultiStep_scopedConv
+    {environment : RustEnvironment}
+    (htrace : SuccessfulValidationTrace environment)
+    {source target : RustTerm}
+    (hsteps : RustEnvWhnfMultiStep environment source target)
+    (hsourceScoped : MiniKernel.Scoped
+      (instantiatedRuntimeContext (resolvedRuntimeContext environment)).length
+      (instantiateRuntimeTerm (resolvedRuntimeContext environment)
+        (erase (resolveGlobalNames environment 0 source)))) :
+    MiniKernel.DependentPi.ScopedConv
+      (instantiatedRuntimeContext (resolvedRuntimeContext environment)).length
+      (instantiateRuntimeTerm (resolvedRuntimeContext environment)
+        (erase (resolveGlobalNames environment 0 source)))
+      (instantiateRuntimeTerm (resolvedRuntimeContext environment)
+        (erase (resolveGlobalNames environment 0 target))) := by
+  exact (htrace.envWhnfMultiStep_resolves hsteps)
+    |>.empty_instantiated_scopedConv_ofSourceScope hsourceScoped
+
 /-- Finite executable runtime traces compose in the context-indexed Lean
 relation without weakening its exact local lookup premise. -/
 theorem RustRuntimeWhnfMultiStep.erase_toLeanEvalMultiStepIn
