@@ -879,11 +879,13 @@ guard mirror the executable regression where global definitions unfold in
 both the application domain and result type. Its compositional soundness
 theorem derives declarative application typing after runtime-context
 instantiation, assuming an explicit commutation law for runtime instantiation
-and dependent substitution. The runtime-context invariant is proved for the
-concrete alias regression. A closed theorem for that concrete run is not yet
+and dependent substitution. That law is now discharged when the runtime
+context has no stored values, yielding a closed soundness theorem for the
+assumption-only case. The concrete alias regression's context invariant is
+also proved. A closed theorem for the definition-valued regression is not yet
 established: the fuel-indexed conversion result and substitution-commutation
-instance still need to be connected to the generic theorem. This conditional
-bridge is kernel-checked, not executable-port correspondence.
+instance still need to be connected to the generic theorem. These
+kernel-checked results do not establish executable-port correspondence.
 
 ## Cross-implementation verification record
 

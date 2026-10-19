@@ -8416,6 +8416,37 @@ theorem rustInferPrimitiveSumTreeApplicationRuntimeFuelled_sound_instantiated
   simp [rustInferPrimitiveSumTreeApplicationRuntimeFuelled, hfunction, hwhnf,
     hshape, hargument, hcompare, hequal]
 
+/-- When the runtime context contains no stored values, runtime instantiation
+commutes with dependent substitution directly. Thus the conditional bridge
+above closes for the assumption-only case. -/
+theorem rustInferPrimitiveSumTreeApplicationRuntimeFuelled_sound_noValues
+    {maxLevel fuel : Nat} {runtimeContext : RustRuntimeContext}
+    {fn arg fnType argType domain codomain : RustTerm} {name : String}
+    {whnfResult : WhnfFuelResult fuel}
+    {comparison : RustDefeqFuelResult whnfResult.remaining.val}
+    (hcontext : RustRuntimeContextOK runtimeContext)
+    (hvalues : ∀ entry ∈ runtimeContext, entry.value = none)
+    (hfunction : rustInferPrimitiveSumTree maxLevel
+      (contextTypes runtimeContext) fn = some fnType)
+    (hwhnf : rustWhnfFuel runtimeContext [] fuel fnType = some whnfResult)
+    (hshape : whnfResult.term = .pi name domain codomain)
+    (hargument : rustInferPrimitiveSumTree maxLevel
+      (contextTypes runtimeContext) arg = some argType)
+    (hcompare : rustDefeqFuel runtimeContext [] whnfResult.remaining.val
+      argType domain = some comparison)
+    (hequal : comparison.equal = true) :
+    ∃ inferred,
+      rustInferPrimitiveSumTreeApplicationRuntimeFuelled maxLevel fuel
+        runtimeContext fn arg = some inferred ∧
+      MiniKernel.DependentPi.HasTypeSum (instantiatedRuntimeContext runtimeContext)
+        (instantiateRuntimeTerm runtimeContext (erase (.app fn arg)))
+        (instantiateRuntimeTerm runtimeContext (erase inferred)) := by
+  apply rustInferPrimitiveSumTreeApplicationRuntimeFuelled_sound_instantiated
+    hcontext hfunction hwhnf hshape hargument hcompare hequal
+  rw [instantiateRuntimeTerm_of_noValues hvalues,
+    instantiateRuntimeTerm_of_noValues hvalues,
+    instantiateRuntimeTermAux_of_noValues hvalues, erase_substTop]
+
 /-- Regression input whose function domain computes to `Nat` by beta. The
 older recursive reference application branch rejects this exact case because
 it compares inferred types syntactically; the operation-level model below
