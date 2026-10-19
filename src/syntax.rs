@@ -2024,14 +2024,18 @@ fn auto_apply_from(
     let Term::Pi(_, domain, codomain) = function_ty else { return None; };
     for fact in facts.iter().rev() {
         if *budget == 0 { return None; }
-        if fact.depth == 0 || fact.depth > scope.len()
-            || scope[fact.depth - 1] != fact.name
-            || scope[fact.depth..].iter().any(|n| n == &fact.name) { continue; }
+        let (fact_ty, argument) = if fact.depth == 0 {
+            if scope.iter().any(|n| n == &fact.name) { continue; }
+            (fact.ty.clone(), Term::Const(fact.name.clone()))
+        } else {
+            if fact.depth > scope.len() || scope[fact.depth - 1] != fact.name
+                || scope[fact.depth..].iter().any(|n| n == &fact.name) { continue; }
+            let delta = scope.len() - fact.depth;
+            let Ok(ty) = shift(&fact.ty, 0, delta as isize) else { continue; };
+            (ty, Term::Bound(delta))
+        };
         *budget -= 1;
-        let delta = scope.len() - fact.depth;
-        let Some(fact_ty) = shift(&fact.ty, 0, delta as isize).ok() else { continue; };
         if fact_ty != *domain { continue; }
-        let argument = Term::Bound(delta);
         let Ok(next_ty) = subst_top(&argument, &codomain) else { continue; };
         let next_function = Term::App(Box::new(function.clone()), Box::new(argument));
         if let Some(result) = auto_apply_from(
@@ -3158,6 +3162,7 @@ mod tests {
         assert!(missing.contains("no local function"), "{missing}");
         elaborate_source("(def reflNat (pi (n : Nat) (Eq Nat n n)) (lam (n : Nat) (refl Nat n))) (check (apply reflNat) (Eq Nat 4 4))").unwrap();
         assert!(elaborate_source("(def reflNat (pi (n : Nat) (Eq Nat n n)) (lam (n : Nat) (refl Nat n))) (check (apply reflNat) (Eq Nat 4 5))").is_err());
+        elaborate_source("(def needsEvidence (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n))) (lam (n : Nat) (lam (h : (Eq Nat n n)) h))) (def evidenceFour (Eq Nat 4 4) (refl Nat 4)) (check (apply needsEvidence) (Eq Nat 4 4))").unwrap();
     }
 
     #[test]

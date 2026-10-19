@@ -1199,13 +1199,24 @@ public static class Syntax
         foreach (LocalFact fact in facts.AsEnumerable().Reverse())
         {
             if (budget <= 0) return null;
-            if (fact.Depth <= 0 || fact.Depth > scope.Count
-                || scope[fact.Depth - 1] != fact.Name
-                || scope.Skip(fact.Depth).Contains(fact.Name)) continue;
+            Term factType;
+            Term argument;
+            if (fact.Depth == 0)
+            {
+                if (scope.Contains(fact.Name)) continue;
+                factType = fact.Type;
+                argument = new Term.Const(fact.Name);
+            }
+            else
+            {
+                if (fact.Depth > scope.Count || scope[fact.Depth - 1] != fact.Name
+                    || scope.Skip(fact.Depth).Contains(fact.Name)) continue;
+                int shift = scope.Count - fact.Depth;
+                factType = Kernel.Shift(fact.Type, 0, shift);
+                argument = new Term.Bound(shift);
+            }
             budget--;
-            int shift = scope.Count - fact.Depth;
-            if (Kernel.Shift(fact.Type, 0, shift) != domain) continue;
-            Term argument = new Term.Bound(shift);
+            if (factType != domain) continue;
             Term nextType = Kernel.SubstTop(argument, codomain);
             Term nextFunction = new Term.App(function, argument);
             Term? result = AutoApplyFrom(nextFunction, nextType, targetType, scope, facts, steps + 1, ref budget);

@@ -187,6 +187,8 @@ public static class SelfTest
             Syntax.ElaborateSource("(def reflNat (pi (n : Nat) (Eq Nat n n)) (lam (n : Nat) (refl Nat n))) (check (apply reflNat) (Eq Nat 4 4))"));
         ExpectFail("apply_rejects_inconsistent_inferred_arguments", () =>
             Syntax.ElaborateSource("(def reflNat (pi (n : Nat) (Eq Nat n n)) (lam (n : Nat) (refl Nat n))) (check (apply reflNat) (Eq Nat 4 5))"));
+        ExpectOk("apply_discharges_inferred_premise_from_global_fact", () =>
+            Syntax.ElaborateSource("(def needsEvidence (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n))) (lam (n : Nat) (lam (h : (Eq Nat n n)) h))) (def evidenceFour (Eq Nat 4 4) (refl Nat 4)) (check (apply needsEvidence) (Eq Nat 4 4))"));
         ExpectFail("apply_result_must_match_goal", () =>
             Syntax.ElaborateSource("(check (apply (lam (x : Nat) x) zero) (Eq Nat zero zero))"));
         ExpectFail("apply_requires_an_argument", () =>
