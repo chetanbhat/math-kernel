@@ -1822,6 +1822,55 @@ theorem RustSumInferFragment.application_fuelled_successfulCheck_empty
       harg hargDomain
   exact happInfer.successfulCheck_empty hresultConv hexpected
 
+/-- Application typing also works in a let-valued runtime context. The
+function type's evaluator trace is converted after instantiation, preserving
+the Pi binder depth in its codomain; an instantiated argument-check
+conversion then supplies the dependent application rule. -/
+theorem RustRuntimeWhnfMultiStep.application_preserves_typing_afterInstantiation
+    {runtimeContext : RustRuntimeContext}
+    (hcontext : RustRuntimeContextOK runtimeContext)
+    {fn arg fnType argType domain codomain : RustTerm}
+    {name : String}
+    (hfn : MiniKernel.DependentPi.HasTypeSum
+      (eraseRuntimeContextTypes runtimeContext) (erase fn) (erase fnType))
+    (harg : MiniKernel.DependentPi.HasTypeSum
+      (eraseRuntimeContextTypes runtimeContext) (erase arg) (erase argType))
+    (hfunctionWhnf : RustRuntimeWhnfMultiStep runtimeContext [] fnType
+      (.pi name domain codomain))
+    (hargDomain : MiniKernel.DependentPi.ScopedConv
+      (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase argType))
+      (instantiateRuntimeTerm runtimeContext (erase domain))) :
+    MiniKernel.DependentPi.HasTypeSum (instantiatedRuntimeContext runtimeContext)
+      (.app (instantiateRuntimeTerm runtimeContext (erase fn))
+        (instantiateRuntimeTerm runtimeContext (erase arg)))
+      (MiniKernel.substTop (instantiateRuntimeTerm runtimeContext (erase arg))
+        (instantiateRuntimeTermAux runtimeContext 1 (erase codomain))) := by
+  have hctx := hcontext.instantiated_contextOK
+  have hfnInst := hcontext.instantiation_preserves_typing hfn
+  have hargInst := hcontext.instantiation_preserves_typing harg
+  have hfnTypeScoped := (MiniKernel.DependentPi.HasTypeSum.scoped
+    hfnInst hctx.scoped).2
+  have hfnTypeScoped' : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase fnType)) := by
+    simpa [instantiateRuntimeTerm] using hfnTypeScoped
+  have hfunctionShape := hfunctionWhnf.empty_instantiated_scopedConv_ofSourceScope
+    hfnTypeScoped'
+  have hinstantiatedPi :
+      instantiateRuntimeTerm runtimeContext (erase (.pi name domain codomain)) =
+        .pi (instantiateRuntimeTerm runtimeContext (erase domain))
+          (instantiateRuntimeTermAux runtimeContext 1 (erase codomain)) := by
+    simp [instantiateRuntimeTerm, erase, instantiateRuntimeTermAux_pi]
+  have hfunctionShape' : MiniKernel.DependentPi.ScopedConv
+      (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase fnType))
+      (.pi (instantiateRuntimeTerm runtimeContext (erase domain))
+        (instantiateRuntimeTermAux runtimeContext 1 (erase codomain))) := by
+    simpa [hinstantiatedPi] using hfunctionShape
+  have hfnPi := MiniKernel.DependentPi.HasTypeSum.convert hfnInst hfunctionShape'
+  have hargDomainTyped := MiniKernel.DependentPi.HasTypeSum.convert hargInst hargDomain
+  exact MiniKernel.DependentPi.HasTypeSum.app hfnPi hargDomainTyped
+
 /-- In an empty global and runtime context, a successful fuelled WHNF call
 preserves conversion-closed typing. This composes the evaluator's trace
 theorem with compatible-reduction preservation in the independent model. -/

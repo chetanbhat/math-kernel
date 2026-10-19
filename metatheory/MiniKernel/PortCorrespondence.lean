@@ -2982,6 +2982,20 @@ def instantiateRuntimeTerm (context : RustRuntimeContext) (term : MiniKernel.Ter
     MiniKernel.Term :=
   instantiateRuntimeTermAux context 0 term
 
+/-- Runtime instantiation respects the binder depth in a dependent Pi: its
+domain is instantiated at the current cutoff, and its codomain beneath the
+Pi binder is instantiated one level deeper. -/
+theorem instantiateRuntimeTermAux_pi (context : RustRuntimeContext) (cutoff : Nat)
+    (domain codomain : MiniKernel.Term) :
+    instantiateRuntimeTermAux context cutoff (.pi domain codomain) =
+      .pi (instantiateRuntimeTermAux context cutoff domain)
+        (instantiateRuntimeTermAux context (cutoff + 1) codomain) := by
+  induction context generalizing cutoff domain codomain with
+  | nil => rfl
+  | cons entry older ih =>
+      cases hvalue : entry.value <;>
+        simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
+
 /-- Runtime local definitions cannot change a term scoped above the current
 context cutoff. -/
 theorem instantiateRuntimeTermAux_of_scoped
@@ -11013,6 +11027,23 @@ theorem RustRuntimeWhnfMultiStep.empty_instantiated_preserves_typing
   exact HasTypeSum.compatibleSteps_preserves_typing
     hinstantiatedContext htyping' htrace.empty_instantiated_toCompatibleMulti
 
+/-- A scoped runtime WHNF source yields scoped conversion after local
+instantiation, without requiring a typing derivation for the reduced source
+itself. Scope is enough because instantiation turns the evaluator trace into
+compatible reduction, which preserves scope. -/
+theorem RustRuntimeWhnfMultiStep.empty_instantiated_scopedConv_ofSourceScope
+    {context : RustRuntimeContext} {source target : RustTerm}
+    (hsourceScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase source)))
+    (htrace : RustRuntimeWhnfMultiStep context [] source target) :
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase source))
+      (instantiateRuntimeTerm context (erase target)) := by
+  have hsteps := htrace.empty_instantiated_toCompatibleMulti
+  have htargetScoped := MiniKernel.DependentPi.CompatibleSteps.preserves_scoped
+    hsteps (instantiatedRuntimeContext context).length hsourceScoped
+  exact ⟨hsteps.toCompatibleConv.toConv, hsourceScoped, htargetScoped⟩
+
 /-- A typed runtime WHNF trace yields scoped conversion after instantiating
 its local definitions. Unlike the all-variable bridge, this covers let-valued
 runtime contexts: unfolding a local value becomes a stutter after
@@ -11027,14 +11058,13 @@ theorem RustRuntimeWhnfMultiStep.empty_instantiated_scopedConv
       (instantiateRuntimeTerm context (erase source))
       (instantiateRuntimeTerm context (erase target)) := by
   have hsourceTyped := hcontext.instantiation_preserves_typing htyping
-  have htargetTyped := htrace.empty_instantiated_preserves_typing hcontext htyping
   have hctx := hcontext.instantiated_contextOK
   have hsourceScoped := (MiniKernel.DependentPi.HasTypeSum.scoped
     hsourceTyped hctx.scoped).1
-  have htargetScoped := (MiniKernel.DependentPi.HasTypeSum.scoped
-    htargetTyped hctx.scoped).1
-  have hsteps := htrace.empty_instantiated_toCompatibleMulti
-  exact ⟨hsteps.toCompatibleConv.toConv, hsourceScoped, htargetScoped⟩
+  have hsourceScoped' : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase source)) := by
+    simpa using hsourceScoped
+  exact htrace.empty_instantiated_scopedConv_ofSourceScope hsourceScoped'
 
 /-- Mixed local/global WHNF traces preserve typing once their resolved
 combined runtime context is known to be well formed. -/

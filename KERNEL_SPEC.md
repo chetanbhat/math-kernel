@@ -912,7 +912,13 @@ after instantiating any well-formed runtime context, including let-valued
 entries. Local-value unfolding becomes a stutter in the instantiated terms;
 the other trace steps become compatible reduction, and typing preservation
 supplies endpoint scope. This removes the all-variable-context restriction
-for this evaluator-to-conversion bridge. Certified global delta endpoints
+for this evaluator-to-conversion bridge. The application typing theorem now
+uses that result for a function type in a let-valued context: Pi domains are
+instantiated at the current context cutoff and codomains beneath the binder
+at cutoff one. It then applies the dependent application rule after an
+explicit argument conversion in the instantiated context. This still models
+the checker premises; it does not establish that executable checking produces
+that conversion. Certified global delta endpoints
 now also preserve arbitrary
 conversion-wrapped constant typings under a well-formed local prefix, after
 aligning the requested type with the actual variable lookup type. This proves
