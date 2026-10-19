@@ -242,6 +242,8 @@ if "theorem RustRuntimeWhnfMultiStep.empty_instantiated_scopedConv" not in lean:
     errors.append("Lean runtime WHNF bridge lacks scoped conversion after local instantiation")
 if "theorem RustRuntimeWhnfMultiStep.application_preserves_typing_afterInstantiation" not in whnf_lean:
     errors.append("Lean runtime application bridge lacks let-context typing preservation")
+if "theorem rustWhnfFuel_application_preserves_typing_afterInstantiation" not in whnf_lean:
+    errors.append("Lean fuelled application bridge lacks let-context typing preservation")
 if "def rustInferPrimitiveSum" not in lean or "theorem rustInferPrimitiveSum_sound" not in lean:
     errors.append("Lean exact Sum formation reference lacks its soundness proof")
 for injection in ("Inl", "Inr"):

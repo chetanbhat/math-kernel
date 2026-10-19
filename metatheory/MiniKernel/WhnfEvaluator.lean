@@ -1871,6 +1871,35 @@ theorem RustRuntimeWhnfMultiStep.application_preserves_typing_afterInstantiation
   have hargDomainTyped := MiniKernel.DependentPi.HasTypeSum.convert hargInst hargDomain
   exact MiniKernel.DependentPi.HasTypeSum.app hfnPi hargDomainTyped
 
+/-- Fuelled WHNF directly supplies the runtime trace needed for application
+typing after local-definition instantiation. -/
+theorem rustWhnfFuel_application_preserves_typing_afterInstantiation
+    {runtimeContext : RustRuntimeContext}
+    (hcontext : RustRuntimeContextOK runtimeContext)
+    {fn arg fnType argType domain codomain : RustTerm}
+    {name : String} {fuel : Nat} {result : WhnfFuelResult fuel}
+    (hfn : MiniKernel.DependentPi.HasTypeSum
+      (eraseRuntimeContextTypes runtimeContext) (erase fn) (erase fnType))
+    (harg : MiniKernel.DependentPi.HasTypeSum
+      (eraseRuntimeContextTypes runtimeContext) (erase arg) (erase argType))
+    (hfunctionWhnf : rustWhnfFuel runtimeContext [] fuel fnType = some result)
+    (hshape : result.term = .pi name domain codomain)
+    (hargDomain : MiniKernel.DependentPi.ScopedConv
+      (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase argType))
+      (instantiateRuntimeTerm runtimeContext (erase domain))) :
+    MiniKernel.DependentPi.HasTypeSum (instantiatedRuntimeContext runtimeContext)
+      (.app (instantiateRuntimeTerm runtimeContext (erase fn))
+        (instantiateRuntimeTerm runtimeContext (erase arg)))
+      (MiniKernel.substTop (instantiateRuntimeTerm runtimeContext (erase arg))
+        (instantiateRuntimeTermAux runtimeContext 1 (erase codomain))) := by
+  have htrace : RustRuntimeWhnfMultiStep runtimeContext [] fnType
+      (.pi name domain codomain) := by
+    simpa [hshape] using
+      rustWhnfFuel_sound runtimeContext [] fuel fnType hfunctionWhnf
+  exact htrace.application_preserves_typing_afterInstantiation
+    hcontext hfn harg hargDomain
+
 /-- In an empty global and runtime context, a successful fuelled WHNF call
 preserves conversion-closed typing. This composes the evaluator's trace
 theorem with compatible-reduction preservation in the independent model. -/

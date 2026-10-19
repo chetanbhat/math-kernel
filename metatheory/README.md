@@ -155,6 +155,8 @@ stutters while compatible computation supplies the conversion path. This is
 now composed into application typing in a let-valued context, with the Pi
 codomain instantiated beneath its binder and the argument conversion supplied
 in the instantiated context.
+The same application theorem now accepts a successful fuelled WHNF result
+directly and derives its trace from the evaluator soundness theorem.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes
