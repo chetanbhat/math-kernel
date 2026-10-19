@@ -2468,6 +2468,150 @@ theorem rustDefeqFuel_lambdaBranch_inductionStep_conv
     (MiniKernel.DependentPi.Conv.trans hlamConv
       (MiniKernel.DependentPi.Conv.symm hrightOuterConv))
 
+/-- Conditional semantic soundness of the Pi branch. The body conversion
+comes from the recursive comparison under the pushed assumption and is
+identified with the binder body in Lean's `Conv.pi` rule. -/
+theorem rustDefeqFuel_piBranch_inductionStep_conv
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right : RustTerm} {leftName rightName : String}
+    {domainLeft bodyLeft domainRight bodyRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {domainResult : RustDefeqFuelResult rightResult.remaining.val}
+    {bodyResult : RustDefeqFuelResult domainResult.remaining.val}
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .pi leftName domainLeft bodyLeft)
+    (hrightShape : rightResult.term = .pi rightName domainRight bodyRight)
+    (hdomain : rustDefeqFuel context [] rightResult.remaining.val domainLeft domainRight = some domainResult)
+    (hdomainTrue : domainResult.equal = true)
+    (hbody : rustDefeqFuel ({ ty := domainLeft, value := none } :: context) []
+      domainResult.remaining.val bodyLeft bodyRight = some bodyResult)
+    (hbodyTrue : bodyResult.equal = true)
+    (hih : ∀ {subContext : RustRuntimeContext} {subFuel : Nat}
+      {subLeft subRight : RustTerm} {subResult : RustDefeqFuelResult subFuel},
+      subFuel < fuel + 1 →
+      rustDefeqFuel subContext [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true →
+      MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm subContext (erase subLeft))
+        (instantiateRuntimeTerm subContext (erase subRight))) :
+    MiniKernel.DependentPi.Conv (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hdomainFuelLt : rightResult.remaining.val < fuel + 1 := by
+    have hrightBound := rightResult.remaining.isLt
+    omega
+  have hdomainConv := hih (subContext := context) hdomainFuelLt hdomain hdomainTrue
+  have hbodyFuelLt : domainResult.remaining.val < fuel + 1 := by
+    have hrightBound := rightResult.remaining.isLt
+    have hdomainBound := domainResult.remaining.isLt
+    omega
+  have hbodyConvRaw := hih
+    (subContext := { ty := domainLeft, value := none } :: context)
+    hbodyFuelLt hbody hbodyTrue
+  have hbodyConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTermAux context 1 (erase bodyLeft))
+      (instantiateRuntimeTermAux context 1 (erase bodyRight)) := by
+    simpa [instantiateRuntimeTerm_cons_none] using hbodyConvRaw
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left
+      (.pi leftName domainLeft bodyLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right
+      (.pi rightName domainRight bodyRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound context []
+      leftResult.remaining.val right hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_conv
+  have hrightOuter := hrightTrace.empty_instantiated_conv
+  have hleftOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left))
+      (.pi (instantiateRuntimeTerm context (erase domainLeft))
+        (instantiateRuntimeTermAux context 1 (erase bodyLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_pi] using hleftOuter
+  have hrightOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right))
+      (.pi (instantiateRuntimeTerm context (erase domainRight))
+        (instantiateRuntimeTermAux context 1 (erase bodyRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_pi] using hrightOuter
+  have hlamConv := MiniKernel.DependentPi.Conv.pi hdomainConv hbodyConv
+  exact MiniKernel.DependentPi.Conv.trans hleftOuterConv
+    (MiniKernel.DependentPi.Conv.trans hlamConv
+      (MiniKernel.DependentPi.Conv.symm hrightOuterConv))
+
+
+/-- Conditional semantic soundness of the dependent Sigma branch. The body conversion
+comes from the recursive comparison under the pushed assumption and is
+identified with the binder body in Lean's `Conv.sigma` rule. -/
+theorem rustDefeqFuel_sigmaBranch_inductionStep_conv
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right : RustTerm}
+    {domainLeft bodyLeft domainRight bodyRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {domainResult : RustDefeqFuelResult rightResult.remaining.val}
+    {bodyResult : RustDefeqFuelResult domainResult.remaining.val}
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .sigma domainLeft bodyLeft)
+    (hrightShape : rightResult.term = .sigma domainRight bodyRight)
+    (hdomain : rustDefeqFuel context [] rightResult.remaining.val domainLeft domainRight = some domainResult)
+    (hdomainTrue : domainResult.equal = true)
+    (hbody : rustDefeqFuel ({ ty := domainLeft, value := none } :: context) []
+      domainResult.remaining.val bodyLeft bodyRight = some bodyResult)
+    (hbodyTrue : bodyResult.equal = true)
+    (hih : ∀ {subContext : RustRuntimeContext} {subFuel : Nat}
+      {subLeft subRight : RustTerm} {subResult : RustDefeqFuelResult subFuel},
+      subFuel < fuel + 1 →
+      rustDefeqFuel subContext [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true →
+      MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm subContext (erase subLeft))
+        (instantiateRuntimeTerm subContext (erase subRight))) :
+    MiniKernel.DependentPi.Conv (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hdomainFuelLt : rightResult.remaining.val < fuel + 1 := by
+    have hrightBound := rightResult.remaining.isLt
+    omega
+  have hdomainConv := hih (subContext := context) hdomainFuelLt hdomain hdomainTrue
+  have hbodyFuelLt : domainResult.remaining.val < fuel + 1 := by
+    have hrightBound := rightResult.remaining.isLt
+    have hdomainBound := domainResult.remaining.isLt
+    omega
+  have hbodyConvRaw := hih
+    (subContext := { ty := domainLeft, value := none } :: context)
+    hbodyFuelLt hbody hbodyTrue
+  have hbodyConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTermAux context 1 (erase bodyLeft))
+      (instantiateRuntimeTermAux context 1 (erase bodyRight)) := by
+    simpa [instantiateRuntimeTerm_cons_none] using hbodyConvRaw
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left
+      (.sigma domainLeft bodyLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right
+      (.sigma domainRight bodyRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound context []
+      leftResult.remaining.val right hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_conv
+  have hrightOuter := hrightTrace.empty_instantiated_conv
+  have hleftOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left))
+      (.sigma (instantiateRuntimeTerm context (erase domainLeft))
+        (instantiateRuntimeTermAux context 1 (erase bodyLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_sigma] using hleftOuter
+  have hrightOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right))
+      (.sigma (instantiateRuntimeTerm context (erase domainRight))
+        (instantiateRuntimeTermAux context 1 (erase bodyRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_sigma] using hrightOuter
+  have hlamConv := MiniKernel.DependentPi.Conv.sigma hdomainConv hbodyConv
+  exact MiniKernel.DependentPi.Conv.trans hleftOuterConv
+    (MiniKernel.DependentPi.Conv.trans hlamConv
+      (MiniKernel.DependentPi.Conv.symm hrightOuterConv))
+
+
 /-- Exact syntax is accepted before consulting fuel, leaving the budget intact. -/
 theorem rustDefeqFuel_syntax_fastPath (context : RustRuntimeContext)
     (environment : RustEnvironment) (fuel : Nat) (term : RustTerm) :

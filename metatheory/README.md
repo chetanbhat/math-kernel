@@ -186,6 +186,8 @@ unscoped `Conv` bridge; scope is needed only for the outer theorem's
 The lambda branch conversion step now uses this bridge and the pushed-assumption
 instantiation lemma; its remaining obligation is the mutual smaller-fuel
 induction hypothesis.
+The same argument now covers dependent Pi and Sigma codomains, preserving the
+recursive body comparison under the evaluator's fresh assumption.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.

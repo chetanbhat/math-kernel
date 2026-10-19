@@ -473,6 +473,8 @@ This separates recursive conversion reasoning from the scope obligations in
 the final successful-comparison theorem.
 The lambda branch now composes its domain and pushed-context body conversions
 through `Conv.lam`, conditional on the smaller-fuel hypothesis.
+The Pi and Sigma branches use the corresponding binder congruence rules and
+the same conditional body hypothesis.
 This is metatheory work and does not
 change the executable kernel's trusted checker.
 
