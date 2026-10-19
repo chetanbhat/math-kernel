@@ -924,6 +924,62 @@ fn elab_symm_proof(
     })())
 }
 
+/// Elaborate transitivity from an explicit midpoint using identity elimination.
+fn elab_trans_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+) -> Option<Result<Term, String>> {
+    let args = match raw {
+        RawTerm::List(items) if !items.is_empty()
+            && matches!(&items[0], RawTerm::Atom(head) if head == "trans") => &items[1..],
+        _ => return None,
+    };
+    Some((|| {
+        if args.len() != 3 {
+            return Err("usage: (trans MIDPOINT LEFT_PROOF RIGHT_PROOF)".to_string());
+        }
+        let goal = match expected {
+            RawTerm::List(items)
+                if items.len() == 4 && matches!(&items[0], RawTerm::Atom(head) if head == "Eq") => items,
+            _ => return Err("trans proof expects an equality goal `(Eq A lhs rhs)`".to_string()),
+        };
+        let ty = elab_term(&goal[1], scope)?;
+        let lhs = elab_term(&goal[2], scope)?;
+        let rhs = elab_term(&goal[3], scope)?;
+        let midpoint = elab_term(&args[0], scope)?;
+        let left_type = RawTerm::List(vec![RawTerm::Atom("Eq".into()), goal[1].clone(), goal[2].clone(), args[0].clone()]);
+        let right_type = RawTerm::List(vec![RawTerm::Atom("Eq".into()), goal[1].clone(), args[0].clone(), goal[3].clone()]);
+        let left = elab_proof(&args[1], &left_type, scope)?;
+        let right = elab_proof(&args[2], &right_type, scope)?;
+
+        let a1 = shift(&ty, 0, 1)?;
+        let a2 = shift(&ty, 0, 2)?;
+        let a3 = shift(&ty, 0, 3)?;
+        let lhs1 = shift(&lhs, 0, 1)?;
+        let lhs3 = shift(&lhs, 0, 3)?;
+        let rhs2 = shift(&rhs, 0, 2)?;
+        let rhs3 = shift(&rhs, 0, 3)?;
+        let eq_binder_domain = Term::Eq(Box::new(a1), Box::new(lhs1), Box::new(Term::Bound(0)));
+        let third_domain = Term::Eq(Box::new(a2), Box::new(Term::Bound(1)), Box::new(rhs2));
+        let result = Term::Eq(Box::new(a3), Box::new(lhs3), Box::new(rhs3));
+        let trans_motive = Term::Lam(
+            "_trans_target".into(), Box::new(shift(&ty, 0, 1)?),
+            Box::new(Term::Lam(
+                "_trans_left".into(), Box::new(eq_binder_domain),
+                Box::new(Term::Pi("_trans_right".into(), Box::new(third_domain), Box::new(result))),
+            )),
+        );
+        let base_domain = Term::Eq(Box::new(ty.clone()), Box::new(lhs.clone()), Box::new(rhs.clone()));
+        let base = Term::Lam("_trans_base".into(), Box::new(base_domain), Box::new(Term::Bound(0)));
+        let transported = Term::EqRec(
+            Box::new(ty), Box::new(lhs), Box::new(trans_motive), Box::new(base),
+            Box::new(midpoint), Box::new(left),
+        );
+        Ok(Term::App(Box::new(transported), Box::new(right)))
+    })())
+}
+
 fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Result<Term, String> {
     if let Some(result) = elab_intro_proof(raw, expected, scope) {
         return result;
@@ -938,6 +994,9 @@ fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Res
         return result;
     }
     if let Some(result) = elab_symm_proof(raw, expected, scope) {
+        return result;
+    }
+    if let Some(result) = elab_trans_proof(raw, expected, scope) {
         return result;
     }
     elab_term(raw, scope)
@@ -1106,6 +1165,14 @@ mod tests {
             panic!("expected direct check declaration")
         };
         assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap());
+    }
+
+    #[test]
+    fn transitivity_proof_sugar_checks_via_eqrec() {
+        let source = include_str!("../examples/nat.mk");
+        elaborate_source(source).unwrap();
+        let error = elaborate_source("(check (trans zero rfl rfl) Nat)").unwrap_err();
+        assert!(error.contains("expects an equality goal"), "{error}");
     }
 
     #[test]

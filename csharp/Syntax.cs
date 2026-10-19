@@ -672,13 +672,54 @@ public static class Syntax
         return new Term.EqRec(ty, rhs, motive, new Term.Refl(ty, rhs), lhs, proof);
     }
 
+    /// <summary>Elaborate transitivity through identity elimination.</summary>
+    private static Term? ElabTransProof(RawTerm raw, RawTerm expected, List<string> scope)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0
+            || items[0] is not RawTerm.Atom("trans"))
+            return null;
+        if (items.Length != 4)
+            throw new KernelException("usage: (trans MIDPOINT LEFT_PROOF RIGHT_PROOF)");
+        if (expected is not RawTerm.Seq(var goal) || goal.Length != 4
+            || goal[0] is not RawTerm.Atom("Eq"))
+            throw new KernelException("trans proof expects an equality goal `(Eq A lhs rhs)`");
+        Term ty = ElabTerm(goal[1], scope);
+        Term lhs = ElabTerm(goal[2], scope);
+        Term rhs = ElabTerm(goal[3], scope);
+        Term midpoint = ElabTerm(items[1], scope);
+        RawTerm leftType = new RawTerm.Seq([new RawTerm.Atom("Eq"), goal[1], goal[2], items[1]]);
+        RawTerm rightType = new RawTerm.Seq([new RawTerm.Atom("Eq"), goal[1], items[1], goal[3]]);
+        Term left = ElabProof(items[2], leftType, scope);
+        Term right = ElabProof(items[3], rightType, scope);
+
+        Term a1 = Kernel.Shift(ty, 0, 1);
+        Term a2 = Kernel.Shift(ty, 0, 2);
+        Term a3 = Kernel.Shift(ty, 0, 3);
+        Term lhs1 = Kernel.Shift(lhs, 0, 1);
+        Term lhs2 = Kernel.Shift(lhs, 0, 2);
+        Term lhs3 = Kernel.Shift(lhs, 0, 3);
+        Term rhs2 = Kernel.Shift(rhs, 0, 2);
+        Term rhs3 = Kernel.Shift(rhs, 0, 3);
+        var eqBinderDomain = new Term.Eq(a1, lhs1, new Term.Bound(0));
+        var thirdDomain = new Term.Eq(a2, new Term.Bound(1), rhs2);
+        var result = new Term.Eq(a3, lhs3, rhs3);
+        var motive = new Term.Lam("_trans_target", Kernel.Shift(ty, 0, 1),
+            new Term.Lam("_trans_left", eqBinderDomain,
+                new Term.Pi("_trans_right", thirdDomain, result)));
+        var baseDomain = new Term.Eq(ty, lhs, rhs);
+        var baseCase = new Term.Lam("_trans_base", baseDomain, new Term.Bound(0));
+        var transported = new Term.EqRec(ty, lhs, motive, baseCase, midpoint, left);
+        return new Term.App(transported, right);
+    }
+
     private static Term ElabProof(RawTerm raw, RawTerm expected, List<string> scope)
     {
         Term? elaborated = ElabIntroProof(raw, expected, scope)
             ?? ElabInductionProof(raw, expected, scope)
             ?? ElabNatCasesProof(raw, expected, scope)
             ?? ElabRflProof(raw, expected, scope)
-            ?? ElabSymmProof(raw, expected, scope);
+            ?? ElabSymmProof(raw, expected, scope)
+            ?? ElabTransProof(raw, expected, scope);
         return elaborated ?? ElabTerm(raw, scope);
     }
 

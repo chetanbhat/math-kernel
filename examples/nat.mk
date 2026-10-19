@@ -102,3 +102,13 @@
   (intro (intro (intro (symm h)))))
 (check (app (app (app symmetricByIntro 3) 3) (refl Nat 3))
        (Eq Nat 3 3))
+
+; Transitivity uses a dependent EqRec motive that retains the right proof
+; while eliminating the left equality.
+(def transSurface
+  (pi (x : Nat) (pi (y : Nat) (pi (z : Nat)
+    (pi (xy : (Eq Nat x y)) (pi (yz : (Eq Nat y z)) (Eq Nat x z))))))
+  (intro (intro (intro (intro (intro (trans y xy yz)))))))
+(check (app (app (app (app (app transSurface 4) 4) 4)
+              (refl Nat 4)) (refl Nat 4))
+       (Eq Nat 4 4))

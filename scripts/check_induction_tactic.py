@@ -56,12 +56,21 @@ require("Rust symmetry expansion", rust,
 require("C# symmetry expansion", csharp,
         "ElabSymmProof(RawTerm raw, RawTerm expected, List<string> scope)",
         'Atom("symm")', "new Term.EqRec(", "Term proof = ElabProof(items[1], proofType, scope);")
+require("Rust transitivity expansion", rust,
+        "fn elab_trans_proof(", 'head == "trans"', "Term::EqRec(",
+        "_trans_right", "usage: (trans MIDPOINT LEFT_PROOF RIGHT_PROOF)")
+require("C# transitivity expansion", csharp,
+        "ElabTransProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        'Atom("trans")', "new Term.EqRec(", "_trans_right",
+        "usage: (trans MIDPOINT LEFT_PROOF RIGHT_PROOF)")
 require("Shared induction regression", example,
         "(induction", "(def addZeroLeft", "(succCong", "(app addZeroLeft 5)")
 require("Shared cases regression", example,
         "(cases", "(Prop.Forall (n : Nat) (Eq Nat n n))")
 require("Shared rfl regression", example, "(check rfl", "(Eq Nat (app (app add one) one) two)")
 require("Shared symmetry regression", example, "(symm h)", "symmetricByIntro")
+require("Shared transitivity regression", example,
+        "(trans y xy yz)", "transSurface", "(refl Nat 4)")
 require("Nested binder regressions", example,
         "(intro", "diagonalByInduction", "diagonalByCases", "(Eq Nat n n)")
 require("Exact Rust induction expansion regression", rust,
@@ -78,5 +87,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust and C# expand intro, rfl, equality symmetry, Nat induction, and cases to core terms.")
+print("Proof-sugar guard passed: Rust and C# expand intro, rfl, equality symmetry/transitivity, Nat induction, and cases to core terms.")
 print("This source guard and shared example are regression evidence, not a proof of arbitrary parser refinement.")
