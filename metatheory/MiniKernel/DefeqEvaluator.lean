@@ -669,6 +669,62 @@ theorem rustDefeqFuel_natLitSuccBranch_conv
       (MiniKernel.DependentPi.Conv.trans (MiniKernel.DependentPi.Conv.succ hpredecessorConv)
         (MiniKernel.DependentPi.Conv.symm hrightOuter)))
 
+/-- The mutual induction's successful successor-versus-compact-numeral case
+is reduced to the predecessor conversion supplied by its induction
+hypothesis. -/
+theorem rustDefeqFuel_succNatLit_success_inductionStep
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right predecessor : RustTerm} {number : Nat}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {firstResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .succ predecessor)
+    (hrightShape : rightResult.term = .natLit number)
+    (hrightValue : rustNatValueU64 rightResult.term = some number)
+    (hnumber : number ≠ 0)
+    (hrecursive : rustDefeqFuel context [] rightResult.remaining.val predecessor
+      (.natLit (number - 1)) = some firstResult)
+    (hrecursiveTrue : firstResult.equal = true)
+    (hih : ∀ {subResult : RustDefeqFuelResult rightResult.remaining.val},
+      rustDefeqFuel context [] rightResult.remaining.val predecessor
+        (.natLit (number - 1)) = some subResult → subResult.equal = true →
+      MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase predecessor))
+      (instantiateRuntimeTerm context (erase (.natLit (number - 1))))) :
+    MiniKernel.DependentPi.Conv (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  exact rustDefeqFuel_succNatLitBranch_conv context hleftWhnf hrightWhnf
+    hleftShape hrightShape hrightValue hnumber (hih hrecursive hrecursiveTrue)
+
+/-- Mirror induction case for a compact numeral compared with a successor. -/
+theorem rustDefeqFuel_natLitSucc_success_inductionStep
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right predecessor : RustTerm} {number : Nat}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {firstResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .natLit number)
+    (hrightShape : rightResult.term = .succ predecessor)
+    (hleftValue : rustNatValueU64 leftResult.term = some number)
+    (hnumber : number ≠ 0)
+    (hrecursive : rustDefeqFuel context [] rightResult.remaining.val
+      (.natLit (number - 1)) predecessor = some firstResult)
+    (hrecursiveTrue : firstResult.equal = true)
+    (hih : ∀ {subResult : RustDefeqFuelResult rightResult.remaining.val},
+      rustDefeqFuel context [] rightResult.remaining.val
+        (.natLit (number - 1)) predecessor = some subResult → subResult.equal = true →
+      MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase (.natLit (number - 1))))
+      (instantiateRuntimeTerm context (erase predecessor))) :
+    MiniKernel.DependentPi.Conv (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  exact rustDefeqFuel_natLitSuccBranch_conv context hleftWhnf hrightWhnf
+    hleftShape hrightShape hleftValue hnumber (hih hrecursive hrecursiveTrue)
+
 /-- Control-flow lemma for the modeled application branch: after both WHNFs,
 when the numeric fast path is unavailable, successful field comparisons are
 combined in application field order. -/
