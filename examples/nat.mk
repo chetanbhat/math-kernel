@@ -240,6 +240,38 @@
               (symm (apply mulSuccLeft b a)))))))))
 (check (app (app mulComm 2) 3)
   (Eq Nat (app (app mul 2) 3) (app (app mul 3) 2)))
+(def mulDistribLeft
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (Eq Nat (app (app mul (app (app add a) b)) c)
+      (app (app add (app (app mul a) c)) (app (app mul b) c))))))
+  (intro
+    (intro
+      (intro
+        (have (h1 : (Eq Nat (app (app mul c) a) (app (app mul a) c)))
+          (apply mulComm c a)
+          (have (h2 : (Eq Nat (app (app mul c) b) (app (app mul b) c)))
+            (apply mulComm c b)
+            (trans
+              (app (app mul c) (app (app add a) b))
+              (apply mulComm (app (app add a) b) c)
+              (trans
+                (app (app add (app (app mul c) a)) (app (app mul c) b))
+                (apply mulDistribRight c a b)
+                (trans
+                  (app (app add (app (app mul a) c)) (app (app mul c) b))
+                  (apply congr Nat Nat
+                    (lam (x : Nat) (app (app add x) (app (app mul c) b)))
+                    (app (app mul c) a)
+                    (app (app mul a) c)
+                    h1)
+                  (apply congr Nat Nat
+                    (lam (x : Nat) (app (app add (app (app mul a) c)) x))
+                    (app (app mul c) b)
+                    (app (app mul b) c)
+                    h2))))))))))
+(check (app (app (app mulDistribLeft 2) 3) 4)
+  (Eq Nat (app (app mul (app (app add 2) 3)) 4)
+    (app (app add (app (app mul 2) 4)) (app (app mul 3) 4))))
 
 (check (app addZeroLeft 5) (Eq Nat (app (app add zero) 5) 5))
 
