@@ -2046,6 +2046,47 @@ theorem rustDefeqFuel_sumBranch_inductionStep
         (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
     hleftScoped, hrightScoped⟩⟩
 
+/-- Binary-sum type branch in the arbitrary-result form used by the global
+fuel induction. -/
+theorem rustDefeqFuel_sumBranch_success_sound
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right leftA leftB rightA rightB : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {fieldResult : RustDefeqFuelResult rightResult.remaining.val}
+    {result : RustDefeqFuelResult (fuel + 1)}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = .sum leftA leftB)
+    (hrightShape : rightResult.term = .sum rightA rightB)
+    (hfields : rustDefeqFields context [] rightResult.remaining.val
+      [(leftA, rightA), (leftB, rightB)] = some fieldResult)
+    (hfieldsEqual : fieldResult.equal = true)
+    (hih : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      subFuel < fuel + 1 →
+      rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true →
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase subLeft))
+        (instantiateRuntimeTerm context (erase subRight)))
+    (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
+    result.equal = true ∧
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase left))
+        (instantiateRuntimeTerm context (erase right)) := by
+  have hstep := rustDefeqFuel_sumBranch_inductionStep context
+    hsyntax hpostSyntax hleftScoped hrightScoped hleftWhnf hrightWhnf
+    hleftShape hrightShape hfields hfieldsEqual hih
+  exact rustDefeqFuel_actualResult_of_soundStep context [] heval hstep rfl
+
 /-- The binary-sum branch consumes two scoped field-fold conversions to prove
 the evaluator result and the corresponding scoped constructor conversion. -/
 theorem rustDefeqFuel_sumBranch_sound_of_fieldConversions
