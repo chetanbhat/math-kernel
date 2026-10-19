@@ -253,6 +253,7 @@ for marker in (
     "theorem RustSumInferFragment.sumRec_ofFuelledMotive",
     "theorem RustInferFragment.application_ofFuelledFunctionType",
     "theorem RustInferFragment.application_fuelled_successfulCheck_empty",
+    "theorem RustSumInferFragment.application_fuelled_successfulCheck_empty",
     "rustWhnfFuel_sound runtimeContext [] fuel sourceType heval",
     "htrace.noValues_toEnv hvalues",
     "rustWhnfFuel_toScopedConversion_sum runtimeContext hvalues",

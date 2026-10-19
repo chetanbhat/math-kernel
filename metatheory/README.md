@@ -146,7 +146,9 @@ explicit conversion witnesses for argument checking and the caller's expected
 type. The witnesses have not yet been derived from executable comparisons.
 The Sum-extended application relation now has the same empty-environment
 successful-check packaging, preserving coverage when recursive inference uses
-Sum formation or injections.
+Sum formation or injections. The complete fuelled application slice now also
+composes through the Sum-extended fragment, with argument and result
+conversions still explicit.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes

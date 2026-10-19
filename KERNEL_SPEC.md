@@ -903,7 +903,10 @@ theorem. The matching Sum-judgment preservation theorem and
 fragment. `RustSumAppInfer.successfulCheck_empty` now packages that
 conversion-aware Sum application derivation into the public check contract,
 including expected-type validation. It still assumes modeled conversion
-witnesses rather than deriving them from executable comparisons. Certified
+witnesses rather than deriving them from executable comparisons.
+`RustSumInferFragment.application_fuelled_successfulCheck_empty` composes
+Sum-extended function and argument inference, fuelled WHNF to Pi, those
+conversion witnesses, and expected-type validation into one result. Certified
 global delta endpoints now also preserve arbitrary
 conversion-wrapped constant typings under a well-formed local prefix, after
 aligning the requested type with the actual variable lookup type. This proves

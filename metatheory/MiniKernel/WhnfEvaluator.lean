@@ -1793,6 +1793,35 @@ theorem RustInferFragment.application_fuelled_successfulCheck_empty
     .app hfnFragment hfunctionShape hargFragment hargDomain
   exact happInfer.successfulCheck_empty hresultConv hexpected
 
+/-- Sum-extended function and argument inference compose with bounded WHNF
+and modeled argument/result conversions into the public empty-environment
+check contract. -/
+theorem RustSumInferFragment.application_fuelled_successfulCheck_empty
+    {maxLevel : Nat} {fn arg fnType argType domain codomain expected : RustTerm}
+    {name : String} {fuel level : Nat} {result : WhnfFuelResult fuel}
+    (hfn : RustSumInferFragment maxLevel [] fn fnType)
+    (harg : RustSumInferFragment maxLevel [] arg argType)
+    (hwhnf : rustWhnfFuel [] [] fuel fnType = some result)
+    (hshape : result.term = .pi name domain codomain)
+    (hshapeScoped : MiniKernel.Scoped 0 (erase (.pi name domain codomain)))
+    (hargDomain : MiniKernel.DependentPi.ScopedConv 0
+      (erase argType) (erase domain))
+    (hresultConv : MiniKernel.DependentPi.ScopedConv 0
+      (erase (substTop arg codomain)) (erase expected))
+    (hexpected : MiniKernel.DependentPi.HasTypeSum []
+      (erase expected) (.sort level)) :
+    SuccessfulCheck [] (.app fn arg) expected := by
+  have hfnTyped := hfn.sound
+  have hfnScoped := (MiniKernel.DependentPi.HasTypeSum.scoped hfnTyped
+    MiniKernel.DependentPi.ContextScoped.nil).2
+  have happInfer : RustSumAppInfer maxLevel [] (.app fn arg)
+      (substTop arg codomain) := by
+    exact .app hfn
+      (rustWhnfFuel_toScopedConversion_sum [] (by intro index; rfl)
+        (target := .pi name domain codomain) fuel hfnScoped hshapeScoped hwhnf hshape)
+      harg hargDomain
+  exact happInfer.successfulCheck_empty hresultConv hexpected
+
 /-- In an empty global and runtime context, a successful fuelled WHNF call
 preserves conversion-closed typing. This composes the evaluator's trace
 theorem with compatible-reduction preservation in the independent model. -/
