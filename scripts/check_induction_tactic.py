@@ -25,15 +25,30 @@ require("C# induction expansion", csharp,
         "private static Term? ElabInductionProof(", 'Atom("induction")',
         '"pi" or "Prop.Forall"', "new Term.NatRec(", "new Term.Bound(0)",
         "ElabInductionProof(bodyRaw, tyRaw)", "ElabInductionProof(termRaw, tyRaw)")
+require("Rust Nat cases expansion", rust,
+        "fn elab_nat_cases_proof(", 'if head != "cases"', "shift(&motive, 0, 1)",
+        "Box::new(Term::Bound(0))", "shift(&successor_case, 0, 2)?",
+        "Box::new(Term::Bound(1))", "Term::NatRec(",
+        "elab_nat_cases_proof(body, expected_raw", "elab_nat_cases_proof(term, ty")
+require("C# Nat cases expansion", csharp,
+        "private static Term? ElabNatCasesProof(", 'Atom("cases")',
+        "Kernel.Shift(motive, 0, 1)", "new Term.Bound(0)",
+        "Kernel.Shift(successorCase, 0, 2)", "new Term.Bound(1)",
+        "new Term.NatRec(", "ElabNatCasesProof(bodyRaw, tyRaw)",
+        "ElabNatCasesProof(termRaw, tyRaw)")
 require("Shared induction regression", example,
         "(induction", "(def addZeroLeft", "(succCong", "(app addZeroLeft 5)")
-require("Exact Rust expansion regression", rust,
+require("Shared cases regression", example,
+        "(cases", "(Prop.Forall (n : Nat) (Eq Nat n n))")
+require("Exact Rust induction expansion regression", rust,
         "induction_proof_sugar_expands_to_natrec", "assert_eq!(actual, direct)")
+require("Exact Rust cases expansion regression", rust,
+        "cases_proof_sugar_expands_to_natrec", "assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap())")
 
 if errors:
     print("Induction-sugar parity guard failed:", file=sys.stderr)
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Induction-sugar guard passed: Rust and C# expand the checked Nat induction form to NatRec.")
+print("Induction-sugar guard passed: Rust and C# expand Nat induction and cases forms to NatRec.")
 print("This source guard and shared example are regression evidence, not a proof of arbitrary parser refinement.")

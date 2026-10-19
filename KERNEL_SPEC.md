@@ -54,13 +54,16 @@ Global declarations are closed and checked against the preceding environment
 before insertion. Names are unique; axioms add an explicitly trusted
 assumption. Definitions are non-recursive and unfold by delta reduction.
 
-The surface proof form `(induction BASE STEP)` is available only as a
-declaration body with an expected outer `Pi`/`Prop.Forall` over `Nat`. The
-elaborator builds the lambda binder, motive, and `NatRec` target from that
-expected type, then the ordinary checker validates the supplied base and step
-terms. This macro is untrusted syntax sugar and adds no typing rule or trusted
-kernel operation. Nested tactic blocks, automatic goal solving, and induction
-over other datatypes are not provided.
+The surface proof forms `(induction BASE STEP)` and
+`(cases ZERO_CASE SUCCESSOR_CASE)` are available only as declaration bodies
+with an expected outer `Pi`/`Prop.Forall` over `Nat`. The induction form builds
+the lambda binder, motive, and `NatRec` target from that expected type. The
+cases form supplies a zero proof and a function proving the successor case;
+its expansion inserts and ignores the `NatRec` induction-hypothesis binder.
+The ordinary checker validates every generated term. These macros are
+untrusted syntax sugar and add no typing rule or trusted kernel operation.
+Nested tactic blocks, automatic goal solving, and induction over other
+datatypes are not provided.
 
 ## Built-in type rules
 

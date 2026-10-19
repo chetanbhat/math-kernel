@@ -35,14 +35,15 @@
 //! Prop aliases: Prop.True, Prop.False, (Prop.And A B), (Prop.Or A B),
 //! (Prop.Imp A B), (Prop.Iff A B), (Prop.Not A),
 //! (Prop.Forall (X : A) B), and (Prop.Exists (X : A) B)
-//! Top-level proof sugar: `(induction BASE STEP)` against a Pi goal over Nat
+//! Top-level proof sugar: `(induction BASE STEP)` and
+//! `(cases ZERO_CASE SUCCESSOR_CASE)` against Pi goals over Nat
 //! ```
 //!
 //! A list headed by anything else, e.g. `(add x y)`, is left-nested
 //! application of its elaborated head. `;` starts a line comment. Bare
 //! integers are `Nat` literals (`2` means `(succ (succ zero))`). The induction
-//! form is accepted only as a declaration body whose expected type is an outer
-//! `pi`/`Prop.Forall` over Nat; it elaborates to `lam` plus `natRec`.
+//! forms are accepted only as declaration bodies whose expected type is an
+//! outer `pi`/`Prop.Forall` over Nat; they elaborate to `lam` plus `natRec`.
 //!
 //! # Elaboration: names to de Bruijn indices
 //!
@@ -67,7 +68,7 @@
 //! and a real elaborator's unification is exactly the machinery this file
 //! refuses to build.
 
-use crate::kernel::{check, level_successor, Ctx, Env, Term};
+use crate::kernel::{check, level_successor, shift, Ctx, Env, Term};
 
 /// Largest accepted `Nat` literal. Literals elaborate to the compact
 /// `Term::NatLit` form, so values up to this cap check in O(1) stack and
@@ -738,6 +739,75 @@ fn elab_induction_proof(
     })())
 }
 
+/// Elaborate a Nat case split from its expected universal type. `SUCCESSOR`
+/// proves `P (succ n)`; the generated NatRec step receives and ignores the
+/// induction hypothesis, so the ordinary kernel checks the branch result.
+fn elab_nat_cases_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+) -> Option<Result<Term, String>> {
+    let (head, args) = match raw {
+        RawTerm::List(items) if !items.is_empty() => match &items[0] {
+            RawTerm::Atom(head) => (head.as_str(), &items[1..]),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    if head != "cases" {
+        return None;
+    }
+    Some((|| {
+        if args.len() != 2 {
+            return Err("usage: (cases ZERO_CASE SUCCESSOR_CASE)".to_string());
+        }
+        let (binder, motive_body) = match expected {
+            RawTerm::List(items)
+                if items.len() == 3
+                    && matches!(&items[0], RawTerm::Atom(h) if h == "pi" || h == "Prop.Forall") =>
+            {
+                (&items[1], &items[2])
+            }
+            _ => {
+                return Err(
+                    "cases proof expects an outer `(pi (n : Nat) MOTIVE)` goal".to_string(),
+                )
+            }
+        };
+        let zero_case = elab_term(&args[0], scope)?;
+        let successor_case = elab_term(&args[1], scope)?;
+        let (name, domain, value) = elab_binder(binder, scope, false)?;
+        if value.is_some() {
+            scope.pop();
+            return Err("cases goal binder takes no value".to_string());
+        }
+        let motive_body = elab_term(motive_body, scope);
+        scope.pop();
+        let motive_body = motive_body?;
+        let motive = Term::Lam(name.clone(), Box::new(domain.clone()), Box::new(motive_body));
+        let lifted_motive = shift(&motive, 0, 1)?;
+        let ih_type = Term::App(Box::new(lifted_motive), Box::new(Term::Bound(0)));
+        let lifted_successor_case = shift(&successor_case, 0, 2)?;
+        let successor_body = Term::App(Box::new(lifted_successor_case), Box::new(Term::Bound(1)));
+        let step = Term::Lam(
+            "_case".to_string(),
+            Box::new(Term::NatTy),
+            Box::new(Term::Lam(
+                "_ignored_ih".to_string(),
+                Box::new(ih_type),
+                Box::new(successor_body),
+            )),
+        );
+        let cases = Term::NatRec(
+            Box::new(motive),
+            Box::new(zero_case),
+            Box::new(step),
+            Box::new(Term::Bound(0)),
+        );
+        Ok(Term::Lam(name, Box::new(domain), Box::new(cases)))
+    })())
+}
+
 /// Elaborate a whole source file, checking each declaration in order.
 /// Returns the environment plus one log line per declaration.
 ///
@@ -763,6 +833,7 @@ pub fn elaborate_source(src: &str) -> Result<(Env, Vec<String>), String> {
                 let expected_raw = ty;
                 let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
                 let body = elab_induction_proof(body, expected_raw, &mut Vec::new())
+                    .or_else(|| elab_nat_cases_proof(body, expected_raw, &mut Vec::new()))
                     .unwrap_or_else(|| elab_term(body, &mut Vec::new()))
                     .map_err(|e| ctx_err(tag, e))?;
                 env.push_def(name.clone(), ty, body).map_err(|e| ctx_err(tag, e))?;
@@ -770,6 +841,7 @@ pub fn elaborate_source(src: &str) -> Result<(Env, Vec<String>), String> {
             }
             RawDecl::Check { term, ty } => {
                 let term = elab_induction_proof(term, ty, &mut Vec::new())
+                    .or_else(|| elab_nat_cases_proof(term, ty, &mut Vec::new()))
                     .unwrap_or_else(|| elab_term(term, &mut Vec::new()))
                     .map_err(|e| ctx_err(tag, e))?;
                 let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
@@ -845,6 +917,28 @@ mod tests {
         let error = elaborate_source("(check (induction zero (lam (n : Nat) (lam (ih : Nat) ih))) Nat)")
             .unwrap_err();
         assert!(error.contains("expects an outer"), "{error}");
+    }
+
+    #[test]
+    fn cases_proof_sugar_expands_to_natrec() {
+        let declarations = parse_file(
+            "(check (cases (refl Nat zero) (lam (k : Nat) (refl Nat (succ k)))) (pi (n : Nat) (Eq Nat n n)))",
+        )
+        .unwrap();
+        let RawDecl::Check { term, ty } = &declarations[0] else {
+            panic!("expected check declaration")
+        };
+        let actual = elab_nat_cases_proof(term, ty, &mut Vec::new())
+            .unwrap()
+            .unwrap();
+        let direct_declarations = parse_file(
+            "(check (lam (n : Nat) (natRec (lam (n : Nat) (Eq Nat n n)) (refl Nat zero) (lam (_case : Nat) (lam (_ignored_ih : (app (lam (n : Nat) (Eq Nat n n)) _case)) ((lam (k : Nat) (refl Nat (succ k))) _case))) n)) (pi (n : Nat) (Eq Nat n n)))",
+        )
+        .unwrap();
+        let RawDecl::Check { term, .. } = &direct_declarations[0] else {
+            panic!("expected direct check declaration")
+        };
+        assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap());
     }
 
     #[test]

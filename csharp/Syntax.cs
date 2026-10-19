@@ -15,6 +15,8 @@ namespace MiniKernel;
 /// A declaration body may also use <c>(induction BASE STEP)</c> when its
 /// expected type is an outer Pi over Nat; <c>ElabInductionProof</c> expands
 /// it to lambda plus the existing <c>NatRec</c> constructor.
+/// <c>(cases ZERO_CASE SUCCESSOR_CASE)</c> similarly inserts an ignored
+/// induction-hypothesis binder and applies the supplied successor case.
 /// </summary>
 public abstract record RawTerm
 {
@@ -552,6 +554,52 @@ public static class Syntax
         return new Term.Lam(name, domain, induction);
     }
 
+    /// Elaborate Nat cases from a universal goal. The successor case is a
+    /// function proving P (succ n); its motive-typed induction-hypothesis
+    /// argument is introduced by the expansion and ignored.
+    private static Term? ElabNatCasesProof(RawTerm raw, RawTerm expected)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0
+            || items[0] is not RawTerm.Atom("cases"))
+        {
+            return null;
+        }
+        if (items.Length != 3)
+            throw new KernelException("usage: (cases ZERO_CASE SUCCESSOR_CASE)");
+        if (expected is not RawTerm.Seq(var expectedItems) || expectedItems.Length != 3
+            || expectedItems[0] is not RawTerm.Atom(var expectedHead)
+            || expectedHead is not ("pi" or "Prop.Forall"))
+            throw new KernelException("cases proof expects an outer `(pi (n : Nat) MOTIVE)` goal");
+
+        var scope = new List<string>();
+        Term zeroCase = ElabTerm(items[1], scope);
+        Term successorCase = ElabTerm(items[2], scope);
+        var (name, domain, value) = ElabBinder(expectedItems[1], scope);
+        if (value is not null)
+        {
+            scope.RemoveAt(scope.Count - 1);
+            throw new KernelException("cases goal binder takes no value");
+        }
+        Term motiveBody;
+        try
+        {
+            motiveBody = ElabTerm(expectedItems[2], scope);
+        }
+        finally
+        {
+            scope.RemoveAt(scope.Count - 1);
+        }
+        Term motive = new Term.Lam(name, domain, motiveBody);
+        Term liftedMotive = Kernel.Shift(motive, 0, 1);
+        Term ihType = new Term.App(liftedMotive, new Term.Bound(0));
+        Term liftedSuccessor = Kernel.Shift(successorCase, 0, 2);
+        Term successorBody = new Term.App(liftedSuccessor, new Term.Bound(1));
+        Term step = new Term.Lam("_case", new Term.NatTy(),
+            new Term.Lam("_ignored_ih", ihType, successorBody));
+        Term cases = new Term.NatRec(motive, zeroCase, step, new Term.Bound(0));
+        return new Term.Lam(name, domain, cases);
+    }
+
     /// Elaborate a whole source file, checking each declaration in order.
     /// Returns the environment plus one log line per declaration.
     public static (Env Env, List<string> Log) ElaborateSource(string src)
@@ -577,6 +625,7 @@ public static class Syntax
                     {
                         Term ty = ElabTerm(tyRaw, new List<string>());
                         Term body = ElabInductionProof(bodyRaw, tyRaw)
+                            ?? ElabNatCasesProof(bodyRaw, tyRaw)
                             ?? ElabTerm(bodyRaw, new List<string>());
                         env.PushDef(name, ty, body);
                         log.Add($"{tag}: ok def {name}");
@@ -585,6 +634,7 @@ public static class Syntax
                     case RawDecl.Check(var termRaw, var tyRaw):
                     {
                         Term term = ElabInductionProof(termRaw, tyRaw)
+                            ?? ElabNatCasesProof(termRaw, tyRaw)
                             ?? ElabTerm(termRaw, new List<string>());
                         Term ty = ElabTerm(tyRaw, new List<string>());
                         Typer.Check(env, Ctx.Empty, term, ty, Fuel.Fresh());

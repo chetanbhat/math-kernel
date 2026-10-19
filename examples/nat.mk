@@ -50,6 +50,13 @@
 
 (check (app addZeroLeft 5) (Eq Nat (app (app add zero) 5) 5))
 
+; Cases supplies separate zero/successor proofs and hides NatRec's IH argument.
+(check
+  (cases
+    (refl Nat zero)
+    (lam (k : Nat) (refl Nat (succ k))))
+  (Prop.Forall (n : Nat) (Eq Nat n n)))
+
 ; Sanity: application is well-typed before we prove anything about it.
 (check (app (app add one) one) Nat)
 
