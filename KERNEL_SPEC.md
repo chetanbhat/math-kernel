@@ -147,7 +147,9 @@ Binder names must be distinct, must not shadow active names, and must not occur
 in the outer goal; these restrictions keep the generated local bindings from
 capturing names in the expected type. No kernel rule is added. Shared Rust/C#
 examples cover conjunction projection and repackaging a dependent existential;
-source parity is checked, while a formal source-to-AST refinement remains open.
+they also cover extracting evidence from a local dependent-pair fact while the
+goal refers to the original pair's projection. Source parity is checked, while
+a formal source-to-AST refinement remains open.
 
 The proof form `(cases SUM_FACT LEFT_BRANCH RIGHT_BRANCH)` eliminates a local
 `Sum` or `Prop.Or` fact through the existing `SumRec`. Each branch is checked

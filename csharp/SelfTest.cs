@@ -165,6 +165,8 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (intro (have (h : (Eq Nat zero zero)) rfl rfl)) (pi (h : Nat) (Eq Nat h h)))"));
         ExpectOk("obtain_proof_sugar_eliminates_dependent_pairs", () =>
             Syntax.ElaborateSource(File.ReadAllText(Path.Combine(FindExamplesDir()!, "logic-sugar.mk"))));
+        ExpectOk("obtain_eliminates_local_dependent_pair_fact", () =>
+            Syntax.ElaborateSource("(check (intro (obtain (x : Nat) (h : (Eq Nat x x)) p h)) (pi (p : (Sigma (n : Nat) (Eq Nat n n))) (Eq Nat (fst p) (fst p))))"));
         ExpectFail("obtain_rejects_non_pair_proofs", () =>
             Syntax.ElaborateSource("(check (obtain (x : Nat) (h : Nat) zero h) Nat)"));
         ExpectOk("change_proof_sugar_checks_convertible_goal", () =>

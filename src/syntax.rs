@@ -2973,6 +2973,7 @@ mod tests {
     #[test]
     fn obtain_proof_sugar_eliminates_dependent_pairs() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
+        elaborate_source("(check (intro (obtain (x : Nat) (h : (Eq Nat x x)) p h)) (pi (p : (Sigma (n : Nat) (Eq Nat n n))) (Eq Nat (fst p) (fst p))))").unwrap();
         let error =
             elaborate_source("(check (obtain (x : Nat) (h : Nat) zero h) Nat)").unwrap_err();
         assert!(

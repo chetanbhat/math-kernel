@@ -200,6 +200,10 @@
 (def sumFactCasesDependent
   (pi (s : (Sum Nat Nat)) (Eq (Sum Nat Nat) s s))
   (intro (cases s (intro rfl) (intro rfl))))
+(def sigmaFactEvidence
+  (pi (p : (Sigma (n : Nat) (Eq Nat n n)))
+    (Eq Nat (fst p) (fst p)))
+  (intro (obtain (x : Nat) (h : (Eq Nat x x)) p h)))
 (check (app (app (app equalityCases 1) 1) (refl Nat 1)) (Eq Nat 1 1))
 (check (app (app (app equalityCasesProofDependent 1) 1) (refl Nat 1))
   (Eq (Eq Nat 1 1) (refl Nat 1) (refl Nat 1)))

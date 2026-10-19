@@ -283,6 +283,8 @@ require("Shared cases regression", example,
 require("Shared Unit and Empty cases regressions", logic_example,
         "(cases (refl Unit star))", "unitFactCases", "(cases u rfl)",
         "(check (cases) (pi (e : Empty) Nat))")
+require("Shared dependent-pair fact elimination regression", logic_example,
+        "sigmaFactEvidence", "(obtain (x : Nat) (h : (Eq Nat x x)) p h)")
 require("Shared local Nat cases regression", logic_example,
         "natFactCases", "(cases n rfl (intro rfl))")
 require("Shared equality cases regressions", logic_example,
