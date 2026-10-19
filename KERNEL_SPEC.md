@@ -1154,6 +1154,11 @@ contracts from algorithm-shaped inference premises over an arbitrary resolved
 global context. They retain the explicit source-closure and conversion
 premises, so they extend the contract bridge without claiming executable
 checker soundness.
+`RustFragmentValidationTrace` composes these premises over fresh axiom and
+definition appends. Its audited soundness theorem produces the semantic
+validation trace and certified-global invariant for the complete environment;
+the executable validator still needs a refinement proof to establish those
+premises from actual Rust/C# results.
 The contract formally rejects a source `Bound(0)` for both `sort_of` and
 `check`, preventing it from becoming a seemingly valid global reference after
 resolution. The trace theorem lifts this to the whole accepted environment:

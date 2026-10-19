@@ -595,6 +595,12 @@ The corresponding `successfulSortOf_resolvedContext` and
 arbitrary resolved global context, including source-closure premises before
 name resolution. They retain the same algorithm-shaped inference and
 conversion assumptions; executable checker soundness is still open.
+`RustFragmentValidationTrace` composes those premises across axiom and
+definition appends. Its soundness theorem yields
+`SuccessfulValidationTrace`, and hence the certified-global invariant, for the
+whole sequence. This advances the model from isolated checker results to
+multi-declaration environments; executable Rust/C# returns are not yet shown
+to supply the trace evidence.
 The semantic conversion premises are present, but correspondence of the
 executable WHNF and definitional-equality procedures, global resolution during
 checking, conversion-driven EqRec motive shapes, Sigma pair inference with

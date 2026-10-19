@@ -281,6 +281,8 @@ import MiniKernel.DefeqEvaluator
 #print axioms MiniKernel.PortCorrespondence.RustInferFragment.successfulCheck_empty
 #print axioms MiniKernel.PortCorrespondence.RustInferFragment.successfulSortOf_resolvedContext
 #print axioms MiniKernel.PortCorrespondence.RustInferFragment.successfulCheck_resolvedContext
+#print axioms MiniKernel.PortCorrespondence.RustFragmentValidationTrace.sound
+#print axioms MiniKernel.PortCorrespondence.RustFragmentValidationTrace.certifiedEnvironment
 #print axioms MiniKernel.PortCorrespondence.RustEnvWhnfMultiStep.empty_toCompatibleMulti
 #print axioms MiniKernel.PortCorrespondence.RustEnvWhnfMultiStep.empty_preserves_typing
 #print axioms MiniKernel.PortCorrespondence.RustRuntimeContextOK.contextValue_step_preserves_typing

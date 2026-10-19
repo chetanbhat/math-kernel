@@ -8422,6 +8422,63 @@ theorem RustInferFragment.successfulCheck_resolvedContext {maxLevel : Nat}
   · simpa [erase, erase_contextTypes] using hexpected.sound
   · simpa [erase, erase_contextTypes] using hchecked
 
+/-- Algorithm-shaped evidence for validating a sequence of global
+declarations. A definition records inference of its annotation and body plus
+the successful conversion used by public `check`; all source terms retain the
+pre-resolution closedness requirement. -/
+inductive RustFragmentValidationTrace (maxLevel : Nat) : RustEnvironment → Prop where
+  | nil : RustFragmentValidationTrace maxLevel []
+  | axiomDecl {environment : RustEnvironment} {name : String} {ty : RustTerm}
+      {level : Nat} :
+      RustFragmentValidationTrace maxLevel environment →
+      lookupDeclaration environment name = none →
+      RustInferFragment maxLevel (contextTypes (resolvedRuntimeContext environment))
+        (resolveGlobalNames environment 0 ty) (.sort level) →
+      MiniKernel.Scoped 0 (erase ty) →
+      RustFragmentValidationTrace maxLevel (environment ++ [(name, .axiom ty)])
+  | definitionDecl {environment : RustEnvironment} {name : String}
+      {ty value inferred : RustTerm} {level : Nat} :
+      RustFragmentValidationTrace maxLevel environment →
+      lookupDeclaration environment name = none →
+      RustInferFragment maxLevel (contextTypes (resolvedRuntimeContext environment))
+        (resolveGlobalNames environment 0 ty) (.sort level) →
+      RustInferFragment maxLevel (contextTypes (resolvedRuntimeContext environment))
+        (resolveGlobalNames environment 0 value) inferred →
+      MiniKernel.DependentPi.ScopedConv
+        ((contextTypes (resolvedRuntimeContext environment)).map erase).length
+        (erase inferred) (erase (resolveGlobalNames environment 0 ty)) →
+      MiniKernel.Scoped 0 (erase ty) →
+      MiniKernel.Scoped 0 (erase value) →
+      RustFragmentValidationTrace maxLevel (environment ++ [(name, .defn ty value)])
+
+/-- Each modeled declaration-validation step yields the semantic validation
+contract, so a sequence of algorithm-shaped results certifies the resulting
+global environment. This remains conditional on modeled inference and
+conversion evidence, not on executable Rust/C# returns. -/
+theorem RustFragmentValidationTrace.sound {maxLevel : Nat}
+    {environment : RustEnvironment}
+    (htrace : RustFragmentValidationTrace maxLevel environment) :
+    SuccessfulValidationTrace environment := by
+  induction htrace with
+  | nil => exact .nil
+  | @axiomDecl environment name ty level hprior hfresh hinfer hclosed ih =>
+      exact .append ih hfresh
+        (.validatedAxiom (RustInferFragment.successfulSortOf_resolvedContext
+          hinfer hclosed))
+  | @definitionDecl environment name ty value inferred level hprior hfresh htype hvalue
+      hconversion htypeClosed hvalueClosed ih =>
+      exact .append ih hfresh (.validatedDefinition
+        (RustInferFragment.successfulCheck_resolvedContext hvalue hconversion htype
+          hvalueClosed htypeClosed))
+
+/-- Algorithm-shaped declaration evidence composes into the certified global
+environment invariant used by name resolution and global reduction. -/
+theorem RustFragmentValidationTrace.certifiedEnvironment {maxLevel : Nat}
+    {environment : RustEnvironment}
+    (htrace : RustFragmentValidationTrace maxLevel environment) :
+    CertifiedGlobalEnvironment environment :=
+  htrace.sound.certifiedEnvironment
+
 /-- Application case of Rust synthesis. The hypotheses model recursive results
 and the conversions establishing Pi shape and argument compatibility. The
 executable WHNF and definitional-equality procedures remain separate. -/
