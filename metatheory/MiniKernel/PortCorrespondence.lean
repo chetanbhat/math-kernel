@@ -6221,9 +6221,9 @@ inductive RustInferFragment (maxLevel : Nat) :
       RustInferFragment maxLevel context (.snd pair)
         (substTop (.fst pair) codomain)
   | natRec {context : RustContext} {motive base step target : RustTerm}
-      {level : Nat} :
+      {level : Nat} {motiveName : String} :
       RustInferFragment maxLevel context motive
-        (.pi "n" .natTy (.sort level)) →
+        (.pi motiveName .natTy (.sort level)) →
       RustInferFragment maxLevel context base (.app motive .zero) →
       RustInferFragment maxLevel context step
         (.pi "n" .natTy
@@ -6337,7 +6337,7 @@ theorem RustInferFragment.sound {maxLevel : Nat} {context : RustContext}
       simpa only [erase, erase_substTop] using
         (MiniKernel.DependentPi.HasTypeSum.snd hpair.sound)
   | natRec hmotive hbase hstep htarget =>
-      rename_i motive base step target level
+      rename_i motive base step target level motiveName
       have hstep' : MiniKernel.DependentPi.HasTypeSum (context.map erase)
           (erase step) (.pi .natTy
             (.pi (.app (MiniKernel.liftBy 1 0 (erase motive)) (.var 0))
@@ -6425,6 +6425,21 @@ def rustInferPrimitive (maxLevel : Nat) (context : RustContext) :
               else none
           | _ => none
       | _ => none
+  | .natRec motive base step target =>
+      match rustInferPrimitive maxLevel context motive with
+      | some (.pi _ .natTy (.sort level)) =>
+          if rustInferPrimitive maxLevel context base ==
+              some (.app motive .zero) then
+            if rustInferPrimitive maxLevel context step ==
+                some (.pi "n" .natTy
+                  (.pi "ih" (.app (lift motive 0 1) (.bound 0))
+                    (.app (lift motive 0 2) (.succ (.bound 1))))) then
+              if rustInferPrimitive maxLevel context target == some .natTy then
+                some (.app motive target)
+              else none
+            else none
+          else none
+      | _ => none
   | .fst pair =>
       match rustInferPrimitive maxLevel context pair with
       | some (.sigma domain _) => some domain
@@ -6462,6 +6477,17 @@ example : rustInferPrimitive 8 []
     some (.sigma .natTy .natTy) := by
   simp [rustInferPrimitive, checkedUniverseSucc, MiniKernel.DependentPi.sigmaLevel,
     substTop, substAt, mapVars, lift]
+
+example : rustInferPrimitive 8
+    [.natTy,
+      .pi "n" .natTy
+        (.pi "ih" (.app (.bound 2) (.bound 0))
+          (.app (.bound 3) (.succ (.bound 1)))),
+      .app (.bound 0) .zero,
+      .pi "n" .natTy (.sort 1)]
+    (.natRec (.bound 3) (.bound 2) (.bound 1) (.bound 0)) =
+    some (.app (.bound 3) (.bound 0)) := by
+  decide
 
 /-- Every successful result of the primitive executable reference model
 constructs the corresponding algorithm-shaped inference evidence. -/
@@ -6607,6 +6633,44 @@ theorem rustInferPrimitive_sound {maxLevel : Nat} {context : RustContext}
               cases hresult
               exact .sndExact (ihPair hpair)
           | _ => simp [hpair] at hresult
+  | natRec motive base step target ihMotive ihBase ihStep ihTarget =>
+      unfold rustInferPrimitive at hresult
+      cases hmotive : rustInferPrimitive maxLevel context motive with
+      | none => simp [hmotive] at hresult
+      | some motiveType =>
+          cases motiveType with
+          | pi name domain codomain =>
+              cases domain with
+              | natTy =>
+                  cases codomain with
+                  | sort level =>
+                      by_cases hbase : rustInferPrimitive maxLevel context base ==
+                          some (.app motive .zero)
+                      · have hbase' : rustInferPrimitive maxLevel context base =
+                            some (.app motive .zero) := beq_iff_eq.mp hbase
+                        by_cases hstep : rustInferPrimitive maxLevel context step ==
+                            some (.pi "n" .natTy
+                              (.pi "ih" (.app (lift motive 0 1) (.bound 0))
+                                (.app (lift motive 0 2) (.succ (.bound 1)))))
+                        · have hstep' : rustInferPrimitive maxLevel context step =
+                              some (.pi "n" .natTy
+                                (.pi "ih" (.app (lift motive 0 1) (.bound 0))
+                                  (.app (lift motive 0 2) (.succ (.bound 1))))) :=
+                              beq_iff_eq.mp hstep
+                          by_cases htarget : rustInferPrimitive maxLevel context target ==
+                              some .natTy
+                          · have htarget' : rustInferPrimitive maxLevel context target =
+                                some .natTy := beq_iff_eq.mp htarget
+                            simp [hmotive, hbase, hstep, htarget] at hresult
+                            cases hresult
+                            exact .natRec (ihMotive hmotive) (ihBase hbase')
+                              (ihStep hstep') (ihTarget htarget')
+                          · simp [hmotive, hbase, hstep, htarget] at hresult
+                        · simp [hmotive, hbase, hstep] at hresult
+                      · simp [hmotive, hbase] at hresult
+                  | _ => simp [hmotive] at hresult
+              | _ => simp [hmotive] at hresult
+          | _ => simp [hmotive] at hresult
   | _ => simp [rustInferPrimitive] at hresult
 
 /-- Successful primitive reference inference yields a declarative typing
@@ -6802,7 +6866,7 @@ theorem RustInferFragment.soundConv {maxLevel : Nat} {context : RustContext}
       simpa only [erase, erase_substTop] using
         (MiniKernel.DependentPi.HasTypeConv.snd hpair.soundConv)
   | natRec hmotive hbase hstep htarget =>
-      rename_i motive base step target level
+      rename_i motive base step target level motiveName
       have hstep' : MiniKernel.DependentPi.HasTypeConv (context.map erase)
           (erase step) (.pi .natTy
             (.pi (.app (MiniKernel.liftBy 1 0 (erase motive)) (.var 0))

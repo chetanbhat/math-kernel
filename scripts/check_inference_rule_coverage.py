@@ -140,6 +140,9 @@ for marker in (
     "| .lam name domain body =>",
     "| .sigma domain codomain =>",
     "| .pair (.sigma domain codomain) first second =>",
+    "| .natRec motive base step target =>",
+    "if rustInferPrimitive maxLevel context base ==",
+    "some (.pi _ .natTy (.sort level)) =>",
     "| .fst pair =>",
     "| .snd pair =>",
     "| some (.sigma domain codomain) => some (substTop (.fst pair) codomain)",
@@ -177,6 +180,8 @@ for marker in (
     "Term::Sigma(a, b) => {",
     "let fty = whnf(env, ctx, &infer(env, ctx, f, fuel)?, fuel)?;",
     "check_known_type(env, ctx, a, &dom, fuel)?;",
+    "Term::NatRec(m, z, s, n) => {",
+    "check_known_type(env, ctx, z, &mz, fuel)?;",
 ):
     if marker not in rust_infer:
         errors.append(f"Rust primitive inference source branch changed: {marker}")
