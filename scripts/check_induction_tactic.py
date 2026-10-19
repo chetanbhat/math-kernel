@@ -218,10 +218,10 @@ require("Rust local-fact rewrite shorthand", rust,
 require("C# local-fact rewrite shorthand", csharp,
         "RawTerm? RawType", "rw equality `{name}` is not a local fact",
         "rw equality `{name}` is shadowed")
-require("Rust checked simp sugar", rust, "fn elab_simp_proof(", 'RawTerm::Atom("rfl".into())',
-        'RawTerm::Atom("rw".into())', "elab_proof(&expanded, expected, scope, facts)")
-require("C# checked simp sugar", csharp, "ElabSimpProof(", 'new RawTerm.Atom("rfl")',
-        'new RawTerm.Atom("rw")', "ElabProof(expanded, expected, scope, facts)")
+require("Rust checked simp sugar", rust, "fn elab_simp_proof(", 'expand("assumption")',
+        'expand("rfl")', 'RawTerm::Atom("rw".into())')
+require("C# checked simp sugar", csharp, "ElabSimpProof(", 'Expand("assumption")',
+        'Expand("rfl")', 'new RawTerm.Atom("rw")')
 require("Lean equality symmetry expansion model", lean,
         "def proofSymmMotive", "def proofSymmExpansion",
         "proofSymmExpansion_erases", "proofSymmExpansion_hasType")
@@ -365,7 +365,8 @@ require("Shared multi-step rewrite regression", logic_example,
         "(rw-rhs ((Eq Nat x y) hxy) ((Eq Nat y z) hyz) rfl)",
         "rewriteByLocalName", "rewriteRhsByLocalName", "(rw h rfl)", "(rw-rhs h h)")
 require("Shared checked simp regressions", logic_example,
-        "simpRewriteChain", "(simp hxy hyz)", "(check (simp) (Eq Nat")
+        "simpRewriteChain", "simpRewriteByAssumption", "simpByAssumption",
+        "(simp hxy hyz)", "(simp h)", "(check (simp) (Eq Nat")
 require("Shared conjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(split hp hp)", "andSplit", "Prop.And")
 require("Shared disjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
@@ -391,5 +392,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust/C# goal-directed and local Nat induction, context-aware conversion for assumption, contradiction, and apply search, global/local apply with bounded premise search, dependent Nat, Sum, Unit, and equality elimination, calc, have, obtain, change, Sigma construction, and capture-aware equality rewriting are present alongside shared local-let regressions and existing proof forms.")
+print("Proof-sugar guard passed: Rust/C# goal-directed and local Nat induction, context-aware assumption/contradiction/apply search, simp closure by assumptions or reflexivity, bounded dependent apply search, Nat/Sum/Unit/equality elimination, calc, have, obtain, change, Sigma construction, and capture-aware rewriting are covered by shared regressions.")
 print("This source guard and shared examples are regression evidence, not a proof of arbitrary parser refinement.")

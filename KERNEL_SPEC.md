@@ -171,6 +171,12 @@ Each intermediate goal is checked independently, and each step emits its own
 kernel-checked `EqRec`; a malformed step or an unmatched occurrence fails
 elaboration.
 
+The `(simp H...)` form expands each named local equality to a checked rewrite
+step, then tries local assumption search and reflexivity in that order. With no
+rewrite facts it tries the same two closers directly. The generated term uses
+only `EqRec`, local bound variables, and `Refl`; the kernel checks it at the
+requested goal.
+
 The proof form `(obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)` checks
 `PAIR` at the dependent-pair type `(Sigma (WITNESS : TYPE) BODY)`, then binds
 its first and second projections using existing `Let`, `fst`, and `snd` terms.

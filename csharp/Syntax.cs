@@ -1379,16 +1379,16 @@ public static class Syntax
     private static Term? ElabSimpProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0 || items[0] is not RawTerm.Atom("simp")) return null;
-        RawTerm expanded;
-        if (items.Length == 1) expanded = new RawTerm.Atom("rfl");
-        else
+        RawTerm Expand(string closing)
         {
+            if (items.Length == 1) return new RawTerm.Atom(closing);
             var chain = new List<RawTerm> { new RawTerm.Atom("rw") };
             chain.AddRange(items[1..]);
-            chain.Add(new RawTerm.Atom("rfl"));
-            expanded = new RawTerm.Seq(chain.ToArray());
+            chain.Add(new RawTerm.Atom(closing));
+            return new RawTerm.Seq(chain.ToArray());
         }
-        return ElabProof(expanded, expected, scope, facts);
+        try { return ElabProof(Expand("assumption"), expected, new List<string>(scope), new List<LocalFact>(facts)); }
+        catch (KernelException) { return ElabProof(Expand("rfl"), expected, new List<string>(scope), new List<LocalFact>(facts)); }
     }
 
     private static Term? ElabRwChainProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)

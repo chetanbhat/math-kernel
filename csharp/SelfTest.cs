@@ -215,6 +215,10 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (intro (intro (intro (intro (intro (simp hxy hyz)))))) (pi (x : Nat) (pi (y : Nat) (pi (z : Nat) (pi (hxy : (Eq Nat x y)) (pi (hyz : (Eq Nat y z)) (Eq Nat x z)))))))"));
         ExpectOk("simp_closes_by_conversion", () =>
             Syntax.ElaborateSource("(check (simp) (Eq Nat (succ 1) 2))"));
+        ExpectOk("simp_rewrite_closes_by_local_assumption", () =>
+            Syntax.ElaborateSource("(check (intro (intro (intro (intro (intro (simp h)))))) (pi (P : (pi (n : Nat) Prop)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (pi (hy : (app P y)) (app P x)))))))"));
+        ExpectOk("simp_uses_local_assumption_without_rewrites", () =>
+            Syntax.ElaborateSource("(check (intro (intro (simp))) (pi (P : Prop) (pi (h : P) P)))"));
         ExpectFail("simp_rejects_non_equality_goal", () =>
             Syntax.ElaborateSource("(check (simp) Nat)"));
         ExpectOk("unit_cases_uses_kernel_unitrec", () =>

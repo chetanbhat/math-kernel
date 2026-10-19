@@ -207,6 +207,14 @@
         (refl Nat 1)) (refl Nat 1))
   (Eq Nat 1 1))
 (check (simp) (Eq Nat (succ 1) 2))
+(def simpRewriteByAssumption
+  (pi (P : (pi (n : Nat) Prop))
+    (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y))
+      (pi (hy : (app P y)) (app P x))))))
+  (intro (intro (intro (intro (intro (simp h)))))))
+(def simpByAssumption
+  (pi (P : Prop) (pi (h : P) P))
+  (intro (intro (simp))))
 
 ; Disjunction introductions elaborate to the existing Sum injections.
 (def orLeft
