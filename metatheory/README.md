@@ -150,7 +150,9 @@ result. Nested binder examples exercise the generated lifts.
 expansions of conjunction split, disjunction injections, empty elimination,
 and Sum cases. The audited erasure equations connect each model expression to
 the expected core constructors, including the target-binder lifts for Sum
-cases. This formalizes the specified expansion equations, but arbitrary
+cases. Audited typing theorems also establish that the generated And pair,
+Or injections, and Empty elimination are well typed from their component
+typing premises. These statements concern the modeled expansions; arbitrary
 Rust/C# parser-to-AST refinement remains open. Shared examples, AST tests, and
 source guards provide additional regression evidence only.
 
