@@ -71,8 +71,10 @@ corresponding `EqRec` with motive `fun y e => Eq A y rhs`. `(trans MID LEFT
 RIGHT)` checks its subproofs against `(Eq A lhs MID)` and `(Eq A MID rhs)`,
 then composes them with an `EqRec` motive that retains the right proof.
 `(split LEFT RIGHT)` accepts an expected `(Prop.And P Q)` and elaborates the
-two proofs to the existing `Sigma` pair constructor. The kernel checks the
-component types. These macros add no typing rule or trusted kernel operation. The ordinary checker validates
+two proofs to the existing `Sigma` pair constructor. `(left PROOF)` and
+`(right PROOF)` accept `(Prop.Or P Q)` or `(Sum P Q)` goals and elaborate to
+the existing injections. The kernel checks all component types. These macros
+add no typing rule or trusted kernel operation. The ordinary checker validates
 every generated term. These macros are untrusted
 syntax sugar and add no typing rule or trusted kernel operation. Nested tactic
 blocks, automatic goal solving, and induction over other datatypes are not

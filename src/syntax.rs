@@ -1007,6 +1007,43 @@ fn elab_split_proof(
     })())
 }
 
+/// Elaborate either disjunction introduction into the existing Sum injections.
+fn elab_or_intro_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+) -> Option<Result<Term, String>> {
+    let (side, proof) = match raw {
+        RawTerm::List(items) if items.len() == 2 => match &items[0] {
+            RawTerm::Atom(head) if head == "left" => (true, &items[1]),
+            RawTerm::Atom(head) if head == "right" => (false, &items[1]),
+            _ => return None,
+        },
+        RawTerm::List(items) if !items.is_empty() => match &items[0] {
+            RawTerm::Atom(head) if head == "left" || head == "right" => {
+                return Some(Err("usage: (left PROOF) or (right PROOF)".to_string()));
+            }
+            _ => return None,
+        },
+        _ => return None,
+    };
+    Some((|| {
+        let parts = match expected {
+            RawTerm::List(items) if items.len() == 3
+                && matches!(&items[0], RawTerm::Atom(head) if head == "Prop.Or" || head == "Sum") => items,
+            _ => return Err("left/right proof expects a `(Prop.Or LEFT RIGHT)` or `(Sum LEFT RIGHT)` goal".to_string()),
+        };
+        let sum_ty = elab_term(expected, scope)?;
+        let branch_ty = if side { &parts[1] } else { &parts[2] };
+        let value = elab_proof(proof, branch_ty, scope)?;
+        Ok(if side {
+            Term::Inl(Box::new(sum_ty), Box::new(value))
+        } else {
+            Term::Inr(Box::new(sum_ty), Box::new(value))
+        })
+    })())
+}
+
 fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Result<Term, String> {
     if let Some(result) = elab_intro_proof(raw, expected, scope) {
         return result;
@@ -1027,6 +1064,9 @@ fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Res
         return result;
     }
     if let Some(result) = elab_split_proof(raw, expected, scope) {
+        return result;
+    }
+    if let Some(result) = elab_or_intro_proof(raw, expected, scope) {
         return result;
     }
     elab_term(raw, scope)
@@ -1195,6 +1235,13 @@ mod tests {
             panic!("expected direct check declaration")
         };
         assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap());
+    }
+
+    #[test]
+    fn disjunction_intro_sugar_checks_sum_injections() {
+        elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
+        let error = elaborate_source("(check (left zero) Prop)").unwrap_err();
+        assert!(error.contains("left/right proof expects"), "{error}");
     }
 
     #[test]

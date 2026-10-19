@@ -729,6 +729,25 @@ public static class Syntax
         return new Term.Pair(sigmaTy, left, right);
     }
 
+    /// <summary>Elaborate disjunction introduction through Sum injections.</summary>
+    private static Term? ElabOrIntroProof(RawTerm raw, RawTerm expected, List<string> scope)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0
+            || items[0] is not RawTerm.Atom(var head) || head is not ("left" or "right"))
+            return null;
+        if (items.Length != 2)
+            throw new KernelException("usage: (left PROOF) or (right PROOF)");
+        if (expected is not RawTerm.Seq(var parts) || parts.Length != 3
+            || parts[0] is not RawTerm.Atom(var expectedHead)
+            || expectedHead is not ("Prop.Or" or "Sum"))
+            throw new KernelException("left/right proof expects a `(Prop.Or LEFT RIGHT)` or `(Sum LEFT RIGHT)` goal");
+        Term sumTy = ElabTerm(expected, scope);
+        Term value = ElabProof(items[1], parts[head == "left" ? 1 : 2], scope);
+        return head == "left"
+            ? new Term.Inl(sumTy, value)
+            : new Term.Inr(sumTy, value);
+    }
+
     private static Term ElabProof(RawTerm raw, RawTerm expected, List<string> scope)
     {
         Term? elaborated = ElabIntroProof(raw, expected, scope)
@@ -737,7 +756,8 @@ public static class Syntax
             ?? ElabRflProof(raw, expected, scope)
             ?? ElabSymmProof(raw, expected, scope)
             ?? ElabTransProof(raw, expected, scope)
-            ?? ElabSplitProof(raw, expected, scope);
+            ?? ElabSplitProof(raw, expected, scope)
+            ?? ElabOrIntroProof(raw, expected, scope);
         return elaborated ?? ElabTerm(raw, scope);
     }
 

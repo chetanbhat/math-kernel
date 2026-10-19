@@ -45,3 +45,17 @@
   (intro (intro (split hp hp))))
 (check (app (app andSplit Prop.True) (lam (e : Empty) e))
   (Prop.And Prop.True Prop.True))
+
+; Disjunction introductions elaborate to the existing Sum injections.
+(def orLeft
+  (pi (P : Prop) (pi (Q : Prop) (pi (hp : P) (Prop.Or P Q))))
+  (intro (intro (intro (left hp)))))
+(def orRight
+  (pi (P : Prop) (pi (Q : Prop) (pi (hq : Q) (Prop.Or P Q))))
+  (intro (intro (intro (right hq)))))
+(check (app (app (app orLeft Prop.True) Prop.False)
+            (lam (e : Empty) e))
+       (Prop.Or Prop.True Prop.False))
+(check (app (app (app orRight Prop.True) Prop.True)
+            (lam (e : Empty) e))
+       (Prop.Or Prop.True Prop.True))

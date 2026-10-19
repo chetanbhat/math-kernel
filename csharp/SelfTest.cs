@@ -667,6 +667,9 @@ public static class SelfTest
         ExpectFail("split_requires_and_expected_type", () =>
             Syntax.ElaborateSource("(check (split zero zero) Prop)"));
 
+        ExpectFail("left_requires_or_expected_type", () =>
+            Syntax.ElaborateSource("(check (left zero) Prop)"));
+
         ExpectFail("rejects_unknown_const", () =>
             Syntax.ElaborateSource("(check nosuchthing Nat)"));
 
