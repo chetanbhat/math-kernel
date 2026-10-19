@@ -1101,6 +1101,48 @@ theorem rustDefeqFieldConversions_two
           cases rest with
           | nil => exact ⟨first, second⟩
 
+/-- The application branch consumes the pointwise scoped conversions produced
+by the field-fold invariant, together with source scopes, to establish scoped
+soundness without reopening the recursive field comparisons. -/
+theorem rustDefeqFuel_applicationBranch_sound_of_fieldConversions
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right functionLeft argumentLeft functionRight argumentRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {fieldResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = .app functionLeft argumentLeft)
+    (hrightShape : rightResult.term = .app functionRight argumentRight)
+    (hfields : rustDefeqFields context [] rightResult.remaining.val
+      [(functionLeft, functionRight), (argumentLeft, argumentRight)] = some fieldResult)
+    (hfieldsEqual : fieldResult.equal = true)
+    (hfieldConversions : RustDefeqFieldConversions context
+      (instantiatedRuntimeContext context).length
+      [(functionLeft, functionRight), (argumentLeft, argumentRight)]) :
+    (rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨fieldResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        have hfieldsBound := fieldResult.remaining.isLt
+        omega⟩⟩) ∧
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  obtain ⟨hfunctionConv, hargumentConv⟩ :=
+    rustDefeqFieldConversions_two context (instantiatedRuntimeContext context).length
+      hfieldConversions
+  exact rustDefeqFuel_applicationBranch_sound context hsyntax hpostSyntax
+    hleftScoped hrightScoped hleftWhnf hrightWhnf hleftShape hrightShape
+    hfields hfieldsEqual hfunctionConv hargumentConv
+
 theorem rustDefeqFieldConversions_four
     (context : RustRuntimeContext) (contextDepth : Nat)
     {left₁ right₁ left₂ right₂ left₃ right₃ left₄ right₄ : RustTerm}
