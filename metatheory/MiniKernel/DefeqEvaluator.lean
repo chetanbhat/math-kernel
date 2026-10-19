@@ -2980,6 +2980,48 @@ theorem rustDefeqFuel_unitRecBranch_inductionStep
         (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
     hleftScoped, hrightScoped⟩⟩
 
+/-- UnitRec branch in the arbitrary-result form used by the global fuel
+induction. -/
+theorem rustDefeqFuel_unitRecBranch_success_sound
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right motiveLeft proofLeft targetLeft motiveRight proofRight targetRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {fieldResult : RustDefeqFuelResult rightResult.remaining.val}
+    {result : RustDefeqFuelResult (fuel + 1)}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = .unitRec motiveLeft proofLeft targetLeft)
+    (hrightShape : rightResult.term = .unitRec motiveRight proofRight targetRight)
+    (hfields : rustDefeqFields context [] rightResult.remaining.val
+      [(motiveLeft, motiveRight), (proofLeft, proofRight), (targetLeft, targetRight)] =
+      some fieldResult)
+    (hfieldsEqual : fieldResult.equal = true)
+    (hih : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      subFuel < fuel + 1 →
+      rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true →
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase subLeft))
+        (instantiateRuntimeTerm context (erase subRight)))
+    (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
+    result.equal = true ∧
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase left))
+        (instantiateRuntimeTerm context (erase right)) := by
+  have hstep := rustDefeqFuel_unitRecBranch_inductionStep context
+    hsyntax hpostSyntax hleftScoped hrightScoped hleftWhnf hrightWhnf
+    hleftShape hrightShape hfields hfieldsEqual hih
+  exact rustDefeqFuel_actualResult_of_soundStep context [] heval hstep rfl
+
 
 /-- Control-flow proof for EmptyRec and its two ordered fields. -/
 theorem rustDefeqFuel_emptyRecBranch_control
@@ -3103,6 +3145,47 @@ theorem rustDefeqFuel_emptyRecBranch_inductionStep
       (MiniKernel.DependentPi.Conv.trans hemptyRecConv
         (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
     hleftScoped, hrightScoped⟩⟩
+
+/-- EmptyRec branch in the arbitrary-result form used by the global fuel
+induction. -/
+theorem rustDefeqFuel_emptyRecBranch_success_sound
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right motiveLeft proofLeft motiveRight proofRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {fieldResult : RustDefeqFuelResult rightResult.remaining.val}
+    {result : RustDefeqFuelResult (fuel + 1)}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = .emptyRec motiveLeft proofLeft)
+    (hrightShape : rightResult.term = .emptyRec motiveRight proofRight)
+    (hfields : rustDefeqFields context [] rightResult.remaining.val
+      [(motiveLeft, motiveRight), (proofLeft, proofRight)] = some fieldResult)
+    (hfieldsEqual : fieldResult.equal = true)
+    (hih : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      subFuel < fuel + 1 →
+      rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true →
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase subLeft))
+        (instantiateRuntimeTerm context (erase subRight)))
+    (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
+    result.equal = true ∧
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase left))
+        (instantiateRuntimeTerm context (erase right)) := by
+  have hstep := rustDefeqFuel_emptyRecBranch_inductionStep context
+    hsyntax hpostSyntax hleftScoped hrightScoped hleftWhnf hrightWhnf
+    hleftShape hrightShape hfields hfieldsEqual hih
+  exact rustDefeqFuel_actualResult_of_soundStep context [] heval hstep rfl
 
 
 /-- Control-flow proof for EqRec and its six ordered fields. -/
