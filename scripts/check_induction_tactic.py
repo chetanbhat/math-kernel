@@ -37,6 +37,14 @@ require("C# Nat cases expansion", csharp,
         "Kernel.Shift(motive, 0, 1)", "new Term.Bound(0)",
         "Kernel.Shift(successorCase, 0, 3)", "new Term.Bound(1)",
         "new Term.NatRec(")
+require("Rust Sum cases expansion", rust,
+        "fn elab_sum_cases_proof(", 'head == "cases"', "Term::SumRec(",
+        "shift(&elab_term(&args[0], scope)?, 0, 1)?", "shift(&elab_term(&args[1], scope)?, 0, 1)?")
+require("C# Sum cases expansion", csharp,
+        "ElabSumCasesProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        'Atom("cases")', "new Term.SumRec(",
+        "Kernel.Shift(ElabTerm(items[1], scope), 0, 1)",
+        "Kernel.Shift(ElabTerm(items[2], scope), 0, 1)")
 require("Rust rfl expansion", rust,
         "fn elab_rfl_proof(", 'name == "rfl"', 'head == "Eq"',
         "Term::Refl(", "fn elab_proof(", "elab_rfl_proof(raw, expected, scope)")
@@ -88,6 +96,8 @@ require("Shared conjunction regression", (ROOT / "examples/logic-sugar.mk").read
         "(split hp hp)", "andSplit", "Prop.And")
 require("Shared disjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(left hp)", "(right hq)", "orLeft", "orRight")
+require("Shared Sum-cases regression", (ROOT / "examples/logic-sugar.mk").read_text(),
+        "(cases leftCase rightCase)", "orElimSurface", "Prop.Or")
 require("Nested binder regressions", example,
         "(intro", "diagonalByInduction", "diagonalByCases", "(Eq Nat n n)")
 require("Exact Rust induction expansion regression", rust,
@@ -104,5 +114,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust and C# expand intro, rfl, equality symmetry/transitivity, conjunction split, disjunction introductions, Nat induction, and cases to core terms.")
+print("Proof-sugar guard passed: Rust and C# expand intro, rfl, equality symmetry/transitivity, conjunction split, disjunction introductions, Nat induction and Nat/Sum cases to core terms.")
 print("This source guard and shared example are regression evidence, not a proof of arbitrary parser refinement.")

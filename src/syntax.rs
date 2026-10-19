@@ -767,6 +767,56 @@ fn elab_rfl_proof(
     })())
 }
 
+/// Elaborate Sum elimination from an expected universal goal over `Sum` or
+/// `Prop.Or`. Branches are explicit functions, checked by the kernel.
+fn elab_sum_cases_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+) -> Option<Result<Term, String>> {
+    let args = match raw {
+        RawTerm::List(items) if !items.is_empty()
+            && matches!(&items[0], RawTerm::Atom(head) if head == "cases") => &items[1..],
+        _ => return None,
+    };
+    let (binder, motive_body) = match expected {
+        RawTerm::List(items) if items.len() == 3
+            && matches!(&items[0], RawTerm::Atom(h) if h == "pi" || h == "Prop.Forall") =>
+        {
+            (&items[1], &items[2])
+        }
+        _ => return None,
+    };
+    let binder_items = match binder {
+        RawTerm::List(items) if items.len() >= 3 => items,
+        _ => return None,
+    };
+    let domain_raw = if binder_items.len() >= 3 { &binder_items[2] } else { return None };
+    if !matches!(domain_raw, RawTerm::List(items) if items.len() == 3 && matches!(&items[0], RawTerm::Atom(h) if h == "Sum" || h == "Prop.Or")) {
+        return None;
+    }
+    Some((|| {
+        if args.len() != 2 {
+            return Err("usage: (cases LEFT_CASE RIGHT_CASE)".to_string());
+        }
+        let (name, domain, value) = elab_binder(binder, scope, false)?;
+        if value.is_some() {
+            scope.pop();
+            return Err("cases goal binder takes no value".to_string());
+        }
+        let motive_body = elab_term(motive_body, scope);
+        scope.pop();
+        let motive_body = motive_body?;
+        let motive = shift(&Term::Lam(name.clone(), Box::new(domain.clone()), Box::new(motive_body)), 0, 1)?;
+        let left = shift(&elab_term(&args[0], scope)?, 0, 1)?;
+        let right = shift(&elab_term(&args[1], scope)?, 0, 1)?;
+        let cases = Term::SumRec(
+            Box::new(motive), Box::new(left), Box::new(right), Box::new(Term::Bound(0)),
+        );
+        Ok(Term::Lam(name, Box::new(domain), Box::new(cases)))
+    })())
+}
+
 /// Elaborate a Nat case split from its expected universal type. `SUCCESSOR`
 /// proves `P (succ n)`; the generated NatRec step receives and ignores the
 /// induction hypothesis, so the ordinary kernel checks the branch result.
@@ -1048,6 +1098,9 @@ fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Res
     if let Some(result) = elab_intro_proof(raw, expected, scope) {
         return result;
     }
+    if let Some(result) = elab_sum_cases_proof(raw, expected, scope) {
+        return result;
+    }
     if let Some(result) = elab_induction_proof(raw, expected, scope) {
         return result;
     }
@@ -1235,6 +1288,13 @@ mod tests {
             panic!("expected direct check declaration")
         };
         assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap());
+    }
+
+    #[test]
+    fn sum_cases_proof_sugar_checks_sumrec() {
+        elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
+        let error = elaborate_source("(check (cases zero zero) Nat)").unwrap_err();
+        assert!(error.contains("cases proof expects an outer"), "{error}");
     }
 
     #[test]

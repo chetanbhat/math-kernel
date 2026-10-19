@@ -570,6 +570,44 @@ public static class Syntax
         return new Term.Refl(ElabTerm(items[1], scope), ElabTerm(items[2], scope));
     }
 
+    /// <summary>Elaborate Sum elimination from a universal goal.</summary>
+    private static Term? ElabSumCasesProof(RawTerm raw, RawTerm expected, List<string> scope)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0
+            || items[0] is not RawTerm.Atom("cases"))
+            return null;
+        if (expected is not RawTerm.Seq(var expectedItems) || expectedItems.Length != 3
+            || expectedItems[0] is not RawTerm.Atom(var expectedHead)
+            || expectedHead is not ("pi" or "Prop.Forall")
+            || expectedItems[1] is not RawTerm.Seq(var binderItems) || binderItems.Length < 3
+            || binderItems[2] is not RawTerm.Seq(var domainItems) || domainItems.Length != 3
+            || domainItems[0] is not RawTerm.Atom(var domainHead)
+            || domainHead is not ("Sum" or "Prop.Or"))
+            return null;
+        if (items.Length != 3)
+            throw new KernelException("usage: (cases LEFT_CASE RIGHT_CASE)");
+        var (name, domain, value) = ElabBinder(expectedItems[1], scope);
+        if (value is not null)
+        {
+            scope.RemoveAt(scope.Count - 1);
+            throw new KernelException("cases goal binder takes no value");
+        }
+        Term motiveBody;
+        try
+        {
+            motiveBody = ElabTerm(expectedItems[2], scope);
+        }
+        finally
+        {
+            scope.RemoveAt(scope.Count - 1);
+        }
+        Term motive = Kernel.Shift(new Term.Lam(name, domain, motiveBody), 0, 1);
+        Term left = Kernel.Shift(ElabTerm(items[1], scope), 0, 1);
+        Term right = Kernel.Shift(ElabTerm(items[2], scope), 0, 1);
+        var sumCases = new Term.SumRec(motive, left, right, new Term.Bound(0));
+        return new Term.Lam(name, domain, sumCases);
+    }
+
     /// Elaborate Nat cases from a universal goal. The successor case is a
     /// function proving P (succ n); its motive-typed induction-hypothesis
     /// argument is introduced by the expansion and ignored.
@@ -751,6 +789,7 @@ public static class Syntax
     private static Term ElabProof(RawTerm raw, RawTerm expected, List<string> scope)
     {
         Term? elaborated = ElabIntroProof(raw, expected, scope)
+            ?? ElabSumCasesProof(raw, expected, scope)
             ?? ElabInductionProof(raw, expected, scope)
             ?? ElabNatCasesProof(raw, expected, scope)
             ?? ElabRflProof(raw, expected, scope)

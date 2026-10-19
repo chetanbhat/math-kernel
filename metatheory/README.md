@@ -147,7 +147,7 @@ expand through existing `EqRec` constructors with dependent motives;
 conjunction split expands through the existing dependent-pair constructor;
 disjunction introductions use existing Sum injections. The ordinary kernel
 checks every proof. They elaborate to ordinary lambda, `NatRec`, `Refl`,
-`EqRec`, `Pair`, `Inl`, and `Inr` terms; the
+`EqRec`, `Pair`, `Inl`, `Inr`, and `SumRec` terms; the
 kernel checks all generated terms and still decides endpoint conversion.
 `examples/nat.mk` proves `0 + n = n` and checks nested binder lifting for
 induction and cases. This leaves the trusted calculus and Lean metatheory

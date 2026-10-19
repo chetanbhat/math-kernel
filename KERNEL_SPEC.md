@@ -57,10 +57,11 @@ assumption. Definitions are non-recursive and unfold by delta reduction.
 The surface proof form `(intro BODY)` recursively elaborates against an
 expected `Pi`/`Prop.Forall`: it introduces that type's binder, checks `BODY`
 against the codomain, and constructs an ordinary lambda. The forms
-`(induction BASE STEP)` and
-`(cases ZERO_CASE SUCCESSOR_CASE)` require an expected outer
-`Pi`/`Prop.Forall` over `Nat`; they can also appear inside recursively
-elaborated `intro` bodies. The induction form builds
+`(induction BASE STEP)` requires an expected outer `Pi`/`Prop.Forall` over
+`Nat`. `(cases ZERO_CASE SUCCESSOR_CASE)` handles such Nat goals or an outer
+`Pi`/`Prop.Forall` over `Sum`/`Prop.Or`; for Sum goals, both branches are
+explicit functions and elaborate through `SumRec`. These forms can also appear
+inside recursively elaborated `intro` bodies. The induction form builds
 the lambda binder, motive, and `NatRec` target from that expected type. The
 cases form supplies a zero proof and a function proving the successor case;
 its expansion inserts and ignores the `NatRec` induction-hypothesis binder.

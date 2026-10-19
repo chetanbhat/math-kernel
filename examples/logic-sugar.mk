@@ -59,3 +59,11 @@
 (check (app (app (app orRight Prop.True) Prop.True)
             (lam (e : Empty) e))
        (Prop.Or Prop.True Prop.True))
+
+; Sum cases elaborate to the dependent SumRec eliminator.
+(def orElimSurface
+  (pi (P : Prop) (pi (Q : Prop) (pi (R : Prop)
+    (pi (leftCase : (pi (hp : P) R))
+      (pi (rightCase : (pi (hq : Q) R))
+        (pi (h : (Prop.Or P Q)) R))))))
+  (intro (intro (intro (intro (intro (cases leftCase rightCase)))))))
