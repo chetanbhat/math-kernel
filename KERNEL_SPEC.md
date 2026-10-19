@@ -76,7 +76,7 @@ syntax sugar: they add no typing rule or trusted kernel operation. Nested
 tactic blocks, automatic goal solving, and induction over other datatypes are
 not provided; `intro` is the only recursively nestable form. In the independent
 Lean model, audited typing theorems show the generated Nat-induction lambda
-is well typed from the `NatRec` premises. The generated And pair, Or
+and Nat-cases expansion are well typed from the `NatRec` premises. The generated And pair, Or
 injections, and Empty elimination are well typed when their component terms
 have the stated types. A further theorem types the Sum-cases lambda from the dependent
 `SumRec` rule's motive, lifted branches, and target premises in the target-

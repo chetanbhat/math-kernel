@@ -1340,3 +1340,6 @@ import MiniKernel.SyntaxSugar
 #print axioms MiniKernel.PortCorrespondence.proofSumCasesExpansion_hasType
 #print axioms MiniKernel.PortCorrespondence.proofNatInductionExpansion_erases
 #print axioms MiniKernel.PortCorrespondence.proofNatInductionExpansion_hasType
+#print axioms MiniKernel.PortCorrespondence.proofNatCasesStep_erases
+#print axioms MiniKernel.PortCorrespondence.proofNatCasesExpansion_erases
+#print axioms MiniKernel.PortCorrespondence.proofNatCasesExpansion_hasType

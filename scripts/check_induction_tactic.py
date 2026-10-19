@@ -37,12 +37,28 @@ require("Lean Nat induction proof model", lean,
 require("Nat induction theorem audit", audit,
         "#print axioms MiniKernel.PortCorrespondence.proofNatInductionExpansion_erases",
         "#print axioms MiniKernel.PortCorrespondence.proofNatInductionExpansion_hasType")
+require("Lean Nat cases proof model", lean,
+        "def proofNatCasesStep", "def proofNatCasesExpansion",
+        "proofNatCasesStep_erases", "proofNatCasesExpansion_erases",
+        "proofNatCasesExpansion_hasType")
+require("Nat cases theorem audit", audit,
+        "#print axioms MiniKernel.PortCorrespondence.proofNatCasesStep_erases",
+        "#print axioms MiniKernel.PortCorrespondence.proofNatCasesExpansion_erases",
+        "#print axioms MiniKernel.PortCorrespondence.proofNatCasesExpansion_hasType")
 require("Lean Nat induction proof model", lean,
         "def proofNatInductionExpansion", "proofNatInductionExpansion_erases",
         "proofNatInductionExpansion_hasType")
 require("Nat induction theorem audit", audit,
         "#print axioms MiniKernel.PortCorrespondence.proofNatInductionExpansion_erases",
         "#print axioms MiniKernel.PortCorrespondence.proofNatInductionExpansion_hasType")
+require("Lean Nat cases proof model", lean,
+        "def proofNatCasesStep", "def proofNatCasesExpansion",
+        "proofNatCasesStep_erases", "proofNatCasesExpansion_erases",
+        "proofNatCasesExpansion_hasType")
+require("Nat cases theorem audit", audit,
+        "#print axioms MiniKernel.PortCorrespondence.proofNatCasesStep_erases",
+        "#print axioms MiniKernel.PortCorrespondence.proofNatCasesExpansion_erases",
+        "#print axioms MiniKernel.PortCorrespondence.proofNatCasesExpansion_hasType")
 require("Rust Nat cases expansion", rust,
         "fn elab_nat_cases_proof(", 'if head != "cases"', "shift(&motive, 0, 1)?",
         "Box::new(Term::Bound(0))",

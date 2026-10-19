@@ -108,6 +108,93 @@ theorem proofNatInductionExpansion_hasType
   rw [proofNatInductionExpansion_erases]
   exact .lam hnat (.natRec hmotive hbase hstep htarget)
 
+/-- The Nat-cases successor step ignores the induction hypothesis and applies
+the supplied successor-case function to the predecessor. -/
+def proofNatCasesStep (name : String) (motive successorCase : RustTerm) : RustTerm :=
+  .lam "_case" .natTy
+    (.lam "_ignored_ih"
+      (.app (lift (lift (.lam name .natTy motive) 0 1) 0 1) (.bound 0))
+      (.app (lift successorCase 0 3) (.bound 1)))
+
+/-- Nat cases use NatRec with a zero proof and the generated successor step. -/
+def proofNatCasesExpansion (name : String) (motive zeroCase successorCase : RustTerm) : RustTerm :=
+  .lam name .natTy (.natRec
+    (lift (.lam name .natTy motive) 0 1)
+    (lift zeroCase 0 1)
+    (proofNatCasesStep name motive successorCase)
+    (.bound 0))
+
+theorem proofNatCasesStep_erases (name : String) (motive successorCase : RustTerm) :
+    erase (proofNatCasesStep name motive successorCase) =
+      .lam .natTy (.lam
+        (.app
+          (MiniKernel.liftBy 1 0
+            (erase (lift (.lam name .natTy motive) 0 1)))
+          (.var 0))
+        (.app (erase (lift successorCase 0 3)) (.var 1))) := by
+  simp only [proofNatCasesStep, erase]
+  rw [erase_lift]
+
+theorem proofNatCasesExpansion_erases (name : String)
+    (motive zeroCase successorCase : RustTerm) :
+    erase (proofNatCasesExpansion name motive zeroCase successorCase) =
+      .lam .natTy (.natRec
+        (erase (lift (.lam name .natTy motive) 0 1))
+        (erase (lift zeroCase 0 1))
+        (erase (proofNatCasesStep name motive successorCase)) (.var 0)) := rfl
+
+/-- The generated Nat-cases expansion is well typed from the precise
+NatRec-premise derivations for its motive, zero branch, ignored-IH step, and
+target. The successor function's application is checked at the expected
+motive result in the doubly extended step context. -/
+theorem proofNatCasesExpansion_hasType
+    {context : List CoreTerm} {name : String}
+    {motive zeroCase successorCase : RustTerm} {motiveLevel : Nat}
+    (hnat : HasTypeSum context .natTy (.sort 1))
+    (hmotive : HasTypeSum (.natTy :: context)
+      (erase (lift (.lam name .natTy motive) 0 1))
+      (.pi .natTy (.sort motiveLevel)))
+    (hzero : HasTypeSum (.natTy :: context)
+      (erase (lift zeroCase 0 1))
+      (.app (erase (lift (.lam name .natTy motive) 0 1)) .zero))
+    (hihType : HasTypeSum (.natTy :: .natTy :: context)
+      (.app
+        (MiniKernel.liftBy 1 0
+          (erase (lift (.lam name .natTy motive) 0 1)))
+        (.var 0)) (.sort motiveLevel))
+    (hsuccessorBody : HasTypeSum
+      ((.app
+        (MiniKernel.liftBy 1 0
+          (erase (lift (.lam name .natTy motive) 0 1)))
+        (.var 0)) :: .natTy :: .natTy :: context)
+      (.app (erase (lift successorCase 0 3)) (.var 1))
+      (.app
+        (MiniKernel.liftBy 2 0
+          (erase (lift (.lam name .natTy motive) 0 1)))
+        (.succ (.var 1))))
+    (htarget : HasTypeSum (.natTy :: context) (.var 0) .natTy) :
+    HasTypeSum context
+      (erase (proofNatCasesExpansion name motive zeroCase successorCase))
+      (.pi .natTy
+        (.app (erase (lift (.lam name .natTy motive) 0 1)) (.var 0))) := by
+  rw [proofNatCasesExpansion_erases]
+  have hstep : HasTypeSum (.natTy :: context)
+      (erase (proofNatCasesStep name motive successorCase))
+      (.pi .natTy
+        (.pi
+          (.app
+            (MiniKernel.liftBy 1 0
+              (erase (lift (.lam name .natTy motive) 0 1)))
+            (.var 0))
+          (.app
+            (MiniKernel.liftBy 2 0
+              (erase (lift (.lam name .natTy motive) 0 1)))
+            (.succ (.var 1))))) := by
+    rw [proofNatCasesStep_erases]
+    exact .lam (.base (.exact (.natTy (.natTy :: context))))
+      (.lam hihType hsuccessorBody)
+  exact .lam hnat (.natRec hmotive hzero hstep htarget)
+
 /-- Sum cases introduce the target binder and lift all generated body terms
 under it before applying the core dependent SumRec eliminator. -/
 def proofSumCasesExpansion (name : String) (domain motive left right : RustTerm) : RustTerm :=
