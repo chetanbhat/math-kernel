@@ -220,6 +220,12 @@ require("Shared calc regression", example,
         "(calc (step 4 rfl) (done rfl))", "(step 4 rfl) (step 4 rfl)")
 require("Shared local-fact regression", example,
         "(have (h : (Eq Nat 4 4)) rfl h)")
+require("Rust checked assumption shorthand", rust,
+        'name == "assumption"', "Ok(Term::Bound(0))")
+require("C# checked assumption shorthand", csharp,
+        'RawTerm.Atom("assumption")', "new Term.Bound(0)")
+require("Shared checked assumption regressions", (ROOT / "examples/logic-sugar.mk").read_text(),
+        "(intro assumption)")
 require("Shared dependent-pair regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "andLeftByObtain", "existsRepackByObtain", "(obtain (hp : p) (hq : q)",
         "(obtain (w : Nat)")
