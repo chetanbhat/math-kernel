@@ -8661,6 +8661,38 @@ theorem RustLetChainInferFragment.sound {maxLevel : Nat}
         .tail hroot hbodyStepsSub', ?_⟩
       simpa [MiniKernel.substTop, erase_substTop] using hbodySubstituted
 
+/-- Successful exact-shape let inference in the reference model constructs a
+let-chain derivation. Its soundness theorem therefore yields a typed zeta
+reduct at the model's substituted result type. This bridges the modeled
+inference branch to the general let-chain preservation result. -/
+theorem rustInferPrimitiveLet_sound {maxLevel : Nat}
+    {context : RustContext} {name : String} {type value body bodyType : RustTerm}
+    {level : Nat}
+    (htype : rustInferPrimitive maxLevel context type = some (.sort level))
+    (hvalue : rustInferPrimitive maxLevel context value = some type)
+    (hbody : rustInferPrimitive maxLevel (type :: context) body = some bodyType) :
+    RustLetChainInferFragment maxLevel context
+      (.letE name type value body) (substTop value bodyType) := by
+  exact .letE (.core (rustInferPrimitive_sound htype))
+    (.core (rustInferPrimitive_sound hvalue))
+    (.core (.core (rustInferPrimitive_sound hbody)))
+
+/-- End-to-end result for the reference model's successful root-let branch:
+the returned result type is supported by a typed reduct of the source. -/
+theorem rustInferPrimitiveLet_typedAfterZeta {maxLevel : Nat}
+    {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {name : String} {type value body bodyType : RustTerm} {level : Nat}
+    (htype : rustInferPrimitive maxLevel context type = some (.sort level))
+    (hvalue : rustInferPrimitive maxLevel context value = some type)
+    (hbody : rustInferPrimitive maxLevel (type :: context) body = some bodyType) :
+    ∃ reduced,
+      MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase (.letE name type value body)) reduced ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase) reduced
+        (erase (substTop value bodyType)) := by
+  exact (rustInferPrimitiveLet_sound htype hvalue hbody).sound hcontext
+
 /-- The raw source of a root-let chain remains scoped in its typing context. -/
 theorem RustLetChainInferFragment.source_scoped {maxLevel : Nat}
     {context : RustContext} {term inferred : RustTerm}

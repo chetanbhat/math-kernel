@@ -471,6 +471,8 @@ import MiniKernel.SyntaxSugar
 #print axioms MiniKernel.PortCorrespondence.RustSumInferFragment.let_root_sound_runtimeContext
 #print axioms MiniKernel.PortCorrespondence.RustSumInferFragment.let_root_sound_underLocals
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.sound
+#print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveLet_sound
+#print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveLet_typedAfterZeta
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.source_scoped
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.application_sound
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.successor_sound

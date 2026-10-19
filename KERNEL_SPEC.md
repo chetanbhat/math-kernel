@@ -1282,6 +1282,10 @@ substitution to prove that a recursively nested chain of root lets reduces
 compatibly to a term typed at the algorithm's inferred type, including after
 instantiation through a well-typed runtime context. The result composes
 directly with successful-global and recursive local-context certificates.
+The exact-shape root-let branch in the Lean reference inference function now
+constructs this fragment, and its successful result composes with let-chain
+soundness to yield a typed zeta reduct. This remains a model theorem; the Rust
+and C# source implementations have not been proved to refine it.
 The same fragment also proves that its unreduced source remains scoped in
 the typing context. This supplies the scope premise needed to compose
 let-chain reduction beneath application and other term constructors; it is

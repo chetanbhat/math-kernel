@@ -172,6 +172,13 @@ contracting its two beta steps and accounting for the dependent lifts. It then
 composes the existing `EqRec` typing and application rules; no conversion
 premise is assumed for the macro expansion.
 
+For the exact-shape root-let operation in the Lean reference inference model,
+`rustInferPrimitiveLet_sound` constructs a `RustLetChainInferFragment` directly.
+`rustInferPrimitiveLet_typedAfterZeta` composes that branch with the audited
+let-chain reduction theorem. This connects a modeled inference result to the
+declarative typing judgment after zeta reduction; the executable Rust and C#
+branches are still not proved to refine this model.
+
 The let-aware inference model now also covers recursive let-chains in the
 equation field of `EqRec`. Its audited theorem reduces that source field under
 the recursor, applies the declarative `EqRec` rule to the typed reduct, and
