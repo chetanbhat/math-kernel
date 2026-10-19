@@ -5503,8 +5503,7 @@ theorem rustDefeqFuel_fstBranch_success_sound
     (hih : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
       {subResult : RustDefeqFuelResult subFuel},
       subFuel < fuel + 1 → rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
-      subResult.equal = true → MiniKernel.DependentPi.ScopedConv
-        (instantiatedRuntimeContext context).length
+      subResult.equal = true → MiniKernel.DependentPi.Conv
         (instantiateRuntimeTerm context (erase subLeft))
         (instantiateRuntimeTerm context (erase subRight)))
     (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
@@ -5528,7 +5527,7 @@ theorem rustDefeqFuel_fstBranch_success_sound
   have hpairFuel : rightResult.remaining.val < fuel + 1 := by
     have hr := rightResult.remaining.isLt
     omega
-  have hpairConv := (hih hpairFuel hpair hpairTrue).1
+  have hpairConv := (hih hpairFuel hpair hpairTrue)
   have hleftTrace : RustRuntimeWhnfMultiStep context [] left (.fst pairLeft) := by
     simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
   have hrightTrace : RustRuntimeWhnfMultiStep context [] right (.fst pairRight) := by
@@ -5577,8 +5576,7 @@ theorem rustDefeqFuel_sndBranch_success_sound
     (hih : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
       {subResult : RustDefeqFuelResult subFuel},
       subFuel < fuel + 1 → rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
-      subResult.equal = true → MiniKernel.DependentPi.ScopedConv
-        (instantiatedRuntimeContext context).length
+      subResult.equal = true → MiniKernel.DependentPi.Conv
         (instantiateRuntimeTerm context (erase subLeft))
         (instantiateRuntimeTerm context (erase subRight)))
     (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
@@ -5602,7 +5600,7 @@ theorem rustDefeqFuel_sndBranch_success_sound
   have hpairFuel : rightResult.remaining.val < fuel + 1 := by
     have hr := rightResult.remaining.isLt
     omega
-  have hpairConv := (hih hpairFuel hpair hpairTrue).1
+  have hpairConv := (hih hpairFuel hpair hpairTrue)
   have hleftTrace : RustRuntimeWhnfMultiStep context [] left (.snd pairLeft) := by
     simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
   have hrightTrace : RustRuntimeWhnfMultiStep context [] right (.snd pairRight) := by
