@@ -478,10 +478,10 @@ normalizes the recursor, target, and base and returns the base value; fuel two
 exhausts. Rust and C# runtime tests assert the same boundary. This adds a
 recursor case to the concrete fuel-alignment evidence, without establishing
 general evaluator refinement.
-The unary-successor branch now has a matching exact theorem: fuel five
-normalizes the recursor and successor target, then the generated application
-to its opaque step head; fuel four exhausts. Rust and C# tests assert that
-result and boundary too.
+The unary-successor branch has a matching exact theorem for every predecessor:
+fuel five normalizes the recursor and successor target, then the generated
+application to its opaque step head; fuel four exhausts. Rust and C# test both
+zero and a nonzero predecessor against that boundary.
 For every positive compact numeral, the model proves the same exact boundary:
 fuel five returns the generated application over its predecessor literal,
 while fuel four exhausts. Rust and C# tests pin the numeral-one instance and

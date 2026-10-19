@@ -319,6 +319,22 @@ public static class SelfTest
                 if (e.Message != "reduction fuel exhausted") throw;
             }
             Equal(expectedSucc, Eval(natRecSucc));
+            var unaryPredecessor = new Term.NatLit(1);
+            Term expectedUnaryNonzero = new Term.App(new Term.App(step, unaryPredecessor),
+                new Term.NatRec(motive, baseCase, step, unaryPredecessor));
+            var natRecUnaryNonzero = new Term.NatRec(motive, baseCase, step,
+                new Term.Succ(unaryPredecessor));
+            Equal(expectedUnaryNonzero, Kernel.Whnf(env, Ctx.Empty, natRecUnaryNonzero, new Fuel(5)));
+            try
+            {
+                Kernel.Whnf(env, Ctx.Empty, natRecUnaryNonzero, new Fuel(4));
+                throw new KernelException("insufficient unary NatRec nonzero-predecessor fuel was accepted");
+            }
+            catch (KernelException e) when (e.Message != "insufficient unary NatRec nonzero-predecessor fuel was accepted")
+            {
+                if (e.Message != "reduction fuel exhausted") throw;
+            }
+            Equal(expectedUnaryNonzero, Eval(natRecUnaryNonzero));
             Term expectedLiteralSucc = new Term.App(new Term.App(step, new Term.NatLit(0)),
                 new Term.NatRec(motive, baseCase, step, new Term.NatLit(0)));
             var natRecLiteralSucc = new Term.NatRec(motive, baseCase, step, new Term.NatLit(1));

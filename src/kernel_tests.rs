@@ -607,6 +607,19 @@ fn whnf_root_reduction_cases_match_the_model() {
     assert_eq!(whnf(&env, &context, &natrec_succ, &mut short_natrec_succ_fuel).unwrap_err(), "reduction fuel exhausted");
     assert_eq!(short_natrec_succ_fuel, 0);
     assert_eq!(evaluate(natrec_succ), expected_succ);
+    let unary_predecessor = Term::NatLit(1);
+    let expected_unary_nonzero = Term::App(
+        Box::new(Term::App(step.clone(), Box::new(unary_predecessor.clone()))),
+        Box::new(Term::NatRec(motive.clone(), base.clone(), step.clone(), Box::new(unary_predecessor.clone()))));
+    let natrec_unary_nonzero = Term::NatRec(motive.clone(), base.clone(), step.clone(),
+        Box::new(Term::Succ(Box::new(unary_predecessor))));
+    let mut exact_unary_nonzero_fuel = 5;
+    assert_eq!(whnf(&env, &context, &natrec_unary_nonzero, &mut exact_unary_nonzero_fuel).unwrap(), expected_unary_nonzero);
+    assert_eq!(exact_unary_nonzero_fuel, 0);
+    let mut short_unary_nonzero_fuel = 4;
+    assert_eq!(whnf(&env, &context, &natrec_unary_nonzero, &mut short_unary_nonzero_fuel).unwrap_err(), "reduction fuel exhausted");
+    assert_eq!(short_unary_nonzero_fuel, 0);
+    assert_eq!(evaluate(natrec_unary_nonzero), expected_unary_nonzero);
     let expected_literal_succ = Term::App(Box::new(Term::App(step.clone(), Box::new(Term::NatLit(0)))),
         Box::new(Term::NatRec(motive.clone(), base.clone(), step.clone(), Box::new(Term::NatLit(0)))));
     let natrec_literal_succ = Term::NatRec(motive.clone(), base.clone(), step.clone(), Box::new(Term::NatLit(1)));

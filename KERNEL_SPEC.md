@@ -772,8 +772,9 @@ self-test mirrors the fixture. A second exact boundary is now proved for
 NatRec's zero branch: fuel 3 evaluates the recursor, target, and base to the
 base value, while fuel 2 returns exhaustion. The unary-successor branch now
 also has an exact boundary: fuel 5 returns the generated step application
-after exposing its opaque function head, while fuel 4 exhausts. For every
-positive compact numeral, the model proves the same exact boundary: fuel 5
+after exposing its opaque function head, while fuel 4 exhausts. This result
+holds for every unary successor predecessor, and Rust/C# tests cover both zero
+and a nonzero predecessor. For every positive compact numeral, the model proves the same exact boundary: fuel 5
 returns the generated application with the predecessor literal, while fuel 4
 exhausts. Rust and C# runtime tests pin the numeral-1 instance. These are concrete
 regression slices, not a general implementation proof. Proving that the
