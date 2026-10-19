@@ -1068,6 +1068,10 @@ fn elab_have_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -
     Some((|| {
         if args.len() != 3 { return Err("usage: (have (NAME : TYPE) PROOF BODY)".into()); }
         let (name, ty, value) = elab_binder(&args[0], scope, false)?;
+        if scope[..scope.len()-1].iter().any(|existing| existing == &name) {
+            scope.pop();
+            return Err("have binder may not shadow an existing name".into());
+        }
         if value.is_some() { scope.pop(); return Err("have binder takes no value".into()); }
         let binder_ty = match &args[0] {
             RawTerm::List(xs) if xs.len() == 3 => &xs[2],
@@ -1572,6 +1576,8 @@ mod tests {
         let RawDecl::Check { term, ty } = &raw[0] else { panic!("expected check") };
         assert!(elab_proof(term, ty, &mut scope).is_err());
         assert!(scope.is_empty());
+        let shadow = elaborate_source("(check (intro (have (h : (Eq Nat zero zero)) rfl rfl)) (pi (h : Nat) (Eq Nat h h)))").unwrap_err();
+        assert!(shadow.contains("have binder may not shadow"), "{shadow}");
     }
 
     #[test]

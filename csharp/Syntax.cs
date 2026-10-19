@@ -779,6 +779,11 @@ public static class Syntax
             || items[0] is not RawTerm.Atom("have")) return null;
         if (items.Length != 4) throw new KernelException("usage: (have (NAME : TYPE) PROOF BODY)");
         var (name, ty, value) = ElabBinder(items[1], scope);
+        if (scope.Take(scope.Count - 1).Contains(name))
+        {
+            scope.RemoveAt(scope.Count - 1);
+            throw new KernelException("have binder may not shadow an existing name");
+        }
         if (value is not null)
         {
             scope.RemoveAt(scope.Count - 1);

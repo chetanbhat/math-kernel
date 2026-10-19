@@ -110,11 +110,13 @@ require("C# calc chains", csharp,
 require("Rust local proof facts", rust,
         "fn elab_have_proof(", 'h == "have"', "Term::Let(",
         "scope.pop(); // The Let value is outside its own binder.",
+        "have binder may not shadow an existing name",
         "elab_proof(&args[1], binder_ty, scope)", "scope.push(name.clone())")
 require("C# local proof facts", csharp,
         "ElabHaveProof(RawTerm raw, RawTerm expected, List<string> scope)",
         'Atom("have")', "new Term.Let(",
         "scope.RemoveAt(scope.Count - 1); // A Let value is outside its own binder.",
+        "have binder may not shadow an existing name",
         "Term proof = ElabProof(items[2], binder[2], scope)",
         "finally { scope.RemoveAt(scope.Count - 1); }")
 require("Rust equality rewriting", rust,
