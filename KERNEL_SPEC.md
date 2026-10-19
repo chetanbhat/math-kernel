@@ -1310,6 +1310,8 @@ the target of natural-number elimination and transports its dependent result
 type along that reduction.
 `natRecBase_sound` handles let-chain reduction in the base case while keeping
 the NatRec result type fixed.
+`natRecStep_sound` handles the successor case and preserves the dependent
+result type through the step-field reduction.
 `unitRecTarget_sound` proves the corresponding dependent result transport for
 the Unit recursor. `emptyRecProof_sound` lifts proof-term reductions under
 empty elimination while retaining the motive as its result type.

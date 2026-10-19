@@ -191,6 +191,8 @@ fragment. Other nested-let positions and correspondence to executable Rust/C#
 inference remain open.
 The separate `natRecBase_sound` result lifts a let-chain in NatRec's base case
 under the recursor while keeping its inferred result type unchanged.
+`natRecStep_sound` proves the corresponding result for the successor case,
+preserving NatRec's dependent result type.
 
 ## Gate for broadening the foundation
 
