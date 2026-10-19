@@ -856,6 +856,13 @@ theorem rustWhnfFuel_pairProjections_exactBoundary :
   · simp [rustWhnfFuel, WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm]
   · simp [rustWhnfFuel]
 
+/-- UnitRec on star evaluates its selected base with the remaining budget. -/
+theorem rustWhnfFuel_unitRecStar_exactBoundary :
+    rustWhnfFuel [] [] 3 (.unitRec (.const "m") (.natLit 7) .star) =
+      some (⟨.natLit 7, ⟨0, by omega⟩⟩ : WhnfFuelResult 3) ∧
+    rustWhnfFuel [] [] 2 (.unitRec (.const "m") (.natLit 7) .star) = none := by
+  constructor <;> simp [rustWhnfFuel, WhnfFuelResult.weakenTo]
+
 /-- Fst evaluates the pair expression, contracts a pair head, and continues
 on the first field using its residual budget. -/
 theorem rustWhnfFuel_fstPairBranch (context : RustRuntimeContext)

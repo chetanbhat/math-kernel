@@ -488,6 +488,9 @@ fuel two exhausts. Rust and C# tests assert the same result and bounds.
 First and second projections from a constructed pair also have exact-boundary
 theorems: fuel three returns the selected component and fuel two exhausts.
 Both ports assert these outcomes for the same dependent-pair fixture.
+UnitRec on `star` also has a concrete exact boundary: fuel three evaluates
+the selected base and fuel two exhausts; Lean, Rust, and C# check the same
+outcome.
 For every positive compact numeral, the model proves the same exact boundary:
 fuel five returns the generated application over its predecessor literal,
 while fuel four exhausts. Rust and C# tests pin the numeral-one instance and

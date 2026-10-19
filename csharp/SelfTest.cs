@@ -333,7 +333,18 @@ public static class SelfTest
                 new Term.Inl(Opaque("Sum"), new Term.Zero()))));
             Equal(new Term.App(Opaque("right"), new Term.Star()), Eval(new Term.SumRec(Opaque("m"), Opaque("left"), Opaque("right"),
                 new Term.Inr(Opaque("Sum"), new Term.Star()))));
-            Equal(new Term.NatLit(7), Eval(new Term.UnitRec(Opaque("m"), new Term.NatLit(7), new Term.Star())));
+            var unitRecStar = new Term.UnitRec(Opaque("m"), new Term.NatLit(7), new Term.Star());
+            Equal(new Term.NatLit(7), Kernel.Whnf(env, Ctx.Empty, unitRecStar, new Fuel(3)));
+            try
+            {
+                Kernel.Whnf(env, Ctx.Empty, unitRecStar, new Fuel(2));
+                throw new KernelException("insufficient UnitRec star fuel was accepted");
+            }
+            catch (KernelException e) when (e.Message != "insufficient UnitRec star fuel was accepted")
+            {
+                if (e.Message != "reduction fuel exhausted") throw;
+            }
+            Equal(new Term.NatLit(7), Eval(unitRecStar));
 
             Term motive = Opaque("m"), baseCase = new Term.NatLit(9), step = Opaque("step");
             Equal(baseCase, Eval(new Term.NatRec(motive, baseCase, step, new Term.Zero())));

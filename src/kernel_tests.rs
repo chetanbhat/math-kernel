@@ -609,8 +609,15 @@ fn whnf_root_reduction_cases_match_the_model() {
         Box::new(opaque("m")), Box::new(opaque("left")), Box::new(opaque("right")),
         Box::new(Term::Inr(Box::new(opaque("Sum")), Box::new(Term::Star))))),
         Term::App(Box::new(opaque("right")), Box::new(Term::Star)));
-    assert_eq!(evaluate(Term::UnitRec(
-        Box::new(opaque("m")), Box::new(Term::NatLit(7)), Box::new(Term::Star))), Term::NatLit(7));
+    let unit_rec_star = Term::UnitRec(
+        Box::new(opaque("m")), Box::new(Term::NatLit(7)), Box::new(Term::Star));
+    let mut exact_unitrec_fuel = 3;
+    assert_eq!(whnf(&env, &context, &unit_rec_star, &mut exact_unitrec_fuel).unwrap(), Term::NatLit(7));
+    assert_eq!(exact_unitrec_fuel, 0);
+    let mut short_unitrec_fuel = 2;
+    assert_eq!(whnf(&env, &context, &unit_rec_star, &mut short_unitrec_fuel).unwrap_err(), "reduction fuel exhausted");
+    assert_eq!(short_unitrec_fuel, 0);
+    assert_eq!(evaluate(unit_rec_star), Term::NatLit(7));
 
     let motive = Box::new(opaque("m"));
     let base = Box::new(Term::NatLit(9));
