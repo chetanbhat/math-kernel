@@ -1333,3 +1333,7 @@ import MiniKernel.SyntaxSugar
 #print axioms MiniKernel.PortCorrespondence.proofOrRightExpansion_erases
 #print axioms MiniKernel.PortCorrespondence.proofAbsurdExpansion_erases
 #print axioms MiniKernel.PortCorrespondence.proofSumCasesExpansion_erases
+#print axioms MiniKernel.PortCorrespondence.proofAndSplitExpansion_hasType
+#print axioms MiniKernel.PortCorrespondence.proofOrLeftExpansion_hasType
+#print axioms MiniKernel.PortCorrespondence.proofOrRightExpansion_hasType
+#print axioms MiniKernel.PortCorrespondence.proofAbsurdExpansion_hasType

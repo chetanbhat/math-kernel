@@ -124,6 +124,64 @@ theorem propExistsExpansion_erases (domain body : RustTerm) :
     erase (propExistsExpansion domain body) =
       .sigma (erase domain) (erase body) := rfl
 
+/-- A generated conjunction pair is well typed when both proposition proofs
+are available. The second component uses substitution to cancel the alias's
+anonymous-binder lift. -/
+theorem proofAndSplitExpansion_hasType {context : List CoreTerm}
+    {left right proofLeft proofRight : RustTerm}
+    (hcontext : ContextOKSum context)
+    (hleft : HasTypeSum context (erase left) (.sort 0))
+    (hright : HasTypeSum context (erase right) (.sort 0))
+    (hproofLeft : HasTypeSum context (erase proofLeft) (erase left))
+    (hproofRight : HasTypeSum context (erase proofRight) (erase right)) :
+    HasTypeSum context
+      (erase (proofAndSplitExpansion left right proofLeft proofRight))
+      (erase (propAndExpansion left right)) := by
+  rw [proofAndSplitExpansion_erases, propAndExpansion_erases, erase_lift]
+  have hbodyContext : ContextOKSum (erase left :: context) :=
+    .extend hcontext hleft
+  have hright' : HasTypeSum (erase left :: context)
+      (MiniKernel.liftBy 1 0 (erase right)) (.sort 0) := by
+    simpa [insertContextAt, MiniKernel.liftBy] using
+      (HasTypeSum.weaken_insert (cutoff := 0) hcontext (Nat.zero_le _)
+        (by simpa [insertContextAt] using hbodyContext) hright)
+  apply HasTypeSum.pair hleft hright' hproofLeft
+  rw [_root_.MiniKernel.substTop_liftBy_succ]
+  rw [_root_.MiniKernel.liftBy_zero]
+  exact hproofRight
+
+/-- The left disjunction introduction has the encoded Sum type. -/
+theorem proofOrLeftExpansion_hasType {context : List CoreTerm}
+    {left right proof : RustTerm} {leftLevel rightLevel : Nat}
+    (hleft : HasTypeSum context (erase left) (.sort leftLevel))
+    (hright : HasTypeSum context (erase right) (.sort rightLevel))
+    (hproof : HasTypeSum context (erase proof) (erase left)) :
+    HasTypeSum context (erase (proofOrLeftExpansion left right proof))
+      (.sum (erase left) (erase right)) := by
+  rw [proofOrLeftExpansion_erases, propOrExpansion_erases]
+  exact .inl hleft hright hproof
+
+/-- The right disjunction introduction has the encoded Sum type. -/
+theorem proofOrRightExpansion_hasType {context : List CoreTerm}
+    {left right proof : RustTerm} {leftLevel rightLevel : Nat}
+    (hleft : HasTypeSum context (erase left) (.sort leftLevel))
+    (hright : HasTypeSum context (erase right) (.sort rightLevel))
+    (hproof : HasTypeSum context (erase proof) (erase right)) :
+    HasTypeSum context (erase (proofOrRightExpansion left right proof))
+      (.sum (erase left) (erase right)) := by
+  rw [proofOrRightExpansion_erases, propOrExpansion_erases]
+  exact .inr hleft hright hproof
+
+/-- Empty elimination at a generated expected type is sound in the modeled
+conversion-closed typing judgment. -/
+theorem proofAbsurdExpansion_hasType {context : List CoreTerm}
+    {target proof : RustTerm} {level : Nat}
+    (htarget : HasTypeSum context (erase target) (.sort level))
+    (hproof : HasTypeSum context (erase proof) .empty) :
+    HasTypeSum context (erase (proofAbsurdExpansion target proof)) (erase target) := by
+  rw [proofAbsurdExpansion_erases]
+  exact .emptyRec htarget hproof
+
 /-- The `Prop.True` expansion is a proposition in every context. -/
 theorem propTrueExpansion_isProp (context : List CoreTerm) :
     HasTypeSum context (erase propTrueExpansion) (.sort 0) := by
