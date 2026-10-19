@@ -906,6 +906,31 @@
       (have (hcycle : (app (app Lt a) a))
         (apply leTrans (succ a) b a hab hba')
         (absurd (apply ltIrrefl a hcycle)))))))))
+(def ltLeFalse
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (hab : (app (app Lt a) b))
+      (pi (hba : (app (app Le b) a)) Empty))))
+  (intro (intro (intro (intro
+    (have (hcycle : (app (app Lt a) a))
+      (apply leTrans (succ a) b a hab hba)
+      (absurd (apply ltIrrefl a hcycle))))))))
+(def leLtFalse
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (hab : (app (app Le a) b))
+      (pi (hba : (app (app Lt b) a)) Empty))))
+  (intro (intro (intro (intro
+    (have (hstep : (app (app Le (succ a)) (succ b)))
+      (apply leSucc a b hab)
+      (have (hcycle : (app (app Lt a) a))
+        (apply leTrans (succ a) (succ b) a hstep hba)
+        (absurd (apply ltIrrefl a hcycle)))))))))
+(def ltNe
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (hab : (app (app Lt a) b))
+      (pi (e : (Eq Nat a b)) Empty))))
+  (intro (intro (intro (intro
+    (absurd (apply ltIrrefl b
+      (transportData (lam (n : Nat) (app (app Lt n) b)) a b e hab))))))))
 (def leOrGt
   (pi (a : Nat) (pi (b : Nat) (Sum (app (app Le a) b) (app (app Lt b) a))))
   (intro (intro
