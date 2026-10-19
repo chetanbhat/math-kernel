@@ -208,6 +208,8 @@ right summand type.
 `unitRecProof_sound` lifts proof-field let-chains without changing the result
 type, and `unitRecMotive_sound` transports the base proof and dependent result
 type across a motive reduction.
+`emptyRecMotive_sound` complements the existing proof-field result by
+transporting EmptyRec's result type across a motive let-chain.
 
 ## Gate for broadening the foundation
 

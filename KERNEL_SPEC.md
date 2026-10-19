@@ -1330,6 +1330,8 @@ proof field without changing the result type. `unitRecMotive_sound` transports
 the proof premise and dependent result type across motive reduction.
 `emptyRecProof_sound` lifts proof-term reductions under
 empty elimination while retaining the motive as its result type.
+`emptyRecMotive_sound` transports the eliminator's result type when its motive
+contains a let-chain.
 `eqRecEquation_sound` now lifts a recursive let-chain through the equality
 equation field, constructs a typed EqRec at the reduct, and transports its
 dependent result type back to the algorithm's inferred type. This adds one
