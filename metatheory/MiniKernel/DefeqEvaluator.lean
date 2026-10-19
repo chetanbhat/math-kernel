@@ -27,6 +27,33 @@ def rustNatValueU64 (term : RustTerm) : Option Nat := do
   let value ← rustNatValue term
   if value ≤ 18446744073709551615 then some value else none
 
+/-- Runtime local definitions do not change a term accepted by the bounded
+numeral recognizer, since its syntax contains no variables. -/
+theorem instantiateRuntimeTerm_erase_of_rustNatValueU64
+    (context : RustRuntimeContext) {term : RustTerm} {value : Nat}
+    (hvalue : rustNatValueU64 term = some value) :
+    instantiateRuntimeTerm context (erase term) = erase term := by
+  induction term generalizing value with
+  | zero =>
+      exact instantiateRuntimeTerm_of_scoped_zero context _ (by simp [erase, MiniKernel.Scoped])
+  | natLit _ =>
+      exact instantiateRuntimeTerm_of_scoped_zero context _ (by simp [erase, MiniKernel.Scoped])
+  | succ predecessor ih =>
+      unfold rustNatValueU64 at hvalue
+      cases hnat : rustNatValue predecessor with
+      | none => simp [rustNatValue, hnat] at hvalue
+      | some number =>
+          by_cases hbound : Nat.succ number ≤ 18446744073709551615
+          · simp [rustNatValue, hnat, hbound] at hvalue
+            cases hvalue
+            have hpredBound : number ≤ 18446744073709551615 := by omega
+            have hpredValue : rustNatValueU64 predecessor = some number := by
+              simp [rustNatValueU64, hnat, hpredBound]
+            rw [instantiateRuntimeTerm, erase, instantiateRuntimeTermAux_succ]
+            exact congrArg MiniKernel.Term.succ (ih hpredValue)
+          · simp [rustNatValue, hnat, hbound] at hvalue
+  | _ => simp [rustNatValueU64, rustNatValue] at hvalue
+
 /-- Values accepted by Rust's bounded numeral fast path denote the matching
 canonical Lean numeral. The machine bound affects acceptance, not meaning. -/
 theorem rustNatValueU64_toConv {term : RustTerm} {value : Nat}
@@ -368,45 +395,56 @@ theorem rustDefeqFuel_numericFastPath_sound
     hleftWhnf hrightWhnf hleftResultValue hrightResultValue,
     rustNatValueU64_sameValue_scopedConv hleftValue hrightValue hleftScoped hrightScoped⟩
 
-/-- In an empty runtime context, the numeric branch remains sound when WHNF
-changes its inputs: the two evaluator traces connect the sources to the
-recognized numeral results, which are convertible by value. -/
+/-- The numeric branch remains sound when WHNF changes its inputs: the two
+evaluator traces connect the sources to recognized numeral results, which are
+convertible by value even after runtime local definitions are applied. -/
 theorem rustDefeqFuel_numericFastPath_normalized_sound
+    (context : RustRuntimeContext)
     {fuel : Nat} {left right : RustTerm}
     {leftResult : WhnfFuelResult fuel}
     {rightResult : WhnfFuelResult leftResult.remaining.val}
     {value : Nat}
     (hsyntax : left ≠ right)
     (hnormalSyntax : leftResult.term ≠ rightResult.term)
-    (hleftWhnf : rustWhnfFuel [] [] fuel left = some leftResult)
-    (hrightWhnf : rustWhnfFuel [] [] leftResult.remaining.val right =
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
       some rightResult)
     (hleftValue : rustNatValueU64 leftResult.term = some value)
     (hrightValue : rustNatValueU64 rightResult.term = some value)
-    (hleftScoped : MiniKernel.Scoped 0 (erase left))
-    (hrightScoped : MiniKernel.Scoped 0 (erase right))
-    (hleftResultScoped : MiniKernel.Scoped 0 (erase leftResult.term))
-    (hrightResultScoped : MiniKernel.Scoped 0 (erase rightResult.term)) :
-    (rustDefeqFuel [] [] (fuel + 1) left right =
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftResultScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (erase leftResult.term))
+    (hrightResultScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (erase rightResult.term)) :
+    (rustDefeqFuel context [] (fuel + 1) left right =
       some ⟨true, ⟨rightResult.remaining.val, by
         have hleftBound := leftResult.remaining.isLt
         have hrightBound := rightResult.remaining.isLt
         omega⟩⟩) ∧
-    MiniKernel.DependentPi.ScopedConv 0 (erase left) (erase right) := by
-  have hleftTrace : RustRuntimeWhnfMultiStep [] [] left leftResult.term :=
-    rustWhnfFuel_sound [] [] fuel left hleftWhnf
-  have hrightTrace : RustRuntimeWhnfMultiStep [] [] right rightResult.term :=
-    rustWhnfFuel_sound [] [] leftResult.remaining.val right hrightWhnf
-  have hleftSourceConv := hleftTrace.emptyContext_toEnv.empty_scopedConv 0
-    hleftScoped hleftResultScoped
-  have hrightSourceConv := hrightTrace.emptyContext_toEnv.empty_scopedConv 0
-    hrightScoped hrightResultScoped
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left leftResult.term :=
+    rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right rightResult.term :=
+    rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+  have hleftSourceConv := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightSourceConv := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
   have hmiddleConv := rustNatValueU64_sameValue_scopedConv
     hleftValue hrightValue hleftResultScoped hrightResultScoped
-  exact ⟨rustDefeqFuel_numericFastPath [] [] hsyntax hnormalSyntax
+  have hmiddleInstConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase leftResult.term))
+      (instantiateRuntimeTerm context (erase rightResult.term)) := by
+    rw [instantiateRuntimeTerm_erase_of_rustNatValueU64 context hleftValue,
+      instantiateRuntimeTerm_erase_of_rustNatValueU64 context hrightValue]
+    exact hmiddleConv.1
+  exact ⟨rustDefeqFuel_numericFastPath context [] hsyntax hnormalSyntax
       hleftWhnf hrightWhnf hleftValue hrightValue,
     ⟨MiniKernel.DependentPi.Conv.trans hleftSourceConv.1
-        (MiniKernel.DependentPi.Conv.trans hmiddleConv.1
+        (MiniKernel.DependentPi.Conv.trans hmiddleInstConv
           (MiniKernel.DependentPi.Conv.symm hrightSourceConv.1)),
       hleftScoped, hrightScoped⟩⟩
 

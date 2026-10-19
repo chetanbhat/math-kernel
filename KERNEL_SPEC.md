@@ -437,7 +437,9 @@ bounded numeric branch returns true and yields scoped conversion under its
 unchanged-WHNF and numeral-recognition premises. For an empty global
 environment, a stronger theorem composes successful WHNF traces to distinct
 same-value numerals into scoped conversion of the original terms, with
-explicit scope premises. The post-WHNF common-target syntax branch also proves
+explicit scope premises. The result supports arbitrary runtime local-definition
+contexts because recognized numerals are proved invariant under instantiation.
+The post-WHNF common-target syntax branch also proves
 scoped conversion for arbitrary runtime contexts. The application branch
 proves its control flow and composes recursive function/argument conversions
 with `Conv.app`. A field-result decomposition extracts successful recursive

@@ -289,6 +289,7 @@ for marker in (
         errors.append(f"Lean executable defeq model is missing marker: {marker}")
 for theorem in (
     "theorem rustNatValueU64_toConv",
+    "theorem instantiateRuntimeTerm_erase_of_rustNatValueU64",
     "theorem rustNatValueU64_sameValue_scopedConv",
     "theorem rustDefeqFuel_numericFastPath",
     "theorem rustDefeqFuel_numericFastPath_sound",

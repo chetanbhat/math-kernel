@@ -141,7 +141,9 @@ bounded value. This establishes one complete, conditional branch of the
 modeled comparator; general recursive soundness remains open.
 For an empty global environment, a stronger theorem composes WHNF traces to
 distinct same-value numerals into scoped conversion of the original inputs,
-given explicit scope premises for both sources and results.
+given explicit scope premises for both sources and results. This result now
+supports arbitrary runtime local-definition contexts: a separate theorem
+proves instantiation leaves every recognized numeral unchanged.
 The common-target post-WHNF syntax branch is also connected to the model and
 proves scoped conversion for arbitrary runtime contexts.
 The application constructor branch now has a control-flow proof and a

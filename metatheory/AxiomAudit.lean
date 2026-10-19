@@ -12,6 +12,7 @@ import MiniKernel.DefeqEvaluator
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFields
 #print axioms MiniKernel.PortCorrespondence.rustNatValueU64
+#print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTerm_erase_of_rustNatValueU64
 #print axioms MiniKernel.PortCorrespondence.rustNatValueU64_toConv
 #print axioms MiniKernel.PortCorrespondence.rustNatValueU64_sameValue_scopedConv
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_numericFastPath
