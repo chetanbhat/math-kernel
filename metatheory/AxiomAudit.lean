@@ -12,6 +12,7 @@ import MiniKernel.DefeqEvaluator
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFields
 #print axioms MiniKernel.PortCorrespondence.rustNatValueU64
+#print axioms MiniKernel.PortCorrespondence.rustNatValueU64_scoped
 #print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTerm_erase_of_rustNatValueU64
 #print axioms MiniKernel.PortCorrespondence.rustNatValueU64_toConv
 #print axioms MiniKernel.PortCorrespondence.rustNatValueU64_sameValue_scopedConv
@@ -88,6 +89,7 @@ import MiniKernel.DefeqEvaluator
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFields_zero_true_scopedConv
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_preserves_instantiatedScope
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_syntax_fastPath_sound
+#print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_numericFastPath_success_sound
 #print axioms MiniKernel.PortCorrespondence.rustDefeq_application_afterFuelledWhnf
 #print axioms MiniKernel.PortCorrespondence.rustDefeq_successor_afterFuelledWhnf
 #print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTermAux_succ

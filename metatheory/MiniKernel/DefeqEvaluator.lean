@@ -27,6 +27,32 @@ def rustNatValueU64 (term : RustTerm) : Option Nat := do
   let value ← rustNatValue term
   if value ≤ 18446744073709551615 then some value else none
 
+/-- Every term accepted by the bounded numeral recognizer is scoped at any
+depth. The recognizer accepts only zero, compact literals, and their successors. -/
+theorem rustNatValueU64_scoped
+    {contextDepth : Nat} {term : RustTerm} {value : Nat}
+    (hvalue : rustNatValueU64 term = some value) :
+    MiniKernel.Scoped contextDepth (erase term) := by
+  induction term generalizing value with
+  | zero => simp [rustNatValueU64, rustNatValue, erase, MiniKernel.Scoped] at hvalue ⊢
+  | natLit number => simp [rustNatValueU64, rustNatValue, erase, MiniKernel.Scoped] at hvalue ⊢
+  | succ predecessor ih =>
+      unfold rustNatValueU64 at hvalue
+      cases hnat : rustNatValue predecessor with
+      | none => simp [rustNatValue, hnat] at hvalue
+      | some number =>
+          by_cases hbound : number + 1 ≤ 18446744073709551615
+          · simp [rustNatValue, hnat, hbound] at hvalue
+            cases hvalue
+            have hpredBound : number ≤ 18446744073709551615 := by omega
+            have hpredValue : rustNatValueU64 predecessor = some number := by
+              simp [rustNatValueU64, hnat, hpredBound]
+            change MiniKernel.Scoped contextDepth (.succ (erase predecessor))
+            simp only [MiniKernel.Scoped]
+            exact ih hpredValue
+          · simp [rustNatValue, hnat, hbound] at hvalue
+  | _ => simp [rustNatValueU64, rustNatValue] at hvalue
+
 /-- Runtime local definitions do not change a term accepted by the bounded
 numeral recognizer, since its syntax contains no variables. -/
 theorem instantiateRuntimeTerm_erase_of_rustNatValueU64
@@ -3544,6 +3570,42 @@ theorem rustWhnfFuel_preserves_instantiatedScope
   have htrace := rustWhnfFuel_sound context [] fuel source hwhnf
   have hconversion := htrace.empty_instantiated_scopedConv_ofSourceScope hsourceScoped
   exact hconversion.2.2
+
+/-- Complete soundness statement for the positive-fuel equal-numeral branch,
+including successful WHNF runs that change either source term and an abstract
+successful result record from the evaluator. -/
+theorem rustDefeqFuel_numericFastPath_success_sound
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {result : RustDefeqFuelResult (fuel + 1)}
+    {value : Nat}
+    (hsyntax : left ≠ right)
+    (hnormalSyntax : leftResult.term ≠ rightResult.term)
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftValue : rustNatValueU64 leftResult.term = some value)
+    (hrightValue : rustNatValueU64 rightResult.term = some value)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
+    result.equal = true ∧
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase left))
+        (instantiateRuntimeTerm context (erase right)) := by
+  have hleftResultScoped := rustNatValueU64_scoped
+    (contextDepth := (instantiatedRuntimeContext context).length) hleftValue
+  have hrightResultScoped := rustNatValueU64_scoped
+    (contextDepth := (instantiatedRuntimeContext context).length) hrightValue
+  have hmodel := rustDefeqFuel_numericFastPath_normalized_sound context
+    hsyntax hnormalSyntax hleftWhnf hrightWhnf hleftValue hrightValue
+    hleftScoped hrightScoped hleftResultScoped hrightResultScoped
+  have hrecord := Option.some.inj (heval.symm.trans hmodel.1)
+  exact ⟨by rw [hrecord], hmodel.2⟩
 
 /-- A successful exact-syntax comparison denotes reflexive conversion after
 runtime local definitions are instantiated. The evaluator result is abstract,
