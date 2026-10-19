@@ -188,6 +188,8 @@ instantiation lemma; its remaining obligation is the mutual smaller-fuel
 induction hypothesis.
 The same argument now covers dependent Pi and Sigma codomains, preserving the
 recursive body comparison under the evaluator's fresh assumption.
+All three binder branches now also have matching control-flow theorems for
+their returned true result and exact shared-fuel remainder.
 Successful ordered field folds also now yield pointwise unscoped `Conv`
 evidence from the mutual induction hypothesis, without requiring field scopes.
 The model is audited and source-guarded, but the theorem that

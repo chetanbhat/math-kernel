@@ -2439,6 +2439,81 @@ theorem rustDefeqFuel_inrBranch_inductionStep
     hleftScoped, hrightScoped⟩⟩
 
 
+/-- Control flow for a lambda comparison: compare domains, then bodies beneath
+the pushed assumption, carrying one shared fuel budget. -/
+theorem rustDefeqFuel_lambdaBranch_control
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right : RustTerm} {leftName rightName : String}
+    {domainLeft bodyLeft domainRight bodyRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {domainResult : RustDefeqFuelResult rightResult.remaining.val}
+    {bodyResult : RustDefeqFuelResult domainResult.remaining.val}
+    (hsyntax : left ≠ right) (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .lam leftName domainLeft bodyLeft)
+    (hrightShape : rightResult.term = .lam rightName domainRight bodyRight)
+    (hdomain : rustDefeqFuel context [] rightResult.remaining.val domainLeft domainRight = some domainResult)
+    (hdomainTrue : domainResult.equal = true)
+    (hbody : rustDefeqFuel ({ ty := domainLeft, value := none } :: context) []
+      domainResult.remaining.val bodyLeft bodyRight = some bodyResult)
+    (hbodyTrue : bodyResult.equal = true) :
+    rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨bodyResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        have hdomainBound := domainResult.remaining.isLt
+        have hbodyBound := bodyResult.remaining.isLt
+        omega⟩⟩ := by
+  have hnotSameFields : ¬ (leftName = rightName ∧ domainLeft = domainRight ∧
+      bodyLeft = bodyRight) := by
+    intro heq
+    apply hpostSyntax
+    rw [hleftShape, hrightShape, heq.1, heq.2.1, heq.2.2]
+  rw [rustDefeqFuel.eq_2]
+  simp [rustNatValueU64, rustNatValue, beq_iff_eq, hsyntax, hleftWhnf,
+    hrightWhnf, hleftShape, hrightShape, hpostSyntax, hnotSameFields,
+    hdomain, hdomainTrue, hbody, hbodyTrue, RustDefeqFuelResult.weakenTo]
+
+/-- Control flow for a Pi comparison: compare domains, then bodies beneath
+the pushed assumption, carrying one shared fuel budget. -/
+theorem rustDefeqFuel_piBranch_control
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right : RustTerm} {leftName rightName : String}
+    {domainLeft bodyLeft domainRight bodyRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {domainResult : RustDefeqFuelResult rightResult.remaining.val}
+    {bodyResult : RustDefeqFuelResult domainResult.remaining.val}
+    (hsyntax : left ≠ right) (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .pi leftName domainLeft bodyLeft)
+    (hrightShape : rightResult.term = .pi rightName domainRight bodyRight)
+    (hdomain : rustDefeqFuel context [] rightResult.remaining.val domainLeft domainRight = some domainResult)
+    (hdomainTrue : domainResult.equal = true)
+    (hbody : rustDefeqFuel ({ ty := domainLeft, value := none } :: context) []
+      domainResult.remaining.val bodyLeft bodyRight = some bodyResult)
+    (hbodyTrue : bodyResult.equal = true) :
+    rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨bodyResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        have hdomainBound := domainResult.remaining.isLt
+        have hbodyBound := bodyResult.remaining.isLt
+        omega⟩⟩ := by
+  have hnotSameFields : ¬ (leftName = rightName ∧ domainLeft = domainRight ∧
+      bodyLeft = bodyRight) := by
+    intro heq
+    apply hpostSyntax
+    rw [hleftShape, hrightShape, heq.1, heq.2.1, heq.2.2]
+  rw [rustDefeqFuel.eq_2]
+  simp [rustNatValueU64, rustNatValue, beq_iff_eq, hsyntax, hleftWhnf,
+    hrightWhnf, hleftShape, hrightShape, hpostSyntax, hnotSameFields,
+    hdomain, hdomainTrue, hbody, hbodyTrue, RustDefeqFuelResult.weakenTo]
+
+
 /-- Conditional semantic soundness of the lambda branch. The body conversion
 comes from the recursive comparison under the pushed assumption and is
 identified with the binder body in Lean's `Conv.lam` rule. -/
@@ -2581,6 +2656,42 @@ theorem rustDefeqFuel_piBranch_inductionStep_conv
     (MiniKernel.DependentPi.Conv.trans hlamConv
       (MiniKernel.DependentPi.Conv.symm hrightOuterConv))
 
+
+/-- Control flow for a Sigma comparison: compare domains, then bodies beneath
+the pushed assumption, carrying one shared fuel budget. -/
+theorem rustDefeqFuel_sigmaBranch_control
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right : RustTerm}
+    {domainLeft bodyLeft domainRight bodyRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {domainResult : RustDefeqFuelResult rightResult.remaining.val}
+    {bodyResult : RustDefeqFuelResult domainResult.remaining.val}
+    (hsyntax : left ≠ right) (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .sigma domainLeft bodyLeft)
+    (hrightShape : rightResult.term = .sigma domainRight bodyRight)
+    (hdomain : rustDefeqFuel context [] rightResult.remaining.val domainLeft domainRight = some domainResult)
+    (hdomainTrue : domainResult.equal = true)
+    (hbody : rustDefeqFuel ({ ty := domainLeft, value := none } :: context) []
+      domainResult.remaining.val bodyLeft bodyRight = some bodyResult)
+    (hbodyTrue : bodyResult.equal = true) :
+    rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨bodyResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        have hdomainBound := domainResult.remaining.isLt
+        have hbodyBound := bodyResult.remaining.isLt
+        omega⟩⟩ := by
+  have hnotSameFields : ¬ (domainLeft = domainRight ∧ bodyLeft = bodyRight) := by
+    intro heq
+    apply hpostSyntax
+    rw [hleftShape, hrightShape, heq.1, heq.2]
+  rw [rustDefeqFuel.eq_2]
+  simp [rustNatValueU64, rustNatValue, beq_iff_eq, hsyntax, hleftWhnf,
+    hrightWhnf, hleftShape, hrightShape, hpostSyntax, hnotSameFields,
+    hdomain, hdomainTrue, hbody, hbodyTrue, RustDefeqFuelResult.weakenTo]
 
 /-- Conditional semantic soundness of the dependent Sigma branch. The body conversion
 comes from the recursive comparison under the pushed assumption and is

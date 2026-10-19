@@ -475,6 +475,7 @@ The lambda branch now composes its domain and pushed-context body conversions
 through `Conv.lam`, conditional on the smaller-fuel hypothesis.
 The Pi and Sigma branches use the corresponding binder congruence rules and
 the same conditional body hypothesis.
+Their control-flow results are now proved with the same exact fuel remainder.
 The ordered field fold can now lift recursive unscoped `Conv` evidence to all
 fields, keeping scope obligations out of the mutual induction invariant.
 This is metatheory work and does not
