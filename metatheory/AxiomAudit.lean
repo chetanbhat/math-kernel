@@ -190,6 +190,7 @@ import MiniKernel.SyntaxSugar
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_sigmaBranchConv_fromMutual
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_scopedSound
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_success_scopedConv
+#print axioms MiniKernel.PortCorrespondence.RustSumInferFragment.application_fuelled_defeq_successfulCheck_empty
 #print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTermAux_app
 #print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTermAux_fst
 #print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTermAux_snd

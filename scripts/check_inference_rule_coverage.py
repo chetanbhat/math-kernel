@@ -405,6 +405,10 @@ for marker in (
 ):
     if marker not in whnf_lean:
         errors.append(f"Lean fuelled SumRec correspondence is missing: {marker}")
+if "theorem RustSumInferFragment.application_fuelled_defeq_successfulCheck_empty" not in defeq_lean:
+    errors.append("Lean application check contract does not consume fuelled comparison results")
+if "#print axioms MiniKernel.PortCorrespondence.RustSumInferFragment.application_fuelled_defeq_successfulCheck_empty" not in audit:
+    errors.append("Fuelled application check contract is missing from the axiom audit")
 for marker in (
     "theorem rustWhnfFuel_resolvedGlobals_preserves_typing_sum",
     "hvalidated.certifiedEnvironment.resolvedContext_trace_preserves_typing",

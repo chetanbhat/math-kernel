@@ -840,10 +840,20 @@ simulation or fuel accounting.
 `Quot.sound`, and, for scope preservation, `Classical.choice` axioms introduced
 through core automation. The metatheory project declares no axioms of its own.
 
+The Sum application bridge now composes successful fuelled WHNF of the
+inferred function type and successful fuelled definitional-equality model
+results for both the argument/domain comparison and the requested result
+type. Its public contract also validates the expected type at a sort. The
+theorem is included in `AxiomAudit.lean` and guarded by
+`check_inference_rule_coverage.py`. This closes a modeling gap in the Lean
+checker contract; it still does not establish that either executable port
+follows the model.
+
 ## Cross-implementation verification record
 
-The latest `./scripts/verify_all.sh` run on 2026-10-18 passed the Rust suite
-(38 tests), C# self-test (72 checks), Lean build and axiom-hole audit, and all
+The latest `./scripts/verify_all.sh` run on 2026-10-19 passed the Rust suite
+(41 tests), C# self-test (77 checks), release builds, 48 fixture/example
+results and 176 differential cases, Lean build and axiom-hole audit, and all
 structural source guards, including 28-constructor AST and binder parity.
 These checks are regression evidence; the source guards do not prove that the
 implementations satisfy the calculus specification, and this gate does not

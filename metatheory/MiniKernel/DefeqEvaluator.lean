@@ -7982,6 +7982,58 @@ theorem rustDefeqFuel_success_scopedConv
       (instantiateRuntimeTerm context (erase right)) :=
   (rustDefeqFuel_scopedSound context fuel left right) heval htrue hleftScoped hrightScoped
 
+/-- The empty-context Sum application contract can consume the successful
+results of the fuelled definitional-equality model directly. This composes
+the function-type WHNF path, both conversion checks performed around
+application (argument domain and requested result type), and expected-type
+validation into one public check contract. It remains a theorem about the
+Lean executable-shaped models, not a proof that Rust or C# refines them. -/
+theorem RustSumInferFragment.application_fuelled_defeq_successfulCheck_empty
+    {maxLevel : Nat} {fn arg fnType argType domain codomain expected : RustTerm}
+    {name : String} {whnfFuel argFuel resultFuel level : Nat}
+    {whnfResult : WhnfFuelResult whnfFuel}
+    {argResult : RustDefeqFuelResult argFuel}
+    {resultResult : RustDefeqFuelResult resultFuel}
+    (hfn : RustSumInferFragment maxLevel [] fn fnType)
+    (harg : RustSumInferFragment maxLevel [] arg argType)
+    (hwhnf : rustWhnfFuel [] [] whnfFuel fnType = some whnfResult)
+    (hshape : whnfResult.term = .pi name domain codomain)
+    (hshapeScoped : MiniKernel.Scoped 0 (erase (.pi name domain codomain)))
+    (hargCompare : rustDefeqFuel [] [] argFuel argType domain = some argResult)
+    (hargEqual : argResult.equal = true)
+    (hresultCompare : rustDefeqFuel [] [] resultFuel
+      (substTop arg codomain) expected = some resultResult)
+    (hresultEqual : resultResult.equal = true)
+    (hexpected : MiniKernel.DependentPi.HasTypeSum []
+      (erase expected) (.sort level)) :
+    SuccessfulCheck [] (.app fn arg) expected := by
+  have hargTyped := harg.sound
+  have hargScoped : MiniKernel.Scoped 0 (erase arg) :=
+    (MiniKernel.DependentPi.HasTypeSum.scoped hargTyped
+      MiniKernel.DependentPi.ContextScoped.nil).1
+  have hargTypeScoped : MiniKernel.Scoped 0 (erase argType) :=
+    (MiniKernel.DependentPi.HasTypeSum.scoped hargTyped
+      MiniKernel.DependentPi.ContextScoped.nil).2
+  have hshapeScoped' : MiniKernel.Scoped 0
+      (.pi (erase domain) (erase codomain)) := by
+    simpa [erase] using hshapeScoped
+  have hdomainScoped := hshapeScoped'.1
+  have hcodomainScoped := hshapeScoped'.2
+  have hresultScoped : MiniKernel.Scoped 0
+      (erase (substTop arg codomain)) := by
+    rw [erase_substTop]
+    exact MiniKernel.substTop_preserves_scoped 0 (erase arg) (erase codomain)
+      hargScoped hcodomainScoped
+  have hexpectedScoped : MiniKernel.Scoped 0 (erase expected) :=
+    (MiniKernel.DependentPi.HasTypeSum.scoped hexpected
+      MiniKernel.DependentPi.ContextScoped.nil).1
+  have hargDomain := rustDefeqFuel_success_scopedConv [] hargCompare hargEqual
+    hargTypeScoped hdomainScoped
+  have hresultConv := rustDefeqFuel_success_scopedConv [] hresultCompare
+    hresultEqual hresultScoped hexpectedScoped
+  exact RustSumInferFragment.application_fuelled_successfulCheck_empty
+    hfn harg hwhnf hshape hshapeScoped hargDomain hresultConv hexpected
+
 /-- Connect the NatRec relation's conversion premises to successful fuelled
 Rust definitional-equality checks. The child inference derivations and scope
 proofs remain explicit; each equality result is obtained from the evaluator

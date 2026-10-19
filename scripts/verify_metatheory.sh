@@ -84,13 +84,13 @@ defeq_source = strip_lean_comments(
 )
 audited_defeq = set(
     re.findall(
-        r"^\s*#print axioms MiniKernel\.PortCorrespondence\.([A-Za-z_][A-Za-z0-9_]*)\s*$",
+        r"^\s*#print axioms MiniKernel\.PortCorrespondence\.([A-Za-z_][A-Za-z0-9_.]*)\s*$",
         (root / "metatheory/AxiomAudit.lean").read_text(),
         re.M,
     )
 )
 defeq_theorems = set(
-    re.findall(r"^\s*theorem\s+([A-Za-z_][A-Za-z0-9_]*)", defeq_source, re.M)
+    re.findall(r"^\s*theorem\s+([A-Za-z_][A-Za-z0-9_.]*)", defeq_source, re.M)
 )
 unaudited_defeq = defeq_theorems - audited_defeq
 if unaudited_defeq:
