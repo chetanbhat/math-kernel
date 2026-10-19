@@ -2982,6 +2982,14 @@ def instantiateRuntimeTerm (context : RustRuntimeContext) (term : MiniKernel.Ter
     MiniKernel.Term :=
   instantiateRuntimeTermAux context 0 term
 
+/-- Pushing a fresh assumption for a recursive binder-body comparison is
+exactly the same as instantiating the body one binder deeper. -/
+theorem instantiateRuntimeTerm_cons_none (context : RustRuntimeContext)
+    (ty : RustTerm) (term : MiniKernel.Term) :
+    instantiateRuntimeTerm ({ ty := ty, value := none } :: context) term =
+      instantiateRuntimeTermAux context 1 term := by
+  rfl
+
 /-- Runtime instantiation respects the binder depth in a dependent Pi: its
 domain is instantiated at the current cutoff, and its codomain beneath the
 Pi binder is instantiated one level deeper. -/

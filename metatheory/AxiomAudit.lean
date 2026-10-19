@@ -60,6 +60,7 @@ import MiniKernel.DefeqEvaluator
 #print axioms MiniKernel.PortCorrespondence.rustDefeq_successor_afterFuelledWhnf
 #print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTermAux_succ
 #print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTermAux_lam
+#print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTerm_cons_none
 #print axioms MiniKernel.PortCorrespondence.rustDefeq_lambda_afterFuelledWhnf
 #print axioms MiniKernel.PortCorrespondence.rustDefeq_lambda_fields_afterFuelledWhnf
 #print axioms MiniKernel.PortCorrespondence.rustDefeq_pi_afterFuelledWhnf
