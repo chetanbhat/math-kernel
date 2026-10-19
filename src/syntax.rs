@@ -1200,8 +1200,8 @@ fn elab_sum_fact_cases_proof(
         let right_result = substitute_raw_name(&motive_raw, &motive_name, &right_value)?;
         let left_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()), RawTerm::List(vec![RawTerm::Atom(branch_name.clone()), RawTerm::Atom(":".into()), left_ty.clone()]), left_result]);
         let right_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()), RawTerm::List(vec![RawTerm::Atom(branch_name), RawTerm::Atom(":".into()), right_ty.clone()]), right_result]);
-        let left_branch = shift(&elab_proof(left_raw, &left_goal, scope, facts)?, 0, 1)?;
-        let right_branch = shift(&elab_proof(right_raw, &right_goal, scope, facts)?, 0, 1)?;
+        let left_branch = elab_proof(left_raw, &left_goal, scope, facts)?;
+        let right_branch = elab_proof(right_raw, &right_goal, scope, facts)?;
         let proof = Term::Bound(scope.len() - fact.depth);
         let mut result = Term::SumRec(Box::new(motive), Box::new(left_branch), Box::new(right_branch), Box::new(proof));
         for gfact in generalized_facts {

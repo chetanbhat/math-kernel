@@ -759,8 +759,8 @@ public static class Syntax
             new RawTerm.Seq([new RawTerm.Atom(branchName), new RawTerm.Atom(":"), sumItems[1]]), leftResult]);
         RawTerm rightGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
             new RawTerm.Seq([new RawTerm.Atom(branchName), new RawTerm.Atom(":"), sumItems[2]]), rightResult]);
-        Term leftBranch = Kernel.Shift(ElabProof(leftRaw, leftGoal, scope, facts), 0, 1);
-        Term rightBranch = Kernel.Shift(ElabProof(rightRaw, rightGoal, scope, facts), 0, 1);
+        Term leftBranch = ElabProof(leftRaw, leftGoal, scope, facts);
+        Term rightBranch = ElabProof(rightRaw, rightGoal, scope, facts);
         Term result = new Term.SumRec(motive, leftBranch, rightBranch, new Term.Bound(scope.Count - fact.Depth));
         foreach (LocalFact generalizedFact in generalizedFacts)
             result = new Term.App(result, new Term.Bound(scope.Count - generalizedFact.Depth));

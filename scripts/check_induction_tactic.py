@@ -84,6 +84,12 @@ require("Rust local Sum cases expansion", rust,
         "fn elab_sum_fact_cases_proof(", "Term::SumRec(", "let mut generalized_facts")
 require("C# local Sum cases expansion", csharp,
         "ElabSumFactCasesProof(", "new Term.SumRec(", "var generalizedFacts")
+rust_local_sum = rust.split("fn elab_sum_fact_cases_proof(", 1)[1].split("\n/// Eliminate a local Nat fact", 1)[0]
+csharp_local_sum = csharp.split("ElabSumFactCasesProof(RawTerm raw", 1)[1].split("\n    /// <summary>Eliminate a local Nat fact", 1)[0]
+if "shift(" in rust_local_sum:
+    errors.append("Rust local Sum case branches must remain in the current context")
+if "Kernel.Shift(" in csharp_local_sum:
+    errors.append("C# local Sum case branches must remain in the current context")
 require("Rust local Nat cases expansion", rust,
         "fn elab_nat_fact_cases_proof(", "Term::NatRec(", "_ignored_ih", "let mut generalized_facts")
 require("C# local Nat cases expansion", csharp,
@@ -412,6 +418,8 @@ require("Shared empty-elimination regression", (ROOT / "examples/logic-sugar.mk"
         "(absurd e)", "falseElim", "emptyElimData")
 require("Nested binder regressions", example,
         "(intro", "diagonalByInduction", "diagonalByCases", "(Eq Nat n n)")
+require("Witness-defined Nat order totality regression", example,
+        "(def leTotal", "(app ih b)", "(cases h", "(app leTotal 2) 5", "(app leTotal 5) 2")
 require("Shared generalized local Nat cases regression", logic_example,
         "casesGeneralizesObtainedSigmaFacts", "(cases n (generalize p m h)")
 require("Shared generalized local Sum cases regression", logic_example,

@@ -648,6 +648,30 @@
                 (step (succ (app (app add a) x))
                   (apply addSuccLeft a x))
                 (done (apply succCong (app (app add a) x) b hx))))))))))
+; The witness-defined natural order is total. Induction on a reduces the
+; successor/successor branch to the induction hypothesis, then leSucc lifts
+; either ordering. The concrete checks exercise both disjuncts.
+(def leTotal
+  (pi (a : Nat) (pi (b : Nat)
+    (Prop.Or (app (app Le a) b) (app (app Le b) a))))
+    (induction
+      (intro (left
+        (change (Prop.Exists (k : Nat) (Eq Nat (app (app add zero) k) b))
+          (exists b (apply addZeroLeft b)))))
+      (intro
+        (intro
+          (cases
+            (right (change (Prop.Exists (k : Nat) (Eq Nat (app (app add zero) k) (succ a)))
+              (exists (succ a) (apply addZeroLeft (succ a)))))
+            (intro
+              (have (h : (Prop.Or (app (app Le a) b) (app (app Le b) a))) (app ih b)
+                (cases h
+                  (intro (left (have (hab : (app (app Le a) b)) assumption (apply leSucc a b hab))))
+                  (intro (right (have (hba : (app (app Le b) a)) assumption (apply leSucc b a hba))))))))))))
+(check (app (app leTotal 2) 5)
+  (Prop.Or (app (app Le 2) 5) (app (app Le 5) 2)))
+(check (app (app leTotal 5) 2)
+  (Prop.Or (app (app Le 5) 2) (app (app Le 2) 5)))
 (def ltTrans
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (hab : (app (app Lt a) b))
