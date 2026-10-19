@@ -38,6 +38,7 @@
 //! Proof sugar: `rfl` for equality goals, `(intro BODY)` for Pi goals,
 //! `(induction BASE STEP)`, `(cases ZERO_CASE SUCCESSOR_CASE)` for Nat,
 //! `(calc (step MID PROOF)... (done PROOF))`, `(have (NAME : TYPE) PROOF BODY)`,
+//! and `(obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)`,
 //! `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`, and `(symm PROOF)` for equality
 //! symmetry
 //! ```
@@ -1090,6 +1091,53 @@ fn elab_have_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -
     })())
 }
 
+/// Destructure an explicitly typed dependent pair through its existing projections.
+/// `(obtain (W : A) (H : B) PAIR BODY)` checks PAIR at `Sigma (W : A) B`.
+fn elab_obtain_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Option<Result<Term, String>> {
+    let args = match raw {
+        RawTerm::List(xs) if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "obtain") => &xs[1..],
+        _ => return None,
+    };
+    Some((|| {
+        if args.len() != 4 { return Err("usage: (obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)".into()); }
+        let (witness_name, witness_ty_raw) = match &args[0] {
+            RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[1], RawTerm::Atom(c) if c == ":") =>
+                (match &xs[0] { RawTerm::Atom(n) => n.clone(), _ => return Err("obtain witness binder needs a name".into()) }, xs[2].clone()),
+            _ => return Err("obtain witness binder must be `(NAME : TYPE)`".into()),
+        };
+        let (evidence_name, evidence_ty_raw) = match &args[1] {
+            RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[1], RawTerm::Atom(c) if c == ":") =>
+                (match &xs[0] { RawTerm::Atom(n) => n.clone(), _ => return Err("obtain evidence binder needs a name".into()) }, xs[2].clone()),
+            _ => return Err("obtain evidence binder must be `(NAME : BODY)`".into()),
+        };
+        if witness_name == evidence_name || scope.contains(&witness_name) || scope.contains(&evidence_name) {
+            return Err("obtain binders must be distinct and must not shadow active names".into());
+        }
+        if raw_contains_atom(expected, &witness_name) || raw_contains_atom(expected, &evidence_name) {
+            return Err("obtain binders must not shadow names used by the outer goal".into());
+        }
+        let sigma_raw = RawTerm::List(vec![RawTerm::Atom("Sigma".into()), args[0].clone(), evidence_ty_raw.clone()]);
+        let sigma_ty = elab_term(&sigma_raw, scope)?;
+        let pair = elab_proof(&args[2], &sigma_raw, scope)?;
+        let witness_ty = elab_term(&witness_ty_raw, scope)?;
+        let pair_name = fresh_anonymous_name(raw, scope);
+        scope.push(pair_name.clone());
+        scope.push(witness_name.clone());
+        let evidence_ty = elab_term(&evidence_ty_raw, scope);
+        scope.pop(); scope.pop();
+        let evidence_ty = evidence_ty?;
+        scope.push(pair_name.clone());
+        scope.push(witness_name.clone());
+        scope.push(evidence_name.clone());
+        let body_result = elab_proof(&args[3], expected, scope);
+        scope.pop(); scope.pop(); scope.pop();
+        let body = body_result?;
+        let evidence_let = Term::Let(evidence_name, Box::new(evidence_ty), Box::new(Term::Snd(Box::new(Term::Bound(1)))), Box::new(body));
+        let witness_let = Term::Let(witness_name, Box::new(shift(&witness_ty, 0, 1)?), Box::new(Term::Fst(Box::new(Term::Bound(0)))), Box::new(evidence_let));
+        Ok(Term::Let(pair_name, Box::new(sigma_ty), Box::new(pair), Box::new(witness_let)))
+    })())
+}
+
 /// Mirror the core replacement on the surface goal used to elaborate BODY.
 /// Binder traversal checks resolved terms and skips shadowing names that could
 /// capture a free name from the replacement.
@@ -1335,6 +1383,9 @@ fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Res
     if let Some(result) = elab_have_proof(raw, expected, scope) {
         return result;
     }
+    if let Some(result) = elab_obtain_proof(raw, expected, scope) {
+        return result;
+    }
     if let Some(result) = elab_rewrite_proof(raw, expected, scope) {
         return result;
     }
@@ -1578,6 +1629,13 @@ mod tests {
         assert!(scope.is_empty());
         let shadow = elaborate_source("(check (intro (have (h : (Eq Nat zero zero)) rfl rfl)) (pi (h : Nat) (Eq Nat h h)))").unwrap_err();
         assert!(shadow.contains("have binder may not shadow"), "{shadow}");
+    }
+
+    #[test]
+    fn obtain_proof_sugar_eliminates_dependent_pairs() {
+        elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
+        let error = elaborate_source("(check (obtain (x : Nat) (h : Nat) zero h) Nat)").unwrap_err();
+        assert!(error.contains("expected") || error.contains("inferred"), "{error}");
     }
 
     #[test]

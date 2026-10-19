@@ -46,6 +46,16 @@
 (check (app (app andSplit Prop.True) (lam (e : Empty) e))
   (Prop.And Prop.True Prop.True))
 
+; Dependent-pair elimination uses only the existing projections and Let.
+(def andLeftByObtain
+  (pi (p : Prop) (pi (q : Prop) (pi (h : (Prop.And p q)) p)))
+  (intro (intro (intro (obtain (hp : p) (hq : q) h hp)))))
+(def existsRepackByObtain
+  (pi (P : (pi (n : Nat) Prop))
+    (pi (h : (Prop.Exists (n : Nat) (app P n)))
+      (Prop.Exists (n : Nat) (app P n))))
+  (intro (intro (obtain (w : Nat) (hw : (app P w)) h (exists w hw)))))
+
 ; Disjunction introductions elaborate to the existing Sum injections.
 (def orLeft
   (pi (P : Prop) (pi (Q : Prop) (pi (hp : P) (Prop.Or P Q))))

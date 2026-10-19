@@ -105,6 +105,16 @@ not additions to the trusted typing rules, and their Rust/C# source
 correspondence is covered by shared examples and parity checks rather than a
 formal refinement theorem.
 
+The proof form `(obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)` checks
+`PAIR` at the dependent-pair type `(Sigma (WITNESS : TYPE) BODY)`, then binds
+its first and second projections using existing `Let`, `fst`, and `snd` terms.
+The evidence type and continuation are elaborated with the witness in scope.
+Binder names must be distinct, must not shadow active names, and must not occur
+in the outer goal; these restrictions keep the generated local bindings from
+capturing names in the expected type. No kernel rule is added. Shared Rust/C#
+examples cover conjunction projection and repackaging a dependent existential;
+source parity is checked, while a formal source-to-AST refinement remains open.
+
 Equality symmetry and transitivity also have independent Lean expansion
 models whose erasure equations specify the dependent `EqRec` motives and
 transitivity's final application. These equations establish the modeled

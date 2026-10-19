@@ -800,6 +800,44 @@ public static class Syntax
         return new Term.Let(name, ty, proof, body);
     }
 
+    /// <summary>Eliminate a dependent pair through Let, fst, and snd.</summary>
+    private static Term? ElabObtainProof(RawTerm raw, RawTerm expected, List<string> scope)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0 || items[0] is not RawTerm.Atom("obtain")) return null;
+        if (items.Length != 5) throw new KernelException("usage: (obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)");
+        static (string Name, RawTerm Type) Binder(RawTerm raw, string role)
+        {
+            if (raw is not RawTerm.Seq(var xs) || xs.Length != 3 || xs[1] is not RawTerm.Atom(":" ) || xs[0] is not RawTerm.Atom(var name))
+                throw new KernelException($"obtain {role} binder must be `(NAME : TYPE)`");
+            return (name, xs[2]);
+        }
+        var (witnessName, witnessTyRaw) = Binder(items[1], "witness");
+        var (evidenceName, evidenceTyRaw) = Binder(items[2], "evidence");
+        if (witnessName == evidenceName || scope.Contains(witnessName) || scope.Contains(evidenceName))
+            throw new KernelException("obtain binders must be distinct and must not shadow active names");
+        if (RawContainsAtom(expected, witnessName) || RawContainsAtom(expected, evidenceName))
+            throw new KernelException("obtain binders must not shadow names used by the outer goal");
+        RawTerm sigmaRaw = new RawTerm.Seq([new RawTerm.Atom("Sigma"), items[1], evidenceTyRaw]);
+        Term sigmaTy = ElabTerm(sigmaRaw, scope);
+        Term pair = ElabProof(items[3], sigmaRaw, scope);
+        Term witnessTy = ElabTerm(witnessTyRaw, scope);
+        string pairName = FreshAnonymousName(raw, scope);
+        scope.Add(pairName);
+        scope.Add(witnessName);
+        Term evidenceTy;
+        try { evidenceTy = ElabTerm(evidenceTyRaw, scope); }
+        finally { scope.RemoveRange(scope.Count - 2, 2); }
+        scope.Add(pairName);
+        scope.Add(witnessName);
+        scope.Add(evidenceName);
+        Term body;
+        try { body = ElabProof(items[4], expected, scope); }
+        finally { scope.RemoveRange(scope.Count - 3, 3); }
+        var evidenceLet = new Term.Let(evidenceName, evidenceTy, new Term.Snd(new Term.Bound(1)), body);
+        var witnessLet = new Term.Let(witnessName, Kernel.Shift(witnessTy, 0, 1), new Term.Fst(new Term.Bound(0)), evidenceLet);
+        return new Term.Let(pairName, sigmaTy, pair, witnessLet);
+    }
+
     /// <summary>Rewrite the left endpoint of an equality goal through EqRec.</summary>
     private static Term? ElabRewriteProof(RawTerm raw, RawTerm expected, List<string> scope)
     {
@@ -958,6 +996,7 @@ public static class Syntax
             ?? ElabTransProof(raw, expected, scope)
             ?? ElabCalcProof(raw, expected, scope)
             ?? ElabHaveProof(raw, expected, scope)
+            ?? ElabObtainProof(raw, expected, scope)
             ?? ElabRewriteProof(raw, expected, scope)
             ?? ElabSplitProof(raw, expected, scope)
             ?? ElabOrIntroProof(raw, expected, scope)
