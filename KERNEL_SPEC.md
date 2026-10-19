@@ -891,6 +891,8 @@ then converts to the algorithm's result type for the original pair.
 extended context from the lambda domain's typing derivation.
 `piCodomain_sound` similarly lifts reductions through a dependent function
 codomain, using the domain's inferred sort to validate that extended context.
+`sigmaCodomain_sound` does the same for dependent pair types and their
+Sigma-universe level.
 
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself

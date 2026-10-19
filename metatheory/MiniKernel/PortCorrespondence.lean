@@ -6862,6 +6862,34 @@ theorem RustLetChainInferFragment.piCodomain_sound {maxLevel : Nat}
     exact hcodomainReduction
   · simpa [erase, MiniKernel.DependentPi.piLevel] using hpiTyped
 
+/-- A recursive let-chain in a dependent Sigma codomain reduces under the
+binder, with the domain typing validating the extended context. -/
+theorem RustLetChainInferFragment.sigmaCodomain_sound {maxLevel : Nat}
+    {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {domain codomain : RustTerm} {domainLevel codomainLevel : Nat}
+    (hdomain : RustSumInferFragment maxLevel context domain (.sort domainLevel))
+    (hcodomain : RustLetChainInferFragment maxLevel (domain :: context)
+      codomain (.sort codomainLevel)) :
+    ∃ reduced,
+      MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase (.sigma domain codomain)) (.sigma (erase domain) reduced) ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase)
+        (.sigma (erase domain) reduced)
+        (.sort (MiniKernel.DependentPi.sigmaLevel domainLevel codomainLevel)) := by
+  have hdomainTyped := hdomain.sound
+  have hbodyContext : MiniKernel.DependentPi.ContextOKSum
+      (erase domain :: context.map erase) := .extend hcontext hdomainTyped
+  obtain ⟨reduced, hsteps, hcodomainTyped⟩ := hcodomain.sound hbodyContext
+  have hcodomainReduction := hsteps.map (fun term => .sigma (erase domain) term)
+    (by intro a b hab; exact .sigmaCodomain hab)
+  have hsigmaTyped := MiniKernel.DependentPi.HasTypeSum.sigma hdomainTyped hcodomainTyped
+  refine ⟨reduced, ?_, ?_⟩
+  · change MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+      (.sigma (erase domain) (erase codomain)) (.sigma (erase domain) reduced)
+    exact hcodomainReduction
+  · simpa [erase, MiniKernel.DependentPi.sigmaLevel] using hsigmaTyped
+
 /-- The recursive root-let chain result transports through an arbitrary
 well-typed runtime context, instantiating both reduct and inferred type. -/
 theorem RustLetChainInferFragment.sound_runtimeContext {maxLevel : Nat}
