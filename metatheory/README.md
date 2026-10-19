@@ -142,6 +142,8 @@ modeled comparator; general recursive soundness remains open.
 For an empty global environment, a stronger theorem composes WHNF traces to
 distinct same-value numerals into scoped conversion of the original inputs,
 given explicit scope premises for both sources and results.
+The common-target post-WHNF syntax branch is also connected to the model and
+proves scoped conversion for arbitrary runtime contexts.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.

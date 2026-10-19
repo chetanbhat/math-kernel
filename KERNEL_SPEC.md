@@ -437,9 +437,9 @@ bounded numeric branch returns true and yields scoped conversion under its
 unchanged-WHNF and numeral-recognition premises. For an empty global
 environment, a stronger theorem composes successful WHNF traces to distinct
 same-value numerals into scoped conversion of the original terms, with
-explicit scope premises. The theorem that successful modeled comparisons
-imply Lean conversion remains open; it must cover successful WHNF and
-recursive constructor branches. This is metatheory work and does not
+explicit scope premises. The post-WHNF common-target syntax branch also proves
+scoped conversion for arbitrary runtime contexts. General soundness for
+recursive constructor branches remains open. This is metatheory work and does not
 change the executable kernel's trusted checker.
 
 The discarded bridge attempt exposed a witness-alignment issue: separately

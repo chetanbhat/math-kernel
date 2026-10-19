@@ -410,6 +410,57 @@ theorem rustDefeqFuel_numericFastPath_normalized_sound
           (MiniKernel.DependentPi.Conv.symm hrightSourceConv.1)),
       hleftScoped, hrightScoped⟩⟩
 
+/-- When the two successful WHNF runs reach the same term, the modeled
+comparator takes its post-WHNF syntax fast path and returns true. -/
+theorem rustDefeqFuel_commonWhnfTarget
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right common : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    (hsyntax : left ≠ right)
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = common)
+    (hrightShape : rightResult.term = common) :
+    rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨rightResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        omega⟩⟩ := by
+  rw [rustDefeqFuel.eq_2]
+  simp [beq_iff_eq, hsyntax, hleftWhnf, hrightWhnf, hleftShape, hrightShape]
+
+/-- The post-WHNF syntax fast path is sound for scoped inputs: its true result
+and the evaluator traces to the common target jointly establish ScopedConv. -/
+theorem rustDefeqFuel_commonWhnfTarget_sound
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right common : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    (hsyntax : left ≠ right)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = common)
+    (hrightShape : rightResult.term = common) :
+    (rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨rightResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        omega⟩⟩) ∧
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  exact ⟨rustDefeqFuel_commonWhnfTarget context hsyntax hleftWhnf hrightWhnf
+      hleftShape hrightShape,
+    rustWhnfFuel_commonTarget_instantiated_scopedConv context hleftScoped hrightScoped
+      hleftWhnf hrightWhnf hleftShape hrightShape⟩
+
 /-- Exact syntax is accepted before consulting fuel, leaving the budget intact. -/
 theorem rustDefeqFuel_syntax_fastPath (context : RustRuntimeContext)
     (environment : RustEnvironment) (fuel : Nat) (term : RustTerm) :
