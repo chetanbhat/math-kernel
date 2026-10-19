@@ -434,8 +434,8 @@ fast path now has kernel-checked theorems that it succeeds without consuming
 fuel and that the successful comparison denotes reflexive conversion after runtime local
 definitions are instantiated. A separate theorem proves that the modeled
 bounded numeric branch returns true and yields scoped conversion under its
-WHNF and numeral-recognition premises. The theorem that successful modeled
-comparisons imply Lean conversion remains open; it must cover successful
+unchanged-WHNF and numeral-recognition premises. The theorem that successful
+modeled comparisons imply Lean conversion remains open; it must cover successful
 WHNF and recursive constructor branches. This is metatheory work and does not
 change the executable kernel's trusted checker.
 

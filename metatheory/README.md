@@ -136,7 +136,9 @@ The bounded numeral recognizer is connected by kernel-checked theorems to
 the existing numeral-to-conversion proof, including a scoped-convertibility
 result for two recognized terms with the same value. The comparator model's
 numeric branch is now proved to return true and yield that scoped conversion
-when its two successful WHNF results are recognized as the same value.
+when its two successful WHNF results are unchanged and recognized as the same
+bounded value. This establishes one complete, conditional branch of the
+modeled comparator; general recursive soundness remains open.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.
