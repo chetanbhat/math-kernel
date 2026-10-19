@@ -9100,6 +9100,96 @@ theorem RustLetChainInferFragment.emptyRecProof_sound {maxLevel : Nat}
     exact hsteps
   · exact hrecTyped
 
+/-- A recursive let-chain in an EqRec equation reduces beneath the recursor.
+The result type is transported along the equation conversion to retain the
+type synthesized for the original source term. -/
+theorem RustLetChainInferFragment.eqRecEquation_sound {maxLevel : Nat}
+    {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {type left motive base value equation : RustTerm}
+    {typeLevel motiveLevel : Nat} {xName eName : String}
+    (htype : RustSumInferFragment maxLevel context type (.sort typeLevel))
+    (hleft : RustSumInferFragment maxLevel context left type)
+    (hmotive : RustSumInferFragment maxLevel context motive
+      (.pi xName type
+        (.pi eName (.eq (lift type 0 1) (lift left 0 1) (.bound 0))
+          (.sort motiveLevel))))
+    (hbase : RustSumInferFragment maxLevel context base
+      (.app (.app motive left) (.refl type left)))
+    (hvalue : RustSumInferFragment maxLevel context value type)
+    (hequation : RustLetChainInferFragment maxLevel context equation
+      (.eq type left value)) :
+    ∃ reduced,
+      MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase (.eqRec type left motive base value equation))
+        (.eqRec (erase type) (erase left) (erase motive) (erase base)
+          (erase value) reduced) ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase)
+        (.eqRec (erase type) (erase left) (erase motive) (erase base)
+          (erase value) reduced)
+        (erase (.app (.app motive value) equation)) := by
+  obtain ⟨reduced, hequationSteps, hequationTyped⟩ := hequation.sound hcontext
+  have htypeTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase type) (.sort typeLevel) := by simpa [erase] using htype.sound
+  have hleftTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase left) (erase type) := by simpa [erase] using hleft.sound
+  have hmotiveTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase motive) (.pi (erase type)
+        (.pi (.eq (MiniKernel.liftBy 1 0 (erase type))
+          (MiniKernel.liftBy 1 0 (erase left)) (.var 0))
+          (.sort motiveLevel))) := by
+    simpa [erase, erase_lift] using hmotive.sound
+  have hbaseTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase base)
+      (.app (.app (erase motive) (erase left))
+        (.refl (erase type) (erase left))) := by simpa [erase] using hbase.sound
+  have hvalueTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase value) (erase type) := by simpa [erase] using hvalue.sound
+  have hequationReducedTyped : MiniKernel.DependentPi.HasTypeSum
+      (context.map erase) reduced
+      (.eq (erase type) (erase left) (erase value)) := by
+    simpa [erase] using hequationTyped
+  have hrecTyped := MiniKernel.DependentPi.HasTypeSum.eqRec
+    htypeTyped hleftTyped hmotiveTyped hbaseTyped hvalueTyped hequationReducedTyped
+  have hequationConversion : MiniKernel.DependentPi.Conv
+      reduced (erase equation) := by
+    exact hequationSteps.toCompatibleConv.toConv.symm
+  have hresultConversion : MiniKernel.DependentPi.Conv
+      (.app (.app (erase motive) (erase value)) reduced)
+      (.app (.app (erase motive) (erase value)) (erase equation)) := by
+    exact .app (.app (.refl _) (.refl _)) hequationConversion
+  have hsourceResultScope : MiniKernel.Scoped (context.map erase).length
+      (.app (.app (erase motive) (erase value)) (erase equation)) := by
+    have hmotiveScope := (MiniKernel.DependentPi.HasTypeSum.scoped
+      hmotiveTyped hcontext.scoped).1
+    have hvalueScope := (MiniKernel.DependentPi.HasTypeSum.scoped
+      hvalueTyped hcontext.scoped).1
+    have hequationScope : MiniKernel.Scoped (context.map erase).length
+        (erase equation) := by
+      simpa using hequation.source_scoped hcontext
+    exact ⟨⟨hmotiveScope, hvalueScope⟩, hequationScope⟩
+  have hresultScope :=
+    MiniKernel.DependentPi.HasTypeSum.scoped hrecTyped hcontext.scoped
+  have hresultScopedConversion : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length
+      (.app (.app (erase motive) (erase value)) reduced)
+      (.app (.app (erase motive) (erase value)) (erase equation)) :=
+    ⟨hresultConversion, hresultScope.2, hsourceResultScope⟩
+  have hfinalTyped :=
+    MiniKernel.DependentPi.HasTypeSum.convert hrecTyped hresultScopedConversion
+  have hsteps := hequationSteps.map
+    (fun next => .eqRec (erase type) (erase left) (erase motive) (erase base)
+      (erase value) next)
+    (by intro a b hab; exact .eqRecEquation hab)
+  refine ⟨reduced, ?_, ?_⟩
+  · change MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+      (.eqRec (erase type) (erase left) (erase motive) (erase base)
+        (erase value) (erase equation))
+      (.eqRec (erase type) (erase left) (erase motive) (erase base)
+        (erase value) reduced)
+    exact hsteps
+  · simpa [erase] using hfinalTyped
+
 /-- The recursive root-let chain result transports through an arbitrary
 well-typed runtime context, instantiating both reduct and inferred type. -/
 theorem RustLetChainInferFragment.sound_runtimeContext {maxLevel : Nat}

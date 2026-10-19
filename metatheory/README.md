@@ -172,6 +172,13 @@ contracting its two beta steps and accounting for the dependent lifts. It then
 composes the existing `EqRec` typing and application rules; no conversion
 premise is assumed for the macro expansion.
 
+The let-aware inference model now also covers recursive let-chains in the
+equation field of `EqRec`. Its audited theorem reduces that source field under
+the recursor, applies the declarative `EqRec` rule to the typed reduct, and
+transports the dependent result type back to the original inferred type. This
+adds one field position to the compositional let-chain fragment; it does not
+yet prove correspondence to executable Rust/C# inference.
+
 ## Gate for broadening the foundation
 
 The next foundation expansion is gated on audited calculus results, rather
