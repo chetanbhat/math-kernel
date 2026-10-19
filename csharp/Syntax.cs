@@ -1639,7 +1639,7 @@ public static class Syntax
         throw new KernelException("no local assumption has the expected type");
     }
 
-    /// <summary>Eliminate a local proof of Empty into the expected goal.</summary>
+    /// <summary>Eliminate a local Empty proof or apply a checked refutation theorem.</summary>
     private static Term? ElabContradictionProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Atom("contradiction")) return null;
@@ -1656,6 +1656,31 @@ public static class Syntax
             Term candidateType = Kernel.Shift(fact.Type, 0, shift);
             if (Kernel.Defeq(env, context, candidateType, new Term.Empty(), Fuel.Fresh()))
                 return new Term.EmptyRec(target, new Term.Bound(shift));
+        }
+        foreach (LocalFact fact in facts.AsEnumerable().Reverse())
+        {
+            Term functionType;
+            Term function;
+            if (fact.Depth == 0)
+            {
+                if (scope.Contains(fact.Name)) continue;
+                functionType = fact.Type;
+                function = new Term.Const(fact.Name);
+            }
+            else
+            {
+                if (fact.Depth > scope.Count || scope[fact.Depth - 1] != fact.Name
+                    || scope.Skip(fact.Depth).Contains(fact.Name)) continue;
+                int shift = scope.Count - fact.Depth;
+                functionType = Kernel.Shift(fact.Type, 0, shift);
+                function = new Term.Bound(shift);
+            }
+            if (functionType is not Term.Pi) continue;
+            int budget = 4096;
+            var usedGlobals = new List<string> { fact.Name };
+            Term? proof = AutoApplyFrom(function, functionType, new Term.Empty(), env, scope, facts,
+                usedGlobals, 0, ref budget);
+            if (proof is not null) return new Term.EmptyRec(target, proof);
         }
         throw new KernelException("no local contradiction proves Empty");
     }

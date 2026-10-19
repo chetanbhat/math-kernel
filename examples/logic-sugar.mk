@@ -215,6 +215,32 @@
 (def simpByAssumption
   (pi (P : Prop) (pi (h : P) P))
   (intro (intro (simp))))
+(def natNoZeroSucc
+  (pi (n : Nat) (pi (h : (Eq Nat zero (succ n))) Empty))
+  (intro (intro
+    (eqRec Nat zero
+      (lam (x : Nat)
+        (lam (e : (Eq Nat zero x))
+          (natRec (lam (_ : Nat) Prop) Prop.True
+            (lam (k : Nat) (lam (ih : Prop) Empty)) x)))
+      (lam (e : Empty) e)
+      (succ n)
+      h))))
+(def natNoSuccZero
+  (pi (n : Nat) (pi (h : (Eq Nat (succ n) zero)) Empty))
+  (intro (intro
+    (eqRec Nat (succ n)
+      (lam (x : Nat)
+        (lam (e : (Eq Nat (succ n) x))
+          (natRec (lam (_ : Nat) Prop) Empty
+            (lam (k : Nat) (lam (ih : Prop) Prop.True)) x)))
+      (lam (e : Empty) e)
+      zero
+      h))))
+(check (intro (intro contradiction))
+  (pi (n : Nat) (pi (h : (Eq Nat zero (succ n))) Empty)))
+(check (intro (intro contradiction))
+  (pi (n : Nat) (pi (h : (Eq Nat (succ n) zero)) Empty)))
 
 ; Disjunction introductions elaborate to the existing Sum injections.
 (def orLeft

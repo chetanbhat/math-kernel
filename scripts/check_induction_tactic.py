@@ -323,9 +323,12 @@ require("C# checked assumption shorthand", csharp,
         'Kernel.Defeq(env, context, candidateType, expectedType',
         'new Term.Bound(shift)', 'facts.Add(new LocalFact')
 require("Rust contradiction shorthand", rust,
-        "fn elab_contradiction_proof(", 'name == "contradiction"', "Term::EmptyRec(", 'no local contradiction proves Empty')
+        "fn elab_contradiction_proof(", 'name == "contradiction"', "auto_apply_from(",
+        "Term::EmptyRec(", 'no local contradiction proves Empty',
+        "contradiction_sugar_uses_checked_emptyrec_and_refutation_lemmas")
 require("C# contradiction shorthand", csharp,
-        "ElabContradictionProof(", 'RawTerm.Atom("contradiction")', "new Term.EmptyRec(", 'no local contradiction proves Empty')
+        "ElabContradictionProof(", 'RawTerm.Atom("contradiction")', "AutoApplyFrom(",
+        "new Term.EmptyRec(", 'no local contradiction proves Empty')
 require("Rust local-let conversion regression", rust,
         "fn proof_search_conversion_reduces_local_have_values(", "fn proof_search_context(", "fact.value.clone()")
 require("C# local-let conversion regression", csharp,
@@ -339,6 +342,8 @@ require("C# dependent Sigma constructor", csharp,
 require("Shared checked assumption regressions", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(intro assumption)", "(pi (n : NatAlias) Nat)", "(intro contradiction)", "(pi (impossible : EmptyAlias) Nat)", "(pi (P : Prop) (pi (hp : P) (pi (n : Nat) P)))",
         "andLeftByObtain", "(exists w assumption)")
+require("Shared checked no-confusion contradiction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
+        "natNoZeroSucc", "natNoSuccZero", "(check (intro (intro contradiction))")
 require("Shared local apply regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(apply h)", "(pi (hp : P) (pi (hq : Q) R))", "(apply f)",
         "(pi (h : (Eq Nat x x)) (Eq Nat x x))", "andLeftByAutoApply",
@@ -392,5 +397,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust/C# goal-directed and local Nat induction, context-aware assumption/contradiction/apply search, simp closure by assumptions or reflexivity, bounded dependent apply search, Nat/Sum/Unit/equality elimination, calc, have, obtain, change, Sigma construction, and capture-aware rewriting are covered by shared regressions.")
+print("Proof-sugar guard passed: Rust/C# goal-directed and local Nat induction, context-aware assumption/contradiction/apply search (including checked no-confusion lemmas), simp closure by assumptions or reflexivity, bounded dependent apply search, Nat/Sum/Unit/equality elimination, calc, have, obtain, change, Sigma construction, and capture-aware rewriting are covered by shared regressions.")
 print("This source guard and shared examples are regression evidence, not a proof of arbitrary parser refinement.")

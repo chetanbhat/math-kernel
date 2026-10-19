@@ -44,7 +44,8 @@
 //! `(cases LEFT_CASE RIGHT_CASE)` for Sum,
 //! `(calc (step MID PROOF)... (done PROOF))`, `(have (NAME : TYPE) PROOF BODY)`,
 //! and `(obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)`,
-//! `(change GOAL PROOF)`, `contradiction` from a local Empty fact,
+//! `(change GOAL PROOF)`, `contradiction` from a local Empty fact or a
+//! checked theorem whose premises can be discharged,
 //! `(apply FUNCTION ARGUMENT...)`, or
 //! `(apply LOCAL_OR_GLOBAL_FUNCTION)` with bounded premise search,
 //! `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`, multi-step `(rw STEP...
@@ -2810,6 +2811,27 @@ fn elab_contradiction_proof(
                 return Ok(Term::EmptyRec(Box::new(target), Box::new(Term::Bound(shift_by))));
             }
         }
+        for fact in facts.iter().rev() {
+            let (function_ty, function) = if fact.depth == 0 {
+                if scope.iter().any(|name| name == &fact.name) { continue; }
+                (fact.ty.clone(), Term::Const(fact.name.clone()))
+            } else {
+                if fact.depth > scope.len() || scope[fact.depth - 1] != fact.name
+                    || scope[fact.depth..].iter().any(|name| name == &fact.name) { continue; }
+                let shift_by = scope.len() - fact.depth;
+                let Ok(ty) = shift(&fact.ty, 0, shift_by as isize) else { continue; };
+                (ty, Term::Bound(shift_by))
+            };
+            if !matches!(function_ty, Term::Pi(_, _, _)) { continue; }
+            let mut used_globals = vec![fact.name.clone()];
+            let mut budget = 4096;
+            if let Some(proof) = auto_apply_from(
+                function, function_ty, &Term::Empty, &env, scope, facts,
+                &mut used_globals, 0, &mut budget,
+            ) {
+                return Ok(Term::EmptyRec(Box::new(target), Box::new(proof)));
+            }
+        }
         Err("no local contradiction proves Empty".into())
     })())
 }
@@ -3164,9 +3186,10 @@ mod tests {
     }
 
     #[test]
-    fn contradiction_sugar_uses_checked_emptyrec() {
+    fn contradiction_sugar_uses_checked_emptyrec_and_refutation_lemmas() {
         elaborate_source("(def EmptyAlias Prop Empty) (check (intro contradiction) (pi (h : EmptyAlias) Nat))").unwrap();
         assert!(elaborate_source("(check contradiction Nat)").unwrap_err().contains("no local contradiction"));
+        elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
     }
 
     #[test]
