@@ -64,6 +64,16 @@
 (def andLeftByExplicitApply
   (pi (p : Prop) (pi (q : Prop) (pi (h : (Prop.And p q)) p)))
   (intro (intro (intro (apply andLeftByObtain p q h)))))
+(check
+  (intro (intro (intro (intro (intro (intro (apply h)))))))
+  (pi (P : Prop) (pi (Q : Prop) (pi (R : Prop)
+    (pi (h : (Prop.Imp P (Prop.Imp Q R)))
+      (pi (hp : P) (pi (hq : Q) R)))))))
+(check
+  (intro (intro (intro (apply f))))
+  (pi (n : Nat)
+    (pi (f : (pi (x : Nat) (pi (h : (Eq Nat x x)) (Eq Nat x x))))
+      (pi (hEq : (Eq Nat n n)) (Eq Nat n n)))))
 (def existsRepackByObtain
   (pi (P : (pi (n : Nat) Prop))
     (pi (h : (Prop.Exists (n : Nat) (app P n)))

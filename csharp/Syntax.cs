@@ -946,10 +946,49 @@ public static class Syntax
     }
 
     /// <summary>Elaborate explicit theorem application; kernel checks the resulting term.</summary>
-    private static Term? ElabApplyProof(RawTerm raw, List<string> scope, List<LocalFact> facts)
+    private static Term? ElabApplyProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0 || items[0] is not RawTerm.Atom("apply")) return null;
-        if (items.Length < 3) throw new KernelException("usage: (apply FUNCTION ARGUMENT...)");
+        if (items.Length < 2) throw new KernelException("usage: (apply FUNCTION [ARGUMENT...])");
+        if (items.Length == 2)
+        {
+            if (items[1] is not RawTerm.Atom(var name))
+                throw new KernelException("automatic apply currently requires a local theorem name");
+            LocalFact? functionFact = facts.AsEnumerable().Reverse().FirstOrDefault(fact =>
+                fact.Name == name && fact.Depth > 0 && fact.Depth <= scope.Count
+                && scope[fact.Depth - 1] == fact.Name
+                && !scope.Skip(fact.Depth).Contains(fact.Name));
+            if (functionFact is null) throw new KernelException($"no local function `{name}` is available");
+            int functionShift = scope.Count - functionFact.Depth;
+            Term functionType = Kernel.Shift(functionFact.Type, 0, functionShift);
+            Term function = new Term.Bound(functionShift);
+            Term targetType = ElabTerm(expected, scope);
+            if (functionType is not Term.Pi)
+                throw new KernelException($"local `{name}` does not have a Pi type");
+            while (functionType != targetType)
+            {
+                if (functionType is not Term.Pi(_, var domain, var codomain))
+                    throw new KernelException("automatic apply result does not match the goal");
+                Term? argument = null;
+                foreach (LocalFact fact in facts.AsEnumerable().Reverse())
+                {
+                    if (fact.Depth <= 0 || fact.Depth > scope.Count
+                        || scope[fact.Depth - 1] != fact.Name
+                        || scope.Skip(fact.Depth).Contains(fact.Name)) continue;
+                    int shift = scope.Count - fact.Depth;
+                    if (Kernel.Shift(fact.Type, 0, shift) == domain)
+                    {
+                        argument = new Term.Bound(shift);
+                        break;
+                    }
+                }
+                if (argument is null)
+                    throw new KernelException("automatic apply has no local proof of a required premise");
+                functionType = Kernel.SubstTop(argument, codomain);
+                function = new Term.App(function, argument);
+            }
+            return function;
+        }
         RawTerm application = items[1];
         for (int i = 2; i < items.Length; i++)
             application = new RawTerm.Seq([new RawTerm.Atom("app"), application, items[i]]);
@@ -1166,7 +1205,7 @@ public static class Syntax
             ?? ElabHaveProof(raw, expected, scope, facts)
             ?? ElabObtainProof(raw, expected, scope, facts)
             ?? ElabChangeProof(raw, expected, scope, facts)
-            ?? ElabApplyProof(raw, scope, facts)
+            ?? ElabApplyProof(raw, expected, scope, facts)
             ?? ElabRewriteProof(raw, expected, scope, facts)
             ?? ElabSplitProof(raw, expected, scope, facts)
             ?? ElabSigmaConstructorProof(raw, expected, scope, facts)

@@ -139,6 +139,24 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (constructor 2 rfl) (Sigma (n : Nat) (Eq Nat n n)))"));
         ExpectFail("constructor_requires_sigma_goal", () =>
             Syntax.ElaborateSource("(check (constructor 2 rfl) (Eq Nat 2 2))"));
+        ExpectOk("apply_discharges_pi_premises_from_local_facts", () =>
+            Syntax.ElaborateSource("""
+                (check
+                  (intro (intro (intro (intro (intro (intro (apply h)))))))
+                  (pi (P : Prop) (pi (Q : Prop) (pi (R : Prop)
+                    (pi (h : (Prop.Imp P (Prop.Imp Q R)))
+                      (pi (hp : P) (pi (hq : Q) R)))))))
+                """));
+        ExpectFail("apply_rejects_missing_local_premise", () =>
+            Syntax.ElaborateSource("(check (intro (intro (apply h))) (pi (P : Prop) (pi (h : (Prop.Imp P P)) P))"));
+        ExpectOk("apply_substitutes_dependent_premises", () =>
+            Syntax.ElaborateSource("""
+                (check
+                  (intro (intro (intro (apply f))))
+                  (pi (n : Nat)
+                    (pi (f : (pi (x : Nat) (pi (h : (Eq Nat x x)) (Eq Nat x x))))
+                      (pi (hEq : (Eq Nat n n)) (Eq Nat n n)))))
+                """));
         ExpectFail("have_assumption_shorthand_is_kernel_type_checked", () =>
             Syntax.ElaborateSource("(check (have (h : Nat) zero assumption) (Eq Nat zero zero))"));
         ExpectFail("have_rejects_shadowing_outer_names", () =>

@@ -74,7 +74,7 @@
 //! and a real elaborator's unification is exactly the machinery this file
 //! refuses to build.
 
-use crate::kernel::{check, level_successor, shift, Ctx, Env, Term};
+use crate::kernel::{check, level_successor, shift, subst_top, Ctx, Env, Term};
 
 /// Largest accepted `Nat` literal. Literals elaborate to the compact
 /// `Term::NatLit` form, so values up to this cap check in O(1) stack and
@@ -1611,11 +1611,12 @@ fn elab_change_proof(
     })())
 }
 
-/// Elaborate explicit theorem application; all arguments remain kernel checked.
+/// Apply a local theorem explicitly, or solve its Pi premises from local facts.
 fn elab_apply_proof(
     raw: &RawTerm,
+    expected: &RawTerm,
     scope: &mut Vec<String>,
-    _facts: &mut Vec<LocalFact>,
+    facts: &mut Vec<LocalFact>,
 ) -> Option<Result<Term, String>> {
     let args = match raw {
         RawTerm::List(xs)
@@ -1626,8 +1627,46 @@ fn elab_apply_proof(
         _ => return None,
     };
     Some((|| {
-        if args.len() < 2 {
-            return Err("usage: (apply FUNCTION ARGUMENT...)".into());
+        if args.is_empty() {
+            return Err("usage: (apply FUNCTION [ARGUMENT...])".into());
+        }
+        if args.len() == 1 {
+            let name = match &args[0] {
+                RawTerm::Atom(name) => name,
+                _ => return Err("automatic apply currently requires a local theorem name".into()),
+            };
+            let find_fact = || -> Option<(usize, Term)> {
+                facts.iter().rev().find_map(|fact| {
+                    if fact.depth == 0 || fact.depth > scope.len()
+                        || scope[fact.depth - 1] != fact.name
+                        || scope[fact.depth..].iter().any(|n| n == &fact.name)
+                        || fact.name != *name { return None; }
+                    let delta = scope.len() - fact.depth;
+                    let ty = shift(&fact.ty, 0, delta as isize).ok()?;
+                    Some((delta, ty))
+                })
+            };
+            let (function_index, mut function_ty) = find_fact()
+                .filter(|(_, ty)| matches!(ty, Term::Pi(_, _, _)))
+                .ok_or_else(|| format!("no local function `{name}` has a Pi type"))?;
+            let mut function = Term::Bound(function_index);
+            let target_ty = elab_term(expected, scope)?;
+            loop {
+                if function_ty == target_ty { return Ok(function); }
+                let Term::Pi(_, domain, codomain) = function_ty else {
+                    return Err("automatic apply result does not match the goal".into());
+                };
+                let argument = facts.iter().rev().find_map(|fact| {
+                    if fact.depth == 0 || fact.depth > scope.len()
+                        || scope[fact.depth - 1] != fact.name
+                        || scope[fact.depth..].iter().any(|n| n == &fact.name) { return None; }
+                    let delta = scope.len() - fact.depth;
+                    let ty = shift(&fact.ty, 0, delta as isize).ok()?;
+                    (ty == *domain).then_some(Term::Bound(delta))
+                }).ok_or_else(|| "automatic apply has no local proof of a required premise".to_string())?;
+                function_ty = subst_top(&argument, &codomain)?;
+                function = Term::App(Box::new(function), Box::new(argument));
+            }
         }
         let mut application = args[0].clone();
         for argument in &args[1..] {
@@ -2115,7 +2154,7 @@ fn elab_proof(
     if let Some(result) = elab_change_proof(raw, expected, scope, facts) {
         return result;
     }
-    if let Some(result) = elab_apply_proof(raw, scope, facts) {
+    if let Some(result) = elab_apply_proof(raw, expected, scope, facts) {
         return result;
     }
     if let Some(result) = elab_rewrite_proof(raw, expected, scope, facts) {
@@ -2485,7 +2524,7 @@ mod tests {
             "{bad}"
         );
         let missing = elaborate_source("(check (apply zero) Nat)").unwrap_err();
-        assert!(missing.contains("usage: (apply"), "{missing}");
+        assert!(missing.contains("no local function"), "{missing}");
     }
 
     #[test]

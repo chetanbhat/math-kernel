@@ -137,7 +137,7 @@ require("C# convertible goal change", csharp,
         'Atom("change")', '"_change_goal"', "new Term.Bound(0)")
 require("Rust explicit theorem application", rust,
         "fn elab_apply_proof(", 'h == "apply"', '"app".into()',
-        'usage: (apply FUNCTION ARGUMENT...)')
+        'usage: (apply FUNCTION [ARGUMENT...])', 'automatic apply has no local proof')
 require("Rust goal-directed Nat induction branches", rust,
         "fn substitute_raw_name(", 'substitute_raw_name(&motive_raw, &name, &zero)',
         "elab_proof(&args[0], &base_goal, scope, facts)",
@@ -162,8 +162,9 @@ require("C# goal-directed Sum case branches", csharp,
         "RawContainsFreeAtom(binderItems[2], targetName)",
         "ElabProof(items[1], leftGoal, scope, facts)", "ElabProof(items[2], rightGoal, scope, facts)")
 require("C# explicit theorem application", csharp,
-        "ElabApplyProof(RawTerm raw, List<string> scope, List<LocalFact> facts)", 'Atom("apply")',
-        'new RawTerm.Atom("app")', 'usage: (apply FUNCTION ARGUMENT...)')
+        "ElabApplyProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)", 'Atom("apply")',
+        'new RawTerm.Atom("app")', 'usage: (apply FUNCTION [ARGUMENT...])',
+        'automatic apply has no local proof of a required premise')
 require("Rust equality rewriting", rust,
         "fn elab_rewrite_proof(", 'h == "rewrite-rhs"', "replace_rewrite_raw(",
         "fresh_anonymous_name(&seed, scope)", "elab_term(&motive_raw, scope)",
@@ -235,6 +236,9 @@ require("C# dependent Sigma constructor", csharp,
 require("Shared checked assumption regressions", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(intro assumption)", "(pi (P : Prop) (pi (hp : P) (pi (n : Nat) P)))",
         "andLeftByObtain", "(exists w assumption)")
+require("Shared local apply regression", (ROOT / "examples/logic-sugar.mk").read_text(),
+        "(apply h)", "(pi (hp : P) (pi (hq : Q) R))", "(apply f)",
+        "(pi (h : (Eq Nat x x)) (Eq Nat x x))")
 require("Shared Sigma constructor regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(check (constructor 2 rfl)", "(Sigma (n : Nat) (Eq Nat n n))")
 require("Shared dependent-pair regression", (ROOT / "examples/logic-sugar.mk").read_text(),
