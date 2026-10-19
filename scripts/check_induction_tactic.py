@@ -84,6 +84,11 @@ require("Rust disjunction introductions", rust,
 require("C# disjunction introductions", csharp,
         "ElabOrIntroProof(RawTerm raw, RawTerm expected, List<string> scope)",
         '"left" or "right"', "new Term.Inl(", "new Term.Inr(")
+require("Rust empty elimination", rust,
+        "fn elab_absurd_proof(", 'head == "absurd"', "Term::EmptyRec(")
+require("C# empty elimination", csharp,
+        "ElabAbsurdProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        'Atom("absurd")', "new Term.EmptyRec(")
 require("Shared induction regression", example,
         "(induction", "(def addZeroLeft", "(succCong", "(app addZeroLeft 5)")
 require("Shared cases regression", example,
@@ -98,6 +103,8 @@ require("Shared disjunction regression", (ROOT / "examples/logic-sugar.mk").read
         "(left hp)", "(right hq)", "orLeft", "orRight")
 require("Shared Sum-cases regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(cases leftCase rightCase)", "orElimSurface", "Prop.Or")
+require("Shared empty-elimination regression", (ROOT / "examples/logic-sugar.mk").read_text(),
+        "(absurd e)", "falseElim", "emptyElimData")
 require("Nested binder regressions", example,
         "(intro", "diagonalByInduction", "diagonalByCases", "(Eq Nat n n)")
 require("Exact Rust induction expansion regression", rust,
@@ -114,5 +121,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust and C# expand intro, rfl, equality symmetry/transitivity, conjunction split, disjunction introductions, Nat induction and Nat/Sum cases to core terms.")
+print("Proof-sugar guard passed: Rust and C# expand intro, rfl, equality symmetry/transitivity, conjunction split, disjunction introductions, empty elimination, and Nat induction and Nat/Sum cases to core terms.")
 print("This source guard and shared example are regression evidence, not a proof of arbitrary parser refinement.")

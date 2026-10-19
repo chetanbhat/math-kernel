@@ -786,6 +786,19 @@ public static class Syntax
             : new Term.Inr(sumTy, value);
     }
 
+    /// <summary>Elaborate empty elimination into any expected goal.</summary>
+    private static Term? ElabAbsurdProof(RawTerm raw, RawTerm expected, List<string> scope)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0
+            || items[0] is not RawTerm.Atom("absurd"))
+            return null;
+        if (items.Length != 2)
+            throw new KernelException("usage: (absurd EMPTY_PROOF)");
+        Term target = ElabTerm(expected, scope);
+        Term emptyProof = ElabProof(items[1], new RawTerm.Atom("Empty"), scope);
+        return new Term.EmptyRec(target, emptyProof);
+    }
+
     private static Term ElabProof(RawTerm raw, RawTerm expected, List<string> scope)
     {
         Term? elaborated = ElabIntroProof(raw, expected, scope)
@@ -796,7 +809,8 @@ public static class Syntax
             ?? ElabSymmProof(raw, expected, scope)
             ?? ElabTransProof(raw, expected, scope)
             ?? ElabSplitProof(raw, expected, scope)
-            ?? ElabOrIntroProof(raw, expected, scope);
+            ?? ElabOrIntroProof(raw, expected, scope)
+            ?? ElabAbsurdProof(raw, expected, scope);
         return elaborated ?? ElabTerm(raw, scope);
     }
 

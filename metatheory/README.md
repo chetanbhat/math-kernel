@@ -142,12 +142,12 @@ elaborators refine the Lean model for arbitrary source input.
 Rust and C# now accept recursive `(intro BODY)` proofs for Pi goals, plus
 `(induction BASE STEP)`, `(cases ZERO_CASE SUCCESSOR_CASE)`, `rfl`, and
 `(symm PROOF)`, `(trans MID LEFT RIGHT)`, `(split LEFT RIGHT)`, and
-`(left PROOF)`/`(right PROOF)` proof forms. Equality symmetry and transitivity
+`(left PROOF)`/`(right PROOF)`, and `(absurd EMPTY_PROOF)` forms. Equality symmetry and transitivity
 expand through existing `EqRec` constructors with dependent motives;
 conjunction split expands through the existing dependent-pair constructor;
 disjunction introductions use existing Sum injections. The ordinary kernel
 checks every proof. They elaborate to ordinary lambda, `NatRec`, `Refl`,
-`EqRec`, `Pair`, `Inl`, `Inr`, and `SumRec` terms; the
+`EqRec`, `Pair`, `Inl`, `Inr`, `SumRec`, and `EmptyRec` terms; the
 kernel checks all generated terms and still decides endpoint conversion.
 `examples/nat.mk` proves `0 + n = n` and checks nested binder lifting for
 induction and cases. This leaves the trusted calculus and Lean metatheory

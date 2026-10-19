@@ -1094,6 +1094,28 @@ fn elab_or_intro_proof(
     })())
 }
 
+/// Elaborate empty elimination from any expected goal via the existing EmptyRec.
+fn elab_absurd_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+) -> Option<Result<Term, String>> {
+    let proof = match raw {
+        RawTerm::List(items) if items.len() == 2
+            && matches!(&items[0], RawTerm::Atom(head) if head == "absurd") => &items[1],
+        RawTerm::List(items) if !items.is_empty()
+            && matches!(&items[0], RawTerm::Atom(head) if head == "absurd") => {
+            return Some(Err("usage: (absurd EMPTY_PROOF)".to_string()));
+        }
+        _ => return None,
+    };
+    Some((|| {
+        let target = elab_term(expected, scope)?;
+        let empty_proof = elab_proof(proof, &RawTerm::Atom("Empty".into()), scope)?;
+        Ok(Term::EmptyRec(Box::new(target), Box::new(empty_proof)))
+    })())
+}
+
 fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Result<Term, String> {
     if let Some(result) = elab_intro_proof(raw, expected, scope) {
         return result;
@@ -1120,6 +1142,9 @@ fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Res
         return result;
     }
     if let Some(result) = elab_or_intro_proof(raw, expected, scope) {
+        return result;
+    }
+    if let Some(result) = elab_absurd_proof(raw, expected, scope) {
         return result;
     }
     elab_term(raw, scope)
@@ -1288,6 +1313,13 @@ mod tests {
             panic!("expected direct check declaration")
         };
         assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap());
+    }
+
+    #[test]
+    fn absurd_proof_sugar_checks_emptyrec() {
+        elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
+        let error = elaborate_source("(check (absurd zero) Nat)").unwrap_err();
+        assert!(error.contains("inferred Nat"), "{error}");
     }
 
     #[test]

@@ -67,3 +67,11 @@
       (pi (rightCase : (pi (hq : Q) R))
         (pi (h : (Prop.Or P Q)) R))))))
   (intro (intro (intro (intro (intro (cases leftCase rightCase)))))))
+
+; Empty elimination is available as proof sugar for any expected proposition.
+(def falseElim
+  (pi (P : Prop) (pi (e : Empty) P))
+  (intro (intro (absurd e))))
+(def emptyElimData
+  (pi (A : (Type 0)) (pi (e : Empty) A))
+  (intro (intro (absurd e))))
