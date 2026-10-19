@@ -147,8 +147,11 @@ proves scoped conversion for arbitrary runtime contexts.
 The application constructor branch now has a control-flow proof and a
 compositional soundness theorem: given scoped conversions for its recursive
 function and argument comparisons, `Conv.app` combines them with the outer
-WHNF traces. Deriving those recursive conversions from all successful
-comparator outcomes remains open.
+WHNF traces. A field-result decomposition theorem extracts the two successful
+recursive calls from an ordered application-field result. The application
+induction-step theorem then derives their conversions from a smaller-fuel
+soundness hypothesis. Closing that hypothesis for all evaluator cases remains
+open.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.

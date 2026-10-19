@@ -562,6 +562,103 @@ theorem rustDefeqFuel_applicationBranch_sound
           (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
       hleftScoped, hrightScoped⟩⟩
 
+/-- A true ordered-field comparison must have a true first comparison and a
+true comparison of the remaining fields. This exposes the recursive premises
+needed to prove constructor-branch soundness. -/
+theorem rustDefeqFields_true_cons_decompose
+    (context : RustRuntimeContext) (environment : RustEnvironment)
+    {fuel : Nat} {left right : RustTerm}
+    {rest : List (RustTerm × RustTerm)}
+    {result : RustDefeqFuelResult fuel}
+    (hfields : rustDefeqFields context environment fuel ((left, right) :: rest) =
+      some result)
+    (hresult : result.equal = true) :
+    ∃ firstResult restResult,
+      rustDefeqFuel context environment fuel left right = some firstResult ∧
+      firstResult.equal = true ∧
+      rustDefeqFields context environment firstResult.remaining.val rest =
+        some restResult ∧
+      restResult.equal = true := by
+  rw [rustDefeqFields.eq_2] at hfields
+  cases hfirst : rustDefeqFuel context environment fuel left right with
+  | none => simp [hfirst] at hfields
+  | some firstResult =>
+      by_cases hfirstTrue : firstResult.equal = true
+      · cases hrest : rustDefeqFields context environment firstResult.remaining.val rest with
+        | none => simp [hfirst, hfirstTrue, hrest] at hfields
+        | some restResult =>
+            simp [hfirst, hfirstTrue, hrest] at hfields
+            subst result
+            have hrestTrue : restResult.equal = true := by
+              simpa [RustDefeqFuelResult.weakenTo] using hresult
+            exact ⟨firstResult, restResult, rfl, hfirstTrue, hrest, hrestTrue⟩
+      · simp [hfirst, hfirstTrue] at hfields
+        have hfirstResultTrue : firstResult.equal = true := by
+          simpa [hfields] using hresult
+        exact False.elim (hfirstTrue hfirstResultTrue)
+
+/-- Application branch induction step: soundness for strictly smaller fuel
+calls supplies the function and argument conversions required by the
+compositional application theorem. -/
+theorem rustDefeqFuel_applicationBranch_inductionStep
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right functionLeft argumentLeft functionRight argumentRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {fieldResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = .app functionLeft argumentLeft)
+    (hrightShape : rightResult.term = .app functionRight argumentRight)
+    (hfields : rustDefeqFields context [] rightResult.remaining.val
+      [(functionLeft, functionRight), (argumentLeft, argumentRight)] = some fieldResult)
+    (hfieldsEqual : fieldResult.equal = true)
+    (hih : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      subFuel < fuel + 1 →
+      rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true →
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase subLeft))
+        (instantiateRuntimeTerm context (erase subRight))) :
+    (rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨fieldResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        have hfieldsBound := fieldResult.remaining.isLt
+        omega⟩⟩) ∧
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  obtain ⟨functionResult, argumentFieldResult, hfunctionEval, hfunctionEqual,
+    hremainingEval, hremainingEqual⟩ :=
+      rustDefeqFields_true_cons_decompose context [] hfields hfieldsEqual
+  have hargumentFields : rustDefeqFields context [] functionResult.remaining.val
+      [(argumentLeft, argumentRight)] = some argumentFieldResult := by
+    exact hremainingEval
+  obtain ⟨argumentResult, emptyFieldsResult, hargumentEval, hargumentEqual,
+    _hemptyEval, _hemptyEqual⟩ :=
+      rustDefeqFields_true_cons_decompose context [] hargumentFields hremainingEqual
+  have hfunctionFuelLt : rightResult.remaining.val < fuel + 1 := by
+    have hrightBound := rightResult.remaining.isLt
+    omega
+  have hargumentFuelLt : functionResult.remaining.val < fuel + 1 := by
+    have hfunctionBound := functionResult.remaining.isLt
+    have hrightBound := rightResult.remaining.isLt
+    omega
+  have hfunctionConv := hih hfunctionFuelLt hfunctionEval hfunctionEqual
+  have hargumentConv := hih hargumentFuelLt hargumentEval hargumentEqual
+  exact rustDefeqFuel_applicationBranch_sound context hsyntax hpostSyntax
+    hleftScoped hrightScoped hleftWhnf hrightWhnf hleftShape hrightShape
+    hfields hfieldsEqual hfunctionConv hargumentConv
+
 /-- Exact syntax is accepted before consulting fuel, leaving the budget intact. -/
 theorem rustDefeqFuel_syntax_fastPath (context : RustRuntimeContext)
     (environment : RustEnvironment) (fuel : Nat) (term : RustTerm) :

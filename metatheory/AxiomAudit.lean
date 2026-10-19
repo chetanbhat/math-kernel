@@ -21,6 +21,8 @@ import MiniKernel.DefeqEvaluator
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_commonWhnfTarget_sound
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_applicationBranch
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_applicationBranch_sound
+#print axioms MiniKernel.PortCorrespondence.rustDefeqFields_true_cons_decompose
+#print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_applicationBranch_inductionStep
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_syntax_fastPath
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_syntax_fastPath_sound
 #print axioms MiniKernel.PortCorrespondence.rustDefeq_application_afterFuelledWhnf

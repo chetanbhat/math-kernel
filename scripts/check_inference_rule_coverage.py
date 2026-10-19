@@ -297,6 +297,8 @@ for theorem in (
     "theorem rustDefeqFuel_commonWhnfTarget_sound",
     "theorem rustDefeqFuel_applicationBranch",
     "theorem rustDefeqFuel_applicationBranch_sound",
+    "theorem rustDefeqFields_true_cons_decompose",
+    "theorem rustDefeqFuel_applicationBranch_inductionStep",
     "theorem rustDefeqFuel_syntax_fastPath",
     "theorem rustDefeqFuel_syntax_fastPath_sound",
 ):
