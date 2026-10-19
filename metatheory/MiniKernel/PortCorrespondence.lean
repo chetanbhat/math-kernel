@@ -2996,6 +2996,19 @@ theorem instantiateRuntimeTermAux_pi (context : RustRuntimeContext) (cutoff : Na
       cases hvalue : entry.value <;>
         simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
 
+/-- Runtime instantiation respects lambda binder depth: the domain uses the
+current cutoff and the body is instantiated beneath the lambda binder. -/
+theorem instantiateRuntimeTermAux_lam (context : RustRuntimeContext) (cutoff : Nat)
+    (domain body : MiniKernel.Term) :
+    instantiateRuntimeTermAux context cutoff (.lam domain body) =
+      .lam (instantiateRuntimeTermAux context cutoff domain)
+        (instantiateRuntimeTermAux context (cutoff + 1) body) := by
+  induction context generalizing cutoff domain body with
+  | nil => rfl
+  | cons entry older ih =>
+      cases hvalue : entry.value <;>
+        simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
+
 /-- Runtime instantiation preserves successor structure. -/
 theorem instantiateRuntimeTermAux_succ (context : RustRuntimeContext) (cutoff : Nat)
     (number : MiniKernel.Term) :

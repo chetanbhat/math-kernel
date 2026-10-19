@@ -170,6 +170,12 @@ Successor comparison now has the same compositional treatment: after both
 whole terms reach successors, separately normalized fields combine through
 successor congruence. Runtime instantiation's preservation of successor shape
 is proved explicitly and included in the axiom audit.
+Binder comparison now also composes lambda and dependent Pi conversions. The
+domain is compared at the current context cutoff, while the body or codomain
+uses cutoff one beneath its binder; runtime-instantiation lemmas and theorem
+premises make that shift explicit. These results still take the recursive
+field conversions as premises rather than deriving them from executable
+recursive calls.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes
