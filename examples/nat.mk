@@ -218,6 +218,30 @@
 (check (app (app (app addAssoc 1) 2) 3)
   (Eq Nat (app (app add (app (app add 1) 2)) 3)
     (app (app add 1) (app (app add 2) 3))))
+(def addEqZeroRight
+  (pi (b : Nat) (pi (a : Nat) (pi (e : (Eq Nat (app (app add a) b) zero)) (Eq Nat b zero))))
+  (lam (b : Nat)
+    (natRec
+      (lam (k : Nat) (pi (a : Nat) (pi (e : (Eq Nat (app (app add a) k) zero)) (Eq Nat k zero))))
+      (lam (a : Nat) (lam (e : (Eq Nat (app (app add a) zero) zero)) (refl Nat zero)))
+      (lam (p : Nat)
+        (lam (ih : (pi (a : Nat) (pi (e : (Eq Nat (app (app add a) p) zero)) (Eq Nat p zero))))
+          (lam (a : Nat)
+            (lam (e : (Eq Nat (app (app add a) (succ p)) zero))
+              (emptyRec (Eq Nat (succ p) zero) (succNotZero (app (app add a) p) e))))))
+      b)))
+(def addEqZeroLeft
+  (pi (a : Nat) (pi (b : Nat) (pi (e : (Eq Nat (app (app add a) b) zero)) (Eq Nat a zero))))
+  (intro (intro (intro
+    (have (h : (Eq Nat (app (app add b) a) zero))
+      (trans (app (app add a) b) (apply addComm b a) e)
+      (apply addEqZeroRight a b h))))))
+(def addZeroRight
+  (pi (a : Nat) (Eq Nat (app (app add a) zero) a))
+  (intro
+    (trans (app (app add zero) a)
+      (apply addComm a zero)
+      (apply addZeroLeft a))))
 (def addExchange
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (Eq Nat (app (app add a) (app (app add b) c))
@@ -595,6 +619,33 @@
         (app (app leAddRight 2) 1))
         (app (app leAddRight 3) 2))
   (app (app Le 2) 5))
+(def leAntisymm
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (ab : (app (app Le a) b))
+      (pi (ba : (app (app Le b) a)) (Eq Nat a b)))))
+  (intro (intro (intro (intro
+    (obtain (x : Nat) (hx : (Eq Nat (app (app add a) x) b)) ab
+      (obtain (y : Nat) (hy : (Eq Nat (app (app add b) y) a)) ba
+        (have (hs : (Eq Nat (app (app add a) (app (app add x) y)) a))
+          (trans (app (app add (app (app add a) x)) y)
+            (symm (apply addAssoc a x y))
+            (trans (app (app add b) y)
+              (apply congr Nat Nat (lam (z : Nat) (app (app add z) y))
+                (app (app add a) x) b hx)
+              hy))
+          (have (hxy : (Eq Nat (app (app add x) y) zero))
+            (apply addCancelLeft a (app (app add x) y) zero hs)
+            (have (hx0 : (Eq Nat x zero))
+              (apply addEqZeroLeft x y hxy)
+              (trans (app (app add a) zero)
+                (symm (apply addZeroRight a))
+                (trans (app (app add a) x)
+                  (symm (apply addCongRight a x zero hx0))
+                  hx))))))))))))
+(check (app (app (app (app leAntisymm 3) 3)
+        (app leRefl 3))
+        (app leRefl 3))
+  (Eq Nat 3 3))
 (def leAddLeftMono
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (hab : (app (app Le a) b))
