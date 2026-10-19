@@ -900,7 +900,11 @@ translates such traces to compatible-reduction paths, and
 `empty_preserves_typing` composes the simulation with Lean's typing-preservation
 theorem. The matching Sum-judgment preservation theorem and
 `RustSumAppInfer.ofEmptyWhnf` extend this application slice to the Sum
-fragment. Certified global delta endpoints now also preserve arbitrary
+fragment. `RustSumAppInfer.successfulCheck_empty` now packages that
+conversion-aware Sum application derivation into the public check contract,
+including expected-type validation. It still assumes modeled conversion
+witnesses rather than deriving them from executable comparisons. Certified
+global delta endpoints now also preserve arbitrary
 conversion-wrapped constant typings under a well-formed local prefix, after
 aligning the requested type with the actual variable lookup type. This proves
 the typed delta step. A certified named delta step is now identified with the

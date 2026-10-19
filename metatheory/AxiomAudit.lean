@@ -315,6 +315,7 @@ import MiniKernel.Sum
 #print axioms MiniKernel.PortCorrespondence.RustInferFragment.application_fuelled_successfulCheck_empty
 #print axioms MiniKernel.PortCorrespondence.RustAppInfer.sound
 #print axioms MiniKernel.PortCorrespondence.RustSumAppInfer.sound
+#print axioms MiniKernel.PortCorrespondence.RustSumAppInfer.successfulCheck_empty
 #print axioms MiniKernel.PortCorrespondence.HasTypeSum.compatibleSteps_preserves_typing
 #print axioms MiniKernel.PortCorrespondence.RustEnvWhnfMultiStep.empty_preserves_typing_sum
 #print axioms MiniKernel.PortCorrespondence.RustLetInfer.sound_contracts

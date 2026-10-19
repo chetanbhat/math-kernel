@@ -8318,6 +8318,32 @@ theorem RustSumAppInfer.sound {maxLevel : Nat} {context : RustContext}
         .convert harg.sound hargConv'
       exact erased_application_rule_sum context fn arg domain codomain hfn' harg'
 
+/-- Sum-extended application derivations also produce the empty-environment
+public successful-check contract, once the result converts to the expected
+type and that expected type is checked to inhabit a sort. -/
+theorem RustSumAppInfer.successfulCheck_empty {maxLevel : Nat}
+    {term inferred expected : RustTerm} {level : Nat}
+    (hinfer : RustSumAppInfer maxLevel [] term inferred)
+    (hconversion : MiniKernel.DependentPi.ScopedConv 0
+      (erase inferred) (erase expected))
+    (hexpected : MiniKernel.DependentPi.HasTypeSum []
+      (erase expected) (.sort level)) :
+    SuccessfulCheck [] term expected := by
+  have htyped := hinfer.sound
+  have hchecked : MiniKernel.DependentPi.HasTypeSum []
+      (erase term) (erase expected) := .convert htyped hconversion
+  have htermScope := MiniKernel.DependentPi.HasTypeSum.scoped htyped
+    MiniKernel.DependentPi.ContextScoped.nil
+  have hexpectedScope := MiniKernel.DependentPi.HasTypeSum.scoped hexpected
+    MiniKernel.DependentPi.ContextScoped.nil
+  refine SuccessfulCheck.returnsUnit (level := level) ?_ ?_ ?_ ?_
+  · simpa [erase] using htermScope.1
+  · simpa [erase] using hexpectedScope.1
+  · simpa [erase, resolveGlobalNames_nil, resolvedRuntimeContext,
+      runtimeEnvironmentContext, eraseRuntimeContextTypes] using hexpected
+  · simpa [erase, resolveGlobalNames_nil, resolvedRuntimeContext,
+      runtimeEnvironmentContext, eraseRuntimeContextTypes] using hchecked
+
 /-- Erasing after resolving names and substituting a top-level binder is the
 same as Lean substitution on the resolved argument and the body resolved one
 binder deeper. -/

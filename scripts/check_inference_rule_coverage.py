@@ -236,6 +236,8 @@ if "theorem RustInferFragment.application_ofScopedConversions" not in lean:
     errors.append("Lean application bridge lacks conversion-aware inference premises")
 if "theorem RustAppInfer.successfulCheck_empty" not in lean:
     errors.append("Lean application bridge lacks its successful-check contract")
+if "theorem RustSumAppInfer.successfulCheck_empty" not in lean:
+    errors.append("Lean Sum application bridge lacks its successful-check contract")
 if "def rustInferPrimitiveSum" not in lean or "theorem rustInferPrimitiveSum_sound" not in lean:
     errors.append("Lean exact Sum formation reference lacks its soundness proof")
 for injection in ("Inl", "Inr"):
