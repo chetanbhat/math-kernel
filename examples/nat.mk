@@ -1023,6 +1023,24 @@
     (lam (hne : (pi (_proof : (Eq Nat 2 3)) Empty)) 0)
     (app (app eqDec 2) 3)))
   (Eq Nat 0 0))
+(def leSuccCases
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (h : (app (app Le a) (succ b)))
+      (Sum (app (app Le a) b) (Eq Nat a (succ b))))))
+  (intro (intro (intro
+    (obtain (k : Nat) (hk : (Eq Nat (app (app add a) k) (succ b))) h
+      (cases k (generalize hk) (as pred)
+        (intro (right
+          (trans (app (app add a) zero)
+            (symm (apply addZeroRight a))
+            hk)))
+        (intro (intro
+          (left
+            (change (Prop.Exists (j : Nat) (Eq Nat (app (app add a) j) b))
+              (exists pred
+                (succInjective (app (app add a) pred) b hk))))))))))))
+(check (app (app (app leSuccCases 2) 3) (app (app leAddRight 2) 2))
+  (Sum (app (app Le 2) 3) (Eq Nat 2 4)))
 (def leLtTrans
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (hab : (app (app Le a) b))
