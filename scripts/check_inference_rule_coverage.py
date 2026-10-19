@@ -244,6 +244,10 @@ if "theorem RustRuntimeWhnfMultiStep.application_preserves_typing_afterInstantia
     errors.append("Lean runtime application bridge lacks let-context typing preservation")
 if "theorem rustWhnfFuel_application_preserves_typing_afterInstantiation" not in whnf_lean:
     errors.append("Lean fuelled application bridge lacks let-context typing preservation")
+if "theorem rustWhnfFuel_application_ofCommonCheckWhnf" not in whnf_lean:
+    errors.append("Lean application bridge lacks common-normal-form argument checking")
+if "theorem rustWhnfFuel_commonTarget_instantiated_scopedConv" not in whnf_lean:
+    errors.append("Lean evaluator bridge lacks common-target conversion after instantiation")
 if "def rustInferPrimitiveSum" not in lean or "theorem rustInferPrimitiveSum_sound" not in lean:
     errors.append("Lean exact Sum formation reference lacks its soundness proof")
 for injection in ("Inl", "Inr"):

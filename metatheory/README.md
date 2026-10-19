@@ -157,6 +157,9 @@ codomain instantiated beneath its binder and the argument conversion supplied
 in the instantiated context.
 The same application theorem now accepts a successful fuelled WHNF result
 directly and derives its trace from the evaluator soundness theorem.
+If the argument type and domain each normalize to a common term, the model now
+derives their conversion after instantiation and completes the application
+typing proof for that computational check case.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes

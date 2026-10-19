@@ -919,8 +919,12 @@ at cutoff one. It then applies the dependent application rule after an
 explicit argument conversion in the instantiated context. This still models
 the checker premises; it does not establish that executable checking produces
 that conversion. A direct fuelled-WHNF theorem now composes a successful
-bounded evaluator result with this application preservation result. Certified
-global delta endpoints
+bounded evaluator result with this application preservation result. When the
+argument type and Pi domain both successfully normalize to the same term, a
+second theorem derives their scoped conversion after instantiation and
+discharges that common-normal-form slice of the argument check. It does not
+cover all conversions accepted by the executable comparator. Certified global
+delta endpoints
 now also preserve arbitrary
 conversion-wrapped constant typings under a well-formed local prefix, after
 aligning the requested type with the actual variable lookup type. This proves

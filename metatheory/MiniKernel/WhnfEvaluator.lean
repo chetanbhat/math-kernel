@@ -1646,6 +1646,36 @@ theorem rustWhnfFuel_toScopedConversion_sum
     (contextTypes runtimeContext).length hsourceScoped htargetScoped
   exact hconv
 
+/-- If two well-scoped runtime types have successful fuelled WHNF runs to the
+same syntactic result, then they are scoped-convertible after local-definition
+instantiation. This models the common-normal-form slice of executable type
+comparison. -/
+theorem rustWhnfFuel_commonTarget_instantiated_scopedConv
+    (runtimeContext : RustRuntimeContext)
+    {left right common : RustTerm}
+    {leftFuel rightFuel : Nat}
+    {leftResult : WhnfFuelResult leftFuel} {rightResult : WhnfFuelResult rightFuel}
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase right)))
+    (hleftWhnf : rustWhnfFuel runtimeContext [] leftFuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel runtimeContext [] rightFuel right = some rightResult)
+    (hleftShape : leftResult.term = common)
+    (hrightShape : rightResult.term = common) :
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase left))
+      (instantiateRuntimeTerm runtimeContext (erase right)) := by
+  have hleftTrace : RustRuntimeWhnfMultiStep runtimeContext [] left common := by
+    simpa [hleftShape] using rustWhnfFuel_sound runtimeContext [] leftFuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep runtimeContext [] right common := by
+    simpa [hrightShape] using rustWhnfFuel_sound runtimeContext [] rightFuel right hrightWhnf
+  have hleftConv := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightConv := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  exact ⟨MiniKernel.DependentPi.Conv.trans hleftConv.1
+      (MiniKernel.DependentPi.Conv.symm hrightConv.1),
+    hleftConv.2.1, hrightConv.2.1⟩
+
 /-- A successful fuelled Rust WHNF run on an inferred SumRec motive type
 establishes the scoped conversion premise used by the SumRec typing bridge.
 The branch and target checks remain exact-shape model premises. -/
@@ -1898,6 +1928,72 @@ theorem rustWhnfFuel_application_preserves_typing_afterInstantiation
     simpa [hshape] using
       rustWhnfFuel_sound runtimeContext [] fuel fnType hfunctionWhnf
   exact htrace.application_preserves_typing_afterInstantiation
+    hcontext hfn harg hargDomain
+
+/-- Application typing can derive the argument-domain conversion when the
+argument type and Pi domain each successfully normalize to the same term.
+This discharges the common-normal-form slice of the argument check instead of
+requiring a separate scoped-conversion premise. -/
+theorem rustWhnfFuel_application_ofCommonCheckWhnf
+    {runtimeContext : RustRuntimeContext}
+    (hcontext : RustRuntimeContextOK runtimeContext)
+    {fn arg fnType argType domain codomain common : RustTerm}
+    {name : String} {functionFuel argFuel domainFuel : Nat}
+    {functionResult : WhnfFuelResult functionFuel}
+    {argResult : WhnfFuelResult argFuel} {domainResult : WhnfFuelResult domainFuel}
+    (hfn : MiniKernel.DependentPi.HasTypeSum
+      (eraseRuntimeContextTypes runtimeContext) (erase fn) (erase fnType))
+    (harg : MiniKernel.DependentPi.HasTypeSum
+      (eraseRuntimeContextTypes runtimeContext) (erase arg) (erase argType))
+    (hfunctionWhnf : rustWhnfFuel runtimeContext [] functionFuel fnType =
+      some functionResult)
+    (hfunctionShape : functionResult.term = .pi name domain codomain)
+    (hargWhnf : rustWhnfFuel runtimeContext [] argFuel argType = some argResult)
+    (hargNormal : argResult.term = common)
+    (hdomainWhnf : rustWhnfFuel runtimeContext [] domainFuel domain = some domainResult)
+    (hdomainNormal : domainResult.term = common) :
+    MiniKernel.DependentPi.HasTypeSum (instantiatedRuntimeContext runtimeContext)
+      (.app (instantiateRuntimeTerm runtimeContext (erase fn))
+        (instantiateRuntimeTerm runtimeContext (erase arg)))
+      (MiniKernel.substTop (instantiateRuntimeTerm runtimeContext (erase arg))
+        (instantiateRuntimeTermAux runtimeContext 1 (erase codomain))) := by
+  have hctx := hcontext.instantiated_contextOK
+  have hfnInst := hcontext.instantiation_preserves_typing hfn
+  have hargInst := hcontext.instantiation_preserves_typing harg
+  have hfnTypeScoped := (MiniKernel.DependentPi.HasTypeSum.scoped
+    hfnInst hctx.scoped).2
+  have hfnTypeScoped' : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase fnType)) := by
+    simpa [instantiateRuntimeTerm] using hfnTypeScoped
+  have hfunctionTrace : RustRuntimeWhnfMultiStep runtimeContext [] fnType
+      (.pi name domain codomain) := by
+    simpa [hfunctionShape] using
+      rustWhnfFuel_sound runtimeContext [] functionFuel fnType hfunctionWhnf
+  have hfunctionConversion :=
+    hfunctionTrace.empty_instantiated_scopedConv_ofSourceScope hfnTypeScoped'
+  have hinstantiatedPi :
+      instantiateRuntimeTerm runtimeContext (erase (.pi name domain codomain)) =
+        .pi (instantiateRuntimeTerm runtimeContext (erase domain))
+          (instantiateRuntimeTermAux runtimeContext 1 (erase codomain)) := by
+    simp [instantiateRuntimeTerm, erase, instantiateRuntimeTermAux_pi]
+  have hpiScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (.pi (instantiateRuntimeTerm runtimeContext (erase domain))
+        (instantiateRuntimeTermAux runtimeContext 1 (erase codomain))) := by
+    simpa [hinstantiatedPi] using hfunctionConversion.2.2
+  have hdomainScoped : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase domain)) := by
+    change MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase domain)) ∧ _ at hpiScoped
+    exact hpiScoped.1
+  have hargTypeScoped := (MiniKernel.DependentPi.HasTypeSum.scoped
+    hargInst hctx.scoped).2
+  have hargTypeScoped' : MiniKernel.Scoped (instantiatedRuntimeContext runtimeContext).length
+      (instantiateRuntimeTerm runtimeContext (erase argType)) := by
+    simpa [instantiateRuntimeTerm] using hargTypeScoped
+  have hargDomain := rustWhnfFuel_commonTarget_instantiated_scopedConv
+    runtimeContext hargTypeScoped' hdomainScoped hargWhnf hdomainWhnf
+      hargNormal hdomainNormal
+  exact hfunctionTrace.application_preserves_typing_afterInstantiation
     hcontext hfn harg hargDomain
 
 /-- In an empty global and runtime context, a successful fuelled WHNF call
