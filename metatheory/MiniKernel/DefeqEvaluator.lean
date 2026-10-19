@@ -4177,6 +4177,67 @@ theorem rustDefeqFuel_emptyRecBranch_success_sound
   exact rustDefeqFuel_actualResult_of_soundStep context [] heval hstep rfl
 
 
+/-- EmptyRec branch soundness from the field conversions supplied by the
+mutual fields induction. -/
+theorem rustDefeqFuel_emptyRecBranch_success_sound_of_fieldConversions
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right motiveLeft proofLeft motiveRight proofRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {fieldResult : RustDefeqFuelResult rightResult.remaining.val}
+    {result : RustDefeqFuelResult (fuel + 1)}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .emptyRec motiveLeft proofLeft)
+    (hrightShape : rightResult.term = .emptyRec motiveRight proofRight)
+    (hfields : rustDefeqFields context [] rightResult.remaining.val
+      [(motiveLeft, motiveRight), (proofLeft, proofRight)] = some fieldResult)
+    (hfieldsEqual : fieldResult.equal = true)
+    (hfieldConversions : RustDefeqFieldConversions context
+      (instantiatedRuntimeContext context).length
+      [(motiveLeft, motiveRight), (proofLeft, proofRight)])
+    (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
+    result.equal = true ∧
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase left))
+        (instantiateRuntimeTerm context (erase right)) := by
+  rcases rustDefeqFieldConversions_two context (instantiatedRuntimeContext context).length
+      hfieldConversions with ⟨hmotiveConv, hproofConv⟩
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left
+      (.emptyRec motiveLeft proofLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right
+      (.emptyRec motiveRight proofRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightOuter := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  have hleftOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left))
+      (.emptyRec (instantiateRuntimeTerm context (erase motiveLeft))
+        (instantiateRuntimeTerm context (erase proofLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_emptyRec] using hleftOuter.1
+  have hrightOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right))
+      (.emptyRec (instantiateRuntimeTerm context (erase motiveRight))
+        (instantiateRuntimeTerm context (erase proofRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_emptyRec] using hrightOuter.1
+  have hinner := MiniKernel.DependentPi.Conv.emptyRec hmotiveConv.1 hproofConv.1
+  have hconv := MiniKernel.DependentPi.Conv.trans hleftOuterConv
+    (MiniKernel.DependentPi.Conv.trans hinner (MiniKernel.DependentPi.Conv.symm hrightOuterConv))
+  have hcontrol := rustDefeqFuel_emptyRecBranch_control context hsyntax hpostSyntax
+    hleftWhnf hrightWhnf hleftShape hrightShape hfields hfieldsEqual
+  exact rustDefeqFuel_actualResult_of_soundStep context [] heval
+    ⟨hcontrol, ⟨hconv, hleftScoped, hrightScoped⟩⟩ rfl
+
+
 /-- Control-flow proof for EqRec and its six ordered fields. -/
 theorem rustDefeqFuel_eqRecBranch_control
     (context : RustRuntimeContext)
