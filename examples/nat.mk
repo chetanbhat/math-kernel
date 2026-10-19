@@ -613,6 +613,86 @@
 (check (app (app (app (app leMulLeftMono 2) 3) 4)
         (app (app leAddRight 2) 1))
   (app (app Le (app (app mul 4) 2)) (app (app mul 4) 3)))
+(def Lt (pi (a : Nat) (pi (b : Nat) (Type 0)))
+  (lam (a : Nat) (lam (b : Nat) (app (app Le (succ a)) b))))
+(def ltSucc
+  (pi (a : Nat) (app (app Lt a) (succ a)))
+  (intro (apply leRefl (succ a))))
+(def lePredLeft
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (hab : (app (app Le (succ a)) b)) (app (app Le a) b))))
+  (intro
+    (intro
+      (intro
+        (obtain (x : Nat) (hx : (Eq Nat (app (app add (succ a)) x) b)) hab
+          (change (Prop.Exists (k : Nat) (Eq Nat (app (app add a) k) b))
+            (exists (succ x)
+              (calc
+                (step (app (app add (succ a)) x)
+                  (symm (apply addSuccLeft a x)))
+                (done hx)))))))))
+(def leSucc
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (hab : (app (app Le a) b))
+      (app (app Le (succ a)) (succ b)))))
+  (intro
+    (intro
+      (intro
+        (obtain (x : Nat) (hx : (Eq Nat (app (app add a) x) b)) hab
+          (change (Prop.Exists (k : Nat)
+              (Eq Nat (app (app add (succ a)) k) (succ b)))
+            (exists x
+              (calc
+                (step (succ (app (app add a) x))
+                  (apply addSuccLeft a x))
+                (done (apply succCong (app (app add a) x) b hx))))))))))
+(def ltTrans
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (hab : (app (app Lt a) b))
+      (pi (hbc : (app (app Lt b) c)) (app (app Lt a) c))))))
+  (intro
+    (intro
+      (intro
+        (intro
+          (intro
+                  (have (hbc' : (app (app Le b) c))
+                    (apply lePredLeft b c hbc)
+                    (apply leTrans (succ a) b c hab hbc'))))))))
+(def leLtTrans
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (hab : (app (app Le a) b))
+      (pi (hbc : (app (app Lt b) c)) (app (app Lt a) c))))))
+  (intro
+    (intro
+      (intro
+        (intro
+          (intro
+                  (have (hstep : (app (app Le (succ a)) (succ b)))
+                    (apply leSucc a b hab)
+                    (apply leTrans (succ a) (succ b) c hstep hbc))))))))
+(def ltLeTrans
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (hab : (app (app Lt a) b))
+      (pi (hbc : (app (app Le b) c)) (app (app Lt a) c))))))
+  (intro
+    (intro
+      (intro
+        (intro
+          (intro
+            (apply leTrans (succ a) b c hab hbc)))))))
+(check (app ltSucc 4) (app (app Lt 4) 5))
+(check (app (app (app (app (app ltTrans 1) 3) 6)
+        (app (app leAddRight 2) 1))
+        (app (app leAddRight 4) 2))
+  (app (app Lt 1) 6))
+(check (app (app (app (app (app leLtTrans 1) 3) 6)
+        (app (app leAddRight 1) 2))
+        (app (app leAddRight 4) 2))
+  (app (app Lt 1) 6))
+(check (app (app (app (app (app ltLeTrans 1) 3) 6)
+        (app (app leAddRight 2) 1))
+        (app (app leAddRight 3) 3))
+  (app (app Lt 1) 6))
 
 (check (app addZeroLeft 5) (Eq Nat (app (app add zero) 5) 5))
 

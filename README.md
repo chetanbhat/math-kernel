@@ -115,7 +115,9 @@ elaboration, and the kernel never sees them again.
   and commutativity. It encodes natural `<=` as a witness-carrying Sigma
   relation and proves reflexivity, additive introduction, transitivity,
   addition monotonicity, and multiplication monotonicity in both arguments
-  using `obtain`, `have`, and `calc`.
+  using `obtain`, `have`, and `calc`. It also defines strict order from the
+  witness relation and checks successor strictness plus the mixed and strict
+  transitivity laws.
   It proves `0 + n = n` and exercises nested binder lifting in induction and
   cases expansions.
 - [`arithmetic/README.md`](arithmetic/README.md) — the proof map and
