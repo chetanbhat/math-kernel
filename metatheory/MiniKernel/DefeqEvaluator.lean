@@ -560,6 +560,115 @@ theorem rustDefeqFuel_numericFastPath_conv
       (MiniKernel.DependentPi.Conv.trans (MiniKernel.DependentPi.Conv.symm hrightNumberSame)
         (MiniKernel.DependentPi.Conv.symm hrightTrace.empty_instantiated_conv)))
 
+/-- Canonical conversion used when a compact numeral meets a unary successor. -/
+theorem natLitSucc_compact_conv (number : Nat) (hnumber : number ≠ 0) :
+    MiniKernel.DependentPi.Conv (.succ (.natLit (number - 1))) (.natLit number) := by
+  have hroundTrip : number - 1 + 1 = number := by omega
+  simpa [hroundTrip] using
+    MiniKernel.DependentPi.Conv.symm (MiniKernel.DependentPi.Conv.natLitSucc (number - 1))
+
+/-- Unscoped conversion for the unary-successor versus compact-numeral
+branch, composed from its recursive predecessor comparison. -/
+theorem rustDefeqFuel_succNatLitBranch_conv
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right predecessor : RustTerm} {number : Nat}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .succ predecessor)
+    (hrightShape : rightResult.term = .natLit number)
+    (hrightValue : rustNatValueU64 rightResult.term = some number)
+    (hnumber : number ≠ 0)
+    (hpredecessorConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase predecessor))
+      (instantiateRuntimeTerm context (erase (.natLit (number - 1))))) :
+    MiniKernel.DependentPi.Conv (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hpredecessorValue : rustNatValueU64 (.natLit (number - 1)) = some (number - 1) := by
+    have hbound : number ≤ 18446744073709551615 := by
+      simpa [hrightShape, rustNatValueU64, rustNatValue] using hrightValue
+    simp [rustNatValueU64, rustNatValue]
+    omega
+  have hpredecessorConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase predecessor)) (.natLit (number - 1)) := by
+    rw [instantiateRuntimeTerm_erase_of_rustNatValueU64 context hpredecessorValue] at hpredecessorConv
+    simpa [erase] using hpredecessorConv
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left leftResult.term :=
+    rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right rightResult.term :=
+    rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+  have hleftOuter : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left))
+      (.succ (instantiateRuntimeTerm context (erase predecessor))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_succ]
+      using hleftTrace.empty_instantiated_conv
+  have hrightInst : instantiateRuntimeTerm context (erase rightResult.term) = .natLit number := by
+    have hvalue : rustNatValueU64 (.natLit number) = some number := by
+      simpa [hrightShape] using hrightValue
+    rw [hrightShape]
+    simpa [erase] using instantiateRuntimeTerm_erase_of_rustNatValueU64 context hvalue
+  have hrightOuter : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right)) (.natLit number) := by
+    have htrace := hrightTrace.empty_instantiated_conv
+    rw [hrightInst] at htrace
+    exact htrace
+  exact MiniKernel.DependentPi.Conv.trans hleftOuter
+    (MiniKernel.DependentPi.Conv.trans (MiniKernel.DependentPi.Conv.succ hpredecessorConv)
+      (MiniKernel.DependentPi.Conv.trans (natLitSucc_compact_conv number hnumber)
+        (MiniKernel.DependentPi.Conv.symm hrightOuter)))
+
+/-- Mirror branch for a compact numeral compared with a unary successor. -/
+theorem rustDefeqFuel_natLitSuccBranch_conv
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right predecessor : RustTerm} {number : Nat}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .natLit number)
+    (hrightShape : rightResult.term = .succ predecessor)
+    (hleftValue : rustNatValueU64 leftResult.term = some number)
+    (hnumber : number ≠ 0)
+    (hpredecessorConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase (.natLit (number - 1))))
+      (instantiateRuntimeTerm context (erase predecessor))) :
+    MiniKernel.DependentPi.Conv (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hpredecessorValue : rustNatValueU64 (.natLit (number - 1)) = some (number - 1) := by
+    have hbound : number ≤ 18446744073709551615 := by
+      simpa [hleftShape, rustNatValueU64, rustNatValue] using hleftValue
+    simp [rustNatValueU64, rustNatValue]
+    omega
+  have hpredecessorConv : MiniKernel.DependentPi.Conv
+      (.natLit (number - 1)) (instantiateRuntimeTerm context (erase predecessor)) := by
+    rw [instantiateRuntimeTerm_erase_of_rustNatValueU64 context hpredecessorValue] at hpredecessorConv
+    simpa [erase] using hpredecessorConv
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left leftResult.term :=
+    rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right rightResult.term :=
+    rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+  have hleftInst : instantiateRuntimeTerm context (erase leftResult.term) = .natLit number := by
+    have hvalue : rustNatValueU64 (.natLit number) = some number := by
+      simpa [hleftShape] using hleftValue
+    rw [hleftShape]
+    simpa [erase] using instantiateRuntimeTerm_erase_of_rustNatValueU64 context hvalue
+  have hleftOuter : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left)) (.natLit number) := by
+    have htrace := hleftTrace.empty_instantiated_conv
+    rw [hleftInst] at htrace
+    exact htrace
+  have hrightOuter : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right))
+      (.succ (instantiateRuntimeTerm context (erase predecessor))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_succ]
+      using hrightTrace.empty_instantiated_conv
+  exact MiniKernel.DependentPi.Conv.trans hleftOuter
+    (MiniKernel.DependentPi.Conv.trans (MiniKernel.DependentPi.Conv.symm
+        (natLitSucc_compact_conv number hnumber))
+      (MiniKernel.DependentPi.Conv.trans (MiniKernel.DependentPi.Conv.succ hpredecessorConv)
+        (MiniKernel.DependentPi.Conv.symm hrightOuter)))
+
 /-- Control-flow lemma for the modeled application branch: after both WHNFs,
 when the numeric fast path is unavailable, successful field comparisons are
 combined in application field order. -/
