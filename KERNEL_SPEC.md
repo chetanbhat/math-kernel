@@ -1323,6 +1323,7 @@ their branch types and the eliminator's result type are preserved.
 type across a let-chain reduction in the motive.
 `sumRecLeft_sound` transports the motive, both dependent handler types, and
 the scrutinee typing when a let-chain reduces the left summand type.
+`sumRecRight_sound` proves the corresponding transport for the right summand.
 `unitRecTarget_sound` proves the corresponding dependent result transport for
 the Unit recursor. `emptyRecProof_sound` lifts proof-term reductions under
 empty elimination while retaining the motive as its result type.

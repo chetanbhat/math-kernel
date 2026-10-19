@@ -10432,6 +10432,160 @@ theorem RustLetChainInferFragment.sumRecLeft_sound {maxLevel : Nat}
   · exact .refl _
   · simpa [erase] using hrecTyped
 
+/-- A recursive let-chain in the right summand of SumRec transports the
+motive, both handlers, and scrutinee typing to the reduced summand. -/
+theorem RustLetChainInferFragment.sumRecRight_sound {maxLevel : Nat}
+    {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {left right motive leftCase rightCase target : RustTerm}
+    {leftLevel rightLevel motiveLevel : Nat} {xName : String}
+    (hleft : RustSumInferFragment maxLevel context left (.sort leftLevel))
+    (hright : RustLetChainInferFragment maxLevel context right (.sort rightLevel))
+    (hmotive : RustSumInferFragment maxLevel context motive
+      (.pi xName (.sum left right) (.sort motiveLevel)))
+    (hleftCase : RustSumInferFragment maxLevel context leftCase
+      (.pi "left" left (.app (lift motive 0 1)
+        (.inl (lift (.sum left right) 0 1) (.bound 0)))))
+    (hrightCase : RustSumInferFragment maxLevel context rightCase
+      (.pi "right" right (.app (lift motive 0 1)
+        (.inr (lift (.sum left right) 0 1) (.bound 0)))))
+    (htarget : RustSumInferFragment maxLevel context target (.sum left right)) :
+    MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase (.sumRec motive leftCase rightCase target))
+        (.sumRec (erase motive) (erase leftCase) (erase rightCase) (erase target)) ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase)
+        (.sumRec (erase motive) (erase leftCase) (erase rightCase) (erase target))
+        (erase (.app motive target)) := by
+  obtain ⟨reduced, hrightSteps, hrightTyping⟩ := hright.sound hcontext
+  have hleftTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase left) (.sort leftLevel) := by simpa [erase] using hleft.sound
+  have hleftScope :=
+    MiniKernel.DependentPi.HasTypeSum.scoped hleftTyped hcontext.scoped
+  have hrightReducedTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      reduced (.sort rightLevel) := by simpa [erase] using hrightTyping
+  have hrightSourceScope : MiniKernel.Scoped (context.map erase).length
+      (erase right) := by simpa using hright.source_scoped hcontext
+  have hrightReducedScope :=
+    MiniKernel.DependentPi.HasTypeSum.scoped hrightReducedTyped hcontext.scoped
+  have hrightConversion : MiniKernel.DependentPi.Conv (erase right) reduced :=
+    hrightSteps.toCompatibleConv.toConv
+  have hsumScope : MiniKernel.Scoped (context.map erase).length
+      (.sum (erase left) (erase right)) :=
+    ⟨hleftScope.1, hrightSourceScope⟩
+  have hsumReducedTyped := MiniKernel.DependentPi.HasTypeSum.sum
+    hleftTyped hrightReducedTyped
+  have hsumReducedScope :=
+    MiniKernel.DependentPi.HasTypeSum.scoped hsumReducedTyped hcontext.scoped
+  have hsumConversion : MiniKernel.DependentPi.Conv
+      (.sum (erase left) (erase right)) (.sum (erase left) reduced) :=
+    .sum (.refl _) hrightConversion
+  have hsumScopedConversion : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length
+      (.sum (erase left) (erase right)) (.sum (erase left) reduced) :=
+    ⟨hsumConversion, hsumScope, hsumReducedScope.1⟩
+  have hmotiveTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase motive) (.pi (.sum (erase left) (erase right)) (.sort motiveLevel)) := by
+    simpa [erase] using hmotive.sound
+  have hmotiveTypeConversion : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length
+      (.pi (.sum (erase left) (erase right)) (.sort motiveLevel))
+      (.pi (.sum (erase left) reduced) (.sort motiveLevel)) := by
+    have htargetScope : MiniKernel.Scoped (context.map erase).length
+        (.pi (.sum (erase left) reduced) (.sort motiveLevel)) := by
+      exact ⟨hsumReducedScope.1, trivial⟩
+    exact ⟨.pi hsumConversion (.refl _),
+      (MiniKernel.DependentPi.HasTypeSum.scoped hmotiveTyped hcontext.scoped).2,
+      htargetScope⟩
+  have hmotiveTyped' := MiniKernel.DependentPi.HasTypeSum.convert hmotiveTyped
+    hmotiveTypeConversion
+  have hmotiveLiftedConversion : MiniKernel.DependentPi.Conv
+      (MiniKernel.liftBy 1 0 (erase motive)) (MiniKernel.liftBy 1 0 (erase motive)) :=
+    .refl _
+  have hsumLiftedConversion : MiniKernel.DependentPi.Conv
+      (MiniKernel.liftBy 1 0 (.sum (erase left) (erase right)))
+      (MiniKernel.liftBy 1 0 (.sum (erase left) reduced)) :=
+    hsumConversion.liftBy 1 0
+  have hleftCaseTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase leftCase) (.pi (erase left)
+        (.app (MiniKernel.liftBy 1 0 (erase motive))
+          (.inl (MiniKernel.liftBy 1 0 (.sum (erase left) (erase right)))
+            (.var 0)))) := by
+    simpa [erase, erase_lift] using hleftCase.sound
+  have hrightCaseTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase rightCase) (.pi (erase right)
+        (.app (MiniKernel.liftBy 1 0 (erase motive))
+          (.inr (MiniKernel.liftBy 1 0 (.sum (erase left) (erase right)))
+            (.var 0)))) := by
+    simpa [erase, erase_lift] using hrightCase.sound
+  have hrightLiftScope : MiniKernel.Scoped ((context.map erase).length + 1)
+      (MiniKernel.liftBy 1 0 reduced) := by
+    simpa using MiniKernel.liftBy_preserves_scoped 1 (context.map erase).length
+      0 reduced hrightReducedScope.1
+  have hsumReducedLiftScope : MiniKernel.Scoped ((context.map erase).length + 1)
+      (MiniKernel.liftBy 1 0 (.sum (erase left) reduced)) := by
+    simpa using MiniKernel.liftBy_preserves_scoped 1 (context.map erase).length
+      0 (.sum (erase left) reduced) hsumReducedScope.1
+  have hmotiveLiftScope : MiniKernel.Scoped ((context.map erase).length + 1)
+      (MiniKernel.liftBy 1 0 (erase motive)) := by
+    simpa using MiniKernel.liftBy_preserves_scoped 1 (context.map erase).length
+      0 (erase motive) ((MiniKernel.DependentPi.HasTypeSum.scoped
+        hmotiveTyped' hcontext.scoped).1)
+  have hleftCaseTypeConversion : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length
+      (.pi (erase left) (.app (MiniKernel.liftBy 1 0 (erase motive))
+        (.inl (MiniKernel.liftBy 1 0 (.sum (erase left) (erase right))) (.var 0))))
+      (.pi (erase left) (.app (MiniKernel.liftBy 1 0 (erase motive))
+        (.inl (MiniKernel.liftBy 1 0 (.sum (erase left) reduced)) (.var 0)))) := by
+    have htargetScope : MiniKernel.Scoped (context.map erase).length
+        (.pi (erase left) (.app (MiniKernel.liftBy 1 0 (erase motive))
+          (.inl (MiniKernel.liftBy 1 0 (.sum (erase left) reduced)) (.var 0)))) := by
+      have hleftScope :=
+        (MiniKernel.DependentPi.HasTypeSum.scoped hleftTyped hcontext.scoped).1
+      simpa [MiniKernel.Scoped, List.length_map] using
+        (show MiniKernel.Scoped (context.map erase).length (erase left) ∧
+          MiniKernel.Scoped ((context.map erase).length + 1)
+            (MiniKernel.liftBy 1 0 (erase motive)) ∧
+          MiniKernel.Scoped ((context.map erase).length + 1)
+            (MiniKernel.liftBy 1 0 (.sum (erase left) reduced)) from
+          ⟨hleftScope, hmotiveLiftScope, hsumReducedLiftScope⟩)
+    exact ⟨.pi (.refl _) (.app (.refl _)
+      (.inl hsumLiftedConversion (.refl _))),
+      (MiniKernel.DependentPi.HasTypeSum.scoped hleftCaseTyped
+        hcontext.scoped).2, htargetScope⟩
+  have hrightCaseTypeConversion : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length
+      (.pi (erase right) (.app (MiniKernel.liftBy 1 0 (erase motive))
+        (.inr (MiniKernel.liftBy 1 0 (.sum (erase left) (erase right))) (.var 0))))
+      (.pi reduced (.app (MiniKernel.liftBy 1 0 (erase motive))
+        (.inr (MiniKernel.liftBy 1 0 (.sum (erase left) reduced)) (.var 0)))) := by
+    have htargetScope : MiniKernel.Scoped (context.map erase).length
+        (.pi reduced (.app (MiniKernel.liftBy 1 0 (erase motive))
+          (.inr (MiniKernel.liftBy 1 0 (.sum (erase left) reduced)) (.var 0)))) := by
+      simpa [MiniKernel.Scoped, List.length_map] using
+        (show MiniKernel.Scoped (context.map erase).length reduced ∧
+          MiniKernel.Scoped ((context.map erase).length + 1)
+            (MiniKernel.liftBy 1 0 (erase motive)) ∧
+          MiniKernel.Scoped ((context.map erase).length + 1)
+            (MiniKernel.liftBy 1 0 (.sum (erase left) reduced)) from
+          ⟨hrightReducedScope.1, hmotiveLiftScope, hsumReducedLiftScope⟩)
+    exact ⟨.pi hrightConversion (.app (.refl _)
+      (.inr hsumLiftedConversion (.refl _))),
+      (MiniKernel.DependentPi.HasTypeSum.scoped hrightCaseTyped
+        hcontext.scoped).2, htargetScope⟩
+  have hleftCaseTyped' := MiniKernel.DependentPi.HasTypeSum.convert hleftCaseTyped
+    hleftCaseTypeConversion
+  have hrightCaseTyped' := MiniKernel.DependentPi.HasTypeSum.convert hrightCaseTyped
+    hrightCaseTypeConversion
+  have htargetTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase target) (.sum (erase left) (erase right)) := by
+    simpa [erase] using htarget.sound
+  have htargetTyped' := MiniKernel.DependentPi.HasTypeSum.convert htargetTyped
+    hsumScopedConversion
+  have hrecTyped := MiniKernel.DependentPi.HasTypeSum.sumRec
+    hleftTyped hrightReducedTyped hmotiveTyped' hleftCaseTyped' hrightCaseTyped'
+    htargetTyped'
+  exact ⟨.refl _, by simpa [erase] using hrecTyped⟩
+
 /-- The recursive root-let chain result transports through an arbitrary
 well-typed runtime context, instantiating both reduct and inferred type. -/
 theorem RustLetChainInferFragment.sound_runtimeContext {maxLevel : Nat}
