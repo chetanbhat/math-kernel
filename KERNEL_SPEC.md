@@ -1315,6 +1315,8 @@ result type through the step-field reduction.
 `natRecMotive_sound` transports the base and step case typings when a let-chain
 reduces the motive, then converts the dependent result type back to the source
 motive's inferred type.
+`sumRecTarget_sound` lifts let-chain reduction through a sum elimination's
+scrutinee and transports its dependent motive result type.
 `unitRecTarget_sound` proves the corresponding dependent result transport for
 the Unit recursor. `emptyRecProof_sound` lifts proof-term reductions under
 empty elimination while retaining the motive as its result type.
