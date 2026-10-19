@@ -7524,6 +7524,14 @@ inductive RustSumInferFragment (maxLevel : Nat) :
       RustSumInferFragment maxLevel context fn (.pi name domain codomain) →
       RustSumInferFragment maxLevel context arg domain →
       RustSumInferFragment maxLevel context (.app fn arg) (substTop arg codomain)
+  | pair {context : RustContext} {domain codomain first second : RustTerm}
+      {i j : Nat} :
+      RustSumInferFragment maxLevel context domain (.sort i) →
+      RustSumInferFragment maxLevel (domain :: context) codomain (.sort j) →
+      RustSumInferFragment maxLevel context first domain →
+      RustSumInferFragment maxLevel context second (substTop first codomain) →
+      RustSumInferFragment maxLevel context (.pair (.sigma domain codomain) first second)
+        (.sigma domain codomain)
   | pi {context : RustContext} {name : String} {domain codomain : RustTerm}
       {i j : Nat} :
       RustSumInferFragment maxLevel context domain (.sort i) →
@@ -7581,6 +7589,9 @@ theorem RustSumInferFragment.sound {maxLevel : Nat} {context : RustContext}
   | app hfn harg ihfn iharg =>
       simpa only [erase, erase_substTop] using
         (MiniKernel.DependentPi.HasTypeSum.app ihfn iharg)
+  | pair hdomain hcodomain hfirst hsecond ihdomain ihcodomain ihfirst ihsecond =>
+      refine MiniKernel.DependentPi.HasTypeSum.pair ihdomain ihcodomain ihfirst ?_
+      simpa only [erase, erase_substTop] using ihsecond
   | pi hdomain hcodomain ihdomain ihcodomain => exact .pi ihdomain ihcodomain
   | sigma hdomain hcodomain ihdomain ihcodomain => exact .sigma ihdomain ihcodomain
   | sum hleft hright ihleft ihright => exact .sum ihleft ihright
@@ -7872,6 +7883,16 @@ def rustInferPrimitiveSumTree (maxLevel : Nat) (context : RustContext) :
             some (substTop arg codomain)
           else none
       | _ => none
+  | .pair (.sigma domain codomain) first second =>
+      match rustInferPrimitiveSumTree maxLevel context (.sigma domain codomain) with
+      | some (.sort _) =>
+          if rustInferPrimitiveSumTree maxLevel context first == some domain then
+            if rustInferPrimitiveSumTree maxLevel context second ==
+                some (substTop first codomain) then
+              some (.sigma domain codomain)
+            else none
+          else none
+      | _ => none
   | .pi name domain codomain =>
       match rustInferPrimitiveSumTree maxLevel context domain with
       | some (.sort domainLevel) =>
@@ -7953,6 +7974,13 @@ example :
   decide
 
 example :
+    let sumTy := RustTerm.sum .unit .empty
+    rustInferPrimitiveSumTree 8 []
+      (.pair (.sigma .natTy sumTy) (.natLit 2) (.inl sumTy .star)) =
+      some (.sigma .natTy sumTy) := by
+  decide
+
+example :
     let sumTy := RustTerm.sum .natTy .empty
     let motiveType := RustTerm.pi "s" sumTy (.sort 1)
     let leftCaseType := RustTerm.pi "a" .natTy
@@ -8007,6 +8035,41 @@ theorem rustInferPrimitiveSumTree_sound {maxLevel : Nat} {context : RustContext}
                 exact .app (ihFn hcontext hfn) (ihArg hcontext harg')
               · simp [hfn, harg] at hresult
           | _ => simp [hfn] at hresult
+  | pair annotation first second ihAnnotation ihFirst ihSecond =>
+      cases annotation with
+      | sigma domain codomain =>
+          unfold rustInferPrimitiveSumTree at hresult
+          cases hannotation : rustInferPrimitiveSumTree maxLevel context
+              (.sigma domain codomain) with
+          | none => simp [hannotation] at hresult
+          | some annotationType =>
+              cases annotationType with
+              | sort level =>
+                  by_cases hfirst : rustInferPrimitiveSumTree maxLevel context first ==
+                      some domain
+                  · have hfirst' : rustInferPrimitiveSumTree maxLevel context first =
+                        some domain := beq_iff_eq.mp hfirst
+                    by_cases hsecond : rustInferPrimitiveSumTree maxLevel context second ==
+                        some (substTop first codomain)
+                    · have hsecond' : rustInferPrimitiveSumTree maxLevel context second =
+                          some (substTop first codomain) := beq_iff_eq.mp hsecond
+                      simp [hannotation, hfirst, hsecond] at hresult
+                      cases hresult
+                      have hann := ihAnnotation hcontext hannotation
+                      cases hann with
+                      | sigma hdomain hcodomain =>
+                          exact .pair hdomain hcodomain (ihFirst hcontext hfirst')
+                            (ihSecond hcontext hsecond')
+                      | core hcore =>
+                          cases hcore with
+                          | sigma hdomain hcodomain =>
+                              exact .pair (.core hdomain) (.core hcodomain)
+                                (ihFirst hcontext hfirst') (ihSecond hcontext hsecond')
+                    · simp [hannotation, hfirst, hsecond] at hresult
+                  · simp [hannotation, hfirst] at hresult
+              | _ => simp [hannotation] at hresult
+      | _ =>
+          simp [rustInferPrimitiveSumTree, rustInferPrimitive] at hresult
   | pi name domain codomain ihDomain ihCodomain =>
       unfold rustInferPrimitiveSumTree at hresult
       cases hdomain : rustInferPrimitiveSumTree maxLevel context domain with

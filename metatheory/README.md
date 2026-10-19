@@ -623,7 +623,10 @@ Pi, Sigma, and lambda inference in the recursive evaluator now traverse
 their domains and bodies using the Sum model; the body proof extends
 `ContextOKSum` with the well-typed domain. Application checks a recursively
 inferred argument against the function's inferred domain. Computation covers
-Sum under binders and an application of a function over Sum.
+Sum under binders and an application of a function over Sum. Pair inference
+also traverses its Sigma annotation and checks both components, including the
+second component after dependent substitution; a fixture pairs a Nat witness
+with a disjunction proof.
 The recursive reference evaluator now also has an exact-shape `sumRec` case.
 Its premise-extraction theorem exposes the precise motive, branch, and target
 inference results required by `RustSumInferFragment.sumRec`; the tree
