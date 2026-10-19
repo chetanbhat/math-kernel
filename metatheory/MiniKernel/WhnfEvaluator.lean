@@ -839,6 +839,23 @@ theorem rustWhnfFuel_eqRecRefl_exactBoundary :
         (.refl .natTy .zero)) = none := by
   constructor <;> simp [rustWhnfFuel, WhnfFuelResult.weakenTo]
 
+/-- Exact boundaries for projections from an already constructed dependent
+pair. The selected field is evaluated with the residual shared fuel. -/
+theorem rustWhnfFuel_pairProjections_exactBoundary :
+    rustWhnfFuel [] [] 3 (.fst (.pair (.const "S") .zero .star)) =
+      some (⟨.zero, ⟨0, by omega⟩⟩ : WhnfFuelResult 3) ∧
+    rustWhnfFuel [] [] 2 (.fst (.pair (.const "S") .zero .star)) = none ∧
+    rustWhnfFuel [] [] 3 (.snd (.pair (.const "S") .zero .star)) =
+      some (⟨.star, ⟨0, by omega⟩⟩ : WhnfFuelResult 3) ∧
+    rustWhnfFuel [] [] 2 (.snd (.pair (.const "S") .zero .star)) = none := by
+  constructor
+  · simp [rustWhnfFuel, WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm]
+  constructor
+  · simp [rustWhnfFuel]
+  constructor
+  · simp [rustWhnfFuel, WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm]
+  · simp [rustWhnfFuel]
+
 /-- Fst evaluates the pair expression, contracts a pair head, and continues
 on the first field using its residual budget. -/
 theorem rustWhnfFuel_fstPairBranch (context : RustRuntimeContext)

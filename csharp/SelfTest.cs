@@ -304,8 +304,31 @@ public static class SelfTest
                 if (e.Message != "reduction fuel exhausted") throw;
             }
             Equal(new Term.NatLit(7), Eval(eqRecRefl));
-            Equal(new Term.Zero(), Eval(new Term.Fst(new Term.Pair(Opaque("S"), new Term.Zero(), new Term.Star()))));
-            Equal(new Term.Star(), Eval(new Term.Snd(new Term.Pair(Opaque("S"), new Term.Zero(), new Term.Star()))));
+            var pair = new Term.Pair(Opaque("S"), new Term.Zero(), new Term.Star());
+            var fstPair = new Term.Fst(pair);
+            Equal(new Term.Zero(), Kernel.Whnf(env, Ctx.Empty, fstPair, new Fuel(3)));
+            try
+            {
+                Kernel.Whnf(env, Ctx.Empty, fstPair, new Fuel(2));
+                throw new KernelException("insufficient fst pair fuel was accepted");
+            }
+            catch (KernelException e) when (e.Message != "insufficient fst pair fuel was accepted")
+            {
+                if (e.Message != "reduction fuel exhausted") throw;
+            }
+            Equal(new Term.Zero(), Eval(fstPair));
+            var sndPair = new Term.Snd(pair);
+            Equal(new Term.Star(), Kernel.Whnf(env, Ctx.Empty, sndPair, new Fuel(3)));
+            try
+            {
+                Kernel.Whnf(env, Ctx.Empty, sndPair, new Fuel(2));
+                throw new KernelException("insufficient snd pair fuel was accepted");
+            }
+            catch (KernelException e) when (e.Message != "insufficient snd pair fuel was accepted")
+            {
+                if (e.Message != "reduction fuel exhausted") throw;
+            }
+            Equal(new Term.Star(), Eval(sndPair));
             Equal(new Term.App(Opaque("left"), new Term.Zero()), Eval(new Term.SumRec(Opaque("m"), Opaque("left"), Opaque("right"),
                 new Term.Inl(Opaque("Sum"), new Term.Zero()))));
             Equal(new Term.App(Opaque("right"), new Term.Star()), Eval(new Term.SumRec(Opaque("m"), Opaque("left"), Opaque("right"),

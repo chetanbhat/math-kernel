@@ -584,10 +584,23 @@ fn whnf_root_reduction_cases_match_the_model() {
     assert_eq!(whnf(&env, &context, &eqrec_refl, &mut short_eqrec_fuel).unwrap_err(), "reduction fuel exhausted");
     assert_eq!(short_eqrec_fuel, 0);
     assert_eq!(evaluate(eqrec_refl), Term::NatLit(7));
-    assert_eq!(evaluate(Term::Fst(Box::new(Term::Pair(
-        Box::new(opaque("S")), Box::new(Term::Zero), Box::new(Term::Star))))), Term::Zero);
-    assert_eq!(evaluate(Term::Snd(Box::new(Term::Pair(
-        Box::new(opaque("S")), Box::new(Term::Zero), Box::new(Term::Star))))), Term::Star);
+    let pair = Term::Pair(Box::new(opaque("S")), Box::new(Term::Zero), Box::new(Term::Star));
+    let fst_pair = Term::Fst(Box::new(pair.clone()));
+    let mut exact_fst_fuel = 3;
+    assert_eq!(whnf(&env, &context, &fst_pair, &mut exact_fst_fuel).unwrap(), Term::Zero);
+    assert_eq!(exact_fst_fuel, 0);
+    let mut short_fst_fuel = 2;
+    assert_eq!(whnf(&env, &context, &fst_pair, &mut short_fst_fuel).unwrap_err(), "reduction fuel exhausted");
+    assert_eq!(short_fst_fuel, 0);
+    assert_eq!(evaluate(fst_pair), Term::Zero);
+    let snd_pair = Term::Snd(Box::new(pair));
+    let mut exact_snd_fuel = 3;
+    assert_eq!(whnf(&env, &context, &snd_pair, &mut exact_snd_fuel).unwrap(), Term::Star);
+    assert_eq!(exact_snd_fuel, 0);
+    let mut short_snd_fuel = 2;
+    assert_eq!(whnf(&env, &context, &snd_pair, &mut short_snd_fuel).unwrap_err(), "reduction fuel exhausted");
+    assert_eq!(short_snd_fuel, 0);
+    assert_eq!(evaluate(snd_pair), Term::Star);
     assert_eq!(evaluate(Term::SumRec(
         Box::new(opaque("m")), Box::new(opaque("left")), Box::new(opaque("right")),
         Box::new(Term::Inl(Box::new(opaque("Sum")), Box::new(Term::Zero))))),

@@ -484,6 +484,7 @@ import MiniKernel.DefeqEvaluator
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_natRecSucc_exactBoundary
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_natRecCompactSucc_exactBoundary
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_eqRecRefl_exactBoundary
+#print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_pairProjections_exactBoundary
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_eqFamilyBeta
 #print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveSumTree_typed
 #print axioms MiniKernel.PortCorrespondence.RustSumInferFragment.sumRec_ofFuelledMotive
