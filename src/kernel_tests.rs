@@ -609,7 +609,14 @@ fn whnf_root_reduction_cases_match_the_model() {
     assert_eq!(evaluate(natrec_succ), expected_succ);
     let expected_literal_succ = Term::App(Box::new(Term::App(step.clone(), Box::new(Term::NatLit(0)))),
         Box::new(Term::NatRec(motive.clone(), base.clone(), step.clone(), Box::new(Term::NatLit(0)))));
-    assert_eq!(evaluate(Term::NatRec(motive.clone(), base.clone(), step.clone(), Box::new(Term::NatLit(1)))), expected_literal_succ);
+    let natrec_literal_succ = Term::NatRec(motive.clone(), base.clone(), step.clone(), Box::new(Term::NatLit(1)));
+    let mut exact_literal_fuel = 5;
+    assert_eq!(whnf(&env, &context, &natrec_literal_succ, &mut exact_literal_fuel).unwrap(), expected_literal_succ);
+    assert_eq!(exact_literal_fuel, 0);
+    let mut short_literal_fuel = 4;
+    assert_eq!(whnf(&env, &context, &natrec_literal_succ, &mut short_literal_fuel).unwrap_err(), "reduction fuel exhausted");
+    assert_eq!(short_literal_fuel, 0);
+    assert_eq!(evaluate(natrec_literal_succ), expected_literal_succ);
     assert_eq!(evaluate(Term::EmptyRec(Box::new(opaque("m")), Box::new(opaque("p")))),
         Term::EmptyRec(Box::new(opaque("m")), Box::new(opaque("p"))));
 }

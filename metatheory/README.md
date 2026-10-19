@@ -482,6 +482,9 @@ The unary-successor branch now has a matching exact theorem: fuel five
 normalizes the recursor and successor target, then the generated application
 to its opaque step head; fuel four exhausts. Rust and C# tests assert that
 result and boundary too.
+The compact numeral successor at numeral one has the same exact boundary:
+fuel five returns the generated application over predecessor literal zero,
+while fuel four exhausts. Rust and C# tests pin that result and both bounds.
 Exact fuel-aware branch theorems now connect successful model equations
 for lambda/non-lambda applications, definition and context-value unfolding,
 let substitution, EmptyRec proof normalization, all four unary/compact NatRec

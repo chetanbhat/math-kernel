@@ -723,6 +723,43 @@ theorem rustWhnfFuel_natRecSucc_exactBoundary :
       WhnfFuelResult.mapTerm] using hsuccess.1
   · simp [rustWhnfFuel, hshortTarget, shortTargetResult, hshortContinuation]
 
+/-- Compact numeral successor NatRec uses the predecessor literal and the
+same shared fuel boundary as the unary successor representation. -/
+theorem rustWhnfFuel_natRecCompactSucc_exactBoundary :
+    rustWhnfFuel [] [] 5
+      (.natRec (.const "m") (.natLit 9) (.const "step") (.natLit 1)) =
+        some (⟨.app (.app (.const "step") (.natLit 0))
+          (.natRec (.const "m") (.natLit 9) (.const "step") (.natLit 0)),
+          ⟨0, by omega⟩⟩ : WhnfFuelResult 5) ∧
+    rustWhnfFuel [] [] 4
+      (.natRec (.const "m") (.natLit 9) (.const "step") (.natLit 1)) = none := by
+  let continuation : RustTerm :=
+    .app (.app (.const "step") (.natLit 0))
+      (.natRec (.const "m") (.natLit 9) (.const "step") (.natLit 0))
+  have hfunction : rustWhnfFuel [] [] 2 (.app (.const "step") (.natLit 0)) =
+      some (⟨.app (.const "step") (.natLit 0), ⟨0, by omega⟩⟩ : WhnfFuelResult 2) := by
+    simp [rustWhnfFuel, WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm] <;> rfl
+  have hcontinuation : rustWhnfFuel [] [] 3 continuation =
+      some (⟨continuation, ⟨0, by omega⟩⟩ : WhnfFuelResult 3) := by
+    simp [continuation, rustWhnfFuel, hfunction, WhnfFuelResult.weakenTo,
+      WhnfFuelResult.mapTerm]
+  have htarget : rustWhnfFuel [] [] 4 (.natLit 1) =
+      some (⟨.natLit 1, ⟨3, by omega⟩⟩ : WhnfFuelResult 4) := by
+    simp [rustWhnfFuel]
+  have hcontinuation' : rustWhnfFuel [] [] 3
+      (.app (.app (.const "step") (.natLit 0))
+        (.natRec (.const "m") (.natLit 9) (.const "step") (.natLit 0))) =
+      some (⟨.app (.app (.const "step") (.natLit 0))
+        (.natRec (.const "m") (.natLit 9) (.const "step") (.natLit 0)),
+        ⟨0, by omega⟩⟩ : WhnfFuelResult 3) := by
+    simpa [continuation] using hcontinuation
+  constructor
+  · rw [rustWhnfFuel, htarget]
+    simp only [if_neg (show ¬ (1 = 0) by decide)]
+    rw [hcontinuation']
+    rfl
+  · simp [rustWhnfFuel]
+
 /-- Compact positive numerals use the predecessor literal in both the
 generated step application and recursive NatRec call. -/
 theorem rustWhnfFuel_natRecNumeralSuccBranch (context : RustRuntimeContext)
