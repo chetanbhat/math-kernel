@@ -50,11 +50,18 @@ require("C# recursive intro", csharp,
         "ElabIntroProof(RawTerm raw, RawTerm expected, List<string> scope)",
         'Atom("intro")', "ElabProof(items[1], expectedItems[2], scope)",
         "ElabProof(RawTerm raw, RawTerm expected, List<string> scope)")
+require("Rust symmetry expansion", rust,
+        "fn elab_symm_proof(", 'head == "symm"', "Term::EqRec(",
+        "let proof = elab_proof(body, &proof_type, scope)?")
+require("C# symmetry expansion", csharp,
+        "ElabSymmProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        'Atom("symm")', "new Term.EqRec(", "Term proof = ElabProof(items[1], proofType, scope);")
 require("Shared induction regression", example,
         "(induction", "(def addZeroLeft", "(succCong", "(app addZeroLeft 5)")
 require("Shared cases regression", example,
         "(cases", "(Prop.Forall (n : Nat) (Eq Nat n n))")
 require("Shared rfl regression", example, "(check rfl", "(Eq Nat (app (app add one) one) two)")
+require("Shared symmetry regression", example, "(symm h)", "symmetricByIntro")
 require("Nested binder regressions", example,
         "(intro", "diagonalByInduction", "diagonalByCases", "(Eq Nat n n)")
 require("Exact Rust induction expansion regression", rust,
@@ -71,5 +78,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust and C# expand intro, rfl, Nat induction, and cases to core terms.")
+print("Proof-sugar guard passed: Rust and C# expand intro, rfl, equality symmetry, Nat induction, and cases to core terms.")
 print("This source guard and shared example are regression evidence, not a proof of arbitrary parser refinement.")

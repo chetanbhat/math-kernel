@@ -96,8 +96,9 @@ elaboration, and the kernel never sees them again.
   notation elaborated to existing core types (`Pi`, `Sigma`, `Sum`, `Empty`).
 - [`examples/nat.mk`](examples/nat.mk) — addition by recursion, with
   `1 + 1 = 2` proved by computation (`rfl` after reduction), plus checked
-  `intro`, Nat induction, and cases forms. It proves `0 + n = n` and exercises
-  nested binder lifting in both induction and cases expansions.
+  `intro`, Nat induction and cases, reflexivity, and equality symmetry forms.
+  It proves `0 + n = n` and exercises nested binder lifting in induction and
+  cases expansions.
 - [`arithmetic/README.md`](arithmetic/README.md) — the proof map and
   regeneration instructions for the complete prime-factorization example.
 - [`scripts/generate_arithmetic.py`](scripts/generate_arithmetic.py) — an

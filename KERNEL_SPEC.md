@@ -65,8 +65,11 @@ the lambda binder, motive, and `NatRec` target from that expected type. The
 cases form supplies a zero proof and a function proving the successor case;
 its expansion inserts and ignores the `NatRec` induction-hypothesis binder.
 For an expected equality `(Eq A lhs rhs)`, `rfl` constructs `refl A lhs`; the
-ordinary checker still verifies `lhs` and `rhs` by definitional equality. The
-ordinary checker validates every generated term. These macros are untrusted
+ordinary checker still verifies `lhs` and `rhs` by definitional equality.
+`(symm PROOF)` elaborates `PROOF` against `(Eq A rhs lhs)` and constructs the
+corresponding `EqRec` with motive `fun y e => Eq A y rhs`; the kernel checks
+the dependent elimination and supplied proof. The ordinary checker validates
+every generated term. These macros are untrusted
 syntax sugar and add no typing rule or trusted kernel operation. Nested tactic
 blocks, automatic goal solving, and induction over other datatypes are not
 provided. The introduction form can nest; it adds no new typing rule.

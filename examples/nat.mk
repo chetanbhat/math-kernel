@@ -93,3 +93,12 @@
 ; target. Right identity (add n zero = n) computes directly to the base n.
 (check (refl Nat (app (app add zero) two))
        (Eq Nat (app (app add zero) two) two))
+
+; Equality symmetry is proof sugar over EqRec; the kernel checks the
+; generated dependent motive and the supplied equality proof.
+(def symmetricByIntro
+  (pi (n : Nat) (pi (m : Nat)
+    (pi (h : (Eq Nat n m)) (Eq Nat m n))))
+  (intro (intro (intro (symm h)))))
+(check (app (app (app symmetricByIntro 3) 3) (refl Nat 3))
+       (Eq Nat 3 3))

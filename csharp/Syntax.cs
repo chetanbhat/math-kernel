@@ -20,7 +20,8 @@ namespace MiniKernel;
 /// The <c>rfl</c> form constructs <c>Refl</c> from the expected equality;
 /// conversion remains checked by the kernel.
 /// <c>(intro BODY)</c> recursively introduces the expected Pi binder and
-/// elaborates <c>BODY</c> against the codomain.
+/// elaborates <c>BODY</c> against the codomain. <c>(symm PROOF)</c> expands
+/// equality symmetry through the existing <c>EqRec</c> constructor.
 /// </summary>
 public abstract record RawTerm
 {
@@ -643,12 +644,41 @@ public static class Syntax
         return new Term.Lam(name, domain, body);
     }
 
+    /// <summary>Elaborate symmetry through the existing identity eliminator.</summary>
+    private static Term? ElabSymmProof(RawTerm raw, RawTerm expected, List<string> scope)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0
+            || items[0] is not RawTerm.Atom("symm"))
+            return null;
+        if (items.Length != 2)
+            throw new KernelException("usage: (symm PROOF)");
+        if (expected is not RawTerm.Seq(var eqItems) || eqItems.Length != 4
+            || eqItems[0] is not RawTerm.Atom("Eq"))
+            throw new KernelException("symm proof expects an equality goal `(Eq A lhs rhs)`");
+        Term ty = ElabTerm(eqItems[1], scope);
+        Term lhs = ElabTerm(eqItems[2], scope);
+        Term rhs = ElabTerm(eqItems[3], scope);
+        RawTerm proofType = new RawTerm.Seq([
+            new RawTerm.Atom("Eq"), eqItems[1], eqItems[3], eqItems[2]]);
+        Term proof = ElabProof(items[1], proofType, scope);
+        Term shiftedTy1 = Kernel.Shift(ty, 0, 1);
+        Term shiftedTy2 = Kernel.Shift(ty, 0, 2);
+        Term shiftedRhs1 = Kernel.Shift(rhs, 0, 1);
+        Term shiftedRhs2 = Kernel.Shift(rhs, 0, 2);
+        var innerDomain = new Term.Eq(shiftedTy1, shiftedRhs1, new Term.Bound(0));
+        var motiveResult = new Term.Eq(shiftedTy2, new Term.Bound(1), shiftedRhs2);
+        var motive = new Term.Lam("_symm_target", Kernel.Shift(ty, 0, 1),
+            new Term.Lam("_symm_eq", innerDomain, motiveResult));
+        return new Term.EqRec(ty, rhs, motive, new Term.Refl(ty, rhs), lhs, proof);
+    }
+
     private static Term ElabProof(RawTerm raw, RawTerm expected, List<string> scope)
     {
         Term? elaborated = ElabIntroProof(raw, expected, scope)
             ?? ElabInductionProof(raw, expected, scope)
             ?? ElabNatCasesProof(raw, expected, scope)
-            ?? ElabRflProof(raw, expected, scope);
+            ?? ElabRflProof(raw, expected, scope)
+            ?? ElabSymmProof(raw, expected, scope);
         return elaborated ?? ElabTerm(raw, scope);
     }
 

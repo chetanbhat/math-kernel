@@ -140,8 +140,10 @@ independent expansion evidence; it does not prove that the parsers or
 elaborators refine the Lean model for arbitrary source input.
 
 Rust and C# now accept recursive `(intro BODY)` proofs for Pi goals, plus
-`(induction BASE STEP)`, `(cases ZERO_CASE SUCCESSOR_CASE)`, and `rfl` proof
-forms. They elaborate to ordinary lambda, `NatRec`, and `Refl` terms; the
+`(induction BASE STEP)`, `(cases ZERO_CASE SUCCESSOR_CASE)`, `rfl`, and
+`(symm PROOF)` proof forms. Symmetry expands through the existing `EqRec`
+constructor with a dependent motive; the ordinary kernel checks it. They
+elaborate to ordinary lambda, `NatRec`, `Refl`, and `EqRec` terms; the
 kernel checks all generated terms and still decides endpoint conversion.
 `examples/nat.mk` proves `0 + n = n` and checks nested binder lifting for
 induction and cases. This leaves the trusted calculus and Lean metatheory

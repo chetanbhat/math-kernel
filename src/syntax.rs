@@ -36,7 +36,8 @@
 //! (Prop.Imp A B), (Prop.Iff A B), (Prop.Not A),
 //! (Prop.Forall (X : A) B), and (Prop.Exists (X : A) B)
 //! Proof sugar: `rfl` for equality goals, `(intro BODY)` for Pi goals,
-//! `(induction BASE STEP)`, and `(cases ZERO_CASE SUCCESSOR_CASE)` for Nat
+//! `(induction BASE STEP)`, `(cases ZERO_CASE SUCCESSOR_CASE)` for Nat,
+//! and `(symm PROOF)` for equality symmetry
 //! ```
 //!
 //! A list headed by anything else, e.g. `(add x y)`, is left-nested
@@ -872,6 +873,57 @@ fn elab_intro_proof(
     })())
 }
 
+/// Elaborate symmetry using the kernel's existing identity eliminator. The
+/// generated EqRec motive is checked by the ordinary kernel, including all
+/// de Bruijn shifts under its two binders.
+fn elab_symm_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+) -> Option<Result<Term, String>> {
+    let body = match raw {
+        RawTerm::List(items) if items.len() == 2
+            && matches!(&items[0], RawTerm::Atom(head) if head == "symm") => &items[1],
+        RawTerm::List(items) if !items.is_empty()
+            && matches!(&items[0], RawTerm::Atom(head) if head == "symm") => {
+            return Some(Err("usage: (symm PROOF)".to_string()));
+        }
+        _ => return None,
+    };
+    Some((|| {
+        let items = match expected {
+            RawTerm::List(items)
+                if items.len() == 4 && matches!(&items[0], RawTerm::Atom(head) if head == "Eq") => items,
+            _ => return Err("symm proof expects an equality goal `(Eq A lhs rhs)`".to_string()),
+        };
+        let ty = elab_term(&items[1], scope)?;
+        let lhs = elab_term(&items[2], scope)?;
+        let rhs = elab_term(&items[3], scope)?;
+        let proof_type = RawTerm::List(vec![
+            RawTerm::Atom("Eq".into()), items[1].clone(), items[3].clone(), items[2].clone(),
+        ]);
+        let proof = elab_proof(body, &proof_type, scope)?;
+        let shifted_ty_1 = shift(&ty, 0, 1)?;
+        let shifted_ty_2 = shift(&ty, 0, 2)?;
+        let shifted_rhs_1 = shift(&rhs, 0, 1)?;
+        let shifted_rhs_2 = shift(&rhs, 0, 2)?;
+        let inner_domain = Term::Eq(
+            Box::new(shifted_ty_1), Box::new(shifted_rhs_1), Box::new(Term::Bound(0)),
+        );
+        let motive_result = Term::Eq(
+            Box::new(shifted_ty_2), Box::new(Term::Bound(1)), Box::new(shifted_rhs_2),
+        );
+        let motive = Term::Lam(
+            "_symm_target".into(), Box::new(shift(&ty, 0, 1)?),
+            Box::new(Term::Lam("_symm_eq".into(), Box::new(inner_domain), Box::new(motive_result))),
+        );
+        Ok(Term::EqRec(
+            Box::new(ty.clone()), Box::new(rhs.clone()), Box::new(motive),
+            Box::new(Term::Refl(Box::new(ty), Box::new(rhs))), Box::new(lhs), Box::new(proof),
+        ))
+    })())
+}
+
 fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Result<Term, String> {
     if let Some(result) = elab_intro_proof(raw, expected, scope) {
         return result;
@@ -883,6 +935,9 @@ fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Res
         return result;
     }
     if let Some(result) = elab_rfl_proof(raw, expected, scope) {
+        return result;
+    }
+    if let Some(result) = elab_symm_proof(raw, expected, scope) {
         return result;
     }
     elab_term(raw, scope)
@@ -1051,6 +1106,13 @@ mod tests {
             panic!("expected direct check declaration")
         };
         assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap());
+    }
+
+    #[test]
+    fn symmetry_proof_sugar_checks_via_eqrec() {
+        elaborate_source("(check (symm rfl) (Eq Nat zero zero))").unwrap();
+        let error = elaborate_source("(check (symm rfl) Nat)").unwrap_err();
+        assert!(error.contains("expects an equality goal"), "{error}");
     }
 
     #[test]
