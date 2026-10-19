@@ -5366,8 +5366,7 @@ theorem rustDefeqFuel_lambdaBranch_success_sound
     (hih : ∀ {subContext : RustRuntimeContext} {subFuel : Nat}
       {subLeft subRight : RustTerm} {subResult : RustDefeqFuelResult subFuel},
       subFuel < fuel + 1 → rustDefeqFuel subContext [] subFuel subLeft subRight = some subResult →
-      subResult.equal = true → MiniKernel.DependentPi.ScopedConv
-        (instantiatedRuntimeContext subContext).length
+      subResult.equal = true → MiniKernel.DependentPi.Conv
         (instantiateRuntimeTerm subContext (erase subLeft))
         (instantiateRuntimeTerm subContext (erase subRight)))
     (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
@@ -5379,7 +5378,7 @@ theorem rustDefeqFuel_lambdaBranch_success_sound
     hleftWhnf hrightWhnf hleftShape hrightShape hdomain hdomainTrue hbody hbodyTrue
   have hconv := rustDefeqFuel_lambdaBranch_inductionStep_conv context
     hleftWhnf hrightWhnf hleftShape hrightShape hdomain hdomainTrue hbody hbodyTrue
-    (fun hlt heval' htrue => (hih hlt heval' htrue).1)
+    (fun hlt heval' htrue => hih hlt heval' htrue)
   rw [hcontrol] at heval
   injection heval with heq
   subst result
@@ -5414,8 +5413,7 @@ theorem rustDefeqFuel_piBranch_success_sound
     (hih : ∀ {subContext : RustRuntimeContext} {subFuel : Nat}
       {subLeft subRight : RustTerm} {subResult : RustDefeqFuelResult subFuel},
       subFuel < fuel + 1 → rustDefeqFuel subContext [] subFuel subLeft subRight = some subResult →
-      subResult.equal = true → MiniKernel.DependentPi.ScopedConv
-        (instantiatedRuntimeContext subContext).length
+      subResult.equal = true → MiniKernel.DependentPi.Conv
         (instantiateRuntimeTerm subContext (erase subLeft))
         (instantiateRuntimeTerm subContext (erase subRight)))
     (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
@@ -5427,7 +5425,7 @@ theorem rustDefeqFuel_piBranch_success_sound
     hleftWhnf hrightWhnf hleftShape hrightShape hdomain hdomainTrue hbody hbodyTrue
   have hconv := rustDefeqFuel_piBranch_inductionStep_conv context
     hleftWhnf hrightWhnf hleftShape hrightShape hdomain hdomainTrue hbody hbodyTrue
-    (fun hlt heval' htrue => (hih hlt heval' htrue).1)
+    (fun hlt heval' htrue => hih hlt heval' htrue)
   rw [hcontrol] at heval
   injection heval with heq
   subst result
@@ -5461,8 +5459,7 @@ theorem rustDefeqFuel_sigmaBranch_success_sound
     (hih : ∀ {subContext : RustRuntimeContext} {subFuel : Nat}
       {subLeft subRight : RustTerm} {subResult : RustDefeqFuelResult subFuel},
       subFuel < fuel + 1 → rustDefeqFuel subContext [] subFuel subLeft subRight = some subResult →
-      subResult.equal = true → MiniKernel.DependentPi.ScopedConv
-        (instantiatedRuntimeContext subContext).length
+      subResult.equal = true → MiniKernel.DependentPi.Conv
         (instantiateRuntimeTerm subContext (erase subLeft))
         (instantiateRuntimeTerm subContext (erase subRight)))
     (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
@@ -5474,7 +5471,7 @@ theorem rustDefeqFuel_sigmaBranch_success_sound
     hleftWhnf hrightWhnf hleftShape hrightShape hdomain hdomainTrue hbody hbodyTrue
   have hconv := rustDefeqFuel_sigmaBranch_inductionStep_conv context
     hleftWhnf hrightWhnf hleftShape hrightShape hdomain hdomainTrue hbody hbodyTrue
-    (fun hlt heval' htrue => (hih hlt heval' htrue).1)
+    (fun hlt heval' htrue => hih hlt heval' htrue)
   rw [hcontrol] at heval
   injection heval with heq
   subst result
