@@ -827,6 +827,18 @@ theorem rustWhnfFuel_eqRecReflBranch (context : RustRuntimeContext)
   · simp [rustWhnfFuel, hequationEval, hequationRefl, hproofEval]
   · exact RustRuntimeWhnfMultiStep.eqRecReflBranch hequationTrace hproofTrace
 
+/-- Concrete EqRec-on-reflexivity boundary: normalize the equation to refl,
+then normalize the selected proof using the remaining shared fuel. -/
+theorem rustWhnfFuel_eqRecRefl_exactBoundary :
+    rustWhnfFuel [] [] 3
+      (.eqRec .natTy .zero (.const "m") (.natLit 7) .zero
+        (.refl .natTy .zero)) =
+      some (⟨.natLit 7, ⟨0, by omega⟩⟩ : WhnfFuelResult 3) ∧
+    rustWhnfFuel [] [] 2
+      (.eqRec .natTy .zero (.const "m") (.natLit 7) .zero
+        (.refl .natTy .zero)) = none := by
+  constructor <;> simp [rustWhnfFuel, WhnfFuelResult.weakenTo]
+
 /-- Fst evaluates the pair expression, contracts a pair head, and continues
 on the first field using its residual budget. -/
 theorem rustWhnfFuel_fstPairBranch (context : RustRuntimeContext)

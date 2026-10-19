@@ -482,6 +482,9 @@ The unary-successor branch has a matching exact theorem for every predecessor:
 fuel five normalizes the recursor and successor target, then the generated
 application to its opaque step head; fuel four exhausts. Rust and C# test both
 zero and a nonzero predecessor against that boundary.
+EqRec on reflexivity now has a concrete exact-boundary theorem: fuel three
+normalizes the equation, evaluates the selected proof, and returns its value;
+fuel two exhausts. Rust and C# tests assert the same result and bounds.
 For every positive compact numeral, the model proves the same exact boundary:
 fuel five returns the generated application over its predecessor literal,
 while fuel four exhausts. Rust and C# tests pin the numeral-one instance and

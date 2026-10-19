@@ -780,7 +780,9 @@ exhausts. Rust and C# runtime tests pin the numeral-1 instance. These are concre
 regression slices, not a general implementation proof. Proving that the
 Rust/C# fuel-driven functions implement the Lean evaluator
 model, including bounded arithmetic, fallible substitution, and error outcomes,
-remains open. Let substitution and global definition unfolding
+remains open. EqRec on reflexivity has an exact boundary too: fuel 3
+normalizes the equation, selects the proof, and returns its value; fuel 2
+exhausts. Rust and C# tests pin the same result and bounds. Let substitution and global definition unfolding
 compose their contraction or delta step with a continuation sequence; axioms
 are proved to remain stuck. EqRec-on-reflexivity, projections, SumRec injections,
 and UnitRec-on-star also have target-normalize/contract/continue sequence

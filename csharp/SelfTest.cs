@@ -291,8 +291,19 @@ public static class SelfTest
 
             Equal(new Term.Zero(), Eval(new Term.App(LamIdNat(), new Term.Zero())));
             Equal(One(), Eval(new Term.Let("x", new Term.NatTy(), One(), new Term.Bound(0))));
-            Equal(new Term.NatLit(7), Eval(new Term.EqRec(new Term.NatTy(), new Term.Zero(), Opaque("m"),
-                new Term.NatLit(7), new Term.Zero(), new Term.Refl(new Term.NatTy(), new Term.Zero()))));
+            var eqRecRefl = new Term.EqRec(new Term.NatTy(), new Term.Zero(), Opaque("m"),
+                new Term.NatLit(7), new Term.Zero(), new Term.Refl(new Term.NatTy(), new Term.Zero()));
+            Equal(new Term.NatLit(7), Kernel.Whnf(env, Ctx.Empty, eqRecRefl, new Fuel(3)));
+            try
+            {
+                Kernel.Whnf(env, Ctx.Empty, eqRecRefl, new Fuel(2));
+                throw new KernelException("insufficient EqRec reflexivity fuel was accepted");
+            }
+            catch (KernelException e) when (e.Message != "insufficient EqRec reflexivity fuel was accepted")
+            {
+                if (e.Message != "reduction fuel exhausted") throw;
+            }
+            Equal(new Term.NatLit(7), Eval(eqRecRefl));
             Equal(new Term.Zero(), Eval(new Term.Fst(new Term.Pair(Opaque("S"), new Term.Zero(), new Term.Star()))));
             Equal(new Term.Star(), Eval(new Term.Snd(new Term.Pair(Opaque("S"), new Term.Zero(), new Term.Star()))));
             Equal(new Term.App(Opaque("left"), new Term.Zero()), Eval(new Term.SumRec(Opaque("m"), Opaque("left"), Opaque("right"),

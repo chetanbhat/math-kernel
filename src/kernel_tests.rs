@@ -573,10 +573,17 @@ fn whnf_root_reduction_cases_match_the_model() {
     assert_eq!(evaluate(Term::Let(
         "x".into(), Box::new(Term::NatTy), Box::new(Term::Succ(Box::new(Term::Zero))),
         Box::new(Term::Bound(0)))), Term::Succ(Box::new(Term::Zero)));
-    assert_eq!(evaluate(Term::EqRec(
+    let eqrec_refl = Term::EqRec(
         Box::new(Term::NatTy), Box::new(Term::Zero), Box::new(opaque("m")),
         Box::new(Term::NatLit(7)), Box::new(Term::Zero),
-        Box::new(Term::Refl(Box::new(Term::NatTy), Box::new(Term::Zero))))), Term::NatLit(7));
+        Box::new(Term::Refl(Box::new(Term::NatTy), Box::new(Term::Zero))));
+    let mut exact_eqrec_fuel = 3;
+    assert_eq!(whnf(&env, &context, &eqrec_refl, &mut exact_eqrec_fuel).unwrap(), Term::NatLit(7));
+    assert_eq!(exact_eqrec_fuel, 0);
+    let mut short_eqrec_fuel = 2;
+    assert_eq!(whnf(&env, &context, &eqrec_refl, &mut short_eqrec_fuel).unwrap_err(), "reduction fuel exhausted");
+    assert_eq!(short_eqrec_fuel, 0);
+    assert_eq!(evaluate(eqrec_refl), Term::NatLit(7));
     assert_eq!(evaluate(Term::Fst(Box::new(Term::Pair(
         Box::new(opaque("S")), Box::new(Term::Zero), Box::new(Term::Star))))), Term::Zero);
     assert_eq!(evaluate(Term::Snd(Box::new(Term::Pair(
