@@ -9253,6 +9253,108 @@ theorem RustLetChainInferFragment.eqRecProof_sound {maxLevel : Nat}
     exact hsteps
   · simpa [erase] using hrecTyped
 
+/-- A recursive let-chain in the EqRec value field reduces under the
+recursor. Its endpoint change is transported through the equation premise and
+the dependent motive result type. -/
+theorem RustLetChainInferFragment.eqRecValue_sound {maxLevel : Nat}
+    {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {type left motive proof value equation : RustTerm}
+    {typeLevel motiveLevel : Nat} {xName eName : String}
+    (htype : RustSumInferFragment maxLevel context type (.sort typeLevel))
+    (hleft : RustSumInferFragment maxLevel context left type)
+    (hmotive : RustSumInferFragment maxLevel context motive
+      (.pi xName type
+        (.pi eName (.eq (lift type 0 1) (lift left 0 1) (.bound 0))
+          (.sort motiveLevel))))
+    (hproof : RustSumInferFragment maxLevel context proof
+      (.app (.app motive left) (.refl type left)))
+    (hvalue : RustLetChainInferFragment maxLevel context value type)
+    (hequation : RustSumInferFragment maxLevel context equation
+      (.eq type left value)) :
+    ∃ reduced,
+      MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase (.eqRec type left motive proof value equation))
+        (.eqRec (erase type) (erase left) (erase motive) (erase proof)
+          reduced (erase equation)) ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase)
+        (.eqRec (erase type) (erase left) (erase motive) (erase proof)
+          reduced (erase equation))
+        (erase (.app (.app motive value) equation)) := by
+  obtain ⟨reduced, hvalueSteps, hvalueTyping⟩ := hvalue.sound hcontext
+  have htypeTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase type) (.sort typeLevel) := by simpa [erase] using htype.sound
+  have hleftTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase left) (erase type) := by simpa [erase] using hleft.sound
+  have hmotiveTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase motive) (.pi (erase type)
+        (.pi (.eq (MiniKernel.liftBy 1 0 (erase type))
+          (MiniKernel.liftBy 1 0 (erase left)) (.var 0))
+          (.sort motiveLevel))) := by
+    simpa [erase, erase_lift] using hmotive.sound
+  have hproofTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase proof)
+      (.app (.app (erase motive) (erase left))
+        (.refl (erase type) (erase left))) := by simpa [erase] using hproof.sound
+  have hvalueReducedTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      reduced (erase type) := by simpa [erase] using hvalueTyping
+  have hequationTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase equation) (.eq (erase type) (erase left) (erase value)) := by
+    simpa [erase] using hequation.sound
+  have hvalueConversion : MiniKernel.DependentPi.Conv (erase value) reduced :=
+    hvalueSteps.toCompatibleConv.toConv
+  have htargetEquationType := MiniKernel.DependentPi.HasTypeSum.eq
+    htypeTyped hleftTyped hvalueReducedTyped
+  have hsourceEquationTypeScope :=
+    (MiniKernel.DependentPi.HasTypeSum.scoped hequationTyped hcontext.scoped).2
+  have htargetEquationTypeScope :=
+    (MiniKernel.DependentPi.HasTypeSum.scoped htargetEquationType hcontext.scoped).1
+  have hequationTypeConversion : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length
+      (.eq (erase type) (erase left) (erase value))
+      (.eq (erase type) (erase left) reduced) := by
+    exact ⟨.eq (.refl _) (.refl _) hvalueConversion,
+      hsourceEquationTypeScope, htargetEquationTypeScope⟩
+  have hequationTyped' := MiniKernel.DependentPi.HasTypeSum.convert
+    hequationTyped hequationTypeConversion
+  have hrecTyped := MiniKernel.DependentPi.HasTypeSum.eqRec
+    htypeTyped hleftTyped hmotiveTyped hproofTyped hvalueReducedTyped hequationTyped'
+  have hresultConversion : MiniKernel.DependentPi.Conv
+      (.app (.app (erase motive) reduced) (erase equation))
+      (.app (.app (erase motive) (erase value)) (erase equation)) := by
+    exact .app (.app (.refl _) hvalueConversion.symm) (.refl _)
+  have hsourceResultScope : MiniKernel.Scoped (context.map erase).length
+      (.app (.app (erase motive) (erase value)) (erase equation)) := by
+    have hmotiveScope := (MiniKernel.DependentPi.HasTypeSum.scoped
+      hmotiveTyped hcontext.scoped).1
+    have hvalueScope : MiniKernel.Scoped (context.map erase).length
+        (erase value) := by
+      simpa using hvalue.source_scoped hcontext
+    have hequationScope := (MiniKernel.DependentPi.HasTypeSum.scoped
+      hequationTyped hcontext.scoped).1
+    exact ⟨⟨hmotiveScope, hvalueScope⟩, hequationScope⟩
+  have hresultScope :=
+    MiniKernel.DependentPi.HasTypeSum.scoped hrecTyped hcontext.scoped
+  have hresultScopedConversion : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length
+      (.app (.app (erase motive) reduced) (erase equation))
+      (.app (.app (erase motive) (erase value)) (erase equation)) :=
+    ⟨hresultConversion, hresultScope.2, hsourceResultScope⟩
+  have hfinalTyped :=
+    MiniKernel.DependentPi.HasTypeSum.convert hrecTyped hresultScopedConversion
+  have hsteps := hvalueSteps.map
+    (fun next => .eqRec (erase type) (erase left) (erase motive) (erase proof)
+      next (erase equation))
+    (by intro a b hab; exact .eqRecValue hab)
+  refine ⟨reduced, ?_, ?_⟩
+  · change MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+      (.eqRec (erase type) (erase left) (erase motive) (erase proof)
+        (erase value) (erase equation))
+      (.eqRec (erase type) (erase left) (erase motive) (erase proof)
+        reduced (erase equation))
+    exact hsteps
+  · simpa [erase] using hfinalTyped
+
 /-- The recursive root-let chain result transports through an arbitrary
 well-typed runtime context, instantiating both reduct and inferred type. -/
 theorem RustLetChainInferFragment.sound_runtimeContext {maxLevel : Nat}

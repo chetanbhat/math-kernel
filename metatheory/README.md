@@ -177,8 +177,10 @@ equation field of `EqRec`. Its audited theorem reduces that source field under
 the recursor, applies the declarative `EqRec` rule to the typed reduct, and
 transports the dependent result type back to the original inferred type. The
 companion `eqRecProof_sound` theorem handles lets in the EqRec proof field,
-where the result type stays fixed. Other nested-let positions and
-correspondence to executable Rust/C# inference remain open.
+where the result type stays fixed. `eqRecValue_sound` handles lets in the
+value field by converting the equation premise and the dependent result type
+across the value reduction. Other nested-let positions and correspondence to
+executable Rust/C# inference remain open.
 
 ## Gate for broadening the foundation
 

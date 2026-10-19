@@ -1315,8 +1315,10 @@ empty elimination while retaining the motive as its result type.
 equation field, constructs a typed EqRec at the reduct, and transports its
 dependent result type back to the algorithm's inferred type. This adds one
 recursor field to the let-aware inference slice. `eqRecProof_sound` handles a
-let-chain in the EqRec proof field; its result type stays fixed. Other
-nested-let positions and executable Rust/C# correspondence remain open.
+let-chain in the EqRec proof field; its result type stays fixed.
+`eqRecValue_sound` handles a let-chain in the value field, transporting both
+the equation premise and the dependent result type across the value reduction.
+Other nested-let positions and executable Rust/C# correspondence remain open.
 
 `SuccessfulSortOf` and `SuccessfulCheck` model the public API contracts,
 including `check`'s separate requirement that the expected type itself
