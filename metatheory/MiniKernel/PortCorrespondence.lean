@@ -2996,6 +2996,18 @@ theorem instantiateRuntimeTermAux_pi (context : RustRuntimeContext) (cutoff : Na
       cases hvalue : entry.value <;>
         simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
 
+/-- Runtime instantiation respects the dependent codomain cutoff of Sigma. -/
+theorem instantiateRuntimeTermAux_sigma (context : RustRuntimeContext) (cutoff : Nat)
+    (domain codomain : MiniKernel.Term) :
+    instantiateRuntimeTermAux context cutoff (.sigma domain codomain) =
+      .sigma (instantiateRuntimeTermAux context cutoff domain)
+        (instantiateRuntimeTermAux context (cutoff + 1) codomain) := by
+  induction context generalizing cutoff domain codomain with
+  | nil => rfl
+  | cons entry older ih =>
+      cases hvalue : entry.value <;>
+        simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
+
 /-- Runtime instantiation respects lambda binder depth: the domain uses the
 current cutoff and the body is instantiated beneath the lambda binder. -/
 theorem instantiateRuntimeTermAux_lam (context : RustRuntimeContext) (cutoff : Nat)

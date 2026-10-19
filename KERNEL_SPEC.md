@@ -939,8 +939,9 @@ bodies/codomains at cutoff one. The recursive field conversions remain
 premises for the general theorems. Lambda and Pi theorems now derive both
 field conversions from fuelled WHNF runs, including body or codomain runs
 under the binder, for let-valued contexts when recursive fields are scoped in
-their instantiated contexts. The executable comparator correspondence is
-still incomplete.
+their instantiated contexts. Sigma comparison now has the same field-wise
+result for its dependent codomain. The executable comparator correspondence
+is still incomplete.
 Certified global delta endpoints now also preserve arbitrary
 conversion-wrapped constant typings under a well-formed local prefix, after
 aligning the requested type with the actual variable lookup type. This proves

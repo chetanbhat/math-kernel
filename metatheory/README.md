@@ -179,7 +179,8 @@ WHNF runs, including a body run beneath the binder. Pi comparison now does the
 same for the domain and codomain, with the codomain run under a fresh
 assumption. Both results support let-valued runtime contexts when the
 recursive fields are scoped in their instantiated contexts; they no longer
-require an assumption-only context.
+require an assumption-only context. Sigma comparison now has the same
+domain/codomain treatment, including codomain runs beneath a fresh assumption.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes
