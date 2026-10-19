@@ -266,6 +266,11 @@
       (pi (hxy : (Eq Nat x y)) (pi (hyz : (Eq Nat y z))
         (pi (hx : (app P x)) (app P z))))))))
   (intro (intro (intro (intro (intro (intro (intro (simp-in hx assumption)))))))))
+(def simpInHypothesisReverse
+  (pi (P : (pi (n : Nat) Prop))
+    (pi (x : Nat) (pi (y : Nat) (pi (hxy : (Eq Nat x y))
+      (pi (hx : (app P x)) (app P y))))))
+  (intro (intro (intro (intro (intro (simp-in hx assumption)))))))
 (def natNoZeroSucc
   (pi (n : Nat) (pi (h : (Eq Nat zero (succ n))) Empty))
   (intro (intro

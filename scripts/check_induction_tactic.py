@@ -381,7 +381,7 @@ require("Shared multi-step rewrite regression", logic_example,
 require("Shared rewrite-in-hypothesis regression", logic_example,
         "rwInHypothesis", "rwInHypothesisReverse", "(rw-in hy hxy assumption)", "(rw-in hx hxy assumption)")
 require("Shared simplify-in-hypothesis regression", logic_example,
-        "simpInHypothesis", "(simp-in hx assumption)")
+        "simpInHypothesis", "simpInHypothesisReverse", "(simp-in hx assumption)")
 require("Shared checked simp regressions", logic_example,
         "simpRewriteChain", "simpRewriteByAssumption", "simpByAssumption",
         "simpUsesLocalRewrite", "simpRepeatsContextPasses", "simpReversesEqualityWhenNeeded",
