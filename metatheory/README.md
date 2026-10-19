@@ -135,10 +135,11 @@ binders, mixed numerals, and mismatch, including exact remaining-fuel values.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.
-The syntax-equality fast path now also has a kernel-checked theorem showing
-it returns true without consuming fuel. The general theorem that successful
-comparison outcomes imply Lean conversion remains open, including for WHNF
-and recursive branches.
+The syntax-equality fast path now has kernel-checked theorems showing that it
+returns true without consuming fuel and that this result denotes reflexive
+conversion after runtime local definitions are instantiated. The general
+theorem that successful comparison outcomes imply Lean conversion remains
+open, including for WHNF and recursive branches.
 
 Fuelled evaluator traces over a successfully validated global environment now
 preserve Sum-extended typing after resolving global names into the runtime

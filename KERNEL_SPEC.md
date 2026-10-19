@@ -427,11 +427,13 @@ The current roadmap stage is formal correspondence between Lean and the Rust
 and C# implementations. A total Lean model of Rust's fuelled `defeq` control
 flow now mirrors shared fuel, sequential WHNF, numeral value checking,
 short-circuit field order, and binder context extension. Behavioral fixtures
-exercise representative cases. The syntax-equality fast path now has a
-kernel-checked theorem that it succeeds without consuming fuel. The theorem
-that successful modeled comparisons imply Lean conversion remains open; it
-must cover successful WHNF and recursive constructor branches. This is
-metatheory work and does not change the executable kernel's trusted checker.
+exercise representative cases. The syntax-equality fast path now has
+kernel-checked theorems that it succeeds without consuming fuel and that the
+successful comparison denotes reflexive conversion after runtime local
+definitions are instantiated. The theorem that successful modeled
+comparisons imply Lean conversion remains open; it must cover successful
+WHNF and recursive constructor branches. This is metatheory work and does not
+change the executable kernel's trusted checker.
 
 The discarded bridge attempt exposed a witness-alignment issue: separately
 inverting a `HasTypeConv` source and its `HasTypeSum.base` wrapper can choose

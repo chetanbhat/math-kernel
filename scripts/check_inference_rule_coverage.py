@@ -289,6 +289,7 @@ for marker in (
         errors.append(f"Lean executable defeq model is missing marker: {marker}")
 for theorem in (
     "theorem rustDefeqFuel_syntax_fastPath",
+    "theorem rustDefeqFuel_syntax_fastPath_sound",
 ):
     if theorem not in defeq_lean:
         errors.append(f"Lean executable defeq model lacks proof for fast path: {theorem}")
