@@ -118,3 +118,8 @@
 (check (calc (step 4 rfl) (done rfl)) (Eq Nat 4 4))
 (check (calc (step 4 rfl) (step 4 rfl) (done rfl)) (Eq Nat 4 4))
 (check (have (h : (Eq Nat 4 4)) rfl h) (Eq Nat 4 4))
+
+; Rewrite transports a proof of y = rhs back to x = rhs using h : x = y.
+(def rewriteLeft
+  (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x y))))
+  (intro (intro (intro (rewrite x y h rfl)))))

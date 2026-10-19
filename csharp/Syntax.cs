@@ -795,6 +795,33 @@ public static class Syntax
         finally { scope.RemoveAt(scope.Count - 1); }
     }
 
+    /// <summary>Rewrite the left endpoint of an equality goal through EqRec.</summary>
+    private static Term? ElabRewriteProof(RawTerm raw, RawTerm expected, List<string> scope)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0
+            || items[0] is not RawTerm.Atom("rewrite")) return null;
+        if (items.Length != 5) throw new KernelException("usage: (rewrite FROM TO EQUALITY_PROOF BODY)");
+        if (expected is not RawTerm.Seq(var goal) || goal.Length != 4 || goal[0] is not RawTerm.Atom("Eq"))
+            throw new KernelException("rewrite proof expects an equality goal `(Eq A lhs rhs)`");
+        if (!items[1].Equals(goal[2])) throw new KernelException("rewrite FROM must match the left endpoint of the goal");
+        Term ty = ElabTerm(goal[1], scope);
+        Term from = ElabTerm(items[1], scope);
+        Term to = ElabTerm(items[2], scope);
+        Term rhs = ElabTerm(goal[3], scope);
+        RawTerm equalityGoal = new RawTerm.Seq([new RawTerm.Atom("Eq"), goal[1], items[1], items[2]]);
+        Term equality = ElabProof(items[3], equalityGoal, scope);
+        RawTerm bodyGoal = new RawTerm.Seq([new RawTerm.Atom("Eq"), goal[1], items[2], goal[3]]);
+        Term body = ElabProof(items[4], bodyGoal, scope);
+        Term reversed = ElabSymmProof(new RawTerm.Seq([new RawTerm.Atom("symm"), items[3]]),
+            new RawTerm.Seq([new RawTerm.Atom("Eq"), goal[1], items[2], items[1]]), scope)
+            ?? throw new KernelException("internal rewrite symmetry error");
+        var motive = new Term.Lam("_rewrite_target", Kernel.Shift(ty, 0, 1),
+            new Term.Lam("_rewrite_eq",
+                new Term.Eq(Kernel.Shift(ty, 0, 1), Kernel.Shift(to, 0, 1), new Term.Bound(0)),
+                new Term.Eq(Kernel.Shift(ty, 0, 2), new Term.Bound(1), Kernel.Shift(rhs, 0, 2))));
+        return new Term.EqRec(ty, to, motive, body, from, reversed);
+    }
+
     /// <summary>Elaborate conjunction introduction through its Sigma encoding.</summary>
     private static Term? ElabSplitProof(RawTerm raw, RawTerm expected, List<string> scope)
     {
@@ -872,6 +899,7 @@ public static class Syntax
             ?? ElabTransProof(raw, expected, scope)
             ?? ElabCalcProof(raw, expected, scope)
             ?? ElabHaveProof(raw, expected, scope)
+            ?? ElabRewriteProof(raw, expected, scope)
             ?? ElabSplitProof(raw, expected, scope)
             ?? ElabOrIntroProof(raw, expected, scope)
             ?? ElabExistsProof(raw, expected, scope)

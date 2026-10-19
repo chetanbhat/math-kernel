@@ -91,7 +91,7 @@ pub const MAX_BINDER_DEPTH: usize = 10_000;
 /// binder cap.
 pub const MAX_SYNTAX_DEPTH: usize = 100_000;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum RawTerm {
     Atom(String),
     List(Vec<RawTerm>),
@@ -1081,6 +1081,40 @@ fn elab_have_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -
     })())
 }
 
+/// Rewrite the left endpoint of an equality goal using an explicitly typed step.
+/// `(rewrite FROM TO EQUALITY_PROOF BODY)` checks the equality and the rewritten goal.
+fn elab_rewrite_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Option<Result<Term, String>> {
+    let args = match raw {
+        RawTerm::List(xs) if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "rewrite") => &xs[1..],
+        _ => return None,
+    };
+    Some((|| {
+        if args.len() != 4 { return Err("usage: (rewrite FROM TO EQUALITY_PROOF BODY)".into()); }
+        let goal = match expected {
+            RawTerm::List(xs) if xs.len() == 4 && matches!(&xs[0], RawTerm::Atom(h) if h == "Eq") => xs,
+            _ => return Err("rewrite proof expects an equality goal `(Eq A lhs rhs)`".into()),
+        };
+        if args[0] != goal[2] { return Err("rewrite FROM must match the left endpoint of the goal".into()); }
+        let ty = elab_term(&goal[1], scope)?;
+        let from = elab_term(&args[0], scope)?;
+        let to = elab_term(&args[1], scope)?;
+        let rhs = elab_term(&goal[3], scope)?;
+        let equality_goal = RawTerm::List(vec![RawTerm::Atom("Eq".into()), goal[1].clone(), args[0].clone(), args[1].clone()]);
+        elab_proof(&args[2], &equality_goal, scope)?;
+        let body_goal = RawTerm::List(vec![RawTerm::Atom("Eq".into()), goal[1].clone(), args[1].clone(), goal[3].clone()]);
+        let body = elab_proof(&args[3], &body_goal, scope)?;
+        let symm_raw = RawTerm::List(vec![RawTerm::Atom("symm".into()), args[2].clone()]);
+        let symm_goal = RawTerm::List(vec![RawTerm::Atom("Eq".into()), goal[1].clone(), args[1].clone(), args[0].clone()]);
+        let reversed = elab_symm_proof(&symm_raw, &symm_goal, scope).ok_or("internal rewrite symmetry error")??;
+        let a1 = shift(&ty, 0, 1)?; let a2 = shift(&ty, 0, 2);
+        let motive = Term::Lam("_rewrite_target".into(), Box::new(a1), Box::new(Term::Lam(
+            "_rewrite_eq".into(), Box::new(Term::Eq(Box::new(shift(&ty, 0, 1)?), Box::new(shift(&to, 0, 1)?), Box::new(Term::Bound(0)))),
+            Box::new(Term::Eq(Box::new(a2?), Box::new(Term::Bound(1)), Box::new(shift(&rhs, 0, 2)?))),
+        )));
+        Ok(Term::EqRec(Box::new(ty), Box::new(to), Box::new(motive), Box::new(body), Box::new(from), Box::new(reversed)))
+    })())
+}
+
 /// Elaborate conjunction introduction from the encoded `Sigma` pair.
 fn elab_split_proof(
     raw: &RawTerm,
@@ -1220,6 +1254,9 @@ fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Res
         return result;
     }
     if let Some(result) = elab_have_proof(raw, expected, scope) {
+        return result;
+    }
+    if let Some(result) = elab_rewrite_proof(raw, expected, scope) {
         return result;
     }
     if let Some(result) = elab_split_proof(raw, expected, scope) {
@@ -1460,6 +1497,14 @@ mod tests {
         let RawDecl::Check { term, ty } = &raw[0] else { panic!("expected check") };
         assert!(elab_proof(term, ty, &mut scope).is_err());
         assert!(scope.is_empty());
+    }
+
+    #[test]
+    fn rewrite_proof_sugar_transports_the_left_endpoint() {
+        elaborate_source("(check (intro (intro (intro (rewrite x y h rfl)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x y)))))").unwrap();
+        let error = elaborate_source("(check (rewrite 1 zero rfl rfl) (Eq Nat zero zero))").unwrap_err();
+        assert!(error.contains("rewrite FROM must match"), "{error}");
+        assert!(elaborate_source("(check (rewrite zero 1 rfl rfl) (Eq Nat zero zero))").is_err());
     }
 
     #[test]
