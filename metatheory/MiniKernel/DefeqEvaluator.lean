@@ -1572,6 +1572,98 @@ theorem rustDefeqFuel_applicationBranch_inductionStep
     hleftScoped hrightScoped hleftWhnf hrightWhnf hleftShape hrightShape
     hfields hfieldsEqual hfunctionConv hargumentConv
 
+/-- Application induction step using unscoped recursive conversions. The
+field fold needs only `Conv`; scope is attached to the outer endpoints from
+the source premises. -/
+theorem rustDefeqFuel_applicationBranch_inductionStep_conv
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right functionLeft argumentLeft functionRight argumentRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {fieldResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = .app functionLeft argumentLeft)
+    (hrightShape : rightResult.term = .app functionRight argumentRight)
+    (hfields : rustDefeqFields context [] rightResult.remaining.val
+      [(functionLeft, functionRight), (argumentLeft, argumentRight)] = some fieldResult)
+    (hfieldsEqual : fieldResult.equal = true)
+    (hih : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      subFuel < fuel + 1 →
+      rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true →
+      MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase subLeft))
+        (instantiateRuntimeTerm context (erase subRight))) :
+    (rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨fieldResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        have hfieldsBound := fieldResult.remaining.isLt
+        omega⟩⟩) ∧
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hfieldFuelLt : rightResult.remaining.val < fuel + 1 := by
+    have hr := rightResult.remaining.isLt
+    omega
+  have hfieldIH : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      subFuel ≤ rightResult.remaining.val →
+      rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true →
+      MiniKernel.DependentPi.Conv
+        (instantiateRuntimeTerm context (erase subLeft))
+        (instantiateRuntimeTerm context (erase subRight)) := by
+    intro subFuel subLeft subRight subResult hbound hrun htrue
+    exact hih (Nat.lt_of_le_of_lt hbound hfieldFuelLt) hrun htrue
+  have hconversions := rustDefeqFields_true_conv_of_boundedIH
+    (context := context) (environment := [])
+    (baseFuel := rightResult.remaining.val) (currentFuel := rightResult.remaining.val)
+    (fields := [(functionLeft, functionRight), (argumentLeft, argumentRight)])
+    (result := fieldResult) (Nat.le_refl _) hfields hfieldsEqual hfieldIH
+  have hfunctionConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase functionLeft))
+      (instantiateRuntimeTerm context (erase functionRight)) := by
+    cases hconversions with
+    | cons first _ => exact first
+  have hargumentConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase argumentLeft))
+      (instantiateRuntimeTerm context (erase argumentRight)) := by
+    cases hconversions with
+    | cons _ rest =>
+      cases rest with
+      | cons second _ => exact second
+  have hleftTrace := rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace := rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+  have hleftOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left))
+      (.app (instantiateRuntimeTerm context (erase functionLeft))
+        (instantiateRuntimeTerm context (erase argumentLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_app]
+      using hleftTrace.empty_instantiated_conv
+  have hrightOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right))
+      (.app (instantiateRuntimeTerm context (erase functionRight))
+        (instantiateRuntimeTerm context (erase argumentRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm, instantiateRuntimeTermAux_app]
+      using hrightTrace.empty_instantiated_conv
+  have hcontrol := rustDefeqFuel_applicationBranch context [] hsyntax hpostSyntax
+    hleftWhnf hrightWhnf hleftShape hrightShape hfields hfieldsEqual
+  exact ⟨hcontrol, ⟨MiniKernel.DependentPi.Conv.trans hleftOuterConv
+      (MiniKernel.DependentPi.Conv.trans
+        (MiniKernel.DependentPi.Conv.app hfunctionConv hargumentConv)
+        (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
+    hleftScoped, hrightScoped⟩⟩
+
 /-- Application-branch soundness in the arbitrary-result form used by the
 global fuel induction. -/
 theorem rustDefeqFuel_applicationBranch_success_sound
@@ -1600,7 +1692,7 @@ theorem rustDefeqFuel_applicationBranch_success_sound
       subFuel < fuel + 1 →
       rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
       subResult.equal = true →
-      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+      MiniKernel.DependentPi.Conv
         (instantiateRuntimeTerm context (erase subLeft))
         (instantiateRuntimeTerm context (erase subRight)))
     (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
@@ -1608,7 +1700,7 @@ theorem rustDefeqFuel_applicationBranch_success_sound
       MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
         (instantiateRuntimeTerm context (erase left))
         (instantiateRuntimeTerm context (erase right)) := by
-  have hstep := rustDefeqFuel_applicationBranch_inductionStep context
+  have hstep := rustDefeqFuel_applicationBranch_inductionStep_conv context
     hsyntax hpostSyntax hleftScoped hrightScoped hleftWhnf hrightWhnf
     hleftShape hrightShape hfields hfieldsEqual hih
   exact rustDefeqFuel_actualResult_of_soundStep context [] heval hstep rfl
