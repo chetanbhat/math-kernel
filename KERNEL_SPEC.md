@@ -183,7 +183,8 @@ continues from those rewrites and uses other applicable local equalities. It
 repeats context scans when a rewrite makes a previously unmatched left
 endpoint applicable, uses each equality at most once to prevent cycles, and
 caps context-fact visits at 4096. Before trying the same closers, it rewrites
-only when a fact's left endpoint occurs in the current goal.
+when either endpoint occurs, preferring the declared direction and otherwise
+constructing a checked symmetry proof for the reverse direction.
 The generated term uses only `EqRec`, local bound variables, and `Refl`; the
 kernel checks it at the requested goal.
 

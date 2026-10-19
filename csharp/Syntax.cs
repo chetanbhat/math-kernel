@@ -1434,6 +1434,20 @@ public static class Syntax
                     if (fact.RawType is not RawTerm.Seq(var eq) || eq.Length != 4 || eq[0] is not RawTerm.Atom("Eq")) continue;
                     if (TrySimpRewriteGoal(goal, eq, scope, out RawTerm next))
                     { goal = next; steps.Add(new RawTerm.Atom(fact.Name)); usedNames.Add(fact.Name); changed = true; }
+                    else
+                    {
+                        RawTerm[] reversed = [eq[0], eq[1], eq[3], eq[2]];
+                        if (TrySimpRewriteGoal(goal, reversed, scope, out next))
+                        {
+                            goal = next;
+                            steps.Add(new RawTerm.Seq([
+                                new RawTerm.Seq(reversed),
+                                new RawTerm.Seq([new RawTerm.Atom("symm"), new RawTerm.Atom(fact.Name)])
+                            ]));
+                            usedNames.Add(fact.Name);
+                            changed = true;
+                        }
+                    }
                 }
                 if (!changed || rewriteBudget == 0) break;
             }

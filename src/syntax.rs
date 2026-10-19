@@ -2447,6 +2447,17 @@ fn elab_simp_proof(
                     steps.push(RawTerm::Atom(fact.name.clone()));
                     used_names.push(fact.name.clone());
                     changed = true;
+                } else {
+                    let reversed = vec![eq[0].clone(), eq[1].clone(), eq[3].clone(), eq[2].clone()];
+                    if let Some(rewritten) = simp_rewrite_goal(&goal, &reversed, scope)? {
+                        goal = rewritten;
+                        steps.push(RawTerm::List(vec![
+                            RawTerm::List(reversed),
+                            RawTerm::List(vec![RawTerm::Atom("symm".into()), RawTerm::Atom(fact.name.clone())]),
+                        ]));
+                        used_names.push(fact.name.clone());
+                        changed = true;
+                    }
                 }
             }
             if !changed || rewrite_budget == 0 { break; }
