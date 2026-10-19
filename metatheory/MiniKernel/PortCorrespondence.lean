@@ -8771,6 +8771,40 @@ theorem RustLetChainInferFragment.successor_sound {maxLevel : Nat}
   exact hsteps.map (fun term => .succ term)
     (by intro a b hab; exact .succ hab)
 
+/-- Let-chains in both summands of a Sum type reduce under formation while
+preserving the inferred universe level. -/
+theorem RustLetChainInferFragment.sumFormation_sound {maxLevel : Nat}
+    {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {left right : RustTerm} {leftLevel rightLevel : Nat}
+    (hleft : RustLetChainInferFragment maxLevel context left (.sort leftLevel))
+    (hright : RustLetChainInferFragment maxLevel context right (.sort rightLevel)) :
+    ∃ reducedLeft reducedRight,
+      MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase (.sum left right)) (.sum reducedLeft reducedRight) ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase)
+        (.sum reducedLeft reducedRight) (.sort (max leftLevel rightLevel)) := by
+  obtain ⟨reducedLeft, hleftSteps, hleftTyping⟩ := hleft.sound hcontext
+  obtain ⟨reducedRight, hrightSteps, hrightTyping⟩ := hright.sound hcontext
+  have hleftReducedTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      reducedLeft (.sort leftLevel) := by simpa [erase] using hleftTyping
+  have hrightReducedTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      reducedRight (.sort rightLevel) := by simpa [erase] using hrightTyping
+  have hsumTyped := MiniKernel.DependentPi.HasTypeSum.sum
+    hleftReducedTyped hrightReducedTyped
+  have hleftSteps' := hleftSteps.map
+    (fun next => .sum next (erase right))
+    (by intro a b hab; exact .sumLeft hab)
+  have hrightSteps' := hrightSteps.map
+    (fun next => .sum reducedLeft next)
+    (by intro a b hab; exact .sumRight hab)
+  have hsteps := hleftSteps'.trans hrightSteps'
+  refine ⟨reducedLeft, reducedRight, ?_, ?_⟩
+  · change MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+      (.sum (erase left) (erase right)) (.sum reducedLeft reducedRight)
+    exact hsteps
+  · simpa [erase] using hsumTyped
+
 /-- A recursive let-chain in the operand of first projection reduces under
 `fst`; a scoped Sigma conversion supplies the projection's typing rule. -/
 theorem RustLetChainInferFragment.firstProjection_sound {maxLevel : Nat}

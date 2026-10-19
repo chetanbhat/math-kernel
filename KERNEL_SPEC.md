@@ -1324,6 +1324,8 @@ type across a let-chain reduction in the motive.
 `sumRecLeft_sound` transports the motive, both dependent handler types, and
 the scrutinee typing when a let-chain reduces the left summand type.
 `sumRecRight_sound` proves the corresponding transport for the right summand.
+`sumFormation_sound` reduces let-chains in both components of a Sum type and
+preserves its inferred universe level.
 `unitRecTarget_sound` proves the corresponding dependent result transport for
 the Unit recursor. `unitRecProof_sound` handles let-chain reductions in its
 proof field without changing the result type. `unitRecMotive_sound` transports

@@ -205,6 +205,8 @@ type across a let-chain reduction in SumRec's motive.
 a let-chain reduction in the left summand type.
 `sumRecRight_sound` covers the corresponding dependent transports for the
 right summand type.
+`sumFormation_sound` lifts independent let-chains through both components of
+Sum formation while preserving the inferred universe level.
 `unitRecProof_sound` lifts proof-field let-chains without changing the result
 type, and `unitRecMotive_sound` transports the base proof and dependent result
 type across a motive reduction.
