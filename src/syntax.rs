@@ -927,32 +927,37 @@ fn elab_local_induction_proof(
         Some(fact) if matches!(fact.raw_ty, Some(RawTerm::Atom(ref ty)) if ty == "Nat") => fact,
         _ => return None,
     };
-    let (generalized, base_raw, step_raw) = if items.len() == 5 {
-        let name = match &items[2] {
-            RawTerm::List(parts) if parts.len() == 2 && matches!(&parts[0], RawTerm::Atom(h) if h == "generalize") => match &parts[1] { RawTerm::Atom(n) => Some(n.clone()), _ => None },
+    let (generalized_names, base_raw, step_raw) = if items.len() == 5 {
+        let names = match &items[2] {
+            RawTerm::List(parts) if parts.len() >= 2 && matches!(&parts[0], RawTerm::Atom(h) if h == "generalize") => {
+                parts[1..].iter().map(|part| match part { RawTerm::Atom(n) => Some(n.clone()), _ => None }).collect::<Option<Vec<_>>>()
+            },
             _ => None,
         }?;
-        (Some(name), &items[3], &items[4])
-    } else { (None, &items[2], &items[3]) };
-    let generalized_fact = match generalized.as_ref() {
-        Some(name) => Some(facts.iter().rev().find(|fact| fact.name == *name).cloned().filter(|fact| fact.raw_ty.is_some())?),
-        None => None,
+        (names, &items[3], &items[4])
+    } else { (Vec::new(), &items[2], &items[3]) };
+    let mut generalized_facts = Vec::new();
+    for name in &generalized_names {
+        generalized_facts.push(facts.iter().rev().find(|fact| fact.name == *name).cloned().filter(|fact| fact.raw_ty.is_some())?);
+    }
+    if generalized_facts.windows(2).any(|pair| pair[0].depth >= pair[1].depth) {
+        return Some(Err("generalized local facts must be unique and listed in context order".into()));
     };
     Some((|| {
         if fact.depth == 0 || fact.depth > scope.len() || scope[fact.depth - 1] != fact.name
             || scope[fact.depth..].contains(&fact.name) {
             return Err(format!("induction Nat fact `{fact_name}` is shadowed or not local"));
         }
-        if let Some(gfact) = &generalized_fact {
+        for gfact in &generalized_facts {
             if gfact.depth == 0 || gfact.depth > scope.len() || scope[gfact.depth - 1] != gfact.name
-                || scope[gfact.depth..].contains(&gfact.name) || gfact.name == *fact_name {
+                || scope[gfact.depth..].contains(&gfact.name) || gfact.name == *fact_name || gfact.depth <= fact.depth {
                 return Err(format!("generalized fact `{}` is shadowed or not local", gfact.name));
             }
         }
         let seed = RawTerm::List(vec![expected.clone(), base_raw.clone(), step_raw.clone()]);
         let target_name = fresh_anonymous_name(&seed, scope);
         let mut motive_body_raw = substitute_raw_name(expected, fact_name, &RawTerm::Atom(target_name.clone()))?;
-        if let Some(gfact) = &generalized_fact {
+        for gfact in generalized_facts.iter().rev() {
             let fact_ty = substitute_raw_name(gfact.raw_ty.as_ref().unwrap(), fact_name, &RawTerm::Atom(target_name.clone()))?;
             motive_body_raw = RawTerm::List(vec![RawTerm::Atom("pi".into()),
                 RawTerm::List(vec![RawTerm::Atom(gfact.name.clone()), RawTerm::Atom(":".into()), fact_ty]), motive_body_raw]);
@@ -975,7 +980,11 @@ fn elab_local_induction_proof(
         let base = elab_proof(base_raw, &zero_goal, scope, facts)?;
         let step = elab_proof(step_raw, &step_goal, scope, facts)?;
         let rec = Term::NatRec(Box::new(motive), Box::new(base), Box::new(step), Box::new(Term::Bound(scope.len() - fact.depth)));
-        Ok(if let Some(gfact) = generalized_fact { Term::App(Box::new(rec), Box::new(Term::Bound(scope.len() - gfact.depth))) } else { rec })
+        let mut result = rec;
+        for gfact in generalized_facts {
+            result = Term::App(Box::new(result), Box::new(Term::Bound(scope.len() - gfact.depth)));
+        }
+        Ok(result)
     })())
 }
 

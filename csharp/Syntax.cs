@@ -572,30 +572,39 @@ public static class Syntax
             || items[1] is not RawTerm.Atom(var factName)) return null;
         LocalFact? fact = facts.LastOrDefault(candidate => candidate.Name == factName);
         if (fact?.RawType is not RawTerm.Atom("Nat")) return null;
-        string? generalizedName = null;
+        var generalizedNames = new List<string>();
         RawTerm baseRaw = items[2], stepRaw = items[3];
         if (items.Length == 5)
         {
-            if (items[2] is not RawTerm.Seq(var generalize) || generalize.Length != 2
-                || generalize[0] is not RawTerm.Atom("generalize") || generalize[1] is not RawTerm.Atom(var name))
-                throw new KernelException("usage: (induction NAT_FACT (generalize LOCAL_FACT) BASE STEP)");
-            generalizedName = name;
+            if (items[2] is not RawTerm.Seq(var generalize) || generalize.Length < 2
+                || generalize[0] is not RawTerm.Atom("generalize")
+                || generalize.Skip(1).Any(item => item is not RawTerm.Atom))
+                throw new KernelException("usage: (induction NAT_FACT (generalize LOCAL_FACT...) BASE STEP)");
+            generalizedNames.AddRange(generalize.Skip(1).Cast<RawTerm.Atom>().Select(atom => atom.Text));
             baseRaw = items[3]; stepRaw = items[4];
         }
-        LocalFact? generalizedFact = generalizedName is null ? null : facts.LastOrDefault(candidate => candidate.Name == generalizedName);
-        if (generalizedName is not null && generalizedFact?.RawType is null)
-            throw new KernelException($"cannot generalize local fact `{generalizedName}` without its source type");
+        var generalizedFacts = new List<LocalFact>();
+        foreach (string generalizedName in generalizedNames)
+        {
+            LocalFact? generalizedFact = facts.LastOrDefault(candidate => candidate.Name == generalizedName);
+            if (generalizedFact?.RawType is null)
+                throw new KernelException($"cannot generalize local fact `{generalizedName}` without its source type");
+            generalizedFacts.Add(generalizedFact);
+        }
+        if (generalizedFacts.Zip(generalizedFacts.Skip(1)).Any(pair => pair.First.Depth >= pair.Second.Depth))
+            throw new KernelException("generalized local facts must be unique and listed in context order");
         if (fact.Depth <= 0 || fact.Depth > scope.Count || scope[fact.Depth - 1] != fact.Name
             || scope.Skip(fact.Depth).Contains(fact.Name))
             throw new KernelException($"induction Nat fact `{factName}` is shadowed or not local");
-        if (generalizedFact is not null && (generalizedFact.Depth <= 0 || generalizedFact.Depth > scope.Count
-            || scope[generalizedFact.Depth - 1] != generalizedFact.Name || scope.Skip(generalizedFact.Depth).Contains(generalizedFact.Name)
-            || generalizedFact.Name == factName))
-            throw new KernelException($"generalized fact `{generalizedName}` is shadowed or not local");
+        foreach (LocalFact generalizedFact in generalizedFacts)
+            if (generalizedFact.Depth <= 0 || generalizedFact.Depth > scope.Count
+                || scope[generalizedFact.Depth - 1] != generalizedFact.Name || scope.Skip(generalizedFact.Depth).Contains(generalizedFact.Name)
+                || generalizedFact.Name == factName || generalizedFact.Depth <= fact.Depth)
+                throw new KernelException($"generalized fact `{generalizedFact.Name}` is shadowed or not local");
         RawTerm seed = new RawTerm.Seq([expected, baseRaw, stepRaw]);
         string targetName = FreshAnonymousName(seed, scope);
         RawTerm motiveRaw = SubstituteRawName(expected, factName, new RawTerm.Atom(targetName));
-        if (generalizedFact is not null)
+        foreach (LocalFact generalizedFact in generalizedFacts.AsEnumerable().Reverse())
         {
             RawTerm factType = SubstituteRawName(generalizedFact.RawType!, factName, new RawTerm.Atom(targetName));
             motiveRaw = new RawTerm.Seq([new RawTerm.Atom("pi"),
@@ -619,7 +628,9 @@ public static class Syntax
         Term baseCase = ElabProof(baseRaw, zeroGoal, scope, facts);
         Term stepCase = ElabProof(stepRaw, stepGoal, scope, facts);
         Term rec = new Term.NatRec(motive, baseCase, stepCase, new Term.Bound(scope.Count - fact.Depth));
-        return generalizedFact is null ? rec : new Term.App(rec, new Term.Bound(scope.Count - generalizedFact.Depth));
+        foreach (LocalFact generalizedFact in generalizedFacts)
+            rec = new Term.App(rec, new Term.Bound(scope.Count - generalizedFact.Depth));
+        return rec;
     }
 
     private static Term? ElabInductionProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)

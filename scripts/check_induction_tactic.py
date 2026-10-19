@@ -344,9 +344,9 @@ require("C# dependent Sigma constructor", csharp,
         "ElabSigmaConstructorProof(", 'Atom("constructor")',
         "SubstituteRawName(sigma[2], name, items[1])", "new Term.Pair(sigmaTy, witness, proof)")
 require("Rust generalized local induction expansion", rust,
-        "let generalized_fact", '"generalize"', "Term::App(Box::new(rec)")
+        "let mut generalized_facts", '"generalize"', "for gfact in generalized_facts {")
 require("C# generalized local induction expansion", csharp,
-        "generalizedFact", 'Atom("generalize")', "return generalizedFact is null ? rec : new Term.App(rec")
+        "var generalizedFacts", 'Atom("generalize")', "foreach (LocalFact generalizedFact in generalizedFacts)")
 require("Shared checked assumption regressions", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(intro assumption)", "(pi (n : NatAlias) Nat)", "(intro contradiction)", "(pi (impossible : EmptyAlias) Nat)", "(pi (P : Prop) (pi (hp : P) (pi (n : Nat) P)))",
         "andLeftByObtain", "(exists w assumption)")
@@ -362,7 +362,7 @@ require("Shared local apply regression", (ROOT / "examples/logic-sugar.mk").read
         "(pi (h : (Eq Nat x x)) (Eq Nat x x))", "andLeftByAutoApply",
         "(apply andLeftByObtain)")
 require("Shared generalized local Nat induction regression", logic_example,
-        "natInductionGeneralizesDependentFact", "(generalize h)")
+        "natInductionGeneralizesDependentFact", "natInductionGeneralizesDependentFactChain", "(generalize h)", "(generalize h k)")
 require("Shared Sigma constructor regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(check (constructor 2 rfl)", "(Sigma (n : Nat) (Eq Nat n n))",
         "(constructor (lam (e : Empty) e) (lam (e : Empty) e))",
