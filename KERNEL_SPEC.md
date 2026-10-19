@@ -1325,7 +1325,10 @@ type across a let-chain reduction in the motive.
 the scrutinee typing when a let-chain reduces the left summand type.
 `sumRecRight_sound` proves the corresponding transport for the right summand.
 `unitRecTarget_sound` proves the corresponding dependent result transport for
-the Unit recursor. `emptyRecProof_sound` lifts proof-term reductions under
+the Unit recursor. `unitRecProof_sound` handles let-chain reductions in its
+proof field without changing the result type. `unitRecMotive_sound` transports
+the proof premise and dependent result type across motive reduction.
+`emptyRecProof_sound` lifts proof-term reductions under
 empty elimination while retaining the motive as its result type.
 `eqRecEquation_sound` now lifts a recursive let-chain through the equality
 equation field, constructs a typed EqRec at the reduct, and transports its

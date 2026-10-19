@@ -9285,6 +9285,112 @@ theorem RustLetChainInferFragment.unitRecTarget_sound {maxLevel : Nat}
     exact hsteps
   · simpa [erase] using hfinalTyped
 
+/-- A recursive let-chain in the proof field of UnitRec reduces beneath the
+eliminator without changing its result type. -/
+theorem RustLetChainInferFragment.unitRecProof_sound {maxLevel : Nat}
+    {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {motive proof target : RustTerm} {level : Nat}
+    (hmotive : RustSumInferFragment maxLevel context motive
+      (.pi "u" .unit (.sort level)))
+    (hproof : RustLetChainInferFragment maxLevel context proof (.app motive .star))
+    (htarget : RustSumInferFragment maxLevel context target .unit) :
+    ∃ reduced,
+      MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase (.unitRec motive proof target))
+        (.unitRec (erase motive) reduced (erase target)) ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase)
+        (.unitRec (erase motive) reduced (erase target))
+        (erase (.app motive target)) := by
+  obtain ⟨reduced, hproofSteps, hproofTyping⟩ := hproof.sound hcontext
+  have hmotiveTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase motive) (.pi .unit (.sort level)) := by
+    simpa [erase] using hmotive.sound
+  have hproofReducedTyped : MiniKernel.DependentPi.HasTypeSum
+      (context.map erase) reduced (.app (erase motive) .star) := by
+    simpa [erase] using hproofTyping
+  have htargetTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase target) .unit := by simpa [erase] using htarget.sound
+  have hrecTyped := MiniKernel.DependentPi.HasTypeSum.unitRec
+    hmotiveTyped hproofReducedTyped htargetTyped
+  have hsteps := hproofSteps.map
+    (fun next => .unitRec (erase motive) next (erase target))
+    (by intro a b hab; exact .unitRecProof hab)
+  refine ⟨reduced, ?_, ?_⟩
+  · change MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+      (.unitRec (erase motive) (erase proof) (erase target))
+      (.unitRec (erase motive) reduced (erase target))
+    exact hsteps
+  · simpa [erase] using hrecTyped
+
+/-- A recursive let-chain in the motive field of UnitRec transports its proof
+premise and dependent result type to the reduced motive. -/
+theorem RustLetChainInferFragment.unitRecMotive_sound {maxLevel : Nat}
+    {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {motive proof target : RustTerm} {level : Nat}
+    (hmotive : RustLetChainInferFragment maxLevel context motive
+      (.pi "u" .unit (.sort level)))
+    (hproof : RustSumInferFragment maxLevel context proof (.app motive .star))
+    (htarget : RustSumInferFragment maxLevel context target .unit) :
+    ∃ reduced,
+      MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase (.unitRec motive proof target))
+        (.unitRec reduced (erase proof) (erase target)) ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase)
+        (.unitRec reduced (erase proof) (erase target))
+        (erase (.app motive target)) := by
+  obtain ⟨reduced, hmotiveSteps, hmotiveTyping⟩ := hmotive.sound hcontext
+  have hmotiveReducedTyped : MiniKernel.DependentPi.HasTypeSum
+      (context.map erase) reduced (.pi .unit (.sort level)) := by
+    simpa [erase] using hmotiveTyping
+  have hmotiveConversion : MiniKernel.DependentPi.Conv (erase motive) reduced :=
+    hmotiveSteps.toCompatibleConv.toConv
+  have hproofTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase proof) (.app (erase motive) .star) := by
+    simpa [erase] using hproof.sound
+  have hproofReducedType := MiniKernel.DependentPi.HasTypeSum.app
+    hmotiveReducedTyped (.base (.exact (.star (context.map erase))))
+  have hproofTypeConversion : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length (.app (erase motive) .star)
+      (.app reduced .star) := by
+    exact ⟨.app hmotiveConversion (.refl .star),
+      (MiniKernel.DependentPi.HasTypeSum.scoped hproofTyped hcontext.scoped).2,
+      (MiniKernel.DependentPi.HasTypeSum.scoped hproofReducedType
+        hcontext.scoped).1⟩
+  have hproofTyped' := MiniKernel.DependentPi.HasTypeSum.convert hproofTyped
+    hproofTypeConversion
+  have htargetTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase target) .unit := by simpa [erase] using htarget.sound
+  have hrecTyped := MiniKernel.DependentPi.HasTypeSum.unitRec
+    hmotiveReducedTyped hproofTyped' htargetTyped
+  have hresultConversion : MiniKernel.DependentPi.Conv
+      (.app reduced (erase target)) (.app (erase motive) (erase target)) :=
+    .app hmotiveConversion.symm (.refl _)
+  have hmotiveSourceScope : MiniKernel.Scoped (context.map erase).length
+      (erase motive) := by simpa using hmotive.source_scoped hcontext
+  have hsourceResultScope : MiniKernel.Scoped (context.map erase).length
+      (.app (erase motive) (erase target)) :=
+    ⟨hmotiveSourceScope, (MiniKernel.DependentPi.HasTypeSum.scoped
+      htargetTyped hcontext.scoped).1⟩
+  have htypedResultScope :=
+    MiniKernel.DependentPi.HasTypeSum.scoped hrecTyped hcontext.scoped
+  have hresultScopedConversion : MiniKernel.DependentPi.ScopedConv
+      (context.map erase).length (.app reduced (erase target))
+      (.app (erase motive) (erase target)) :=
+    ⟨hresultConversion, htypedResultScope.2, hsourceResultScope⟩
+  have hfinalTyped := MiniKernel.DependentPi.HasTypeSum.convert hrecTyped
+    hresultScopedConversion
+  have hsteps := hmotiveSteps.map
+    (fun next => .unitRec next (erase proof) (erase target))
+    (by intro a b hab; exact .unitRecMotive hab)
+  refine ⟨reduced, ?_, ?_⟩
+  · change MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+      (.unitRec (erase motive) (erase proof) (erase target))
+      (.unitRec reduced (erase proof) (erase target))
+    exact hsteps
+  · simpa [erase] using hfinalTyped
+
 /-- A recursive let-chain in a proof eliminated by `emptyRec` reduces under
 the eliminator; the motive and result type are unchanged. -/
 theorem RustLetChainInferFragment.emptyRecProof_sound {maxLevel : Nat}
