@@ -478,6 +478,8 @@ the same conditional body hypothesis.
 Their control-flow results are now proved with the same exact fuel remainder.
 The ordered field fold can now lift recursive unscoped `Conv` evidence to all
 fields, keeping scope obligations out of the mutual induction invariant.
+The instantiated context-length equation for a pushed binder assumption is
+also proved in contexts containing older runtime definitions.
 This is metatheory work and does not
 change the executable kernel's trusted checker.
 

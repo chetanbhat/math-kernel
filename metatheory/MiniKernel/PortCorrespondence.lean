@@ -3253,6 +3253,40 @@ def instantiateRuntimeTypesAux : RustRuntimeContext → Nat → List MiniKernel.
 def instantiatedRuntimeContext (context : RustRuntimeContext) : List MiniKernel.Term :=
   instantiateRuntimeTypesAux context 0 (eraseRuntimeContextTypes context)
 
+/-- Adding one fresh assumption to the left of a runtime context increases
+the instantiated typing-context depth by exactly one, even when older entries
+are local definitions. -/
+theorem instantiateRuntimeTypesAux_length_insert
+    (context : RustRuntimeContext) (cutoff : Nat)
+    (types : List MiniKernel.Term) (fresh : MiniKernel.Term) :
+    (instantiateRuntimeTypesAux context (cutoff + 1) (fresh :: types)).length =
+      (instantiateRuntimeTypesAux context cutoff types).length + 1 := by
+  induction context generalizing cutoff types fresh with
+  | nil => simp [instantiateRuntimeTypesAux]
+  | cons entry older ih =>
+      cases hvalue : entry.value with
+      | none =>
+          simpa [instantiateRuntimeTypesAux, hvalue] using
+            ih (cutoff + 1) types fresh
+      | some value =>
+          simpa [instantiateRuntimeTypesAux, hvalue,
+            MiniKernel.DependentPi.substContextAt] using
+            ih cutoff
+              (MiniKernel.DependentPi.substContextAt
+                (erase value) cutoff types)
+              (MiniKernel.substAt (erase value) cutoff fresh)
+
+/-- The context seen by a binder-body recursive comparison has the expected
+scope depth after instantiation of any older runtime lets. -/
+theorem instantiatedRuntimeContext_cons_none_length
+    (context : RustRuntimeContext) (ty : RustTerm) :
+    (instantiatedRuntimeContext ({ ty := ty, value := none } :: context)).length =
+      (instantiatedRuntimeContext context).length + 1 := by
+  simpa [instantiatedRuntimeContext, eraseRuntimeContextTypes,
+    instantiateRuntimeTypesAux] using
+    instantiateRuntimeTypesAux_length_insert context 0
+      (eraseRuntimeContextTypes context) (erase ty)
+
 /- Environment-aware reduction after local-definition instantiation uses the
 same declaration names and applies the term instantiator to definition types
 and bodies. -/

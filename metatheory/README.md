@@ -192,6 +192,8 @@ All three binder branches now also have matching control-flow theorems for
 their returned true result and exact shared-fuel remainder.
 Successful ordered field folds also now yield pointwise unscoped `Conv`
 evidence from the mutual induction hypothesis, without requiring field scopes.
+The instantiated context-length equation for pushing a binder assumption is
+proved even in the presence of older runtime definitions.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.
