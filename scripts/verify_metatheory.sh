@@ -76,6 +76,31 @@ if declarations:
     print("\n".join(declarations), file=sys.stderr)
     sys.exit(1)
 
+# Every theorem in the fuelled comparator model must have its dependency list
+# printed by AxiomAudit. This prevents newly added soundness lemmas from
+# compiling without entering the audited set.
+defeq_source = strip_lean_comments(
+    (root / "metatheory/MiniKernel/DefeqEvaluator.lean").read_text()
+)
+audited_defeq = set(
+    re.findall(
+        r"^\s*#print axioms MiniKernel\.PortCorrespondence\.([A-Za-z_][A-Za-z0-9_]*)\s*$",
+        (root / "metatheory/AxiomAudit.lean").read_text(),
+        re.M,
+    )
+)
+defeq_theorems = set(
+    re.findall(r"^\s*theorem\s+([A-Za-z_][A-Za-z0-9_]*)", defeq_source, re.M)
+)
+unaudited_defeq = defeq_theorems - audited_defeq
+if unaudited_defeq:
+    print(
+        "Comparator theorems missing from AxiomAudit.lean: "
+        + ", ".join(sorted(unaudited_defeq)),
+        file=sys.stderr,
+    )
+    sys.exit(1)
+
 # AxiomAudit prints dependencies for the named trusted results. Check the
 # complete bracketed dependency list, including Lean output wrapped over lines.
 dependencies = set()
