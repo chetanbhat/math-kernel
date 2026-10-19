@@ -186,6 +186,12 @@
 (def natFactCases
   (pi (n : Nat) (Eq Nat n n))
   (intro (cases n rfl (intro rfl))))
+(def succCong
+  (pi (a : Nat) (pi (b : Nat) (pi (h : (Eq Nat a b)) (Eq Nat (succ a) (succ b)))))
+  (intro (intro (intro (rewrite (Eq Nat a b) h rfl)))))
+(def natFactInduction
+  (pi (n : Nat) (Eq Nat n n))
+  (intro (induction n rfl (intro (intro (apply succCong n n ih))))))
 (check (cases) (pi (e : Empty) Nat))
 (def equalityCases
   (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x y))))

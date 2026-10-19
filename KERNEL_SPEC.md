@@ -68,6 +68,11 @@ at the dependent step type containing both the induction index and hypothesis.
 Both branch proofs are recursively elaborated, so tactics such as `intro`,
 `rfl`, and explicit `apply` can compose inside them. The expected outer binder
 name is used for the step index and `ih` for the induction hypothesis.
+Within an existing context, `(induction NAT_FACT BASE STEP)` performs the
+same dependent Nat induction using `NatRec`: it substitutes zero and
+successor into the local goal, and checks `STEP` at
+`Pi (n : Nat), Pi (ih : P n), P (succ n)`. The local proof remains in the
+context as the recursor target; this form adds no trusted rule.
 For Nat `cases`, `ZERO_CASE` is checked at the zero instance and
 `SUCCESSOR_CASE` at `Pi (n : Nat), P (succ n)`; the generated `NatRec` step
 ignores its induction-hypothesis argument. Both branches can use recursive

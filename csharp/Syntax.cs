@@ -564,6 +564,39 @@ public static class Syntax
         return new RawTerm.Seq(items.Select(item => SubstituteRawName(item, name, replacement)).ToArray());
     }
 
+    /// <summary>Elaborate local dependent Nat induction through the existing NatRec.</summary>
+    private static Term? ElabLocalInductionProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length != 4 || items[0] is not RawTerm.Atom("induction")
+            || items[1] is not RawTerm.Atom(var factName)) return null;
+        LocalFact? fact = facts.LastOrDefault(candidate => candidate.Name == factName);
+        if (fact?.RawType is not RawTerm.Atom("Nat")) return null;
+        if (fact.Depth <= 0 || fact.Depth > scope.Count || scope[fact.Depth - 1] != fact.Name
+            || scope.Skip(fact.Depth).Contains(fact.Name))
+            throw new KernelException($"induction Nat fact `{factName}` is shadowed or not local");
+        RawTerm seed = new RawTerm.Seq([expected, items[2], items[3]]);
+        string targetName = FreshAnonymousName(seed, scope);
+        RawTerm motiveRaw = SubstituteRawName(expected, factName, new RawTerm.Atom(targetName));
+        scope.Add(targetName);
+        Term motiveBody;
+        try { motiveBody = ElabTerm(motiveRaw, scope); }
+        finally { scope.RemoveAt(scope.Count - 1); }
+        Term motive = new Term.Lam(targetName, new Term.NatTy(), motiveBody);
+        RawTerm zeroGoal = SubstituteRawName(motiveRaw, targetName, new RawTerm.Atom("zero"));
+        string indexName = factName;
+        string ihName = "ih";
+        RawTerm ihGoal = SubstituteRawName(motiveRaw, targetName, new RawTerm.Atom(indexName));
+        RawTerm successor = new RawTerm.Seq([new RawTerm.Atom("succ"), new RawTerm.Atom(indexName)]);
+        RawTerm successorGoal = SubstituteRawName(motiveRaw, targetName, successor);
+        RawTerm stepGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
+            new RawTerm.Seq([new RawTerm.Atom(indexName), new RawTerm.Atom(":"), new RawTerm.Atom("Nat")]),
+            new RawTerm.Seq([new RawTerm.Atom("pi"),
+                new RawTerm.Seq([new RawTerm.Atom(ihName), new RawTerm.Atom(":"), ihGoal]), successorGoal])]);
+        Term baseCase = ElabProof(items[2], zeroGoal, scope, facts);
+        Term stepCase = ElabProof(items[3], stepGoal, scope, facts);
+        return new Term.NatRec(motive, baseCase, stepCase, new Term.Bound(scope.Count - fact.Depth));
+    }
+
     private static Term? ElabInductionProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
@@ -1460,6 +1493,7 @@ public static class Syntax
             ?? ElabUnitCasesProof(raw, expected, scope, facts)
             ?? ElabUnitFactCasesProof(raw, expected, scope, facts)
             ?? ElabEmptyCasesProof(raw, expected, scope)
+            ?? ElabLocalInductionProof(raw, expected, scope, facts)
             ?? ElabInductionProof(raw, expected, scope, facts)
             ?? ElabNatCasesProof(raw, expected, scope, facts)
             ?? ElabEqualityCasesProof(raw, expected, scope, facts)

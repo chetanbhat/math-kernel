@@ -37,6 +37,7 @@
 //! (Prop.Forall (X : A) B), and (Prop.Exists (X : A) B)
 //! Proof sugar: `rfl` for equality goals, `(intro BODY)` for Pi goals,
 //! `(induction BASE STEP)`, `(cases ZERO_CASE SUCCESSOR_CASE)` for Nat,
+//! and local dependent `(induction NAT_FACT BASE STEP)` with an `ih` binder,
 //! `(cases UNIT_CASE)` for Unit, `(cases)` for Empty, and
 //! `(cases LEFT_CASE RIGHT_CASE)` for Sum,
 //! `(calc (step MID PROOF)... (done PROOF))`, `(have (NAME : TYPE) PROOF BODY)`,
@@ -896,6 +897,51 @@ fn elab_induction_proof(
             Box::new(Term::Bound(0)),
         );
         Ok(Term::Lam(name, Box::new(domain), Box::new(induction)))
+    })())
+}
+
+/// Elaborate local dependent induction `(induction N BASE STEP)` through the
+/// existing NatRec rule. BASE is checked at P zero; STEP gets both n and P n.
+fn elab_local_induction_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    let items = match raw {
+        RawTerm::List(items) if items.len() == 4 && matches!(&items[0], RawTerm::Atom(h) if h == "induction") => items,
+        _ => return None,
+    };
+    let fact_name = match &items[1] { RawTerm::Atom(name) => name, _ => return None };
+    let fact = match facts.iter().rev().find(|fact| fact.name == *fact_name).cloned() {
+        Some(fact) if matches!(fact.raw_ty, Some(RawTerm::Atom(ref ty)) if ty == "Nat") => fact,
+        _ => return None,
+    };
+    Some((|| {
+        if fact.depth == 0 || fact.depth > scope.len() || scope[fact.depth - 1] != fact.name
+            || scope[fact.depth..].contains(&fact.name) {
+            return Err(format!("induction Nat fact `{fact_name}` is shadowed or not local"));
+        }
+        let seed = RawTerm::List(vec![expected.clone(), items[2].clone(), items[3].clone()]);
+        let target_name = fresh_anonymous_name(&seed, scope);
+        let motive_raw = substitute_raw_name(expected, fact_name, &RawTerm::Atom(target_name.clone()))?;
+        scope.push(target_name.clone());
+        let motive_body = elab_term(&motive_raw, scope);
+        scope.pop();
+        let motive = Term::Lam(target_name.clone(), Box::new(Term::NatTy), Box::new(motive_body?));
+        let zero_goal = substitute_raw_name(&motive_raw, &target_name, &RawTerm::Atom("zero".into()))?;
+        let index_name = fact_name.clone();
+        let ih_name = "ih".to_string();
+        let ih_goal = substitute_raw_name(&motive_raw, &target_name, &RawTerm::Atom(index_name.clone()))?;
+        let successor = RawTerm::List(vec![RawTerm::Atom("succ".into()), RawTerm::Atom(index_name.clone())]);
+        let successor_goal = substitute_raw_name(&motive_raw, &target_name, &successor)?;
+        let step_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+            RawTerm::List(vec![RawTerm::Atom(index_name), RawTerm::Atom(":".into()), RawTerm::Atom("Nat".into())]),
+            RawTerm::List(vec![RawTerm::Atom("pi".into()),
+                RawTerm::List(vec![RawTerm::Atom(ih_name), RawTerm::Atom(":".into()), ih_goal]), successor_goal])]);
+        let base = elab_proof(&items[2], &zero_goal, scope, facts)?;
+        let step = elab_proof(&items[3], &step_goal, scope, facts)?;
+        Ok(Term::NatRec(Box::new(motive), Box::new(base), Box::new(step), Box::new(Term::Bound(scope.len() - fact.depth))))
     })())
 }
 
@@ -2597,6 +2643,9 @@ fn elab_proof(
     if let Some(result) = elab_empty_cases_proof(raw, expected, scope) {
         return result;
     }
+    if let Some(result) = elab_local_induction_proof(raw, expected, scope, facts) {
+        return result;
+    }
     if let Some(result) = elab_induction_proof(raw, expected, scope, facts) {
         return result;
     }
@@ -2748,6 +2797,9 @@ mod tests {
 
     #[test]
     fn induction_proof_sugar_expands_to_natrec() {
+        elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
+        let bad_ih = elaborate_source("(check (intro (induction n rfl (intro (intro assumption)))) (pi (n : Nat) (Eq Nat n n)))").unwrap_err();
+        assert!(bad_ih.contains("no local assumption") || bad_ih.contains("expected"), "{bad_ih}");
         let declarations = parse_file(
             "(check (induction (refl Nat zero) (lam (k : Nat) (lam (ih : (Eq Nat k k)) (refl Nat (succ k))))) (pi (n : Nat) (Eq Nat n n)))",
         )
