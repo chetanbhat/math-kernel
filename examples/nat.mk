@@ -823,6 +823,16 @@
                   (have (hbc' : (app (app Le b) c))
                     (apply lePredLeft b c hbc)
                     (apply leTrans (succ a) b c hab hbc'))))))))
+(def ltAsymm
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (hab : (app (app Lt a) b))
+      (pi (hba : (app (app Lt b) a)) Empty))))
+  (intro (intro (intro (intro
+    (have (hba' : (app (app Le b) a))
+      (apply lePredLeft b a hba)
+      (have (hcycle : (app (app Lt a) a))
+        (apply leTrans (succ a) b a hab hba')
+        (absurd (apply ltIrrefl a hcycle)))))))))
 (def leLtTrans
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (hab : (app (app Le a) b))
