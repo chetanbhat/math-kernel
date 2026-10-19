@@ -1813,6 +1813,48 @@ theorem rustDefeqFuel_pairBranch_inductionStep
         (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
     hleftScoped, hrightScoped⟩⟩
 
+/-- Dependent-pair branch in the arbitrary-result form used by the global
+fuel induction. -/
+theorem rustDefeqFuel_pairBranch_success_sound
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right sigmaLeft firstLeft secondLeft sigmaRight firstRight secondRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {fieldResult : RustDefeqFuelResult rightResult.remaining.val}
+    {result : RustDefeqFuelResult (fuel + 1)}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = .pair sigmaLeft firstLeft secondLeft)
+    (hrightShape : rightResult.term = .pair sigmaRight firstRight secondRight)
+    (hfields : rustDefeqFields context [] rightResult.remaining.val
+      [(sigmaLeft, sigmaRight), (firstLeft, firstRight), (secondLeft, secondRight)] =
+      some fieldResult)
+    (hfieldsEqual : fieldResult.equal = true)
+    (hih : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      subFuel < fuel + 1 →
+      rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true →
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase subLeft))
+        (instantiateRuntimeTerm context (erase subRight)))
+    (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
+    result.equal = true ∧
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase left))
+        (instantiateRuntimeTerm context (erase right)) := by
+  have hstep := rustDefeqFuel_pairBranch_inductionStep context
+    hsyntax hpostSyntax hleftScoped hrightScoped hleftWhnf hrightWhnf
+    hleftShape hrightShape hfields hfieldsEqual hih
+  exact rustDefeqFuel_actualResult_of_soundStep context [] heval hstep rfl
+
 /-- The dependent-pair branch consumes the three scoped conversions produced
 by the field-fold invariant and closes both evaluator control flow and
 semantic conversion. -/
