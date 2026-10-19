@@ -274,6 +274,21 @@ public static class SelfTest
                 if (e.Message != "reduction fuel exhausted") throw;
             }
 
+            // NatRec zero follows the modeled visits for the recursor, target,
+            // and base; one fewer unit must fail closed.
+            var natRecZero = new Term.NatRec(Opaque("m"), new Term.NatLit(9),
+                Opaque("step"), new Term.Zero());
+            Equal(new Term.NatLit(9), Kernel.Whnf(env, Ctx.Empty, natRecZero, new Fuel(3)));
+            try
+            {
+                Kernel.Whnf(env, Ctx.Empty, natRecZero, new Fuel(2));
+                throw new KernelException("insufficient NatRec fuel was accepted");
+            }
+            catch (KernelException e) when (e.Message != "insufficient NatRec fuel was accepted")
+            {
+                if (e.Message != "reduction fuel exhausted") throw;
+            }
+
             Equal(new Term.Zero(), Eval(new Term.App(LamIdNat(), new Term.Zero())));
             Equal(One(), Eval(new Term.Let("x", new Term.NatTy(), One(), new Term.Bound(0))));
             Equal(new Term.NatLit(7), Eval(new Term.EqRec(new Term.NatTy(), new Term.Zero(), Opaque("m"),

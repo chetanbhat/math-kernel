@@ -392,6 +392,17 @@ decreasing_by
   all_goals
     simp_wf
 
+/-- Concrete NatRec zero-branch fuel boundary shared with the Rust and C#
+runtime tests: normalize the recursor, normalize its zero target, then
+normalize the base. -/
+theorem rustWhnfFuel_natRecZero_exactBoundary :
+    rustWhnfFuel [] [] 3
+      (.natRec (.const "m") (.natLit 9) (.const "step") .zero) =
+        some (⟨.natLit 9, ⟨0, by omega⟩⟩ : WhnfFuelResult 3) ∧
+    rustWhnfFuel [] [] 2
+      (.natRec (.const "m") (.natLit 9) (.const "step") .zero) = none := by
+  constructor <;> simp [rustWhnfFuel, WhnfFuelResult.weakenTo]
+
 /-- The beta identity example consumes three shared fuel units: the outer
 application, normalization of its lambda head, and normalization of the
 substituted zero. This is the exact-fuel fixture mirrored by both ports. -/

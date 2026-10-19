@@ -473,6 +473,11 @@ with no fuel remaining at budget three and fails at budget two. Rust runtime
 tests exercise both bounds, the C# self-test mirrors them, and the source guard
 requires the fixture definitions. This aligns one concrete boundary across
 the model and ports; it does not establish general source refinement.
+The NatRec zero branch now has an exact model theorem as well: fuel three
+normalizes the recursor, target, and base and returns the base value; fuel two
+exhausts. Rust and C# runtime tests assert the same boundary. This adds a
+recursor case to the concrete fuel-alignment evidence, without establishing
+general evaluator refinement.
 Exact fuel-aware branch theorems now connect successful model equations
 for lambda/non-lambda applications, definition and context-value unfolding,
 let substitution, EmptyRec proof normalization, all four unary/compact NatRec

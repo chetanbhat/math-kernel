@@ -768,7 +768,10 @@ normalization for a lambda, or return of the application with a normalized
 non-lambda head. Source checks verify the executable branch shapes. An exact
 beta identity fixture proves the Lean model succeeds with three shared fuel
 units and fails with two; Rust runtime tests exercise both bounds, and the C#
-self-test mirrors the fixture. This is a concrete regression slice, not a
+self-test mirrors the fixture. A second exact boundary is now proved for
+NatRec's zero branch: fuel 3 evaluates the recursor, target, and base to the
+base value, while fuel 2 returns exhaustion. Rust and C# runtime tests assert
+the same result and boundary. These are concrete regression slices, not a
 general implementation proof. Proving that the Rust/C# fuel-driven functions implement the Lean evaluator
 model, including bounded arithmetic, fallible substitution, and error outcomes,
 remains open. Let substitution and global definition unfolding
