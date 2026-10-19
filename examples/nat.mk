@@ -847,6 +847,49 @@
                   (have (hbc' : (app (app Le b) c))
                     (apply lePredLeft b c hbc)
                     (apply leTrans (succ a) b c hab hbc'))))))))
+(def orElimMixed
+  (pi (P : (Type 0)) (pi (Q : Prop) (pi (R : (Type 0))
+    (pi (f : (pi (p : P) R)) (pi (g : (pi (q : Q) R))
+      (pi (h : (Prop.Or P Q)) R))))))
+  (intro (intro (intro (intro (intro
+    (cases
+      (intro (have (hp : P) assumption (app f hp)))
+      (intro (have (hq : Q) assumption (app g hq))))))))))
+(def ltTrichotomy
+  (pi (a : Nat) (pi (b : Nat)
+    (Prop.Or (app (app Lt a) b)
+      (Prop.Or (Eq Nat a b) (app (app Lt b) a)))))
+  (intro (intro
+    (have (hOrder : (Prop.Or (app (app Le a) b) (app (app Le b) a)))
+      (app (app leTotal a) b)
+      (cases hOrder
+        (intro
+          (have (hab : (app (app Le a) b)) assumption
+            (apply orElimMixed
+              (app (app Lt a) b)
+              (Eq Nat a b)
+              (Prop.Or (app (app Lt a) b) (Prop.Or (Eq Nat a b) (app (app Lt b) a)))
+              (lam (h : (app (app Lt a) b))
+                (inl (Prop.Or (app (app Lt a) b) (Prop.Or (Eq Nat a b) (app (app Lt b) a))) h))
+              (lam (e : (Eq Nat a b))
+                (inr (Prop.Or (app (app Lt a) b) (Prop.Or (Eq Nat a b) (app (app Lt b) a)))
+                  (inl (Prop.Or (Eq Nat a b) (app (app Lt b) a)) e)))
+              (app (app (app leLtOrEq a) b) hab))))
+        (intro
+          (have (hba : (app (app Le b) a)) assumption
+            (right
+              (apply orElimMixed
+                (app (app Lt b) a)
+                (Eq Nat b a)
+                (Prop.Or (Eq Nat a b) (app (app Lt b) a))
+                (lam (h : (app (app Lt b) a))
+                  (inr (Prop.Or (Eq Nat a b) (app (app Lt b) a)) h))
+                (lam (e : (Eq Nat b a))
+                  (inl (Prop.Or (Eq Nat a b) (app (app Lt b) a)) (eqSymm Nat b a e)))
+                (app (app (app leLtOrEq b) a) hba))))))))))
+(check (app (app ltTrichotomy 2) 3)
+  (Prop.Or (app (app Lt 2) 3)
+    (Prop.Or (Eq Nat 2 3) (app (app Lt 3) 2))))
 (def ltAsymm
   (pi (a : Nat) (pi (b : Nat)
     (pi (hab : (app (app Lt a) b))
