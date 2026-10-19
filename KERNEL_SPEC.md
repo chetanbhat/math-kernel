@@ -840,7 +840,10 @@ the inferred function type converts to a Pi and the inferred argument type
 converts to the Pi domain, application typing follows with the dependent
 codomain substituted. The shared fuelled-WHNF scoped-conversion theorem can
 provide the function-shape premise; executable check success still needs its
-own correspondence proof. The
+own correspondence proof. `application_ofFuelledFunctionType` now composes
+that WHNF-derived function shape with the conversion-aware application bridge.
+It retains the successful argument-check conversion as an explicit premise.
+The
 same reference function now
 covers exact-shape first and second projections from inferred Sigma types,
 including the dependent result type of `snd`; its fragment soundness proves

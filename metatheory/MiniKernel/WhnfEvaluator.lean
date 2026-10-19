@@ -1715,6 +1715,50 @@ theorem RustSumInferFragment.sumRec_ofFuelledMotive
     (.core (rustInferPrimitive_sound hrightCase))
     (.core (rustInferPrimitive_sound htarget))
 
+/-- Application typing composes primitive inference, successful fuelled WHNF
+of the inferred function type, and the conversion witness for a successful
+argument check. The latter remains an explicit premise until executable
+`check` is related to the declarative conversion judgment. -/
+theorem RustInferFragment.application_ofFuelledFunctionType
+    {maxLevel : Nat} {runtimeContext : RustRuntimeContext}
+    (hcontext : RustRuntimeContextOK runtimeContext)
+    (hvalues : ∀ index, lookupRuntimeValue runtimeContext index = none)
+    {fn arg fnType argType domain codomain : RustTerm}
+    {name : String} {fuel : Nat} {result : WhnfFuelResult fuel}
+    (hfn : rustInferPrimitive maxLevel (contextTypes runtimeContext) fn = some fnType)
+    (harg : rustInferPrimitive maxLevel (contextTypes runtimeContext) arg = some argType)
+    (hwhnf : rustWhnfFuel runtimeContext [] fuel fnType = some result)
+    (hshape : result.term = .pi name domain codomain)
+    (hshapeScoped : MiniKernel.Scoped (contextTypes runtimeContext).length
+      (erase (.pi name domain codomain)))
+    (hargDomain : MiniKernel.DependentPi.ScopedConv
+      (contextTypes runtimeContext).length (erase argType) (erase domain)) :
+    MiniKernel.DependentPi.HasTypeSum (eraseRuntimeContextTypes runtimeContext)
+      (.app (erase fn) (erase arg))
+      (MiniKernel.substTop (erase arg) (erase codomain)) := by
+  have hcontextSum : MiniKernel.DependentPi.ContextOKSum
+      ((contextTypes runtimeContext).map erase) := by
+    simpa [erase_contextTypes] using hcontext.toContextOKSum
+  have hfnTyped : MiniKernel.DependentPi.HasTypeSum
+      ((contextTypes runtimeContext).map erase) (erase fn) (erase fnType) :=
+    (rustInferPrimitive_sound hfn).sound
+  have hfnScoped := (MiniKernel.DependentPi.HasTypeSum.scoped hfnTyped
+    (MiniKernel.DependentPi.ContextOKSum.scoped hcontextSum)).2
+  have hfnScoped' : MiniKernel.Scoped (contextTypes runtimeContext).length
+      (erase fnType) := by
+    simpa using hfnScoped
+  have hfunctionShape := rustWhnfFuel_toScopedConversion_sum runtimeContext hvalues
+    (target := .pi name domain codomain) fuel hfnScoped' hshapeScoped hwhnf hshape
+  have hfunctionShape' : MiniKernel.DependentPi.ScopedConv
+      (contextTypes runtimeContext).length (erase fnType)
+      (.pi (erase domain) (erase codomain)) := by
+    simpa [erase] using hfunctionShape
+  have hargResult : RustInferFragment maxLevel (contextTypes runtimeContext) arg argType :=
+    rustInferPrimitive_sound harg
+  have happ := RustInferFragment.application_ofScopedConversions
+    (rustInferPrimitive_sound hfn) hargResult hfunctionShape' hargDomain
+  simpa [eraseRuntimeContextTypes, contextTypes, Function.comp_def] using happ
+
 /-- In an empty global and runtime context, a successful fuelled WHNF call
 preserves conversion-closed typing. This composes the evaluator's trace
 theorem with compatible-reduction preservation in the independent model. -/

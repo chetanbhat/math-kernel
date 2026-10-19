@@ -135,7 +135,10 @@ The assumption-only trace to scoped-conversion proof is factored into a
 reusable theorem and is exercised by the fuelled SumRec motive bridge.
 The inference bridge also now composes conversion-shaped function and argument
 types into the declarative application rule, retaining dependent result-type
-substitution. Executable `check` correspondence is still open.
+substitution. A further theorem derives the function conversion from
+successful fuelled WHNF in an assumption-only runtime context, then composes
+the rule. The argument's check-conversion witness stays explicit. Executable
+`check` correspondence is still open.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes

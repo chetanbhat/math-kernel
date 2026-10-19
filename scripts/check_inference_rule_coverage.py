@@ -247,6 +247,7 @@ for marker in (
     "theorem rustWhnfFuel_toScopedConversion_sum",
     "hshapeTrace.empty_scopedConv",
     "theorem RustSumInferFragment.sumRec_ofFuelledMotive",
+    "theorem RustInferFragment.application_ofFuelledFunctionType",
     "rustWhnfFuel_sound runtimeContext [] fuel sourceType heval",
     "htrace.noValues_toEnv hvalues",
     "rustWhnfFuel_toScopedConversion_sum runtimeContext hvalues",
