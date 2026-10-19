@@ -141,10 +141,12 @@ require("C# transitivity expansion", csharp,
         "usage: (trans MIDPOINT LEFT_PROOF RIGHT_PROOF)")
 require("Rust calc chains", rust,
         "fn elab_calc_proof(", 'h == "calc"', 'Atom("trans".into())',
-        "&build(&items[1..items.len() - 1], &done)?")
+        "build_relation(steps, &done, &trans, &lhs, &rhs)?",
+        'Atom("app".into())')
 require("C# calc chains", csharp,
         "ElabCalcProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
-        'Atom("calc")', 'new RawTerm.Atom("trans")', "ElabProof(Build(1), expected, scope, facts)")
+        'Atom("calc")', 'new RawTerm.Atom("trans")',
+        "BuildRelation(firstStep, lhs!)", "ElabProof(trans is null ? BuildEquality(firstStep)")
 require("Rust local proof facts", rust,
         "fn elab_have_proof(", 'h == "have"', "Term::Let(",
         "have binder may not shadow an existing name", "proof_search_context(scope, facts)",

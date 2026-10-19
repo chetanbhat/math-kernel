@@ -1924,7 +1924,8 @@ fn elab_trans_proof(
     })())
 }
 
-/// Lower `(calc (step MID PROOF)... (done PROOF))` to checked transitivity.
+/// Lower equality chains or `(calc (via TRANS) (step MID PROOF)... (done PROOF))`
+/// relational chains to terms checked by the ordinary kernel.
 fn elab_calc_proof(
     raw: &RawTerm,
     expected: &RawTerm,
@@ -1940,11 +1941,29 @@ fn elab_calc_proof(
         _ => return None,
     };
     Some((|| {
-        if !matches!(expected, RawTerm::List(xs) if xs.len() == 4 && matches!(&xs[0], RawTerm::Atom(h) if h == "Eq"))
-        {
+        let (via, first_step) = if items.get(1).is_some_and(|item| matches!(item, RawTerm::List(xs) if xs.len() == 2 && matches!(&xs[0], RawTerm::Atom(h) if h == "via"))) {
+            let RawTerm::List(via_items) = &items[1] else { unreachable!() };
+            (Some(via_items[1].clone()), 2)
+        } else { (None, 1) };
+        let relation_parts = if via.is_some() {
+            match expected {
+                RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "app") => {
+                    match &xs[1] {
+                        RawTerm::List(inner) if inner.len() == 3 && matches!(&inner[0], RawTerm::Atom(h) if h == "app") => Some((inner[1].clone(), inner[2].clone(), xs[2].clone())),
+                        _ => None,
+                    }
+                }
+                RawTerm::List(xs) if xs.len() == 3 => Some((xs[0].clone(), xs[1].clone(), xs[2].clone())),
+                _ => None,
+            }
+        } else { None };
+        if via.is_some() && relation_parts.is_none() {
+            return Err("relational calc expects a binary relation goal `(REL lhs rhs)`".into());
+        }
+        if via.is_none() && !matches!(expected, RawTerm::List(xs) if xs.len() == 4 && matches!(&xs[0], RawTerm::Atom(h) if h == "Eq")) {
             return Err("calc proof expects an equality goal `(Eq A lhs rhs)`".into());
         }
-        if items.len() < 3 {
+        if items.len() < first_step + 2 {
             return Err("usage: (calc (step MIDPOINT PROOF)... (done PROOF))".into());
         }
         let done = match items.last().unwrap() {
@@ -1955,7 +1974,7 @@ fn elab_calc_proof(
             }
             _ => return Err("calc must end with `(done PROOF)`".into()),
         };
-        fn build(steps: &[RawTerm], done: &RawTerm) -> Result<RawTerm, String> {
+        fn build_relation(steps: &[RawTerm], done: &RawTerm, trans: &RawTerm, from: &RawTerm, to: &RawTerm) -> Result<RawTerm, String> {
             let xs = match &steps[0] {
                 RawTerm::List(xs)
                     if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "step") =>
@@ -1964,24 +1983,29 @@ fn elab_calc_proof(
                 }
                 _ => return Err("calc steps use `(step MIDPOINT PROOF)`".into()),
             };
-            let tail = if steps.len() == 1 {
-                done.clone()
-            } else {
-                build(&steps[1..], done)?
-            };
-            Ok(RawTerm::List(vec![
-                RawTerm::Atom("trans".into()),
-                xs[1].clone(),
-                xs[2].clone(),
-                tail,
-            ]))
+            let mid = xs[1].clone();
+            let tail = if steps.len() == 1 { done.clone() } else { build_relation(&steps[1..], done, trans, &mid, to)? };
+            let app = |f: RawTerm, x: RawTerm| RawTerm::List(vec![RawTerm::Atom("app".into()), f, x]);
+            let composed = app(app(app(app(app(trans.clone(), from.clone()), mid.clone()), to.clone()), xs[2].clone()), tail);
+            Ok(composed)
         }
-        elab_proof(
-            &build(&items[1..items.len() - 1], &done)?,
-            expected,
-            scope,
-            facts,
-        )
+        let steps = &items[first_step..items.len() - 1];
+        if steps.is_empty() { return Err("calc requires at least one `(step MIDPOINT PROOF)`".into()); }
+        if let Some(trans) = via {
+            let (_, lhs, rhs) = relation_parts.unwrap();
+            let chain = build_relation(steps, &done, &trans, &lhs, &rhs)?;
+            elab_proof(&chain, expected, scope, facts)
+        } else {
+            fn build(steps: &[RawTerm], done: &RawTerm) -> Result<RawTerm, String> {
+                let xs = match &steps[0] {
+                    RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "step") => xs,
+                    _ => return Err("calc steps use `(step MIDPOINT PROOF)`".into()),
+                };
+                let tail = if steps.len() == 1 { done.clone() } else { build(&steps[1..], done)? };
+                Ok(RawTerm::List(vec![RawTerm::Atom("trans".into()), xs[1].clone(), xs[2].clone(), tail]))
+            }
+            elab_proof(&build(steps, &done)?, expected, scope, facts)
+        }
     })())
 }
 

@@ -625,6 +625,11 @@
         (app (app leAddRight 2) 1))
         (app (app leAddRight 3) 2))
   (app (app Le 2) 5))
+(check
+  (calc (via leTrans)
+    (step 3 (app (app leAddRight 1) 2))
+    (done (app (app leAddRight 3) 3)))
+  (app (app Le 1) 6))
 (def leAntisymm
   (pi (a : Nat) (pi (b : Nat)
     (pi (ab : (app (app Le a) b))

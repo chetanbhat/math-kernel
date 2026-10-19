@@ -135,9 +135,16 @@ Rust/C# source-to-AST refinement remains open.
 
 The proof form `(exact TERM)` elaborates `TERM` directly; its expected type is
 still checked by the ordinary kernel, including definitional conversion.
-The Rust and C# surface elaborators also accept `(calc (step MID PROOF)...
-(done PROOF))`, lowering an equality chain to nested checked transitivity,
-and `(have (NAME : TYPE) PROOF BODY)`, lowering a checked local fact to the
+The Rust and C# surface elaborators accept `(calc (step MID PROOF)...
+(done PROOF))`, lowering an equality chain to nested checked transitivity.
+For a binary relation, `(calc (via TRANSITIVITY)... )` accepts the same step
+and done forms and lowers the chain to applications of the supplied theorem,
+whose type must compose the relation proofs at the stated endpoints. For
+example, `TRANSITIVITY` may have type `Pi a b c, R a b -> R b c -> R a c`.
+The expected goal must be a direct binary relation application; the ordinary
+kernel checks the resulting term and each relation step. This adds no kernel
+rule. Both ports exercise the feature with the natural-number `Le` relation.
+The elaborators also accept `(have (NAME : TYPE) PROOF BODY)`, lowering a checked local fact to the
 existing `Let` term. `(have (NAME := TERM) BODY)` uses kernel inference to
 synthesize `TERM`'s type in the current context before lowering through the
 same `Let`. `(specialize LOCAL_FUNCTION ARGUMENT... BODY)` explicitly applies

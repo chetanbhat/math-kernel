@@ -1278,26 +1278,63 @@ public static class Syntax
         return new Term.App(transported, right);
     }
 
-    /// <summary>Lower a readable equality chain to the existing checked transitivity sugar.</summary>
+    /// <summary>Lower equality chains or explicit relational chains to ordinary checked terms.</summary>
     private static Term? ElabCalcProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
             || items[0] is not RawTerm.Atom("calc")) return null;
-        if (expected is not RawTerm.Seq(var goal) || goal.Length != 4 || goal[0] is not RawTerm.Atom("Eq"))
-            throw new KernelException("calc proof expects an equality goal `(Eq A lhs rhs)`");
-        if (items.Length < 3)
+        RawTerm? trans = null;
+        int firstStep = 1;
+        if (items.Length > 1 && items[1] is RawTerm.Seq(var via) && via.Length == 2
+            && via[0] is RawTerm.Atom("via"))
+        {
+            trans = via[1];
+            firstStep = 2;
+        }
+        if (expected is not RawTerm.Seq(var goal))
+            throw new KernelException("calc expects a supported equality or binary relation goal");
+        RawTerm? lhs = null, rhs = null;
+        if (trans is not null)
+        {
+            if (goal.Length == 3 && goal[0] is RawTerm.Atom("app")
+                && goal[1] is RawTerm.Seq(var inner) && inner.Length == 3
+                && inner[0] is RawTerm.Atom("app"))
+            { lhs = inner[2]; rhs = goal[2]; }
+            else if (goal.Length == 3)
+            { lhs = goal[1]; rhs = goal[2]; }
+            else throw new KernelException("relational calc expects a binary relation goal `(REL lhs rhs)`");
+        }
+        else if (goal.Length != 4 || goal[0] is not RawTerm.Atom("Eq"))
+            throw new KernelException(trans is null
+                ? "calc proof expects an equality goal `(Eq A lhs rhs)`"
+                : "relational calc expects a binary relation goal `(REL lhs rhs)`");
+        if (items.Length < firstStep + 2)
             throw new KernelException("usage: (calc (step MIDPOINT PROOF)... (done PROOF))");
         if (items[^1] is not RawTerm.Seq(var end) || end.Length != 2 || end[0] is not RawTerm.Atom("done"))
             throw new KernelException("calc must end with `(done PROOF)`");
-        RawTerm Build(int index)
+        var steps = items[firstStep..^1];
+        if (steps.Length == 0) throw new KernelException("calc requires at least one `(step MIDPOINT PROOF)`");
+        RawTerm BuildEquality(int index)
         {
             if (index == items.Length - 1) return end[1];
             if (items[index] is not RawTerm.Seq(var step) || step.Length != 3 || step[0] is not RawTerm.Atom("step"))
                 throw new KernelException("calc steps use `(step MIDPOINT PROOF)`");
-            return new RawTerm.Seq([new RawTerm.Atom("trans"), step[1], step[2], Build(index + 1)]);
+            return new RawTerm.Seq([new RawTerm.Atom("trans"), step[1], step[2], BuildEquality(index + 1)]);
         }
-        if (items.Length == 2) throw new KernelException("calc requires at least one `(step MIDPOINT PROOF)`");
-        return ElabProof(Build(1), expected, scope, facts);
+        RawTerm BuildRelation(int index, RawTerm from)
+        {
+            if (items[index] is not RawTerm.Seq(var step) || step.Length != 3
+                || step[0] is not RawTerm.Atom("step"))
+                throw new KernelException("calc steps use `(step MIDPOINT PROOF)`");
+            RawTerm mid = step[1];
+            RawTerm tail = index == items.Length - 2
+                ? end[1]
+                : BuildRelation(index + 1, mid);
+            static RawTerm App(RawTerm f, RawTerm x) => new RawTerm.Seq([new RawTerm.Atom("app"), f, x]);
+            RawTerm composed = App(App(App(App(App(trans!, from), mid), rhs!), step[2]), tail);
+            return composed;
+        }
+        return ElabProof(trans is null ? BuildEquality(firstStep) : BuildRelation(firstStep, lhs!), expected, scope, facts);
     }
 
     /// <summary>Introduce a checked local fact through Let, optionally synthesizing its type.</summary>
