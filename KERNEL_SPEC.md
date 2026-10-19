@@ -796,7 +796,12 @@ machine-checked soundness theorem into the Sum fragment. Exact annotated `inl`
 and `inr` reference helpers now require both components to infer to sorts and
 the payload type to match its selected side exactly; each success has a
 machine-checked soundness theorem into the Sum fragment. WHNF and conversion
-annotations remain outside these helpers.
+annotations remain outside these helpers. An exact-shape `sumRec` helper now
+models a syntactic Sum motive domain, exact dependent branch types, and an
+exact target type, returning `motive target`. Under a conversion-well-formed
+context, its soundness theorem constructs the SumRec derivation. The helper
+does not yet establish that Rust WHNF or definitional equality produces its
+shape premises.
 The primitive inference slice now also has a total Lean reference function for
 sorts, local-variable lookup, Nat constructors, Pi, lambda, and Sigma, with a
 theorem that every successful result builds `RustInferFragment` evidence and

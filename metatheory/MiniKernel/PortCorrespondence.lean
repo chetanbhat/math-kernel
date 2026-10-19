@@ -6994,6 +6994,36 @@ def rustInferPrimitiveInr (maxLevel : Nat) (context : RustContext)
       | _ => none
   | _ => none
 
+/-- Exact-shape SumRec inference. This models the algorithm's dependent branch
+types and exact checks; motive/domain WHNF and conversion-driven cases remain
+outside this reference slice. -/
+def rustInferPrimitiveSumRec (maxLevel : Nat) (context : RustContext)
+    (left right motive leftCase rightCase target : RustTerm) : Option RustTerm :=
+  match rustInferPrimitive maxLevel context motive with
+  | some (.pi _ (.sum motiveLeft motiveRight) (.sort _)) =>
+      if motiveLeft == left && motiveRight == right then
+        match rustInferPrimitive maxLevel context left with
+        | some (.sort _) =>
+            match rustInferPrimitive maxLevel context right with
+            | some (.sort _) =>
+                let leftCaseType := .pi "a" left
+                  (.app (lift motive 0 1)
+                    (.inl (lift (.sum left right) 0 1) (.bound 0)))
+                let rightCaseType := .pi "b" right
+                  (.app (lift motive 0 1)
+                    (.inr (lift (.sum left right) 0 1) (.bound 0)))
+                if rustInferPrimitive maxLevel context leftCase == some leftCaseType then
+                  if rustInferPrimitive maxLevel context rightCase == some rightCaseType then
+                    if rustInferPrimitive maxLevel context target == some (.sum left right) then
+                      some (.app motive target)
+                    else none
+                  else none
+                else none
+            | _ => none
+        | _ => none
+      else none
+  | _ => none
+
 example : rustInferPrimitiveInl 8 [] .unit .empty .star =
     some (.sum .unit .empty) := by decide
 example : rustInferPrimitiveInr 8 [] .unit .natTy .zero =
@@ -7403,6 +7433,48 @@ theorem rustInferPrimitiveInr_sound {maxLevel : Nat} {context : RustContext}
                   · simp [hleft, hright, hvalue] at hresult
               | _ => simp [hleft, hright] at hresult
       | _ => simp [hleft] at hresult
+
+/-- Exact SumRec premises produce the inferred application type and a
+machine-checked typing derivation. The context well-formedness assumption is
+needed only to certify the reflexive scoped conversion for the motive shape. -/
+theorem rustInferPrimitiveSumRec_sound {maxLevel : Nat} {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {left right motive leftCase rightCase target : RustTerm}
+    {motiveName : String} {motiveLevel leftLevel rightLevel : Nat}
+    (hmotive : rustInferPrimitive maxLevel context motive =
+      some (.pi motiveName (.sum left right) (.sort motiveLevel)))
+    (hleft : rustInferPrimitive maxLevel context left = some (.sort leftLevel))
+    (hright : rustInferPrimitive maxLevel context right = some (.sort rightLevel))
+    (hleftCase : rustInferPrimitive maxLevel context leftCase = some
+      (.pi "a" left (.app (lift motive 0 1)
+        (.inl (lift (.sum left right) 0 1) (.bound 0)))))
+    (hrightCase : rustInferPrimitive maxLevel context rightCase = some
+      (.pi "b" right (.app (lift motive 0 1)
+        (.inr (lift (.sum left right) 0 1) (.bound 0)))))
+    (htarget : rustInferPrimitive maxLevel context target = some (.sum left right)) :
+    rustInferPrimitiveSumRec maxLevel context left right motive leftCase rightCase target =
+        some (.app motive target) ∧
+      RustSumInferFragment maxLevel context
+        (.sumRec motive leftCase rightCase target) (.app motive target) := by
+  have hcomputed : rustInferPrimitiveSumRec maxLevel context left right motive
+      leftCase rightCase target = some (.app motive target) := by
+    simp [rustInferPrimitiveSumRec, hmotive, hleft, hright, hleftCase, hrightCase, htarget]
+  have hmotiveTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase motive) (erase (.pi motiveName (.sum left right) (.sort motiveLevel))) :=
+    (rustInferPrimitive_sound hmotive).sound
+  have hmotiveTypeScoped : MiniKernel.Scoped context.length
+      (erase (.pi motiveName (.sum left right) (.sort motiveLevel))) := by
+    simpa using (MiniKernel.DependentPi.HasTypeSum.scoped hmotiveTyped
+      (MiniKernel.DependentPi.ContextOKSum.scoped hcontext)).2
+  have hmotiveShape : MiniKernel.DependentPi.ScopedConv context.length
+      (erase (.pi motiveName (.sum left right) (.sort motiveLevel)))
+      (.pi (.sum (erase left) (erase right)) (.sort motiveLevel)) := by
+    refine ⟨MiniKernel.DependentPi.Conv.refl _, ?_, ?_⟩ <;> simpa [erase] using hmotiveTypeScoped
+  refine ⟨hcomputed, .sumRec (.core (rustInferPrimitive_sound hleft))
+    (.core (rustInferPrimitive_sound hright)) (.core (rustInferPrimitive_sound hmotive))
+    hmotiveShape (.core (rustInferPrimitive_sound hleftCase))
+    (.core (rustInferPrimitive_sound hrightCase))
+    (.core (rustInferPrimitive_sound htarget))⟩
 
 /-- Inference over the Sum fragment extended by a recursive chain of root
 lets. The result type follows the executable rule: each let substitutes its

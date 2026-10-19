@@ -205,6 +205,9 @@ for injection in ("Inl", "Inr"):
     if (f"def rustInferPrimitive{injection}" not in lean
             or f"theorem rustInferPrimitive{injection}_sound" not in lean):
         errors.append(f"Lean exact {injection} reference lacks its soundness proof")
+if ("def rustInferPrimitiveSumRec" not in lean
+        or "theorem rustInferPrimitiveSumRec_sound" not in lean):
+    errors.append("Lean exact SumRec reference lacks its soundness proof")
 for marker in (
     "some (.sort (max leftLevel rightLevel))",
     "RustSumInferFragment maxLevel context (.sum left right)",
@@ -321,6 +324,16 @@ rust_arm_contracts = {
         "Term::Sum(_, cod) => {",
         "check_known_type(env, ctx, b, &cod, fuel)?;",
         "Ok((**s).clone())",
+    ),
+    "Term::SumRec(m, l, r, s)": (
+        "let mty = whnf(env, ctx, &infer(env, ctx, m, fuel)?, fuel)?;",
+        "Term::Pi(_, d, c) => {",
+        'Term::Sort(_) => *d,',
+        'Term::Sum(a, b) => ((*a).clone(), (*b).clone()),',
+        "check_known_type(env, ctx, l, &l_ty, fuel)?;",
+        "check_known_type(env, ctx, r, &r_ty, fuel)?;",
+        "check_known_type(env, ctx, s, &dom, fuel)?;",
+        "Ok(Term::App(m.clone(), s.clone()))",
     ),
 }
 for header, markers in rust_arm_contracts.items():
