@@ -65,7 +65,8 @@ require("Lean proof macro model", lean,
         "def proofSumCasesExpansion", "proofSumCasesExpansion_erases",
         "proofAndSplitExpansion_erases", "proofAbsurdExpansion_erases",
         "proofAndSplitExpansion_hasType", "proofOrLeftExpansion_hasType",
-        "proofOrRightExpansion_hasType", "proofAbsurdExpansion_hasType")
+        "proofOrRightExpansion_hasType", "proofAbsurdExpansion_hasType",
+        "proofSumCasesExpansion_hasType")
 for theorem in re.findall(r"^theorem\s+(\w+)", lean, re.M):
     require("AxiomAudit", audit, f"#print axioms MiniKernel.PortCorrespondence.{theorem}")
 

@@ -182,6 +182,54 @@ theorem proofAbsurdExpansion_hasType {context : List CoreTerm}
   rw [proofAbsurdExpansion_erases]
   exact .emptyRec htarget hproof
 
+/-- The Sum-cases macro's generated lambda and SumRec are well typed when
+the motive, both shifted branch functions, and target carry the recursor's
+required derivations in the target-extended context. -/
+theorem proofSumCasesExpansion_hasType
+    {context : List CoreTerm} {name : String}
+    {leftDomain rightDomain motive leftCase rightCase : RustTerm}
+    {leftLevel rightLevel motiveLevel : Nat}
+    (hdomain : HasTypeSum context
+      (erase (.sum leftDomain rightDomain)) (.sort (max leftLevel rightLevel)))
+    (hleftDomain : HasTypeSum (erase (.sum leftDomain rightDomain) :: context)
+      (MiniKernel.liftBy 1 0 (erase leftDomain)) (.sort leftLevel))
+    (hrightDomain : HasTypeSum (erase (.sum leftDomain rightDomain) :: context)
+      (MiniKernel.liftBy 1 0 (erase rightDomain)) (.sort rightLevel))
+    (hmotive : HasTypeSum (erase (.sum leftDomain rightDomain) :: context)
+      (erase (lift (.lam name (.sum leftDomain rightDomain) motive) 0 1))
+      (.pi (MiniKernel.liftBy 1 0 (erase (.sum leftDomain rightDomain)))
+        (.sort motiveLevel)))
+    (hleftCase : HasTypeSum (erase (.sum leftDomain rightDomain) :: context)
+      (erase (lift leftCase 0 1))
+      (.pi (MiniKernel.liftBy 1 0 (erase leftDomain))
+        (.app
+          (MiniKernel.liftBy 1 0
+            (erase (lift (.lam name (.sum leftDomain rightDomain) motive) 0 1)))
+          (.inl
+            (MiniKernel.liftBy 1 0
+              (MiniKernel.liftBy 1 0 (erase (.sum leftDomain rightDomain))))
+            (.var 0)))))
+    (hrightCase : HasTypeSum (erase (.sum leftDomain rightDomain) :: context)
+      (erase (lift rightCase 0 1))
+      (.pi (MiniKernel.liftBy 1 0 (erase rightDomain))
+        (.app
+          (MiniKernel.liftBy 1 0
+            (erase (lift (.lam name (.sum leftDomain rightDomain) motive) 0 1)))
+          (.inr
+            (MiniKernel.liftBy 1 0
+              (MiniKernel.liftBy 1 0 (erase (.sum leftDomain rightDomain))))
+            (.var 0)))))
+    (htarget : HasTypeSum (erase (.sum leftDomain rightDomain) :: context)
+      (.var 0) (MiniKernel.liftBy 1 0 (erase (.sum leftDomain rightDomain)))) :
+    HasTypeSum context
+      (erase (proofSumCasesExpansion name (.sum leftDomain rightDomain)
+        motive leftCase rightCase))
+      (.pi (erase (.sum leftDomain rightDomain))
+        (.app (erase (lift (.lam name (.sum leftDomain rightDomain) motive) 0 1))
+          (.var 0))) := by
+  rw [proofSumCasesExpansion_erases]
+  exact .lam hdomain (.sumRec hleftDomain hrightDomain hmotive hleftCase hrightCase htarget)
+
 /-- The `Prop.True` expansion is a proposition in every context. -/
 theorem propTrueExpansion_isProp (context : List CoreTerm) :
     HasTypeSum context (erase propTrueExpansion) (.sort 0) := by
