@@ -385,6 +385,22 @@
 (check (app (app (app powMul 2) 3) 4)
   (Eq Nat (app (app pow (app (app pow 2) 3)) 4)
     (app (app pow 2) (app (app mul 3) 4))))
+(def powOne
+  (pi (n : Nat) (Eq Nat (app (app pow one) n) one))
+  (induction
+    rfl
+    (intro
+      (intro
+        (trans
+          (app (app pow one) n)
+          (apply mulOneLeft (app (app pow one) n))
+          ih)))))
+(check (app powOne 8) (Eq Nat (app (app pow one) 8) one))
+(def powZeroSucc
+  (pi (n : Nat) (Eq Nat (app (app pow zero) (succ n)) zero))
+  (intro (apply mulZeroLeft (app (app pow zero) n))))
+(check (app powZeroSucc 8)
+  (Eq Nat (app (app pow zero) (succ 8)) zero))
 
 (check (app addZeroLeft 5) (Eq Nat (app (app add zero) 5) 5))
 
