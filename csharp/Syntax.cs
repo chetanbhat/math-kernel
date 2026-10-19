@@ -1218,7 +1218,7 @@ public static class Syntax
             budget--;
             Term? proof = factType == domain
                 ? argument
-                : factType is Term.Pi && fact.Depth == 0 && !usedGlobals.Contains(fact.Name)
+                : factType is Term.Pi && !usedGlobals.Contains(fact.Name)
                     ? RecurseGlobal(argument, factType, domain, fact.Name, scope, facts, usedGlobals, steps, ref budget)
                     : null;
             if (proof is null) continue;

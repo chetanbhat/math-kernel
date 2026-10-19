@@ -2038,7 +2038,7 @@ fn auto_apply_from(
         *budget -= 1;
         let proof = if fact_ty == *domain {
             Some(argument)
-        } else if matches!(&fact_ty, Term::Pi(_, _, _)) && fact.depth == 0
+        } else if matches!(&fact_ty, Term::Pi(_, _, _))
             && !used_globals.iter().any(|n| n == &fact.name) {
             used_globals.push(fact.name.clone());
             let result = auto_apply_from(argument, fact_ty, &domain, scope, facts, used_globals, steps + 1, budget);

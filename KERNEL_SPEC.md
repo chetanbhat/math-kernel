@@ -129,9 +129,10 @@ dependent codomain for the evidence goal, then emits the existing checked
 `Pair` term. `(apply FUNCTION)` can consume
 successive Pi premises of an earlier global theorem or a local function by
 searching local facts, including dependent premises after substitution. The
-search also accepts an earlier global theorem whose type exactly matches a
-premise, or whose own premises can be discharged recursively from available
-facts. This theorem search backtracks across candidates and is bounded; it uses
+search also accepts an earlier global theorem or a local function-valued fact
+whose type exactly matches a premise, or whose own premises can be discharged
+recursively from available facts. This search backtracks across candidates
+and is bounded; it uses
 syntactic core-type matching, while explicit `(apply FUNCTION ARGUMENT...)`
 remains available. It can infer a prefix of Pi arguments from an equality
 conclusion, then discharge remaining premises from local facts. Matching is
