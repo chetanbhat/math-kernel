@@ -466,6 +466,8 @@ The EmptyRec branch composes motive and proof conversions through
 `Conv.emptyRec` under the same conditional induction hypothesis.
 EqRec composes all six ordered fields through `Conv.eqRec`, also conditional
 on the smaller-fuel induction hypothesis.
+The `inl` and `inr` branches compose their sum type and payload fields through
+`Conv.inl` and `Conv.inr`; these remain conditional induction steps.
 This is metatheory work and does not
 change the executable kernel's trusted checker.
 

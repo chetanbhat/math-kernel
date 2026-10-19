@@ -3118,6 +3118,28 @@ theorem instantiateRuntimeTermAux_pair (context : RustRuntimeContext) (cutoff : 
       cases hvalue : entry.value <;>
         simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
 
+theorem instantiateRuntimeTermAux_inl (context : RustRuntimeContext) (cutoff : Nat)
+    (sumType value : MiniKernel.Term) :
+    instantiateRuntimeTermAux context cutoff (.inl sumType value) =
+      .inl (instantiateRuntimeTermAux context cutoff sumType)
+        (instantiateRuntimeTermAux context cutoff value) := by
+  induction context generalizing cutoff sumType value with
+  | nil => rfl
+  | cons entry older ih =>
+      cases hvalue : entry.value <;>
+        simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
+
+theorem instantiateRuntimeTermAux_inr (context : RustRuntimeContext) (cutoff : Nat)
+    (sumType value : MiniKernel.Term) :
+    instantiateRuntimeTermAux context cutoff (.inr sumType value) =
+      .inr (instantiateRuntimeTermAux context cutoff sumType)
+        (instantiateRuntimeTermAux context cutoff value) := by
+  induction context generalizing cutoff sumType value with
+  | nil => rfl
+  | cons entry older ih =>
+      cases hvalue : entry.value <;>
+        simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
+
 theorem instantiateRuntimeTermAux_fst (context : RustRuntimeContext) (cutoff : Nat)
     (pair : MiniKernel.Term) :
     instantiateRuntimeTermAux context cutoff (.fst pair) =

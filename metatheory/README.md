@@ -178,6 +178,8 @@ The EmptyRec branch similarly composes motive and proof conversions through
 EqRec now has the corresponding six-field step, including its carrier,
 endpoints, motive, proof, value, and equation. It remains conditional on the
 smaller-fuel induction hypothesis.
+The `inl` and `inr` branches each compare their sum annotation and payload,
+then use the matching conversion congruence under the same hypothesis.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.

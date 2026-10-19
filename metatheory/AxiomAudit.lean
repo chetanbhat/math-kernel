@@ -34,6 +34,10 @@ import MiniKernel.DefeqEvaluator
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFieldConversions_two
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_sumBranch_control
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_sumBranch_inductionStep
+#print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_inlBranch_control
+#print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_inlBranch_inductionStep
+#print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_inrBranch_control
+#print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_inrBranch_inductionStep
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_eqBranch_control
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_eqBranch_inductionStep
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_reflBranch_control
@@ -74,6 +78,8 @@ import MiniKernel.DefeqEvaluator
 #print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTermAux_refl
 #print axioms MiniKernel.PortCorrespondence.rustDefeq_refl_afterFuelledWhnf
 #print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTermAux_pair
+#print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTermAux_inl
+#print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTermAux_inr
 #print axioms MiniKernel.PortCorrespondence.rustDefeq_pair_afterFuelledWhnf
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_instantiated_trace
 #print axioms MiniKernel.PortCorrespondence.LeanWhnfValue.substAt
