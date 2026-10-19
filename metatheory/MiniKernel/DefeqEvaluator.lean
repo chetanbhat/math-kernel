@@ -3917,6 +3917,70 @@ theorem rustDefeqFuel_unitRecBranch_success_sound
   exact rustDefeqFuel_actualResult_of_soundStep context [] heval hstep rfl
 
 
+/-- UnitRec branch soundness from the field conversions supplied by the
+mutual fields induction. -/
+theorem rustDefeqFuel_unitRecBranch_success_sound_of_fieldConversions
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right motiveLeft proofLeft targetLeft motiveRight proofRight targetRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {fieldResult : RustDefeqFuelResult rightResult.remaining.val}
+    {result : RustDefeqFuelResult (fuel + 1)}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right = some rightResult)
+    (hleftShape : leftResult.term = .unitRec motiveLeft proofLeft targetLeft)
+    (hrightShape : rightResult.term = .unitRec motiveRight proofRight targetRight)
+    (hfields : rustDefeqFields context [] rightResult.remaining.val
+      [(motiveLeft, motiveRight), (proofLeft, proofRight), (targetLeft, targetRight)] = some fieldResult)
+    (hfieldsEqual : fieldResult.equal = true)
+    (hfieldConversions : RustDefeqFieldConversions context
+      (instantiatedRuntimeContext context).length
+      [(motiveLeft, motiveRight), (proofLeft, proofRight), (targetLeft, targetRight)])
+    (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
+    result.equal = true ∧
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase left))
+        (instantiateRuntimeTerm context (erase right)) := by
+  rcases rustDefeqFieldConversions_three context (instantiatedRuntimeContext context).length
+      hfieldConversions with ⟨hmotiveConv, hproofConv, htargetConv⟩
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left
+      (.unitRec motiveLeft proofLeft targetLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right
+      (.unitRec motiveRight proofRight targetRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound context [] leftResult.remaining.val right hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightOuter := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  have hleftOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left))
+      (.unitRec (instantiateRuntimeTerm context (erase motiveLeft))
+        (instantiateRuntimeTerm context (erase proofLeft))
+        (instantiateRuntimeTerm context (erase targetLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_unitRec] using hleftOuter.1
+  have hrightOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right))
+      (.unitRec (instantiateRuntimeTerm context (erase motiveRight))
+        (instantiateRuntimeTerm context (erase proofRight))
+        (instantiateRuntimeTerm context (erase targetRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_unitRec] using hrightOuter.1
+  have hinner := MiniKernel.DependentPi.Conv.unitRec
+    hmotiveConv.1 hproofConv.1 htargetConv.1
+  have hconv := MiniKernel.DependentPi.Conv.trans hleftOuterConv
+    (MiniKernel.DependentPi.Conv.trans hinner (MiniKernel.DependentPi.Conv.symm hrightOuterConv))
+  have hcontrol := rustDefeqFuel_unitRecBranch_control context hsyntax hpostSyntax
+    hleftWhnf hrightWhnf hleftShape hrightShape hfields hfieldsEqual
+  exact rustDefeqFuel_actualResult_of_soundStep context [] heval
+    ⟨hcontrol, ⟨hconv, hleftScoped, hrightScoped⟩⟩ rfl
+
+
 /-- Control-flow proof for EmptyRec and its two ordered fields. -/
 theorem rustDefeqFuel_emptyRecBranch_control
     (context : RustRuntimeContext)
