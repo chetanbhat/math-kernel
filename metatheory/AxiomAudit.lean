@@ -472,6 +472,7 @@ import MiniKernel.DefeqEvaluator
 #print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveInl_sound
 #print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveInr_sound
 #print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveSumRec_sound
+#print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveSumRec_success_premises
 #print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveSumTree_sound
 #print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveSumTree_typed
 #print axioms MiniKernel.PortCorrespondence.RustSumInferFragment.sumRec_ofFuelledMotive

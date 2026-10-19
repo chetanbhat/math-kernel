@@ -7704,6 +7704,138 @@ theorem rustInferPrimitiveSumRec_sound {maxLevel : Nat} {context : RustContext}
     (.core (rustInferPrimitive_sound hrightCase))
     (.core (rustInferPrimitive_sound htarget))⟩
 
+theorem rustInferPrimitiveSumRec_success_premises {maxLevel : Nat}
+    {context : RustContext} {left right motive leftCase rightCase target inferred : RustTerm}
+    (hresult : rustInferPrimitiveSumRec maxLevel context left right motive
+      leftCase rightCase target = some inferred) :
+    ∃ motiveName motiveLevel leftLevel rightLevel,
+      rustInferPrimitive maxLevel context motive =
+        some (.pi motiveName (.sum left right) (.sort motiveLevel)) ∧
+      rustInferPrimitive maxLevel context left = some (.sort leftLevel) ∧
+      rustInferPrimitive maxLevel context right = some (.sort rightLevel) ∧
+      rustInferPrimitive maxLevel context leftCase = some
+        (.pi "a" left (.app (lift motive 0 1)
+          (.inl (lift (.sum left right) 0 1) (.bound 0)))) ∧
+      rustInferPrimitive maxLevel context rightCase = some
+        (.pi "b" right (.app (lift motive 0 1)
+          (.inr (lift (.sum left right) 0 1) (.bound 0)))) ∧
+      rustInferPrimitive maxLevel context target = some (.sum left right) ∧
+      inferred = .app motive target := by
+  have hnone_elim (hnone : rustInferPrimitiveSumRec maxLevel context left right motive
+      leftCase rightCase target = none) : ∀ {P : Prop}, P := by
+    rw [hnone] at hresult
+    cases hresult
+  cases hmotive : rustInferPrimitive maxLevel context motive with
+  | none =>
+      apply hnone_elim
+      simp [rustInferPrimitiveSumRec, hmotive]
+  | some motiveType =>
+      cases motiveType with
+      | pi motiveName motiveDomain motiveCodomain =>
+          cases motiveDomain with
+          | sum motiveLeft motiveRight =>
+              cases motiveCodomain with
+              | sort motiveLevel =>
+                  by_cases hleftShape : motiveLeft == left
+                  · have hleftShape' : motiveLeft = left := beq_iff_eq.mp hleftShape
+                    subst motiveLeft
+                    by_cases hrightShape : motiveRight == right
+                    · have hrightShape' : motiveRight = right := beq_iff_eq.mp hrightShape
+                      subst motiveRight
+                      cases hleft : rustInferPrimitive maxLevel context left with
+                      | none =>
+                          apply hnone_elim
+                          simp [rustInferPrimitiveSumRec, hmotive, hleft]
+                      | some leftType =>
+                          cases leftType with
+                          | sort leftLevel =>
+                              cases hright : rustInferPrimitive maxLevel context right with
+                              | none =>
+                                  apply hnone_elim
+                                  simp [rustInferPrimitiveSumRec, hmotive, hleft, hright]
+                              | some rightType =>
+                                  cases rightType with
+                                  | sort rightLevel =>
+                                      let leftCaseType : RustTerm := .pi "a" left
+                                        (.app (lift motive 0 1)
+                                          (.inl (lift (.sum left right) 0 1) (.bound 0)))
+                                      let rightCaseType : RustTerm := .pi "b" right
+                                        (.app (lift motive 0 1)
+                                          (.inr (lift (.sum left right) 0 1) (.bound 0)))
+                                      by_cases hleftCase : rustInferPrimitive maxLevel context leftCase ==
+                                          some leftCaseType
+                                      · have hleftCase' : rustInferPrimitive maxLevel context leftCase =
+                                            some leftCaseType := beq_iff_eq.mp hleftCase
+                                        by_cases hrightCase : rustInferPrimitive maxLevel context rightCase ==
+                                            some rightCaseType
+                                        · have hrightCase' : rustInferPrimitive maxLevel context rightCase =
+                                              some rightCaseType := beq_iff_eq.mp hrightCase
+                                          by_cases htarget : rustInferPrimitive maxLevel context target ==
+                                              some (.sum left right)
+                                          · have htarget' : rustInferPrimitive maxLevel context target =
+                                                some (.sum left right) := beq_iff_eq.mp htarget
+                                            have hcomputed : rustInferPrimitiveSumRec maxLevel context
+                                                left right motive leftCase rightCase target =
+                                                some (.app motive target) := by
+                                              simp [rustInferPrimitiveSumRec, hmotive, hleft, hright,
+                                                leftCaseType, rightCaseType, hleftCase',
+                                                hrightCase', htarget']
+                                            rw [hcomputed] at hresult
+                                            cases hresult
+                                            exact ⟨motiveName, motiveLevel, leftLevel, rightLevel,
+                                              rfl, rfl, rfl, hleftCase', hrightCase',
+                                              htarget', rfl⟩
+                                          · have htargetFalse :
+                                                (rustInferPrimitive maxLevel context target ==
+                                                  some (.sum left right)) = false := by
+                                              cases hbool : rustInferPrimitive maxLevel context target ==
+                                                  some (.sum left right) with
+                                              | false => rfl
+                                              | true => exact False.elim (htarget hbool)
+                                            apply hnone_elim
+                                            simp [rustInferPrimitiveSumRec, hmotive, hleft, hright,
+                                              leftCaseType, rightCaseType, hleftCase',
+                                              hrightCase', htargetFalse]
+                                        · have hrightCaseFalse :
+                                              (rustInferPrimitive maxLevel context rightCase ==
+                                                some rightCaseType) = false := by
+                                            cases hbool : rustInferPrimitive maxLevel context rightCase ==
+                                                some rightCaseType with
+                                            | false => rfl
+                                            | true => exact False.elim (hrightCase hbool)
+                                          apply hnone_elim
+                                          simp [rustInferPrimitiveSumRec, hmotive, hleft, hright,
+                                            leftCaseType, rightCaseType, hleftCase', hrightCaseFalse]
+                                      · have hleftCaseFalse :
+                                            (rustInferPrimitive maxLevel context leftCase ==
+                                              some leftCaseType) = false := by
+                                          cases hbool : rustInferPrimitive maxLevel context leftCase ==
+                                              some leftCaseType with
+                                          | false => rfl
+                                          | true => exact False.elim (hleftCase hbool)
+                                        apply hnone_elim
+                                        simp [rustInferPrimitiveSumRec, hmotive, hleft, hright,
+                                          leftCaseType, rightCaseType, hleftCaseFalse]
+                                  | _ =>
+                                      apply hnone_elim
+                                      simp [rustInferPrimitiveSumRec, hmotive, hleft, hright]
+                          | _ =>
+                              apply hnone_elim
+                              simp [rustInferPrimitiveSumRec, hmotive, hleft]
+                    · apply hnone_elim
+                      simp [rustInferPrimitiveSumRec, hmotive, hleftShape, hrightShape]
+                  · apply hnone_elim
+                    simp [rustInferPrimitiveSumRec, hmotive, hleftShape]
+              | _ =>
+                  apply hnone_elim
+                  simp [rustInferPrimitiveSumRec, hmotive]
+          | _ =>
+              apply hnone_elim
+              simp [rustInferPrimitiveSumRec, hmotive]
+      | _ =>
+          apply hnone_elim
+          simp [rustInferPrimitiveSumRec, hmotive]
+
 /-- Recursive reference slice for Sum formation and exact annotated injections.
 Other constructors delegate to the already checked core primitive model. The
 slice can nest Sum types and injections inside one another without widening
@@ -7737,6 +7869,11 @@ def rustInferPrimitiveSumTree (maxLevel : Nat) (context : RustContext) :
               else none
           | _ => none
       | _ => none
+  | .sumRec motive leftCase rightCase target =>
+      match rustInferPrimitive maxLevel context motive with
+      | some (.pi _ (.sum left right) (.sort _)) =>
+          rustInferPrimitiveSumRec maxLevel context left right motive leftCase rightCase target
+      | _ => none
   | term => rustInferPrimitive maxLevel context term
 
 example : rustInferPrimitiveSumTree 8 []
@@ -7751,9 +7888,22 @@ example : rustInferPrimitiveSumTree 8 []
     (.inr (.sum (.sum .natTy .empty) .unit) .star) =
     some (.sum (.sum .natTy .empty) .unit) := by decide
 
+example :
+    let sumTy := RustTerm.sum .natTy .empty
+    let motiveType := RustTerm.pi "s" sumTy (.sort 1)
+    let leftCaseType := RustTerm.pi "a" .natTy
+      (.app (.bound 1) (.inl (lift sumTy 0 1) (.bound 0)))
+    let rightCaseType := RustTerm.pi "b" .empty
+      (.app (.bound 2) (.inr (lift sumTy 0 1) (.bound 0)))
+    let context := [sumTy, rightCaseType, leftCaseType, motiveType]
+    rustInferPrimitiveSumTree 8 context (.sumRec (.bound 3) (.bound 2) (.bound 1) (.bound 0)) =
+      some (.app (.bound 3) (.bound 0)) := by
+  decide
+
 /-- Every successful result in the recursive Sum slice constructs matching
 Sum-aware inference evidence, then inherits the declarative typing theorem. -/
 theorem rustInferPrimitiveSumTree_sound {maxLevel : Nat} {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
     {term inferred : RustTerm}
     (hresult : rustInferPrimitiveSumTree maxLevel context term = some inferred) :
     RustSumInferFragment maxLevel context term inferred := by
@@ -7817,16 +7967,39 @@ theorem rustInferPrimitiveSumTree_sound {maxLevel : Nat} {context : RustContext}
                   · simp [hannotation, hvalue] at hresult
               | _ => rw [hannotation] at hresult; simp at hresult
           | _ => rw [hannotation] at hresult; simp at hresult
+  | sumRec motive leftCase rightCase target _ _ _ _ =>
+      unfold rustInferPrimitiveSumTree at hresult
+      cases hmotive : rustInferPrimitive maxLevel context motive with
+      | none => simp [hmotive] at hresult
+      | some motiveType =>
+          cases motiveType with
+          | pi motiveName domain codomain =>
+              cases domain with
+              | sum left right =>
+                  cases codomain with
+                  | sort motiveLevel =>
+                      simp only [hmotive] at hresult
+                      obtain ⟨_motiveName, _motiveLevel, _leftLevel, _rightLevel,
+                        hmotiveExact, hleft, hright, hleftCase, hrightCase, htarget,
+                        hinferred⟩ :=
+                          rustInferPrimitiveSumRec_success_premises hresult
+                      cases hinferred
+                      exact (rustInferPrimitiveSumRec_sound hcontext hmotiveExact hleft hright
+                        hleftCase hrightCase htarget).2
+                  | _ => simp [hmotive] at hresult
+              | _ => simp [hmotive] at hresult
+          | _ => simp [hmotive] at hresult
   | _ =>
       simp [rustInferPrimitiveSumTree] at hresult
       exact .core (rustInferPrimitive_sound hresult)
 
 theorem rustInferPrimitiveSumTree_typed {maxLevel : Nat} {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
     {term inferred : RustTerm}
     (hresult : rustInferPrimitiveSumTree maxLevel context term = some inferred) :
     MiniKernel.DependentPi.HasTypeSum (context.map erase)
       (erase term) (erase inferred) :=
-  (rustInferPrimitiveSumTree_sound hresult).sound
+  (rustInferPrimitiveSumTree_sound hcontext hresult).sound
 
 /-- Inference over the Sum fragment extended by a recursive chain of root
 lets. The result type follows the executable rule: each let substitutes its

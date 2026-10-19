@@ -619,6 +619,13 @@ branch types and a scoped-conversion premise for the motive shape.
 `RustSumAppInfer` carries these results through dependent application. Their
 soundness theorems target the Sum-extended judgment and are included in the
 axiom audit.
+The recursive reference evaluator now also has an exact-shape `sumRec` case.
+Its premise-extraction theorem exposes the precise motive, branch, and target
+inference results required by `RustSumInferFragment.sumRec`; the tree
+soundness theorem takes `ContextOKSum` so the motive conversion is scoped.
+Computation covers dependent branch types under a four-entry local context.
+This remains an exact syntactic model: conversion/WHNF-dependent motive and
+branch acceptance, and a source-level Rust/C# simulation, are not established.
 For the function-type conversion specifically, a finite `RustEnvWhnfMultiStep`
 sequence in an empty global environment now yields a Lean `ScopedConv`, given
 scope proofs for its endpoints. Scope preservation is proved along that path,
