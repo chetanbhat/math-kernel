@@ -349,7 +349,8 @@ require("Shared checked assumption regressions", (ROOT / "examples/logic-sugar.m
 require("Shared kernel-inferred have regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "haveWithInferredType", "(have (h := (refl Nat n)) assumption)")
 require("Shared specialize regression", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "specializeLocalFunction", "(specialize h hp hq h)")
+        "specializeLocalFunction", "specializeDependentFunction", "(specialize h hp hq h)",
+        "(specialize h hp h)")
 require("Shared checked no-confusion contradiction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "natNoZeroSucc", "natNoSuccZero", "(check (intro (intro contradiction))")
 require("Shared local apply regression", (ROOT / "examples/logic-sugar.mk").read_text(),

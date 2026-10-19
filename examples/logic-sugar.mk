@@ -245,6 +245,11 @@
     (pi (h : (pi (p : P) (pi (q : Q) R)))
       (pi (hp : P) (pi (hq : Q) R))))))
   (intro (intro (intro (intro (intro (intro (specialize h hp hq h))))))))
+(def specializeDependentFunction
+  (pi (P : Prop) (pi (Q : (pi (p : P) Prop))
+    (pi (h : (pi (p : P) (app Q p)))
+      (pi (hp : P) (app Q hp)))))
+  (intro (intro (intro (intro (specialize h hp h))))))
 (def rwInHypothesis
   (pi (P : (pi (n : Nat) Prop))
     (pi (x : Nat) (pi (y : Nat) (pi (hxy : (Eq Nat x y))
