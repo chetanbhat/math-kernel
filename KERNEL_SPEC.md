@@ -964,14 +964,15 @@ exact-shape `sumRec`: its motive must infer through the primitive model to a
 Pi over the syntactic Sum, branch and target inference must match the
 dependent rule exactly, and the typing theorem requires a `ContextOKSum`
 context for the motive's scoped conversion. A successful dependent-context
-computation exercises this path. Pi and Sigma formation also recurse through
-their domains and codomains, extending the well-formed context for the
-codomain; fixtures cover Sum domains under both constructors. Other term
-constructors delegate to the earlier core primitive model, so nested Sum
-inside applications, pairs, and other recursor subterms and
-conversion/WHNF-driven cases remain outside this slice. This is a Lean
-reference-model theorem, not yet a proof that Rust or C# execution follows
-the model.
+computation exercises this path. Pi, Sigma, and lambda inference recurse
+through their domains and bodies, extending the well-formed context under
+binders; application checks the recursively inferred argument against the
+function domain. Fixtures cover Sum in Pi/Sigma domains and codomains and an
+application of a function over Sum. Other term constructors delegate to the
+earlier core primitive model, so nested Sum inside pairs and other recursor
+subterms and conversion/WHNF-driven cases remain outside this slice. This is
+a Lean reference-model theorem, not yet a proof that Rust or C# execution
+follows the model.
 An exact-annotation let reference case now covers the Rust rule's root-zeta
 result: it infers the annotation and value, requires an exact value-type match,
 infers the body under the extended type context, and substitutes the value into

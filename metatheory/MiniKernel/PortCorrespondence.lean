@@ -7514,6 +7514,16 @@ inductive RustSumInferFragment (maxLevel : Nat) :
   | core {context : RustContext} {term inferred : RustTerm} :
       RustInferFragment maxLevel context term inferred →
       RustSumInferFragment maxLevel context term inferred
+  | lam {context : RustContext} {name : String} {domain body inferred : RustTerm}
+      {level : Nat} :
+      RustSumInferFragment maxLevel context domain (.sort level) →
+      RustSumInferFragment maxLevel (domain :: context) body inferred →
+      RustSumInferFragment maxLevel context (.lam name domain body)
+        (.pi name domain inferred)
+  | app {context : RustContext} {fn arg domain codomain : RustTerm} {name : String} :
+      RustSumInferFragment maxLevel context fn (.pi name domain codomain) →
+      RustSumInferFragment maxLevel context arg domain →
+      RustSumInferFragment maxLevel context (.app fn arg) (substTop arg codomain)
   | pi {context : RustContext} {name : String} {domain codomain : RustTerm}
       {i j : Nat} :
       RustSumInferFragment maxLevel context domain (.sort i) →
@@ -7567,6 +7577,10 @@ theorem RustSumInferFragment.sound {maxLevel : Nat} {context : RustContext}
       (erase term) (erase inferred) := by
   induction hinfer with
   | core hcore => exact hcore.sound
+  | lam hdomain hbody ihdomain ihbody => exact .lam ihdomain ihbody
+  | app hfn harg ihfn iharg =>
+      simpa only [erase, erase_substTop] using
+        (MiniKernel.DependentPi.HasTypeSum.app ihfn iharg)
   | pi hdomain hcodomain ihdomain ihcodomain => exact .pi ihdomain ihcodomain
   | sigma hdomain hcodomain ihdomain ihcodomain => exact .sigma ihdomain ihcodomain
   | sum hleft hright ihleft ihright => exact .sum ihleft ihright
@@ -7844,6 +7858,20 @@ slice can nest Sum types and injections inside one another without widening
 the conversion-closed base fragment. -/
 def rustInferPrimitiveSumTree (maxLevel : Nat) (context : RustContext) :
     RustTerm → Option RustTerm
+  | .lam name domain body =>
+      match rustInferPrimitiveSumTree maxLevel context domain with
+      | some (.sort _) =>
+          match rustInferPrimitiveSumTree maxLevel (domain :: context) body with
+          | some bodyType => some (.pi name domain bodyType)
+          | _ => none
+      | _ => none
+  | .app fn arg =>
+      match rustInferPrimitiveSumTree maxLevel context fn with
+      | some (.pi _ domain codomain) =>
+          if rustInferPrimitiveSumTree maxLevel context arg == some domain then
+            some (substTop arg codomain)
+          else none
+      | _ => none
   | .pi name domain codomain =>
       match rustInferPrimitiveSumTree maxLevel context domain with
       | some (.sort domainLevel) =>
@@ -7912,6 +7940,18 @@ example : rustInferPrimitiveSumTree 8 []
 example : rustInferPrimitiveSumTree 8 []
     (.sigma (.sum .natTy .empty) .empty) = some (.sort 1) := by decide
 
+example : rustInferPrimitiveSumTree 8 []
+    (.pi "n" .natTy (.sum .unit .empty)) = some (.sort 1) := by decide
+
+example : rustInferPrimitiveSumTree 8 []
+    (.sigma .natTy (.sum .unit .empty)) = some (.sort 1) := by decide
+
+example :
+    let sumTy := RustTerm.sum .natTy .empty
+    rustInferPrimitiveSumTree 8 []
+      (.app (.lam "s" sumTy (.bound 0)) (.inl sumTy .zero)) = some sumTy := by
+  decide
+
 example :
     let sumTy := RustTerm.sum .natTy .empty
     let motiveType := RustTerm.pi "s" sumTy (.sort 1)
@@ -7932,6 +7972,41 @@ theorem rustInferPrimitiveSumTree_sound {maxLevel : Nat} {context : RustContext}
     (hresult : rustInferPrimitiveSumTree maxLevel context term = some inferred) :
     RustSumInferFragment maxLevel context term inferred := by
   induction term generalizing context inferred hcontext with
+  | lam name domain body ihDomain ihBody =>
+      unfold rustInferPrimitiveSumTree at hresult
+      cases hdomain : rustInferPrimitiveSumTree maxLevel context domain with
+      | none => simp [hdomain] at hresult
+      | some domainType =>
+          cases domainType with
+          | sort domainLevel =>
+              cases hbody : rustInferPrimitiveSumTree maxLevel (domain :: context) body with
+              | none => simp [hdomain, hbody] at hresult
+              | some bodyType =>
+                  simp [hdomain, hbody] at hresult
+                  cases hresult
+                  have hdomainTyping :=
+                    (ihDomain (context := context) hcontext hdomain).sound
+                  have hcontext' : MiniKernel.DependentPi.ContextOKSum
+                      (erase domain :: context.map erase) :=
+                    .extend hcontext hdomainTyping
+                  exact .lam (ihDomain (context := context) hcontext hdomain)
+                    (ihBody (context := domain :: context) hcontext' hbody)
+          | _ => simp [hdomain] at hresult
+  | app fn arg ihFn ihArg =>
+      unfold rustInferPrimitiveSumTree at hresult
+      cases hfn : rustInferPrimitiveSumTree maxLevel context fn with
+      | none => simp [hfn] at hresult
+      | some fnType =>
+          cases fnType with
+          | pi name domain codomain =>
+              by_cases harg : rustInferPrimitiveSumTree maxLevel context arg == some domain
+              · have harg' : rustInferPrimitiveSumTree maxLevel context arg = some domain :=
+                  beq_iff_eq.mp harg
+                simp [hfn, harg] at hresult
+                cases hresult
+                exact .app (ihFn hcontext hfn) (ihArg hcontext harg')
+              · simp [hfn, harg] at hresult
+          | _ => simp [hfn] at hresult
   | pi name domain codomain ihDomain ihCodomain =>
       unfold rustInferPrimitiveSumTree at hresult
       cases hdomain : rustInferPrimitiveSumTree maxLevel context domain with
