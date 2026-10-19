@@ -178,7 +178,7 @@ elaboration.
 
 The `(simp H...)` form expands each named local equality to a checked rewrite
 step, then tries local assumption search and reflexivity in that order. Bare
-Bare `(simp)` also scans visible local equality facts; with explicit hints it
+`(simp)` also scans visible local equality facts; with explicit hints it
 continues from those rewrites and uses other applicable local equalities. It
 repeats context scans when a rewrite makes a previously unmatched left
 endpoint applicable, uses each equality at most once to prevent cycles, and
