@@ -21,6 +21,35 @@
               (lam (p : Nat) (lam (r : Nat) (succ r)))
               n))))
 
+; Equality congruence and successor congruence are ordinary EqRec proofs.
+(def congr
+  (pi (A : (Type 0)) (pi (B : (Type 0))
+    (pi (f : (pi (x : A) B)) (pi (x : A) (pi (y : A)
+      (pi (e : (Eq A x y)) (Eq B (f x) (f y))))))))
+  (lam (A : (Type 0)) (lam (B : (Type 0))
+    (lam (f : (pi (x : A) B)) (lam (x : A) (lam (y : A)
+      (lam (e : (Eq A x y))
+        (eqRec A x
+          (lam (z : A) (lam (q : (Eq A x z)) (Eq B (f x) (f z))))
+          (refl B (f x)) y e))))))))
+(def succCong
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (e : (Eq Nat a b)) (Eq Nat (succ a) (succ b)))))
+  (lam (a : Nat) (lam (b : Nat) (lam (e : (Eq Nat a b))
+    (congr Nat Nat (lam (n : Nat) (succ n)) a b e)))))
+
+; The expected Pi type supplies the motive and target binder to the induction
+; elaborator. The emitted NatRec term uses the induction hypothesis explicitly.
+(def addZeroLeft
+  (Prop.Forall (n : Nat) (Eq Nat (app (app add zero) n) n))
+  (induction
+    (refl Nat zero)
+    (lam (k : Nat)
+      (lam (ih : (Eq Nat (app (app add zero) k) k))
+        (succCong (app (app add zero) k) k ih)))))
+
+(check (app addZeroLeft 5) (Eq Nat (app (app add zero) 5) 5))
+
 ; Sanity: application is well-typed before we prove anything about it.
 (check (app (app add one) one) Nat)
 

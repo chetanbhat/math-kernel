@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Guard the matched Rust/C# top-level Nat induction proof expansion."""
+
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+rust = (ROOT / "src/syntax.rs").read_text()
+csharp = (ROOT / "csharp/Syntax.cs").read_text()
+example = (ROOT / "examples/nat.mk").read_text()
+
+errors = []
+
+def require(label: str, source: str, *markers: str) -> None:
+    missing = [marker for marker in markers if marker not in source]
+    if missing:
+        errors.append(f"{label} missing: " + ", ".join(repr(marker) for marker in missing))
+
+
+require("Rust induction expansion", rust,
+        "fn elab_induction_proof(", 'if head != "induction"',
+        'h == "pi" || h == "Prop.Forall"', "Term::NatRec(", "Term::Bound(0)",
+        "elab_induction_proof(body, expected_raw", "elab_induction_proof(term, ty")
+require("C# induction expansion", csharp,
+        "private static Term? ElabInductionProof(", 'Atom("induction")',
+        '"pi" or "Prop.Forall"', "new Term.NatRec(", "new Term.Bound(0)",
+        "ElabInductionProof(bodyRaw, tyRaw)", "ElabInductionProof(termRaw, tyRaw)")
+require("Shared induction regression", example,
+        "(induction", "(def addZeroLeft", "(succCong", "(app addZeroLeft 5)")
+require("Exact Rust expansion regression", rust,
+        "induction_proof_sugar_expands_to_natrec", "assert_eq!(actual, direct)")
+
+if errors:
+    print("Induction-sugar parity guard failed:", file=sys.stderr)
+    print("\n".join(errors), file=sys.stderr)
+    sys.exit(1)
+
+print("Induction-sugar guard passed: Rust and C# expand the checked Nat induction form to NatRec.")
+print("This source guard and shared example are regression evidence, not a proof of arbitrary parser refinement.")

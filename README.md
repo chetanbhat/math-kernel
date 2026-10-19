@@ -95,7 +95,8 @@ elaboration, and the kernel never sees them again.
 - [`examples/logic-sugar.mk`](examples/logic-sugar.mk) — `Prop.*` proposition
   notation elaborated to existing core types (`Pi`, `Sigma`, `Sum`, `Empty`).
 - [`examples/nat.mk`](examples/nat.mk) — addition by recursion, with
-  `1 + 1 = 2` proved by computation (`refl` after reduction).
+  `1 + 1 = 2` proved by computation (`refl` after reduction), plus a checked
+  Nat induction proof for `0 + n = n` using `(induction BASE STEP)`.
 - [`arithmetic/README.md`](arithmetic/README.md) — the proof map and
   regeneration instructions for the complete prime-factorization example.
 - [`scripts/generate_arithmetic.py`](scripts/generate_arithmetic.py) — an
@@ -123,11 +124,13 @@ compare — with different redexes.
 
 ## Deliberate omissions
 
-Universe polymorphism, general (user-declared) inductives, quotient
-types, proof irrelevance, eta conversion, coercions, and all elaboration (unification,
-implicits). Builtins are fully applied; there is no partial application
-of recursors. Each omission is fenced in code comments where it would
-otherwise be a silent hole — notably the missing eta in `defeq`.
+Universe polymorphism, general (user-declared) inductives, quotient types,
+proof irrelevance, eta conversion, coercions, unification, implicits, nested
+tactic blocks, and induction over datatypes beyond `Nat`. Builtins are fully
+applied; there is no partial application of recursors. The top-level Nat
+induction proof form is only sugar for a lambda and `natRec`, which the kernel
+checks. Each omission is fenced in code comments where it would otherwise be
+a silent hole — notably the missing eta in `defeq`.
 
 ## Bugs this project has already caught
 

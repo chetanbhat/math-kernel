@@ -646,6 +646,9 @@ public static class SelfTest
         ExpectFail("rejects_bad_check", () =>
             Syntax.ElaborateSource("(check zero (pi (n : Nat) Nat))"));
 
+        ExpectFail("induction_requires_universal_expected_type", () =>
+            Syntax.ElaborateSource("(check (induction zero (lam (n : Nat) (lam (ih : Nat) ih))) Nat)"));
+
         ExpectFail("rejects_unknown_const", () =>
             Syntax.ElaborateSource("(check nosuchthing Nat)"));
 

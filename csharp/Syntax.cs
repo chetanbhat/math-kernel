@@ -12,6 +12,9 @@ namespace MiniKernel;
 /// name (annotations live in the outer scope); the caller pops after the
 /// body. Unknown names become global <c>Const</c>s, failing later as
 /// "unknown constant" during checking.
+/// A declaration body may also use <c>(induction BASE STEP)</c> when its
+/// expected type is an outer Pi over Nat; <c>ElabInductionProof</c> expands
+/// it to lambda plus the existing <c>NatRec</c> constructor.
 /// </summary>
 public abstract record RawTerm
 {
@@ -505,6 +508,50 @@ public static class Syntax
         throw new KernelException("elab: unknown raw term");
     }
 
+    /// Elaborate a top-level natural-induction proof from its expected
+    /// universal type. The expansion is an ordinary lambda over NatRec; all
+    /// typing remains in the trusted kernel.
+    private static Term? ElabInductionProof(RawTerm raw, RawTerm expected)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0
+            || items[0] is not RawTerm.Atom("induction"))
+        {
+            return null;
+        }
+        if (items.Length != 3)
+        {
+            throw new KernelException("usage: (induction BASE STEP)");
+        }
+        if (expected is not RawTerm.Seq(var expectedItems) || expectedItems.Length != 3
+            || expectedItems[0] is not RawTerm.Atom(var expectedHead)
+            || expectedHead is not ("pi" or "Prop.Forall"))
+        {
+            throw new KernelException("induction proof expects an outer `(pi (n : Nat) MOTIVE)` goal");
+        }
+
+        var scope = new List<string>();
+        Term baseCase = ElabTerm(items[1], scope);
+        Term stepCase = ElabTerm(items[2], scope);
+        var (name, domain, value) = ElabBinder(expectedItems[1], scope);
+        if (value is not null)
+        {
+            scope.RemoveAt(scope.Count - 1);
+            throw new KernelException("induction goal binder takes no value");
+        }
+        Term motiveBody;
+        try
+        {
+            motiveBody = ElabTerm(expectedItems[2], scope);
+        }
+        finally
+        {
+            scope.RemoveAt(scope.Count - 1);
+        }
+        Term motive = new Term.Lam(name, domain, motiveBody);
+        Term induction = new Term.NatRec(motive, baseCase, stepCase, new Term.Bound(0));
+        return new Term.Lam(name, domain, induction);
+    }
+
     /// Elaborate a whole source file, checking each declaration in order.
     /// Returns the environment plus one log line per declaration.
     public static (Env Env, List<string> Log) ElaborateSource(string src)
@@ -529,14 +576,16 @@ public static class Syntax
                     case RawDecl.Def(var name, var tyRaw, var bodyRaw):
                     {
                         Term ty = ElabTerm(tyRaw, new List<string>());
-                        Term body = ElabTerm(bodyRaw, new List<string>());
+                        Term body = ElabInductionProof(bodyRaw, tyRaw)
+                            ?? ElabTerm(bodyRaw, new List<string>());
                         env.PushDef(name, ty, body);
                         log.Add($"{tag}: ok def {name}");
                         break;
                     }
                     case RawDecl.Check(var termRaw, var tyRaw):
                     {
-                        Term term = ElabTerm(termRaw, new List<string>());
+                        Term term = ElabInductionProof(termRaw, tyRaw)
+                            ?? ElabTerm(termRaw, new List<string>());
                         Term ty = ElabTerm(tyRaw, new List<string>());
                         Typer.Check(env, Ctx.Empty, term, ty, Fuel.Fresh());
                         log.Add($"{tag}: ok check");

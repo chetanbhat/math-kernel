@@ -35,11 +35,14 @@
 //! Prop aliases: Prop.True, Prop.False, (Prop.And A B), (Prop.Or A B),
 //! (Prop.Imp A B), (Prop.Iff A B), (Prop.Not A),
 //! (Prop.Forall (X : A) B), and (Prop.Exists (X : A) B)
+//! Top-level proof sugar: `(induction BASE STEP)` against a Pi goal over Nat
 //! ```
 //!
 //! A list headed by anything else, e.g. `(add x y)`, is left-nested
 //! application of its elaborated head. `;` starts a line comment. Bare
-//! integers are `Nat` literals (`2` means `(succ (succ zero))`).
+//! integers are `Nat` literals (`2` means `(succ (succ zero))`). The induction
+//! form is accepted only as a declaration body whose expected type is an outer
+//! `pi`/`Prop.Forall` over Nat; it elaborates to `lam` plus `natRec`.
 //!
 //! # Elaboration: names to de Bruijn indices
 //!
@@ -679,6 +682,62 @@ pub fn elab_term(raw: &RawTerm, scope: &mut Vec<String>) -> Result<Term, String>
     }
 }
 
+/// Elaborate a top-level natural-induction proof from the expected universal
+/// type. The result is an ordinary lambda whose body is the kernel's `NatRec`;
+/// the kernel still checks the base, step, motive, and target independently.
+fn elab_induction_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+) -> Option<Result<Term, String>> {
+    let (head, args) = match raw {
+        RawTerm::List(items) if !items.is_empty() => match &items[0] {
+            RawTerm::Atom(head) => (head.as_str(), &items[1..]),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    if head != "induction" {
+        return None;
+    }
+    Some((|| {
+        if args.len() != 2 {
+            return Err("usage: (induction BASE STEP)".to_string());
+        }
+        let (binder, motive_body) = match expected {
+            RawTerm::List(items)
+                if items.len() == 3
+                    && matches!(&items[0], RawTerm::Atom(h) if h == "pi" || h == "Prop.Forall") =>
+            {
+                (&items[1], &items[2])
+            }
+            _ => {
+                return Err(
+                    "induction proof expects an outer `(pi (n : Nat) MOTIVE)` goal".to_string(),
+                )
+            }
+        };
+        let base = elab_term(&args[0], scope)?;
+        let step = elab_term(&args[1], scope)?;
+        let (name, domain, value) = elab_binder(binder, scope, false)?;
+        if value.is_some() {
+            scope.pop();
+            return Err("induction goal binder takes no value".to_string());
+        }
+        let motive_body = elab_term(motive_body, scope);
+        scope.pop();
+        let motive_body = motive_body?;
+        let motive = Term::Lam(name.clone(), Box::new(domain.clone()), Box::new(motive_body));
+        let induction = Term::NatRec(
+            Box::new(motive),
+            Box::new(base),
+            Box::new(step),
+            Box::new(Term::Bound(0)),
+        );
+        Ok(Term::Lam(name, Box::new(domain), Box::new(induction)))
+    })())
+}
+
 /// Elaborate a whole source file, checking each declaration in order.
 /// Returns the environment plus one log line per declaration.
 ///
@@ -701,14 +760,18 @@ pub fn elaborate_source(src: &str) -> Result<(Env, Vec<String>), String> {
                 log.push(format!("{tag}: ok axiom {name}"));
             }
             RawDecl::Def { name, ty, body } => {
+                let expected_raw = ty;
                 let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
-                let body = elab_term(body, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
+                let body = elab_induction_proof(body, expected_raw, &mut Vec::new())
+                    .unwrap_or_else(|| elab_term(body, &mut Vec::new()))
+                    .map_err(|e| ctx_err(tag, e))?;
                 env.push_def(name.clone(), ty, body).map_err(|e| ctx_err(tag, e))?;
                 log.push(format!("{tag}: ok def {name}"));
             }
             RawDecl::Check { term, ty } => {
-                let term =
-                    elab_term(term, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
+                let term = elab_induction_proof(term, ty, &mut Vec::new())
+                    .unwrap_or_else(|| elab_term(term, &mut Vec::new()))
+                    .map_err(|e| ctx_err(tag, e))?;
                 let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
                 let mut fuel = 100_000u64;
                 check(&env, &Ctx::default(), &term, &ty, &mut fuel)
@@ -754,6 +817,34 @@ mod tests {
         ] {
             elaborate_source(src).expect("example file should elaborate");
         }
+    }
+
+    #[test]
+    fn induction_proof_sugar_expands_to_natrec() {
+        let declarations = parse_file(
+            "(check (induction (refl Nat zero) (lam (k : Nat) (lam (ih : (Eq Nat k k)) (refl Nat (succ k))))) (pi (n : Nat) (Eq Nat n n)))",
+        )
+        .unwrap();
+        let RawDecl::Check { term, ty } = &declarations[0] else {
+            panic!("expected check declaration")
+        };
+        let actual = elab_induction_proof(term, ty, &mut Vec::new())
+            .unwrap()
+            .unwrap();
+        let direct_source = "(check (lam (n : Nat) (natRec (lam (n : Nat) (Eq Nat n n)) (refl Nat zero) (lam (k : Nat) (lam (ih : (Eq Nat k k)) (refl Nat (succ k)))) n)) (pi (n : Nat) (Eq Nat n n)))";
+        let direct_declarations = parse_file(direct_source).unwrap();
+        let RawDecl::Check { term, .. } = &direct_declarations[0] else {
+            panic!("expected direct check declaration")
+        };
+        let direct = elab_term(term, &mut Vec::new()).unwrap();
+        assert_eq!(actual, direct);
+    }
+
+    #[test]
+    fn induction_proof_sugar_requires_universal_expected_type() {
+        let error = elaborate_source("(check (induction zero (lam (n : Nat) (lam (ih : Nat) ih))) Nat)")
+            .unwrap_err();
+        assert!(error.contains("expects an outer"), "{error}");
     }
 
     #[test]

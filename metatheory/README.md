@@ -139,6 +139,13 @@ field shifts. A source guard checks the matching elaborator branches. This is
 independent expansion evidence; it does not prove that the parsers or
 elaborators refine the Lean model for arbitrary source input.
 
+Rust and C# now accept a top-level `(induction BASE STEP)` proof body for a
+universal Nat goal. Both elaborate it to an explicit lambda and the existing
+`NatRec`; `examples/nat.mk` uses the induction hypothesis to prove `0 + n = n`.
+This leaves the trusted calculus and its Lean metatheory unchanged. The shared
+fixture, exact Rust AST regression, and source guard check parity for this
+expansion, but arbitrary source-to-AST refinement remains open.
+
 A total Lean `rustDefeqFuel` model now mirrors Rust's shared comparison fuel,
 sequential WHNF calls, numeral fast path (including the `u64` bound),
 short-circuit field order, and binder-context extension. Compiled `#guard`

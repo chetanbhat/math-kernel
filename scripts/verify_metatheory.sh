@@ -123,6 +123,7 @@ python3 "$root_dir/scripts/check_inference_rule_coverage.py"
 python3 "$root_dir/scripts/check_defeq_branch_soundness_coverage.py"
 python3 "$root_dir/scripts/check_whnf_source.py"
 python3 "$root_dir/scripts/check_logic_sugar.py"
+python3 "$root_dir/scripts/check_induction_tactic.py"
 git -C "$root_dir" diff --check
 
 printf '%s\n' 'Metatheory verification passed (Lean build, axiom-hole scan, AST/binder parity, whitespace check).'
