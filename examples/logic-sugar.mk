@@ -368,6 +368,14 @@
   (pi (p : (Sigma (x : Nat) (Sigma (y : Nat) (Sigma (z : Nat) (Eq Nat y z)))))
     (Eq Nat (fst (snd p)) (fst (snd (snd p)))))
   (intro (obtain (x : Nat) (y : Nat) (z : Nat) (h : (Eq Nat y z)) p h)))
+(def inductionGeneralizesObtainedSigmaFacts
+  (pi (n : Nat)
+    (pi (p : (Sigma (m : Nat) (Eq Nat m n)))
+      (Eq (Eq Nat (fst p) n) (snd p) (snd p))))
+  (intro (intro
+    (obtain (m : Nat) (h : (Eq Nat m n)) p
+      (induction n (generalize p m h) (intro (intro (intro rfl)))
+        (intro (intro (intro (intro (intro rfl))))))))))
 (check (cases) (pi (e : Empty) Nat))
 (def equalityCases
   (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x y))))

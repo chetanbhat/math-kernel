@@ -2038,7 +2038,7 @@ fn elab_obtain_proof(
             name: pair_name.clone(),
             ty: shift(&sigma_ty, 0, 1)?,
             depth: scope.len() - 2,
-            raw_ty: None,
+            raw_ty: Some(sigma_raw.clone()),
             environment: None,
             value: Some(pair.clone()),
         });
@@ -2046,7 +2046,7 @@ fn elab_obtain_proof(
             name: witness_name.clone(),
             ty: shift(&witness_ty, 0, 2)?,
             depth: scope.len() - 1,
-            raw_ty: None,
+            raw_ty: Some(witness_ty_raw.clone()),
             environment: None,
             value: Some(Term::Fst(Box::new(Term::Bound(0)))),
         });

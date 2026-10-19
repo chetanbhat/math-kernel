@@ -160,6 +160,10 @@ require("C# dependent-pair elimination", csharp,
         "ElabObtainProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
         'Atom("obtain")', "new Term.Fst(", "new Term.Snd(",
         "obtain binders must be distinct", "if (items.Length > 5)", "internal nested obtain expansion error")
+require("Rust obtain bindings retain source types", rust,
+        "raw_ty: Some(sigma_raw.clone())", "raw_ty: Some(witness_ty_raw.clone())")
+require("C# obtain bindings retain source types", csharp,
+        "scope.Count - 2, sigmaRaw", "scope.Count - 1, witnessTyRaw")
 require("Rust convertible goal change", rust,
         "fn elab_change_proof(", 'h == "change"', '"_change_goal"',
         "Box::new(Term::Bound(0))")
@@ -371,7 +375,8 @@ require("Shared dependent-pair regression", (ROOT / "examples/logic-sugar.mk").r
         "andLeftByObtain", "existsRepackByObtain", "(obtain (hp : p) (hq : q)",
         "(obtain (w : Nat)", "nestedSigmaObtain", "tripleNestedSigmaObtain",
         "(obtain (x : Nat) (y : Nat) (h : (Eq Nat x y)) p h)",
-        "(obtain (x : Nat) (y : Nat) (z : Nat)")
+        "(obtain (x : Nat) (y : Nat) (z : Nat)",
+        "inductionGeneralizesObtainedSigmaFacts", "(generalize p m h)")
 require("Shared explicit-application regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "andLeftByExplicitApply", "(apply andLeftByObtain p q h)")
 require("Shared convertible-goal regression", (ROOT / "examples/logic-sugar.mk").read_text(),

@@ -1257,8 +1257,8 @@ public static class Syntax
         Term body;
         try
         {
-            facts.Add(new LocalFact(pairName, Kernel.Shift(sigmaTy, 0, 1), scope.Count - 2, null, Value: pair));
-            facts.Add(new LocalFact(witnessName, Kernel.Shift(witnessTy, 0, 2), scope.Count - 1, null,
+            facts.Add(new LocalFact(pairName, Kernel.Shift(sigmaTy, 0, 1), scope.Count - 2, sigmaRaw, Value: pair));
+            facts.Add(new LocalFact(witnessName, Kernel.Shift(witnessTy, 0, 2), scope.Count - 1, witnessTyRaw,
                 Value: new Term.Fst(new Term.Bound(0))));
             facts.Add(new LocalFact(evidenceName, Kernel.Shift(evidenceTy, 0, 1), scope.Count, evidenceTyRaw,
                 Value: new Term.Snd(new Term.Bound(1))));
