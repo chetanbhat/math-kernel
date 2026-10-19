@@ -3150,6 +3150,21 @@ theorem rustDefeqFuel_zero_true_conv
   subst right
   exact MiniKernel.DependentPi.Conv.refl _
 
+/-- Successful WHNF preserves scope after runtime-local instantiation. This
+lets the comparator induction recover scopes for constructor fields from the
+scoped source terms supplied by its invariant. -/
+theorem rustWhnfFuel_preserves_instantiatedScope
+    (context : RustRuntimeContext)
+    {fuel : Nat} {source : RustTerm} {result : WhnfFuelResult fuel}
+    (hsourceScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase source)))
+    (hwhnf : rustWhnfFuel context [] fuel source = some result) :
+    MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase result.term)) := by
+  have htrace := rustWhnfFuel_sound context [] fuel source hwhnf
+  have hconversion := htrace.empty_instantiated_scopedConv_ofSourceScope hsourceScoped
+  exact hconversion.2.2
+
 /-- A successful exact-syntax comparison denotes reflexive conversion after
 runtime local definitions are instantiated. -/
 theorem rustDefeqFuel_syntax_fastPath_sound (context : RustRuntimeContext)

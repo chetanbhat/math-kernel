@@ -75,6 +75,7 @@ import MiniKernel.DefeqEvaluator
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_emptyRecBranch_inductionStep
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_syntax_fastPath
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_zero_true_conv
+#print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_preserves_instantiatedScope
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_syntax_fastPath_sound
 #print axioms MiniKernel.PortCorrespondence.rustDefeq_application_afterFuelledWhnf
 #print axioms MiniKernel.PortCorrespondence.rustDefeq_successor_afterFuelledWhnf
