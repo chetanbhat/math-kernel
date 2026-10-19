@@ -903,8 +903,7 @@ fn elab_nat_cases_proof(
                 )
             }
         };
-        let zero_case = shift(&elab_term(&args[0], scope)?, 0, 1)?;
-        let successor_case = elab_term(&args[1], scope)?;
+        let motive_raw = motive_body.clone();
         let (name, domain, value) = elab_binder(binder, scope, false)?;
         if value.is_some() {
             scope.pop();
@@ -914,6 +913,19 @@ fn elab_nat_cases_proof(
         scope.pop();
         let motive_body = motive_body?;
         let motive = Term::Lam(name.clone(), Box::new(domain.clone()), Box::new(motive_body));
+        let zero_goal = substitute_raw_name(&motive_raw, &name, &RawTerm::Atom("zero".into()))?;
+        let successor_var = RawTerm::Atom(name.clone());
+        let successor_term = RawTerm::List(vec![RawTerm::Atom("succ".into()), successor_var]);
+        let successor_result = substitute_raw_name(&motive_raw, &name, &successor_term)?;
+        let domain_raw = match binder {
+            RawTerm::List(xs) if xs.len() >= 3 => xs[2].clone(),
+            _ => return Err("cases binder must look like `(NAME : Nat)`".into()),
+        };
+        let successor_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+            RawTerm::List(vec![RawTerm::Atom(name.clone()), RawTerm::Atom(":".into()), domain_raw]),
+            successor_result]);
+        let zero_case = shift(&elab_proof(&args[0], &zero_goal, scope)?, 0, 1)?;
+        let successor_case = elab_proof(&args[1], &successor_goal, scope)?;
         let motive = shift(&motive, 0, 1)?;
         let lifted_motive = shift(&motive, 0, 1)?;
         let ih_type = Term::App(Box::new(lifted_motive), Box::new(Term::Bound(0)));
@@ -1627,6 +1639,12 @@ mod tests {
             panic!("expected direct check declaration")
         };
         assert_eq!(actual, elab_term(term, &mut Vec::new()).unwrap());
+    }
+
+    #[test]
+    fn nat_cases_branch_proofs_are_checked_against_the_motive() {
+        let error = elaborate_source("(check (cases rfl (intro (refl Nat n))) (pi (n : Nat) (Eq Nat n n)))").unwrap_err();
+        assert!(error.contains("expected") || error.contains("inferred"), "{error}");
     }
 
     #[test]

@@ -143,6 +143,13 @@ require("C# goal-directed Nat induction branches", csharp,
         "SubstituteRawName(RawTerm raw, string name, RawTerm replacement)",
         'SubstituteRawName(motiveRaw, name, zero)',
         "ElabProof(items[1], baseGoal, scope)", "ElabProof(items[2], stepGoal, scope)")
+require("Rust goal-directed Nat case branches", rust,
+        "fn elab_nat_cases_proof(",
+        "elab_proof(&args[0], &zero_goal, scope)",
+        "elab_proof(&args[1], &successor_goal, scope)")
+require("C# goal-directed Nat case branches", csharp,
+        "ElabNatCasesProof(RawTerm raw, RawTerm expected, List<string> scope)",
+        "ElabProof(items[1], zeroGoal, scope)", "ElabProof(items[2], successorGoal, scope)")
 require("C# explicit theorem application", csharp,
         "ElabApplyProof(RawTerm raw, List<string> scope)", 'Atom("apply")',
         'new RawTerm.Atom("app")', 'usage: (apply FUNCTION ARGUMENT...)')
@@ -189,6 +196,8 @@ require("C# empty elimination", csharp,
         'Atom("absurd")', "new Term.EmptyRec(")
 require("Shared induction regression", example,
         "(induction", "(def addZeroLeft", "(apply succCong", "(app addZeroLeft 5)")
+require("Shared goal-directed Nat cases regression", example,
+        "(cases", "(intro rfl)", "(app (app diagonalByCases 3) 2)")
 require("Shared cases regression", example,
         "(cases", "(Prop.Forall (n : Nat) (Eq Nat n n))")
 require("Shared rfl regression", example, "(check rfl", "(Eq Nat (app (app add one) one) two)")
@@ -233,5 +242,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust/C# goal-directed induction, calc, have, obtain, change, apply, and capture-aware equality rewrite branches and shared regressions are present alongside the existing proof forms.")
+print("Proof-sugar guard passed: Rust/C# goal-directed induction and Nat cases, calc, have, obtain, change, apply, and capture-aware equality rewrite branches and shared regressions are present alongside the existing proof forms.")
 print("This source guard and shared examples are regression evidence, not a proof of arbitrary parser refinement.")

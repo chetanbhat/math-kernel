@@ -60,8 +60,8 @@
 ; Cases supplies separate zero/successor proofs and hides NatRec's IH argument.
 (check
   (cases
-    (refl Nat zero)
-    (lam (k : Nat) (refl Nat (succ k))))
+    rfl
+    (intro rfl))
   (Prop.Forall (n : Nat) (Eq Nat n n)))
 
 ; Nested intro checks binder lifting when induction and cases use an outer n.
@@ -77,7 +77,7 @@
   (intro
     (cases
       (refl Nat n)
-      (lam (k : Nat) (refl Nat n)))))
+      (intro (refl Nat n)))))
 (check (app (app diagonalByInduction 3) 2) (Eq Nat 3 3))
 (check (app (app diagonalByCases 3) 2) (Eq Nat 3 3))
 

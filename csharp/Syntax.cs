@@ -664,8 +664,7 @@ public static class Syntax
             || expectedHead is not ("pi" or "Prop.Forall"))
             throw new KernelException("cases proof expects an outer `(pi (n : Nat) MOTIVE)` goal");
 
-        Term zeroCase = Kernel.Shift(ElabTerm(items[1], scope), 0, 1);
-        Term successorCase = ElabTerm(items[2], scope);
+        RawTerm motiveRaw = expectedItems[2];
         var (name, domain, value) = ElabBinder(expectedItems[1], scope);
         if (value is not null)
         {
@@ -681,6 +680,16 @@ public static class Syntax
         {
             scope.RemoveAt(scope.Count - 1);
         }
+        if (expectedItems[1] is not RawTerm.Seq(var binder) || binder.Length < 3)
+            throw new KernelException("cases binder must look like `(NAME : Nat)`");
+        RawTerm zeroGoal = SubstituteRawName(motiveRaw, name, new RawTerm.Atom("zero"));
+        RawTerm successorVariable = new RawTerm.Atom(name);
+        RawTerm successor = new RawTerm.Seq([new RawTerm.Atom("succ"), successorVariable]);
+        RawTerm successorResult = SubstituteRawName(motiveRaw, name, successor);
+        RawTerm successorGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
+            new RawTerm.Seq([binder[0], new RawTerm.Atom(":"), binder[2]]), successorResult]);
+        Term zeroCase = Kernel.Shift(ElabProof(items[1], zeroGoal, scope), 0, 1);
+        Term successorCase = ElabProof(items[2], successorGoal, scope);
         Term motive = Kernel.Shift(new Term.Lam(name, domain, motiveBody), 0, 1);
         Term liftedMotive = Kernel.Shift(motive, 0, 1);
         Term ihType = new Term.App(liftedMotive, new Term.Bound(0));
