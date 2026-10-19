@@ -307,6 +307,9 @@ for theorem in (
     "theorem rustDefeqFuel_successorBranch_inductionStep",
     "theorem rustDefeqFuel_pairBranch_control",
     "theorem rustDefeqFuel_pairBranch_inductionStep",
+    "theorem rustDefeqFieldConversions_two",
+    "theorem rustDefeqFuel_sumBranch_control",
+    "theorem rustDefeqFuel_sumBranch_inductionStep",
     "theorem rustDefeqFuel_syntax_fastPath",
     "theorem rustDefeqFuel_syntax_fastPath_sound",
 ):

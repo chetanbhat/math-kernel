@@ -452,6 +452,8 @@ conversion through `Conv.succ` when the bounded numeric path is unavailable.
 The dependent-pair induction step obtains sound conversions for its three
 ordered fields from the bounded field fold, then composes them through
 `Conv.pair`.
+The binary sum type branch composes its two field conversions through
+`Conv.sum`.
 This is metatheory work and does not
 change the executable kernel's trusted checker.
 
