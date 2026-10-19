@@ -479,6 +479,7 @@ import MiniKernel.DefeqEvaluator
 #print axioms MiniKernel.PortCorrespondence.dependentEqNatRecBase_fuelledDefeq
 #print axioms MiniKernel.PortCorrespondence.dependentEqNatRecStep_closedMotive_fuelledDefeq
 #print axioms MiniKernel.PortCorrespondence.dependentEqNatRecStep_fuelledDefeq
+#print axioms MiniKernel.PortCorrespondence.dependentEqNatRec_fuelledTree_sound
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_eqFamilyBeta
 #print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveSumTree_typed
 #print axioms MiniKernel.PortCorrespondence.RustSumInferFragment.sumRec_ofFuelledMotive

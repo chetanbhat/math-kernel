@@ -670,6 +670,10 @@ branches with equality-family beta comparisons at both binder depths. It
 proves the Lean evaluator model returns true at fuel 16 with zero remaining;
 both the base and step result theorems appear in the axiom audit. This does
 not yet establish that executable Rust/C# runs follow the Lean model.
+The concrete base, step, and target results are now composed through
+`rustSumInferNatRec_ofFuelledDefeq` to derive recursive inference evidence for
+the whole closed fixture. Child inference and the fuelled comparisons are
+Lean-model results; executable-port simulation remains open.
 The recursive reference evaluator now also has an exact-shape `sumRec` case.
 Its premise-extraction theorem exposes the precise motive, branch, and target
 inference results required by `RustSumInferFragment.sumRec`; the tree

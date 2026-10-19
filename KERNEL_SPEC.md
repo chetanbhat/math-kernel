@@ -1002,6 +1002,11 @@ true at fuel 16 with zero remaining. Both concrete result theorems are in the
 axiom audit. These results strengthen the Lean reference model only; proving
 the fuelled model matches executable Rust/C# runs remains a separate
 obligation.
+The three concrete comparison results are now composed through
+`rustSumInferNatRec_ofFuelledDefeq` into one `RustSumInferFragment` derivation
+for the closed fixture. Its recursively inferred motive and children are
+Lean-model evidence; the theorem does not assert that executable Rust/C# runs
+produce those exact inferred values or fuel traces.
 This is a Lean
 reference-model theorem, not yet a proof that Rust or C# execution follows
 the model. The shared executable corpus now pins a genuinely dependent NatRec

@@ -8238,6 +8238,42 @@ theorem dependentEqNatRecStep_fuelledDefeq :
   simpa [dependentEqNatMotive, lift, mapVars] using
     dependentEqNatRecStep_closedMotive_fuelledDefeq
 
+/-- The concrete dependent NatRec fixture now uses its fuelled base, step,
+and target comparisons to construct recursive typing evidence. The motive and
+children come from the Lean reference inference tree; executable port
+simulation remains a separate theorem. -/
+theorem dependentEqNatRec_fuelledTree_sound :
+    RustSumInferFragment 8 [] dependentEqNatRec
+      (.app dependentEqNatMotive (.natLit 2)) := by
+  have hcontext : MiniKernel.DependentPi.ContextOKSum
+      (([] : RustContext).map erase) := by
+    simpa using (MiniKernel.DependentPi.ContextOKSum.base
+      MiniKernel.DependentPi.ContextOKConv.nil)
+  have hmotive := rustInferPrimitiveSumTree_sound hcontext (by decide :
+    rustInferPrimitiveSumTree 8 [] dependentEqNatMotive =
+      some (.pi "n" .natTy (.sort 1)))
+  have hbase := rustInferPrimitiveSumTree_sound hcontext (by decide :
+    rustInferPrimitiveSumTree 8 [] dependentEqNatBase =
+      some (.eq .natTy .zero .zero))
+  have hstep := rustInferPrimitiveSumTree_sound hcontext (by decide :
+    rustInferPrimitiveSumTree 8 [] dependentEqNatStep =
+      some (.pi "n" .natTy
+        (.pi "ih" (.eq .natTy (.bound 0) (.bound 0))
+          (.eq .natTy (.succ (.bound 1)) (.succ (.bound 1))))))
+  have htarget := rustInferPrimitiveSumTree_sound hcontext (by decide :
+    rustInferPrimitiveSumTree 8 [] (.natLit 2) = some .natTy)
+  have htargetFuel : rustDefeqFuel [] [] 0 .natTy .natTy =
+      some (⟨true, ⟨0, by omega⟩⟩ : RustDefeqFuelResult 0) := by
+    simp [rustDefeqFuel]
+  exact rustSumInferNatRec_ofFuelledDefeq hmotive hbase hstep htarget
+    dependentEqNatRecBase_fuelledDefeq rfl
+    dependentEqNatRecStep_fuelledDefeq rfl htargetFuel rfl
+    (by simp [erase, MiniKernel.Scoped])
+    (by simp [erase, dependentEqNatMotive, MiniKernel.Scoped])
+    (by simp [erase, dependentEqNatStep, MiniKernel.Scoped])
+    (by simp [erase, dependentEqNatMotive, lift, mapVars, MiniKernel.Scoped])
+    (by simp [erase, MiniKernel.Scoped])
+
 
 
 end MiniKernel.PortCorrespondence
