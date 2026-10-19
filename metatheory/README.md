@@ -197,6 +197,8 @@ preserving NatRec's dependent result type.
 let-chain reduction in the motive and converts the dependent result type back.
 `sumRecTarget_sound` lifts a let-chain through SumRec's scrutinee and converts
 its dependent result type back to the original scrutinee's inferred type.
+`sumRecCases_sound` handles independent let-chains in the left and right
+handlers, preserving the dependent result type.
 
 ## Gate for broadening the foundation
 

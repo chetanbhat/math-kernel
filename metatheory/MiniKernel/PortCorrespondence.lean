@@ -10061,6 +10061,71 @@ theorem RustLetChainInferFragment.sumRecTarget_sound {maxLevel : Nat}
     exact hsteps
   · simpa [erase] using hfinalTyped
 
+/-- Let-chains in both SumRec handlers reduce beneath the eliminator. Their
+dependent handler types stay fixed, so the inferred result type is unchanged. -/
+theorem RustLetChainInferFragment.sumRecCases_sound {maxLevel : Nat}
+    {context : RustContext}
+    (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))
+    {left right motive leftCase rightCase target : RustTerm}
+    {leftLevel rightLevel motiveLevel : Nat} {xName : String}
+    (hleft : RustSumInferFragment maxLevel context left (.sort leftLevel))
+    (hright : RustSumInferFragment maxLevel context right (.sort rightLevel))
+    (hmotive : RustSumInferFragment maxLevel context motive
+      (.pi xName (.sum left right) (.sort motiveLevel)))
+    (hleftCase : RustLetChainInferFragment maxLevel context leftCase
+      (.pi "left" left (.app (lift motive 0 1)
+        (.inl (lift (.sum left right) 0 1) (.bound 0)))))
+    (hrightCase : RustLetChainInferFragment maxLevel context rightCase
+      (.pi "right" right (.app (lift motive 0 1)
+        (.inr (lift (.sum left right) 0 1) (.bound 0)))))
+    (htarget : RustSumInferFragment maxLevel context target (.sum left right)) :
+    ∃ reducedLeft reducedRight,
+      MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+        (erase (.sumRec motive leftCase rightCase target))
+        (.sumRec (erase motive) reducedLeft reducedRight (erase target)) ∧
+      MiniKernel.DependentPi.HasTypeSum (context.map erase)
+        (.sumRec (erase motive) reducedLeft reducedRight (erase target))
+        (erase (.app motive target)) := by
+  obtain ⟨reducedLeft, hleftSteps, hleftTyping⟩ := hleftCase.sound hcontext
+  obtain ⟨reducedRight, hrightSteps, hrightTyping⟩ := hrightCase.sound hcontext
+  have hleftTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase left) (.sort leftLevel) := by simpa [erase] using hleft.sound
+  have hrightTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase right) (.sort rightLevel) := by simpa [erase] using hright.sound
+  have hmotiveTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase motive) (.pi (.sum (erase left) (erase right)) (.sort motiveLevel)) := by
+    simpa [erase] using hmotive.sound
+  have hleftCaseTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      reducedLeft (.pi (erase left)
+        (.app (MiniKernel.liftBy 1 0 (erase motive))
+          (.inl (MiniKernel.liftBy 1 0 (.sum (erase left) (erase right)))
+            (.var 0)))) := by
+    simpa [erase, erase_lift] using hleftTyping
+  have hrightCaseTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      reducedRight (.pi (erase right)
+        (.app (MiniKernel.liftBy 1 0 (erase motive))
+          (.inr (MiniKernel.liftBy 1 0 (.sum (erase left) (erase right)))
+            (.var 0)))) := by
+    simpa [erase, erase_lift] using hrightTyping
+  have htargetTyped : MiniKernel.DependentPi.HasTypeSum (context.map erase)
+      (erase target) (.sum (erase left) (erase right)) := by
+    simpa [erase] using htarget.sound
+  have hrecTyped := MiniKernel.DependentPi.HasTypeSum.sumRec
+    hleftTyped hrightTyped hmotiveTyped hleftCaseTyped hrightCaseTyped htargetTyped
+  have hleftSteps' := hleftSteps.map
+    (fun next => .sumRec (erase motive) next (erase rightCase) (erase target))
+    (by intro a b hab; exact .sumRecLeft hab)
+  have hrightSteps' := hrightSteps.map
+    (fun next => .sumRec (erase motive) reducedLeft next (erase target))
+    (by intro a b hab; exact .sumRecRight hab)
+  have hsteps := hleftSteps'.trans hrightSteps'
+  refine ⟨reducedLeft, reducedRight, ?_, ?_⟩
+  · change MiniKernel.DependentPi.MultiStep MiniKernel.DependentPi.CompatibleStep
+      (.sumRec (erase motive) (erase leftCase) (erase rightCase) (erase target))
+      (.sumRec (erase motive) reducedLeft reducedRight (erase target))
+    exact hsteps
+  · simpa [erase] using hrecTyped
+
 /-- The recursive root-let chain result transports through an arbitrary
 well-typed runtime context, instantiating both reduct and inferred type. -/
 theorem RustLetChainInferFragment.sound_runtimeContext {maxLevel : Nat}
