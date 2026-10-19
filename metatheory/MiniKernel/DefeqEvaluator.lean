@@ -493,6 +493,35 @@ theorem rustDefeqFuel_commonWhnfTarget_success_result
     hleftWhnf hrightWhnf hleftShape hrightShape
   exact Option.some.inj (heval.symm.trans hmodel)
 
+/-- Complete soundness statement for the positive-fuel common-WHNF case,
+using only an actual successful result and the two source-scope premises. -/
+theorem rustDefeqFuel_commonWhnfTarget_success_sound
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right common : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {result : RustDefeqFuelResult (fuel + 1)}
+    (hsyntax : left ≠ right)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term = common)
+    (hrightShape : rightResult.term = common)
+    (heval : rustDefeqFuel context [] (fuel + 1) left right = some result) :
+    result.equal = true ∧
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase left))
+        (instantiateRuntimeTerm context (erase right)) := by
+  have hrecord := rustDefeqFuel_commonWhnfTarget_success_result context hsyntax
+    hleftWhnf hrightWhnf hleftShape hrightShape heval
+  have hconversion := rustWhnfFuel_commonTarget_instantiated_scopedConv
+    context hleftScoped hrightScoped hleftWhnf hrightWhnf hleftShape hrightShape
+  exact ⟨by rw [hrecord], hconversion⟩
+
 /-- The post-WHNF syntax fast path is sound for scoped inputs: its true result
 and the evaluator traces to the common target jointly establish ScopedConv. -/
 theorem rustDefeqFuel_commonWhnfTarget_sound
