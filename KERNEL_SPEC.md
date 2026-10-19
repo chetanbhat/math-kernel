@@ -124,6 +124,13 @@ kernel rule. Rust and C# tests cover a successful `Prop.And`/`Sigma` change, a
 proof that does not inhabit the stated goal, and a stated goal that is not
 convertible to the outer goal.
 
+The proof form `(apply FUNCTION ARGUMENT...)` elaborates to left-associated
+ordinary applications. At least one argument must be supplied explicitly;
+there are no implicit arguments, premise search, or unification. The generated
+term is checked against the expected goal by the kernel. Shared Rust/C# proof
+examples apply the conjunction projection theorem to local propositions and
+evidence, and negative tests verify result-type and arity failures.
+
 Equality symmetry and transitivity also have independent Lean expansion
 models whose erasure equations specify the dependent `EqRec` motives and
 transitivity's final application. These equations establish the modeled

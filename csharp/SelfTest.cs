@@ -139,6 +139,12 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (change (Eq Nat zero zero) zero) Nat)"));
         ExpectFail("change_requires_goal_convertibility", () =>
             Syntax.ElaborateSource("(check (change Nat zero) (Eq Nat zero zero))"));
+        ExpectOk("apply_builds_checked_explicit_application", () =>
+            Syntax.ElaborateSource("(check (apply (lam (x : Nat) x) zero) Nat)"));
+        ExpectFail("apply_result_must_match_goal", () =>
+            Syntax.ElaborateSource("(check (apply (lam (x : Nat) x) zero) (Eq Nat zero zero))"));
+        ExpectFail("apply_requires_an_argument", () =>
+            Syntax.ElaborateSource("(check (apply zero) Nat)"));
         ExpectOk("rewrite_proof_sugar_transports_left_endpoint", () =>
             Syntax.ElaborateSource("(check (intro (intro (intro (intro (rewrite (Eq Nat x y) h rfl))))) (pi (f : (pi (n : Nat) Nat)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat (app f x) (app f y)))))))"));
         ExpectOk("rewrite_proof_sugar_transports_right_endpoint", () =>

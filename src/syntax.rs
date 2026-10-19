@@ -39,7 +39,7 @@
 //! `(induction BASE STEP)`, `(cases ZERO_CASE SUCCESSOR_CASE)` for Nat,
 //! `(calc (step MID PROOF)... (done PROOF))`, `(have (NAME : TYPE) PROOF BODY)`,
 //! and `(obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)`,
-//! `(change GOAL PROOF)`,
+//! `(change GOAL PROOF)`, and `(apply FUNCTION ARGUMENT...)`,
 //! `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`, and `(symm PROOF)` for equality
 //! symmetry
 //! ```
@@ -1154,6 +1154,22 @@ fn elab_change_proof(raw: &RawTerm, _expected: &RawTerm, scope: &mut Vec<String>
     })())
 }
 
+/// Elaborate explicit theorem application; all arguments remain kernel checked.
+fn elab_apply_proof(raw: &RawTerm, scope: &mut Vec<String>) -> Option<Result<Term, String>> {
+    let args = match raw {
+        RawTerm::List(xs) if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "apply") => &xs[1..],
+        _ => return None,
+    };
+    Some((|| {
+        if args.len() < 2 { return Err("usage: (apply FUNCTION ARGUMENT...)".into()); }
+        let mut application = args[0].clone();
+        for argument in &args[1..] {
+            application = RawTerm::List(vec![RawTerm::Atom("app".into()), application, argument.clone()]);
+        }
+        elab_term(&application, scope)
+    })())
+}
+
 /// Mirror the core replacement on the surface goal used to elaborate BODY.
 /// Binder traversal checks resolved terms and skips shadowing names that could
 /// capture a free name from the replacement.
@@ -1403,6 +1419,9 @@ fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Res
         return result;
     }
     if let Some(result) = elab_change_proof(raw, expected, scope) {
+        return result;
+    }
+    if let Some(result) = elab_apply_proof(raw, scope) {
         return result;
     }
     if let Some(result) = elab_rewrite_proof(raw, expected, scope) {
@@ -1664,6 +1683,16 @@ mod tests {
         assert!(mismatch.contains("expected") || mismatch.contains("inferred"), "{mismatch}");
         let not_convertible = elaborate_source("(check (change Nat zero) (Eq Nat zero zero))").unwrap_err();
         assert!(not_convertible.contains("expected") || not_convertible.contains("inferred"), "{not_convertible}");
+    }
+
+    #[test]
+    fn apply_proof_sugar_builds_checked_explicit_application() {
+        elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
+        elaborate_source("(check (apply (lam (x : Nat) x) zero) Nat)").unwrap();
+        let bad = elaborate_source("(check (apply (lam (x : Nat) x) zero) (Eq Nat zero zero))").unwrap_err();
+        assert!(bad.contains("expected") || bad.contains("inferred"), "{bad}");
+        let missing = elaborate_source("(check (apply zero) Nat)").unwrap_err();
+        assert!(missing.contains("usage: (apply"), "{missing}");
     }
 
     #[test]

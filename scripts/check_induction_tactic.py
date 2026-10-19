@@ -132,6 +132,12 @@ require("Rust convertible goal change", rust,
 require("C# convertible goal change", csharp,
         "ElabChangeProof(RawTerm raw, RawTerm _expected, List<string> scope)",
         'Atom("change")', '"_change_goal"', "new Term.Bound(0)")
+require("Rust explicit theorem application", rust,
+        "fn elab_apply_proof(", 'h == "apply"', '"app".into()',
+        'usage: (apply FUNCTION ARGUMENT...)')
+require("C# explicit theorem application", csharp,
+        "ElabApplyProof(RawTerm raw, List<string> scope)", 'Atom("apply")',
+        'new RawTerm.Atom("app")', 'usage: (apply FUNCTION ARGUMENT...)')
 require("Rust equality rewriting", rust,
         "fn elab_rewrite_proof(", 'h == "rewrite-rhs"', "replace_rewrite_raw(",
         "fresh_anonymous_name(&seed, scope)", "elab_term(&motive_raw, scope)",
@@ -188,6 +194,8 @@ require("Shared local-fact regression", example,
 require("Shared dependent-pair regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "andLeftByObtain", "existsRepackByObtain", "(obtain (hp : p) (hq : q)",
         "(obtain (w : Nat)")
+require("Shared explicit-application regression", (ROOT / "examples/logic-sugar.mk").read_text(),
+        "andLeftByExplicitApply", "(apply andLeftByObtain p q h)")
 require("Shared convertible-goal regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(change (Sigma (ignored : Prop.True) Prop.True)", "(Prop.And Prop.True Prop.True)")
 require("Shared equality-rewrite regressions", example,
@@ -217,5 +225,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust/C# calc, have, obtain, change, and capture-aware equality rewrite branches and shared regressions are present alongside the existing proof forms.")
+print("Proof-sugar guard passed: Rust/C# calc, have, obtain, change, apply, and capture-aware equality rewrite branches and shared regressions are present alongside the existing proof forms.")
 print("This source guard and shared examples are regression evidence, not a proof of arbitrary parser refinement.")

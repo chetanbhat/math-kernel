@@ -848,6 +848,17 @@ public static class Syntax
         return new Term.Let("_change_goal", goalTy, proof, new Term.Bound(0));
     }
 
+    /// <summary>Elaborate explicit theorem application; kernel checks the resulting term.</summary>
+    private static Term? ElabApplyProof(RawTerm raw, List<string> scope)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0 || items[0] is not RawTerm.Atom("apply")) return null;
+        if (items.Length < 3) throw new KernelException("usage: (apply FUNCTION ARGUMENT...)");
+        RawTerm application = items[1];
+        for (int i = 2; i < items.Length; i++)
+            application = new RawTerm.Seq([new RawTerm.Atom("app"), application, items[i]]);
+        return ElabTerm(application, scope);
+    }
+
     /// <summary>Rewrite the left endpoint of an equality goal through EqRec.</summary>
     private static Term? ElabRewriteProof(RawTerm raw, RawTerm expected, List<string> scope)
     {
@@ -1008,6 +1019,7 @@ public static class Syntax
             ?? ElabHaveProof(raw, expected, scope)
             ?? ElabObtainProof(raw, expected, scope)
             ?? ElabChangeProof(raw, expected, scope)
+            ?? ElabApplyProof(raw, scope)
             ?? ElabRewriteProof(raw, expected, scope)
             ?? ElabSplitProof(raw, expected, scope)
             ?? ElabOrIntroProof(raw, expected, scope)
