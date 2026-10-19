@@ -714,6 +714,33 @@ theorem rustDefeqFieldConversions_four
                   cases rest with
                   | nil => exact ⟨first, second, third, fourth⟩
 
+theorem rustDefeqFieldConversions_six
+    (context : RustRuntimeContext) (contextDepth : Nat)
+    {left₁ right₁ left₂ right₂ left₃ right₃ left₄ right₄ left₅ right₅ left₆ right₆ : RustTerm}
+    (conversions : RustDefeqFieldConversions context contextDepth
+      [(left₁, right₁), (left₂, right₂), (left₃, right₃), (left₄, right₄),
+        (left₅, right₅), (left₆, right₆)]) :
+    MiniKernel.DependentPi.ScopedConv contextDepth (instantiateRuntimeTerm context (erase left₁)) (instantiateRuntimeTerm context (erase right₁)) ∧
+    MiniKernel.DependentPi.ScopedConv contextDepth (instantiateRuntimeTerm context (erase left₂)) (instantiateRuntimeTerm context (erase right₂)) ∧
+    MiniKernel.DependentPi.ScopedConv contextDepth (instantiateRuntimeTerm context (erase left₃)) (instantiateRuntimeTerm context (erase right₃)) ∧
+    MiniKernel.DependentPi.ScopedConv contextDepth (instantiateRuntimeTerm context (erase left₄)) (instantiateRuntimeTerm context (erase right₄)) ∧
+    MiniKernel.DependentPi.ScopedConv contextDepth (instantiateRuntimeTerm context (erase left₅)) (instantiateRuntimeTerm context (erase right₅)) ∧
+    MiniKernel.DependentPi.ScopedConv contextDepth (instantiateRuntimeTerm context (erase left₆)) (instantiateRuntimeTerm context (erase right₆)) := by
+  cases conversions with
+  | cons first rest =>
+      cases rest with
+      | cons second rest =>
+          cases rest with
+          | cons third rest =>
+              cases rest with
+              | cons fourth rest =>
+                  cases rest with
+                  | cons fifth rest =>
+                      cases rest with
+                      | cons sixth rest =>
+                          cases rest with
+                          | nil => exact ⟨first, second, third, fourth, fifth, sixth⟩
+
 /-- A successful true field comparison yields a pointwise list of scoped
 conversions, assuming soundness for each recursive comparator call. -/
 theorem rustDefeqFields_true_scopedConv
@@ -1977,6 +2004,149 @@ theorem rustDefeqFuel_emptyRecBranch_inductionStep
     hleftWhnf hrightWhnf hleftShape hrightShape hfields hfieldsEqual
   exact ⟨hmodel, ⟨MiniKernel.DependentPi.Conv.trans hleftOuterConv
       (MiniKernel.DependentPi.Conv.trans hemptyRecConv
+        (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
+    hleftScoped, hrightScoped⟩⟩
+
+
+/-- Control-flow proof for EqRec and its six ordered fields. -/
+theorem rustDefeqFuel_eqRecBranch_control
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right typeLeft leftLeft motiveLeft proofLeft valueLeft equationLeft
+      typeRight leftRight motiveRight proofRight valueRight equationRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {fieldResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term =
+      .eqRec typeLeft leftLeft motiveLeft proofLeft valueLeft equationLeft)
+    (hrightShape : rightResult.term =
+      .eqRec typeRight leftRight motiveRight proofRight valueRight equationRight)
+    (hfields : rustDefeqFields context [] rightResult.remaining.val
+      [(typeLeft, typeRight), (leftLeft, leftRight), (motiveLeft, motiveRight),
+        (proofLeft, proofRight), (valueLeft, valueRight), (equationLeft, equationRight)] = some fieldResult)
+    (hfieldsEqual : fieldResult.equal = true) :
+    rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨fieldResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        have hfieldsBound := fieldResult.remaining.isLt
+        omega⟩⟩ := by
+  have hnotSameFields : ¬ (typeLeft = typeRight ∧ leftLeft = leftRight ∧
+      motiveLeft = motiveRight ∧ proofLeft = proofRight ∧
+      valueLeft = valueRight ∧ equationLeft = equationRight) := by
+    intro heq
+    apply hpostSyntax
+    rw [hleftShape, hrightShape, heq.1, heq.2.1, heq.2.2.1, heq.2.2.2.1, heq.2.2.2.2.1, heq.2.2.2.2.2]
+  rw [rustDefeqFuel.eq_2]
+  simp [rustNatValueU64, rustNatValue, beq_iff_eq, hsyntax, hleftWhnf,
+    hrightWhnf, hleftShape, hrightShape, hnotSameFields, hfields,
+    hfieldsEqual, RustDefeqFuelResult.weakenTo]
+
+/-- EqRec soundness composes its type, left endpoint, motive, proof, value, and
+equation conversions through `Conv.eqRec`. -/
+theorem rustDefeqFuel_eqRecBranch_inductionStep
+    (context : RustRuntimeContext)
+    {fuel : Nat} {left right typeLeft leftLeft motiveLeft proofLeft valueLeft equationLeft
+      typeRight leftRight motiveRight proofRight valueRight equationRight : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {fieldResult : RustDefeqFuelResult rightResult.remaining.val}
+    (hsyntax : left ≠ right)
+    (hpostSyntax : leftResult.term ≠ rightResult.term)
+    (hleftScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left)))
+    (hrightScoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase right)))
+    (hleftWhnf : rustWhnfFuel context [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel context [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftShape : leftResult.term =
+      .eqRec typeLeft leftLeft motiveLeft proofLeft valueLeft equationLeft)
+    (hrightShape : rightResult.term =
+      .eqRec typeRight leftRight motiveRight proofRight valueRight equationRight)
+    (hfields : rustDefeqFields context [] rightResult.remaining.val
+      [(typeLeft, typeRight), (leftLeft, leftRight), (motiveLeft, motiveRight),
+        (proofLeft, proofRight), (valueLeft, valueRight), (equationLeft, equationRight)] = some fieldResult)
+    (hfieldsEqual : fieldResult.equal = true)
+    (hih : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      subFuel < fuel + 1 →
+      rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true →
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase subLeft))
+        (instantiateRuntimeTerm context (erase subRight))) :
+    (rustDefeqFuel context [] (fuel + 1) left right =
+      some ⟨true, ⟨fieldResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        have hfieldsBound := fieldResult.remaining.isLt
+        omega⟩⟩) ∧
+    MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+      (instantiateRuntimeTerm context (erase left))
+      (instantiateRuntimeTerm context (erase right)) := by
+  have hfieldFuelLt : rightResult.remaining.val < fuel + 1 := by
+    have hrightBound := rightResult.remaining.isLt
+    omega
+  have hfieldIH : ∀ {subFuel : Nat} {subLeft subRight : RustTerm}
+      {subResult : RustDefeqFuelResult subFuel},
+      subFuel ≤ rightResult.remaining.val →
+      rustDefeqFuel context [] subFuel subLeft subRight = some subResult →
+      subResult.equal = true →
+      MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
+        (instantiateRuntimeTerm context (erase subLeft))
+        (instantiateRuntimeTerm context (erase subRight)) := by
+    intro subFuel subLeft subRight subResult hbound hrun hequal
+    exact hih (Nat.lt_of_le_of_lt hbound hfieldFuelLt) hrun hequal
+  have hfieldConversions := rustDefeqFields_true_scopedConv_of_boundedIH
+    (context := context) (environment := [])
+    (contextDepth := (instantiatedRuntimeContext context).length)
+    (baseFuel := rightResult.remaining.val) (currentFuel := rightResult.remaining.val)
+    (fields := [(typeLeft, typeRight), (leftLeft, leftRight), (motiveLeft, motiveRight),
+      (proofLeft, proofRight), (valueLeft, valueRight), (equationLeft, equationRight)]) (result := fieldResult)
+    (Nat.le_refl _) hfields hfieldsEqual hfieldIH
+  rcases rustDefeqFieldConversions_six context
+    (instantiatedRuntimeContext context).length hfieldConversions with
+    ⟨htypeConv, hleftConv, hmotiveConv, hproofConv, hvalueConv, hequationConv⟩
+  have hleftTrace : RustRuntimeWhnfMultiStep context [] left
+      (.eqRec typeLeft leftLeft motiveLeft proofLeft valueLeft equationLeft) := by
+    simpa [hleftShape] using rustWhnfFuel_sound context [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep context [] right
+      (.eqRec typeRight leftRight motiveRight proofRight valueRight equationRight) := by
+    simpa [hrightShape] using rustWhnfFuel_sound context []
+      leftResult.remaining.val right hrightWhnf
+  have hleftOuter := hleftTrace.empty_instantiated_scopedConv_ofSourceScope hleftScoped
+  have hrightOuter := hrightTrace.empty_instantiated_scopedConv_ofSourceScope hrightScoped
+  have hleftOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase left))
+      (.eqRec (instantiateRuntimeTerm context (erase typeLeft))
+        (instantiateRuntimeTerm context (erase leftLeft))
+        (instantiateRuntimeTerm context (erase motiveLeft))
+        (instantiateRuntimeTerm context (erase proofLeft))
+        (instantiateRuntimeTerm context (erase valueLeft))
+        (instantiateRuntimeTerm context (erase equationLeft))) := by
+    simpa [hleftShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_eqRec] using hleftOuter.1
+  have hrightOuterConv : MiniKernel.DependentPi.Conv
+      (instantiateRuntimeTerm context (erase right))
+      (.eqRec (instantiateRuntimeTerm context (erase typeRight))
+        (instantiateRuntimeTerm context (erase leftRight))
+        (instantiateRuntimeTerm context (erase motiveRight))
+        (instantiateRuntimeTerm context (erase proofRight))
+        (instantiateRuntimeTerm context (erase valueRight))
+        (instantiateRuntimeTerm context (erase equationRight))) := by
+    simpa [hrightShape, erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux_eqRec] using hrightOuter.1
+  have heqRecConv := MiniKernel.DependentPi.Conv.eqRec htypeConv.1 hleftConv.1 hmotiveConv.1
+    hproofConv.1 hvalueConv.1 hequationConv.1
+  have hmodel := rustDefeqFuel_eqRecBranch_control context hsyntax hpostSyntax
+    hleftWhnf hrightWhnf hleftShape hrightShape hfields hfieldsEqual
+  exact ⟨hmodel, ⟨MiniKernel.DependentPi.Conv.trans hleftOuterConv
+      (MiniKernel.DependentPi.Conv.trans heqRecConv
         (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
     hleftScoped, hrightScoped⟩⟩
 

@@ -175,6 +175,9 @@ The UnitRec branch composes its motive, proof, and target through
 still assumes the smaller-fuel induction hypothesis.
 The EmptyRec branch similarly composes motive and proof conversions through
 `Conv.emptyRec` under the same induction-hypothesis condition.
+EqRec now has the corresponding six-field step, including its carrier,
+endpoints, motive, proof, value, and equation. It remains conditional on the
+smaller-fuel induction hypothesis.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.

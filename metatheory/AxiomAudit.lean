@@ -39,6 +39,9 @@ import MiniKernel.DefeqEvaluator
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_reflBranch_control
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_reflBranch_inductionStep
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFieldConversions_four
+#print axioms MiniKernel.PortCorrespondence.rustDefeqFieldConversions_six
+#print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_eqRecBranch_control
+#print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_eqRecBranch_inductionStep
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_natRecBranch_control
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_natRecBranch_inductionStep
 #print axioms MiniKernel.PortCorrespondence.rustDefeqFuel_sumRecBranch_control
