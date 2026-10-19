@@ -640,6 +640,13 @@ executable Rust/C# correspondence remain open. The shared port corpus also
 accepts a dependent equality motive `Eq Nat n n` with a `succ n` reflexivity
 step and rejects the corresponding wrong-index step in both Rust and C#. This
 is executable parity evidence, not yet a simulation proof from Lean.
+The recursive inference relation now also has a conversion-closed NatRec rule:
+it records scoped conversions for all four premise types, and its soundness
+theorem transports each inferred child before applying the declarative NatRec
+rule. A closed dependent equality example supplies beta witnesses at the base
+and beneath both step binders, yielding a concrete `HasTypeSum` theorem. The
+Option-valued recursive reference function and operational Rust/C# simulation
+remain exact-shape obligations.
 The recursive reference evaluator now also has an exact-shape `sumRec` case.
 Its premise-extraction theorem exposes the precise motive, branch, and target
 inference results required by `RustSumInferFragment.sumRec`; the tree

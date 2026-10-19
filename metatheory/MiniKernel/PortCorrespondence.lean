@@ -7557,6 +7557,24 @@ inductive RustSumInferFragment (maxLevel : Nat) :
       RustSumInferFragment maxLevel context target .natTy →
       RustSumInferFragment maxLevel context (.natRec motive base step target)
         (.app motive target)
+  | natRecConverted {context : RustContext}
+      {motive base step target motiveType baseType stepType targetType : RustTerm}
+      {name : String} {level : Nat} :
+      RustSumInferFragment maxLevel context motive motiveType →
+      MiniKernel.DependentPi.ScopedConv context.length (erase motiveType)
+        (.pi .natTy (.sort level)) →
+      RustSumInferFragment maxLevel context base baseType →
+      MiniKernel.DependentPi.ScopedConv context.length (erase baseType)
+        (erase (.app motive .zero)) →
+      RustSumInferFragment maxLevel context step stepType →
+      MiniKernel.DependentPi.ScopedConv context.length (erase stepType)
+        (erase (.pi "n" .natTy
+          (.pi "ih" (.app (lift motive 0 1) (.bound 0))
+            (.app (lift motive 0 2) (.succ (.bound 1)))))) →
+      RustSumInferFragment maxLevel context target targetType →
+      MiniKernel.DependentPi.ScopedConv context.length (erase targetType) .natTy →
+      RustSumInferFragment maxLevel context (.natRec motive base step target)
+        (.app motive target)
   | pi {context : RustContext} {name : String} {domain codomain : RustTerm}
       {i j : Nat} :
       RustSumInferFragment maxLevel context domain (.sort i) →
@@ -7634,6 +7652,19 @@ theorem RustSumInferFragment.sound {maxLevel : Nat} {context : RustContext}
             (.app (MiniKernel.liftBy 2 0 (erase motive)) (.succ (.var 1))))) := by
         simpa [erase, erase_lift] using ihstep
       exact MiniKernel.DependentPi.HasTypeSum.natRec hmotive' ihbase hstep' ihtarget
+  | natRecConverted hmotive hmotiveConv hbase hbaseConv hstep hstepConv
+      htarget htargetConv ihmotive ihbase ihstep ihtarget =>
+      rename_i context motive base step target motiveType baseType stepType targetType
+        motiveName motiveLevel
+      have hmotive' := MiniKernel.DependentPi.HasTypeSum.convert ihmotive
+        (by simpa using hmotiveConv)
+      have hbase' := MiniKernel.DependentPi.HasTypeSum.convert ihbase
+        (by simpa using hbaseConv)
+      have hstep' := MiniKernel.DependentPi.HasTypeSum.convert ihstep
+        (by simpa [erase, erase_lift] using hstepConv)
+      have htarget' := MiniKernel.DependentPi.HasTypeSum.convert ihtarget
+        (by simpa using htargetConv)
+      exact MiniKernel.DependentPi.HasTypeSum.natRec hmotive' hbase' hstep' htarget'
   | pi hdomain hcodomain ihdomain ihcodomain => exact .pi ihdomain ihcodomain
   | sigma hdomain hcodomain ihdomain ihcodomain => exact .sigma ihdomain ihcodomain
   | sum hleft hright ihleft ihright => exact .sum ihleft ihright
@@ -8087,6 +8118,37 @@ example : rustInferPrimitiveSumTree 8
     some (.app (.bound 3) (.bound 0)) := by
   decide
 
+def dependentEqNatMotive : RustTerm :=
+  .lam "n" .natTy (.eq .natTy (.bound 0) (.bound 0))
+
+def dependentEqNatBase : RustTerm := .refl .natTy .zero
+
+def dependentEqNatStep : RustTerm :=
+  .lam "n" .natTy
+    (.lam "ih" (.eq .natTy (.bound 0) (.bound 0))
+      (.refl .natTy (.succ (.bound 1))))
+
+def dependentEqNatRec : RustTerm :=
+  .natRec dependentEqNatMotive dependentEqNatBase dependentEqNatStep (.natLit 2)
+
+example : rustInferPrimitiveSumTree 8 [] dependentEqNatMotive =
+    some (.pi "n" .natTy (.sort 1)) := by
+  decide
+
+example : rustInferPrimitiveSumTree 8 [] dependentEqNatBase =
+    some (.eq .natTy .zero .zero) := by
+  decide
+
+example : rustInferPrimitiveSumTree 8 [] dependentEqNatStep =
+    some (.pi "n" .natTy
+      (.pi "ih" (.eq .natTy (.bound 0) (.bound 0))
+        (.eq .natTy (.succ (.bound 1)) (.succ (.bound 1))))) := by
+  decide
+
+example : rustInferPrimitiveSumTree 8 [] (.natLit 2) = some .natTy := by
+  decide
+
+
 example :
     let sumTy := RustTerm.sum .natTy .empty
     let motiveType := RustTerm.pi "s" sumTy (.sort 1)
@@ -8429,6 +8491,83 @@ theorem rustInferPrimitiveSumTree_sound {maxLevel : Nat} {context : RustContext}
   | _ =>
       simp [rustInferPrimitiveSumTree] at hresult
       exact .core (rustInferPrimitive_sound hresult)
+
+/-- The recursive Sum model now has a conversion-closed NatRec rule. This
+closed dependent equality example uses beta conversion at the base and under
+both binders of the step type, then derives declarative Sum typing. -/
+theorem dependentEqNatRec_tree_sound :
+    RustSumInferFragment 8 [] dependentEqNatRec
+      (.app dependentEqNatMotive (.natLit 2)) := by
+  have hcontext : MiniKernel.DependentPi.ContextOKSum
+      (([] : RustContext).map erase) := by
+    simpa using (MiniKernel.DependentPi.ContextOKSum.base
+      MiniKernel.DependentPi.ContextOKConv.nil)
+  have hmotive := rustInferPrimitiveSumTree_sound hcontext (by decide :
+    rustInferPrimitiveSumTree 8 [] dependentEqNatMotive =
+      some (.pi "n" .natTy (.sort 1)))
+  have hbase := rustInferPrimitiveSumTree_sound hcontext (by decide :
+    rustInferPrimitiveSumTree 8 [] dependentEqNatBase =
+      some (.eq .natTy .zero .zero))
+  have hstep := rustInferPrimitiveSumTree_sound hcontext (by decide :
+    rustInferPrimitiveSumTree 8 [] dependentEqNatStep =
+      some (.pi "n" .natTy
+        (.pi "ih" (.eq .natTy (.bound 0) (.bound 0))
+          (.eq .natTy (.succ (.bound 1)) (.succ (.bound 1))))))
+  have htarget := rustInferPrimitiveSumTree_sound hcontext (by decide :
+    rustInferPrimitiveSumTree 8 [] (.natLit 2) = some .natTy)
+  refine @RustSumInferFragment.natRecConverted 8 [] dependentEqNatMotive
+    dependentEqNatBase dependentEqNatStep (.natLit 2)
+    (.pi "n" .natTy (.sort 1)) (.eq .natTy .zero .zero)
+    (.pi "n" .natTy
+      (.pi "ih" (.eq .natTy (.bound 0) (.bound 0))
+        (.eq .natTy (.succ (.bound 1)) (.succ (.bound 1)))))
+    .natTy "n" 1 hmotive ?_ hbase ?_ hstep ?_ htarget ?_
+  · refine ⟨Conv.refl _, ?_, ?_⟩
+    · simp [erase, MiniKernel.Scoped]
+    · simp [erase, MiniKernel.Scoped]
+
+  · refine ⟨Conv.symm (Conv.step (.beta .natTy
+        (.eq .natTy (.var 0) (.var 0)) .zero)), ?_, ?_⟩
+    · simp [erase, dependentEqNatMotive, MiniKernel.substTop,
+        MiniKernel.substAt, MiniKernel.Scoped]
+    · simp [erase, dependentEqNatMotive, MiniKernel.substTop,
+        MiniKernel.substAt, MiniKernel.Scoped]
+  · have hmotiveScoped : MiniKernel.Scoped 0 (erase dependentEqNatMotive) := by
+      simp [erase, dependentEqNatMotive, MiniKernel.Scoped]
+    have hmotiveLift1 : MiniKernel.Scoped 1
+        (MiniKernel.liftBy 1 0 (erase dependentEqNatMotive)) :=
+      MiniKernel.liftBy_preserves_scoped 1 0 0 _ hmotiveScoped
+    have hmotiveLift2 : MiniKernel.Scoped 2
+        (MiniKernel.liftBy 2 0 (erase dependentEqNatMotive)) :=
+      MiniKernel.liftBy_preserves_scoped 2 0 0 _ hmotiveScoped
+    refine ⟨?_, ?_, ?_⟩
+    · change MiniKernel.DependentPi.Conv
+        (MiniKernel.Term.pi .natTy
+          (MiniKernel.Term.pi (.eq .natTy (.var 0) (.var 0))
+            (.eq .natTy (.succ (.var 1)) (.succ (.var 1)))))
+        (MiniKernel.Term.pi .natTy
+          (MiniKernel.Term.pi (.app (MiniKernel.liftBy 1 0
+              (.lam .natTy (.eq .natTy (.var 0) (.var 0)))) (.var 0))
+            (.app (MiniKernel.liftBy 2 0
+              (.lam .natTy (.eq .natTy (.var 0) (.var 0))))
+              (.succ (.var 1)))))
+      apply MiniKernel.DependentPi.Conv.pi (MiniKernel.DependentPi.Conv.refl _)
+      apply MiniKernel.DependentPi.Conv.pi
+      · exact MiniKernel.DependentPi.Conv.symm (MiniKernel.DependentPi.Conv.step (.beta .natTy
+          (.eq .natTy (.var 0) (.var 0)) (.var 0)))
+      · exact MiniKernel.DependentPi.Conv.symm (MiniKernel.DependentPi.Conv.step (.beta .natTy
+          (.eq .natTy (.var 0) (.var 0)) (.succ (.var 1))))
+    · simp [erase, dependentEqNatStep, erase_lift, MiniKernel.Scoped]
+    · simp [erase, erase_lift, MiniKernel.Scoped, hmotiveLift1, hmotiveLift2]
+  · refine ⟨Conv.refl _, ?_, ?_⟩
+    · simp [erase, MiniKernel.Scoped]
+    · simp [erase, MiniKernel.Scoped]
+
+theorem dependentEqNatRec_tree_typed :
+    MiniKernel.DependentPi.HasTypeSum [] (erase dependentEqNatRec)
+      (erase (.app dependentEqNatMotive (.natLit 2))) :=
+  dependentEqNatRec_tree_sound.sound
+
 
 theorem rustInferPrimitiveSumTree_typed {maxLevel : Nat} {context : RustContext}
     (hcontext : MiniKernel.DependentPi.ContextOKSum (context.map erase))

@@ -981,6 +981,14 @@ recursively check their motives, bases, steps, and targets at the exact
 syntactic rule boundary. `NatRec`'s dependent step check preserves the exact
 single and double de Bruijn lifts. Conversion/WHNF-driven cases remain outside
 this slice.
+The recursive inference relation has a conversion-closed NatRec rule layered
+over recursively inferred children. It carries scoped conversions for the
+motive shape, base, dependent step, and target, and its soundness proof converts
+those premises before applying `HasTypeSum.natRec`. A closed `Eq Nat n n`
+example supplies beta-conversion witnesses for the base and both dependent
+step fields and derives a `HasTypeSum` theorem. The executable Option-valued
+tree function still uses exact checks; proving its operational success agrees
+with the new relational rule remains open.
 This is a Lean
 reference-model theorem, not yet a proof that Rust or C# execution follows
 the model. The shared executable corpus now pins a genuinely dependent NatRec
