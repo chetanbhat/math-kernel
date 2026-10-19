@@ -111,6 +111,12 @@
 (check (app (app mulSuccRight 2) 3)
   (Eq Nat (app (app mul 2) (succ 3))
     (app (app add 2) (app (app mul 2) 3))))
+(def mulOneRight
+  (pi (n : Nat)
+    (Eq Nat (app (app mul n) one) n))
+  (intro rfl))
+(check (app mulOneRight 6)
+  (Eq Nat (app (app mul 6) one) 6))
 (def addComm
   (pi (m : Nat) (pi (n : Nat)
     (Eq Nat (app (app add m) n) (app (app add n) m))))
