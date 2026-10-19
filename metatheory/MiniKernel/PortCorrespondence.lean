@@ -6360,6 +6360,29 @@ def rustInferPrimitive (maxLevel : Nat) (context : RustContext) :
       if rustInferPrimitive maxLevel context number == some .natTy then
         some .natTy
       else none
+  | .pi name domain codomain =>
+      match rustInferPrimitive maxLevel context domain with
+      | some (.sort domainLevel) =>
+          match rustInferPrimitive maxLevel (domain :: context) codomain with
+          | some (.sort codomainLevel) =>
+              some (.sort (MiniKernel.DependentPi.piLevel domainLevel codomainLevel))
+          | _ => none
+      | _ => none
+  | .lam name domain body =>
+      match rustInferPrimitive maxLevel context domain with
+      | some (.sort _) =>
+          match rustInferPrimitive maxLevel (domain :: context) body with
+          | some bodyType => some (.pi name domain bodyType)
+          | _ => none
+      | _ => none
+  | .sigma domain codomain =>
+      match rustInferPrimitive maxLevel context domain with
+      | some (.sort domainLevel) =>
+          match rustInferPrimitive maxLevel (domain :: context) codomain with
+          | some (.sort codomainLevel) =>
+              some (.sort (MiniKernel.DependentPi.sigmaLevel domainLevel codomainLevel))
+          | _ => none
+      | _ => none
   | _ => none
 
 example : rustInferPrimitive 8 [] (.succ (.natLit 17)) = some .natTy := rfl
@@ -6368,13 +6391,23 @@ example : rustInferPrimitive 8 [.natTy] (.bound 0) = some .natTy := rfl
 
 example : rustInferPrimitive 0 [] (.sort 0) = none := rfl
 
+example : rustInferPrimitive 8 [] (.pi "n" .natTy (.sort 0)) =
+    some (.sort 1) := by
+      simp [rustInferPrimitive, checkedUniverseSucc, MiniKernel.DependentPi.piLevel]
+
+example : rustInferPrimitive 8 [] (.lam "n" .natTy (.bound 0)) =
+    some (.pi "n" .natTy .natTy) := rfl
+
+example : rustInferPrimitive 8 [] (.sigma .natTy .natTy) =
+    some (.sort 1) := rfl
+
 /-- Every successful result of the primitive executable reference model
 constructs the corresponding algorithm-shaped inference evidence. -/
 theorem rustInferPrimitive_sound {maxLevel : Nat} {context : RustContext}
     {term inferred : RustTerm}
     (hresult : rustInferPrimitive maxLevel context term = some inferred) :
     RustInferFragment maxLevel context term inferred := by
-  induction term with
+  induction term generalizing context inferred with
   | sort level =>
       unfold rustInferPrimitive at hresult
       cases hsuccess : checkedUniverseSucc maxLevel level with
@@ -6407,6 +6440,54 @@ theorem rustInferPrimitive_sound {maxLevel : Nat} {context : RustContext}
         exact @RustInferFragment.successor maxLevel context number .natTy
           (ih hnumber')
       · simp at hresult
+  | pi name domain codomain ihDomain ihCodomain =>
+      unfold rustInferPrimitive at hresult
+      cases hdomain : rustInferPrimitive maxLevel context domain with
+      | none => simp [hdomain] at hresult
+      | some domainType =>
+          cases domainType with
+          | sort domainLevel =>
+              cases hcodomain : rustInferPrimitive maxLevel (domain :: context) codomain with
+              | none => simp [hdomain, hcodomain] at hresult
+              | some codomainType =>
+                  cases codomainType with
+                  | sort codomainLevel =>
+                      simp [hdomain, hcodomain] at hresult
+                      cases hresult
+                      exact .pi (ihDomain hdomain) (ihCodomain hcodomain)
+                  | _ => simp [hdomain, hcodomain] at hresult
+          | _ => simp [hdomain] at hresult
+  | lam name domain body ihDomain ihBody =>
+      unfold rustInferPrimitive at hresult
+      cases hdomain : rustInferPrimitive maxLevel context domain with
+      | none => simp [hdomain] at hresult
+      | some domainType =>
+          cases domainType with
+          | sort domainLevel =>
+              cases hbody : rustInferPrimitive maxLevel (domain :: context) body with
+              | none => simp [hdomain, hbody] at hresult
+              | some bodyType =>
+                  simp [hdomain, hbody] at hresult
+                  cases hresult
+                  exact .lam (ihDomain hdomain) (ihBody hbody)
+          | _ => simp [hdomain] at hresult
+  | sigma domain codomain ihDomain ihCodomain =>
+      unfold rustInferPrimitive at hresult
+      cases hdomain : rustInferPrimitive maxLevel context domain with
+      | none => simp [hdomain] at hresult
+      | some domainType =>
+          cases domainType with
+          | sort domainLevel =>
+              cases hcodomain : rustInferPrimitive maxLevel (domain :: context) codomain with
+              | none => simp [hdomain, hcodomain] at hresult
+              | some codomainType =>
+                  cases codomainType with
+                  | sort codomainLevel =>
+                      simp [hdomain, hcodomain] at hresult
+                      cases hresult
+                      exact .sigma (ihDomain hdomain) (ihCodomain hcodomain)
+                  | _ => simp [hdomain, hcodomain] at hresult
+          | _ => simp [hdomain] at hresult
   | _ => simp [rustInferPrimitive] at hresult
 
 /-- Successful primitive reference inference yields a declarative typing

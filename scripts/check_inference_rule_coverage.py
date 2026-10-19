@@ -136,6 +136,11 @@ for marker in (
     "| .zero => some .natTy",
     "| .natLit _ => some .natTy",
     "if rustInferPrimitive maxLevel context number == some .natTy then",
+    "| .pi name domain codomain =>",
+    "| .lam name domain body =>",
+    "| .sigma domain codomain =>",
+    "MiniKernel.DependentPi.piLevel domainLevel codomainLevel",
+    "MiniKernel.DependentPi.sigmaLevel domainLevel codomainLevel",
 ):
     if marker not in primitive_model:
         errors.append(f"Lean primitive inference model is missing branch: {marker}")
@@ -150,6 +155,9 @@ for marker in (
     "Term::Zero => Ok(Term::NatTy)",
     "Term::NatLit(_) => Ok(Term::NatTy)",
     "check_known_type(env, ctx, n, &Term::NatTy, fuel)?",
+    "Term::Pi(_, a, b) => {",
+    "Term::Lam(x, d, b) => {",
+    "Term::Sigma(a, b) => {",
 ):
     if marker not in rust_infer:
         errors.append(f"Rust primitive inference source branch changed: {marker}")
