@@ -255,6 +255,8 @@ if "theorem rustDefeq_successor_afterFuelledWhnf" not in whnf_lean:
 for binder in ("lambda", "pi"):
     if f"theorem rustDefeq_{binder}_afterFuelledWhnf" not in whnf_lean:
         errors.append(f"Lean definitional-comparison model lacks binder-aware {binder} conversion")
+if "theorem rustDefeq_lambda_fields_afterFuelledWhnf" not in whnf_lean:
+    errors.append("Lean lambda comparison lacks recursive fuelled field composition")
 if "def rustInferPrimitiveSum" not in lean or "theorem rustInferPrimitiveSum_sound" not in lean:
     errors.append("Lean exact Sum formation reference lacks its soundness proof")
 for injection in ("Inl", "Inr"):

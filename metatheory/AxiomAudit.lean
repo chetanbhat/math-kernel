@@ -13,6 +13,7 @@ import MiniKernel.Sum
 #print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTermAux_succ
 #print axioms MiniKernel.PortCorrespondence.instantiateRuntimeTermAux_lam
 #print axioms MiniKernel.PortCorrespondence.rustDefeq_lambda_afterFuelledWhnf
+#print axioms MiniKernel.PortCorrespondence.rustDefeq_lambda_fields_afterFuelledWhnf
 #print axioms MiniKernel.PortCorrespondence.rustDefeq_pi_afterFuelledWhnf
 #print axioms MiniKernel.PortCorrespondence.rustWhnfFuel_instantiated_trace
 #print axioms MiniKernel.PortCorrespondence.LeanWhnfValue.substAt

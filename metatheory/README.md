@@ -173,9 +173,10 @@ is proved explicitly and included in the axiom audit.
 Binder comparison now also composes lambda and dependent Pi conversions. The
 domain is compared at the current context cutoff, while the body or codomain
 uses cutoff one beneath its binder; runtime-instantiation lemmas and theorem
-premises make that shift explicit. These results still take the recursive
-field conversions as premises rather than deriving them from executable
-recursive calls.
+premises make that shift explicit. In assumption-only runtime contexts, the
+lambda theorem now derives both field conversions from successful fuelled
+WHNF runs, including a body run beneath the binder. Pi comparison still takes
+its recursive field conversions as premises.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes
