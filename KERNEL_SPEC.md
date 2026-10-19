@@ -906,7 +906,14 @@ wraps the established core inference fragment and adds Sum formation,
 left/right injections, dependent `sumRec`, and `NatRec`, including their branch
 types and scoped-conversion premise for the motive shape. `RustSumAppInfer` composes
 those results with dependent application. Both relations have audited
-soundness into `HasTypeSum`. Sum formation now uses `max(leftLevel,
+soundness into `HasTypeSum`. The recursive Sum-aware reference function now
+composes successful sort results into the public `SuccessfulSortOf` contract
+over certified globals. Its exact-result check slice validates the expected
+type separately, requires the inferred subject type to match that resolved
+expected type after erasure, and derives `SuccessfulCheck`. This closes the
+algorithm-to-contract bridge for exact model results across name resolution
+and certified global contexts; it does not establish that executable Rust or
+C# returns those results. Sum formation now uses `max(leftLevel,
 rightLevel)`, matching Rust and predicative universe formation; it no longer
 reuses the Pi-specific impredicative level function. An exact root Sum
 reference helper now composes successful core sort inferences and has a

@@ -9366,6 +9366,58 @@ theorem rustInferPrimitive_successfulCheck_resolvedContext {maxLevel : Nat}
     (rustInferPrimitive_sound hvalue) hconversion
     (rustInferPrimitive_sound hexpected) htermClosed hexpectedClosed
 
+/-- A successful recursive Sum-aware reference inference result yields the
+public sort contract when run on globally resolved syntax in a certified
+environment. This composes executable-shaped recursion, name resolution,
+context well-formedness, and fragment soundness. -/
+theorem rustInferPrimitiveSumTree_successfulSortOf_resolvedContext
+    {maxLevel : Nat} {environment : RustEnvironment} {term : RustTerm} {level : Nat}
+    (hcert : CertifiedGlobalEnvironment environment)
+    (hresult : rustInferPrimitiveSumTree maxLevel
+      (contextTypes (resolvedRuntimeContext environment))
+      (resolveGlobalNames environment 0 term) = some (.sort level))
+    (hclosed : MiniKernel.Scoped 0 (erase term)) :
+    SuccessfulSortOf environment term level := by
+  have hcontext : MiniKernel.DependentPi.ContextOKSum
+      ((contextTypes (resolvedRuntimeContext environment)).map erase) := by
+    simpa [erase_contextTypes] using hcert.runtimeContextOK.toContextOKSum
+  have hinfer := rustInferPrimitiveSumTree_sound hcontext hresult
+  refine .returnsSort hclosed ?_
+  simpa [erase, erase_contextTypes] using hinfer.sound
+
+/-- Exact-result recursive Sum inference composes to the public check
+contract over certified globals. As in the executable checker, this slice
+requires separate successful inference of the expected type. Its comparison
+case is the exact erased result; conversion-driven checks remain covered by
+the lower-level contract with an explicit scoped-conversion witness. -/
+theorem rustInferPrimitiveSumTree_successfulCheck_exact_resolvedContext
+    {maxLevel : Nat} {environment : RustEnvironment}
+    {term expected inferred : RustTerm} {level : Nat}
+    (hcert : CertifiedGlobalEnvironment environment)
+    (hvalue : rustInferPrimitiveSumTree maxLevel
+      (contextTypes (resolvedRuntimeContext environment))
+      (resolveGlobalNames environment 0 term) = some inferred)
+    (hmatch : erase inferred = erase (resolveGlobalNames environment 0 expected))
+    (hexpected : rustInferPrimitiveSumTree maxLevel
+      (contextTypes (resolvedRuntimeContext environment))
+      (resolveGlobalNames environment 0 expected) = some (.sort level))
+    (htermClosed : MiniKernel.Scoped 0 (erase term))
+    (hexpectedClosed : MiniKernel.Scoped 0 (erase expected)) :
+    SuccessfulCheck environment term expected := by
+  have hcontext : MiniKernel.DependentPi.ContextOKSum
+      ((contextTypes (resolvedRuntimeContext environment)).map erase) := by
+    simpa [erase_contextTypes] using hcert.runtimeContextOK.toContextOKSum
+  have hvalueTyping := (rustInferPrimitiveSumTree_sound hcontext hvalue).sound
+  have hexpectedTyping := (rustInferPrimitiveSumTree_sound hcontext hexpected).sound
+  have hchecked : MiniKernel.DependentPi.HasTypeSum
+      (eraseRuntimeContextTypes (resolvedRuntimeContext environment))
+      (erase (resolveGlobalNames environment 0 term))
+      (erase (resolveGlobalNames environment 0 expected)) := by
+    simpa [erase, erase_contextTypes, hmatch] using hvalueTyping
+  refine .returnsUnit (level := level) htermClosed hexpectedClosed ?_ ?_
+  · simpa [erase, erase_contextTypes] using hexpectedTyping
+  · exact hchecked
+
 /-- Algorithm-shaped evidence for validating a sequence of global
 declarations. A definition records inference of its annotation and body plus
 the successful conversion used by public `check`; all source terms retain the

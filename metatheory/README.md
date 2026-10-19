@@ -676,6 +676,13 @@ Lean evaluator is not yet a model of all executable fuel and error behavior.
 Under a certified global environment, successful primitive inference also
 preserves typing after global definitions are instantiated into the axiom
 context, for both the subject and its inferred type.
+The recursive Sum-aware reference computation now composes successful sort
+results into `SuccessfulSortOf` under a certified global environment. Its
+exact `check` theorem composes subject and expected-type inference results,
+source closure, and equality of the erased inferred type with the resolved
+expected type into `SuccessfulCheck`. This closes the reference-model contract
+bridge across global resolution for that exact-result slice; it does not show
+that Rust/C# execution follows the model or cover conversion-driven matches.
 The semantic conversion premises are present, but correspondence of the
 executable WHNF and definitional-equality procedures, global resolution during
 checking, conversion-driven EqRec motive shapes, Sigma pair inference with

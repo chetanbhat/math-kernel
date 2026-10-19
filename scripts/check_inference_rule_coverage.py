@@ -14,6 +14,7 @@ rust = (ROOT / "src/kernel.rs").read_text()
 rust_tests = (ROOT / "src/kernel_tests.rs").read_text()
 csharp = (ROOT / "csharp/Typer.cs").read_text()
 lean = (ROOT / "metatheory/MiniKernel/PortCorrespondence.lean").read_text()
+audit = (ROOT / "metatheory/AxiomAudit.lean").read_text()
 whnf_lean = (ROOT / "metatheory/MiniKernel/WhnfEvaluator.lean").read_text()
 defeq_lean = (ROOT / "metatheory/MiniKernel/DefeqEvaluator.lean").read_text()
 rust_infer = rust.split("pub fn infer(", 1)[1].split("pub fn check(", 1)[0]
@@ -242,6 +243,14 @@ for theorem in (
 ):
     if f"theorem {theorem}" not in lean:
         errors.append(f"Lean primitive inference model lacks its resolved-global contract: {theorem}")
+for theorem in (
+    "rustInferPrimitiveSumTree_successfulSortOf_resolvedContext",
+    "rustInferPrimitiveSumTree_successfulCheck_exact_resolvedContext",
+):
+    if f"theorem {theorem}" not in lean:
+        errors.append(f"Recursive Sum inference lacks its end-to-end contract: {theorem}")
+    if f"#print axioms MiniKernel.PortCorrespondence.{theorem}" not in audit:
+        errors.append(f"Recursive Sum inference contract is missing from the axiom audit: {theorem}")
 if "theorem RustFragmentValidationTrace.certifiedEnvironment" not in lean:
     errors.append("Lean inference fragments do not compose into a certified global environment")
 if "theorem RustInferFragment.application_ofScopedConversions" not in lean:
