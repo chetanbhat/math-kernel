@@ -2378,8 +2378,9 @@ fn elab_rw_chain_proof(
     })())
 }
 
-/// `(simp H...)` applies named local equalities left-to-right, then tries
-/// local assumption search and kernel-checked reflexivity.
+/// `(simp H...)` applies named local equalities left-to-right. Bare `(simp)`
+/// also uses visible local equalities whose left side occurs in the goal,
+/// then tries local assumption search and kernel-checked reflexivity.
 fn elab_simp_proof(
     raw: &RawTerm,
     expected: &RawTerm,
@@ -2411,7 +2412,46 @@ fn elab_simp_proof(
         }
         let mut refl_scope = scope.clone();
         let mut refl_facts = facts.clone();
-        elab_proof(&expand("rfl"), expected, &mut refl_scope, &mut refl_facts)
+        if let Ok(proof) = elab_proof(&expand("rfl"), expected, &mut refl_scope, &mut refl_facts) {
+            return Ok(proof);
+        }
+        if items.len() == 1 {
+            let mut goal = expected.clone();
+            let mut steps = Vec::new();
+            let equality_goal = matches!(&goal, RawTerm::List(xs) if xs.len() == 4 && matches!(&xs[0], RawTerm::Atom(h) if h == "Eq"));
+            for fact in facts.iter().rev() {
+                if fact.depth == 0 {
+                    if scope.iter().any(|name| name == &fact.name) { continue; }
+                } else if fact.depth > scope.len() || scope[fact.depth - 1] != fact.name
+                    || scope[fact.depth..].iter().any(|name| name == &fact.name)
+                    || fact.raw_ty.as_ref().is_some_and(|ty| scope[fact.depth..].iter().any(|name| raw_contains_free_atom(ty, name))) { continue; }
+                let Some(RawTerm::List(eq)) = &fact.raw_ty else { continue; };
+                if eq.len() != 4 || !matches!(&eq[0], RawTerm::Atom(h) if h == "Eq") { continue; }
+                let mut local_scope = scope.clone();
+                let (rewritten, found) = if equality_goal {
+                    let mut parts = match &goal { RawTerm::List(xs) => xs.clone(), _ => unreachable!() };
+                    let (lhs, found) = replace_rewrite_raw(&parts[2], &eq[2], &eq[3], &mut local_scope)?;
+                    if found { parts[2] = lhs; }
+                    (RawTerm::List(parts), found)
+                } else {
+                    replace_rewrite_raw(&goal, &eq[2], &eq[3], &mut local_scope)?
+                };
+                if found { goal = rewritten; steps.push(RawTerm::Atom(fact.name.clone())); }
+            }
+            if !steps.is_empty() {
+                let mut chain = vec![RawTerm::Atom("rw".into())];
+                chain.extend(steps.clone());
+                chain.push(RawTerm::Atom("assumption".into()));
+                if let Ok(proof) = elab_proof(&RawTerm::List(chain), expected, &mut scope.clone(), &mut facts.clone()) {
+                    return Ok(proof);
+                }
+                let mut chain = vec![RawTerm::Atom("rw".into())];
+                chain.extend(steps);
+                chain.push(RawTerm::Atom("rfl".into()));
+                return elab_proof(&RawTerm::List(chain), expected, &mut scope.clone(), &mut facts.clone());
+            }
+        }
+        elab_proof(&expand("rfl"), expected, &mut scope.clone(), &mut facts.clone())
     })())
 }
 

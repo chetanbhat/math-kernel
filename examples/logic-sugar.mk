@@ -215,6 +215,11 @@
 (def simpByAssumption
   (pi (P : Prop) (pi (h : P) P))
   (intro (intro (simp))))
+(def simpUsesLocalRewrite
+  (pi (P : (pi (n : Nat) Prop))
+    (pi (x : Nat) (pi (y : Nat) (pi (hxy : (Eq Nat x y))
+      (pi (hy : (app P y)) (app P x))))))
+  (intro (intro (intro (intro (intro (simp)))))))
 (def natNoZeroSucc
   (pi (n : Nat) (pi (h : (Eq Nat zero (succ n))) Empty))
   (intro (intro

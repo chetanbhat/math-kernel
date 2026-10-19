@@ -175,10 +175,11 @@ kernel-checked `EqRec`; a malformed step or an unmatched occurrence fails
 elaboration.
 
 The `(simp H...)` form expands each named local equality to a checked rewrite
-step, then tries local assumption search and reflexivity in that order. With no
-rewrite facts it tries the same two closers directly. The generated term uses
-only `EqRec`, local bound variables, and `Refl`; the kernel checks it at the
-requested goal.
+step, then tries local assumption search and reflexivity in that order. Bare
+`(simp)` also scans visible local equality facts and uses those whose left
+endpoint occurs in the goal, in context order, before trying the same closers.
+The generated term uses only `EqRec`, local bound variables, and `Refl`; the
+kernel checks it at the requested goal.
 
 The proof form `(obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)` checks
 `PAIR` at the dependent-pair type `(Sigma (WITNESS : TYPE) BODY)`, then binds
