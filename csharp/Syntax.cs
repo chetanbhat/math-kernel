@@ -1214,7 +1214,8 @@ public static class Syntax
         return null;
     }
 
-    private static Term? InferApplyArguments(Term function, Term functionType, Term targetType)
+    private static Term? InferApplyArguments(Term function, Term functionType, Term targetType,
+        List<string> scope, List<LocalFact> facts)
     {
         bool Match(Term pattern, Term target, List<(string Name, Term? Value)> holes)
         {
@@ -1239,25 +1240,43 @@ public static class Syntax
             };
         }
 
-        var holes = new List<(string Name, Term? Value)>();
-        Term resultType = functionType;
-        while (resultType is Term.Pi(_, _, var codomain))
+        int arity = 0;
+        Term probe = functionType;
+        while (probe is Term.Pi(_, _, var next)) { arity++; probe = next; }
+        for (int inferredCount = arity; inferredCount >= 1; inferredCount--)
         {
-            string name = $"$mini_apply_hole_{holes.Count}";
-            holes.Add((name, null));
-            resultType = Kernel.SubstTop(new Term.Const(name), codomain);
-        }
-        if (holes.Count == 0 || !Match(resultType, targetType, holes) || holes.Any(hole => hole.Value is null)) return null;
+            var holes = new List<(string Name, Term? Value)>();
+            Term resultType = functionType;
+            for (int index = 0; index < arity; index++)
+            {
+                if (resultType is not Term.Pi(_, _, var codomain)) break;
+                string name;
+                if (index < inferredCount)
+                {
+                    name = $"$mini_apply_hole_{index}";
+                    holes.Add((name, null));
+                }
+                else name = $"$mini_apply_rigid_{index}";
+                resultType = Kernel.SubstTop(new Term.Const(name), codomain);
+            }
+            if (!Match(resultType, targetType, holes) || holes.Any(hole => hole.Value is null)) continue;
 
-        Term application = function;
-        Term currentType = functionType;
-        foreach (var hole in holes)
-        {
-            if (currentType is not Term.Pi(_, _, var nextType) || hole.Value is not Term argument) return null;
-            currentType = Kernel.SubstTop(argument, nextType);
-            application = new Term.App(application, argument);
+            Term application = function;
+            Term currentType = functionType;
+            bool valid = true;
+            foreach (var hole in holes)
+            {
+                if (currentType is not Term.Pi(_, _, var nextType) || hole.Value is not Term argument)
+                { valid = false; break; }
+                currentType = Kernel.SubstTop(argument, nextType);
+                application = new Term.App(application, argument);
+            }
+            if (!valid) continue;
+            int budget = 4096;
+            Term? applied = AutoApplyFrom(application, currentType, targetType, scope, facts, inferredCount, ref budget);
+            if (applied is not null) return applied;
         }
-        return currentType == targetType ? application : null;
+        return null;
     }
 
     /// <summary>Elaborate explicit theorem application; kernel checks the resulting term.</summary>
@@ -1284,7 +1303,7 @@ public static class Syntax
             if (functionType is not Term.Pi)
                 throw new KernelException($"local `{name}` does not have a Pi type");
             int budget = 4096;
-            return InferApplyArguments(function, functionType, targetType)
+            return InferApplyArguments(function, functionType, targetType, scope, facts)
                 ?? AutoApplyFrom(function, functionType, targetType, scope, facts, 0, ref budget)
                 ?? throw new KernelException("automatic apply could not match all premises and the goal");
         }

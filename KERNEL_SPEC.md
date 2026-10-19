@@ -131,9 +131,9 @@ successive Pi premises of an earlier global theorem or a local function by
 searching local facts, including dependent premises after substitution. The
 search backtracks across ambiguous matching facts and is bounded; it uses
 syntactic core-type matching, while explicit `(apply FUNCTION ARGUMENT...)`
-remains available. A theorem with no remaining local premises can also infer
-leading Pi arguments when its equality conclusion is a first-order pattern
-over application, successor, or projections. This restricted matching does
+remains available. It can infer a prefix of Pi arguments from an equality
+conclusion, then discharge remaining premises from local facts. Matching is
+first-order over equality, application, successor, and projections; it does
 not unfold definitions or solve higher-order constraints. Equality rewriting uses
 `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`. On equality goals, `rewrite`
 rewrites the left endpoint and `rewrite-rhs` rewrites the right endpoint. On

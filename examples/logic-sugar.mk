@@ -15,6 +15,11 @@
   (lam (n : Nat) (refl Nat n)))
 ; apply infers the parameter from the equality goal and emits a checked term.
 (check (apply reflexiveEquality) (Eq Nat 4 4))
+(def equalityUsesEvidence
+  (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n)))
+  (lam (n : Nat) (lam (h : (Eq Nat n n)) h)))
+(check (intro (intro (apply equalityUsesEvidence)))
+  (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n))))
 (check (exists 2 (refl Nat 2))
   (Prop.Exists (n : Nat) (Eq Nat n n)))
 (check (constructor 2 rfl)
