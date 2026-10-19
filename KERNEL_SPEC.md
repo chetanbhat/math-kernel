@@ -941,8 +941,10 @@ field conversions from fuelled WHNF runs, including body or codomain runs
 under the binder, for let-valued contexts when recursive fields are scoped in
 their instantiated contexts. Sigma comparison now has the same field-wise
 result for its dependent codomain, and Sum comparison composes both fields
-without binder shifts. The executable comparator correspondence is still
-incomplete.
+without binder shifts. A value-based numeral theorem also converts equal
+`Zero`/`Succ`/`NatLit` values to one unary numeral in Lean. The executable
+comparator correspondence is still incomplete, including its checked-`u64`
+resource behavior.
 Certified global delta endpoints now also preserve arbitrary
 conversion-wrapped constant typings under a well-formed local prefix, after
 aligning the requested type with the actual variable lookup type. This proves

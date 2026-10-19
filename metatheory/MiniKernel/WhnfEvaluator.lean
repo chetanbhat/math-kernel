@@ -2219,6 +2219,74 @@ theorem rustDefeq_sum_afterFuelledWhnf
         (MiniKernel.DependentPi.Conv.symm hrightOuterConv)),
     hleftScoped, hrightScoped⟩
 
+/-- Mathematical value of the executable Nat numeral forms. The Rust
+implementation uses an iterative checked-`u64` walk for resource safety. -/
+def rustNatValue : RustTerm → Option Nat
+  | .zero => some 0
+  | .natLit value => some value
+  | .succ predecessor => (rustNatValue predecessor).map Nat.succ
+  | _ => none
+
+/-- Every recognized Rust numeral converts to the canonical unary numeral of
+the same value in Lean's conversion relation. -/
+theorem rustNatValue_toConv {term : RustTerm} {value : Nat}
+    (hvalue : rustNatValue term = some value) :
+    MiniKernel.DependentPi.Conv (erase term)
+      (MiniKernel.DependentPi.unaryNumeral value) := by
+  induction term generalizing value with
+  | zero =>
+      simp only [rustNatValue] at hvalue
+      cases hvalue
+      simpa [erase, MiniKernel.DependentPi.unaryNumeral] using
+        (MiniKernel.DependentPi.Conv.refl .zero)
+  | natLit number =>
+      simp only [rustNatValue] at hvalue
+      cases hvalue
+      simpa [erase] using MiniKernel.DependentPi.Conv.natLit_to_unary number
+  | succ predecessor ih =>
+      simp only [rustNatValue, Option.map_eq_some_iff] at hvalue
+      rcases hvalue with ⟨innerValue, hinner, rfl⟩
+      simpa [erase, MiniKernel.DependentPi.unaryNumeral] using
+        MiniKernel.DependentPi.Conv.succ (ih hinner)
+  | sort level => simp [rustNatValue] at hvalue
+  | bound index => simp [rustNatValue] at hvalue
+  | const name => simp [rustNatValue] at hvalue
+  | app fn argument => simp [rustNatValue] at hvalue
+  | lam name domain body => simp [rustNatValue] at hvalue
+  | pi name domain codomain => simp [rustNatValue] at hvalue
+  | letE name type value body => simp [rustNatValue] at hvalue
+  | natTy => simp [rustNatValue] at hvalue
+  | natRec motive base step target => simp [rustNatValue] at hvalue
+  | eq type left right => simp [rustNatValue] at hvalue
+  | refl type value => simp [rustNatValue] at hvalue
+  | eqRec type left motive proof value equation => simp [rustNatValue] at hvalue
+  | empty => simp [rustNatValue] at hvalue
+  | emptyRec motive proof => simp [rustNatValue] at hvalue
+  | unit => simp [rustNatValue] at hvalue
+  | star => simp [rustNatValue] at hvalue
+  | unitRec motive proof target => simp [rustNatValue] at hvalue
+  | sigma domain codomain => simp [rustNatValue] at hvalue
+  | pair sigma first second => simp [rustNatValue] at hvalue
+  | fst pair => simp [rustNatValue] at hvalue
+  | snd pair => simp [rustNatValue] at hvalue
+  | sum left right => simp [rustNatValue] at hvalue
+  | inl annotation value => simp [rustNatValue] at hvalue
+  | inr annotation value => simp [rustNatValue] at hvalue
+  | sumRec motive left right target => simp [rustNatValue] at hvalue
+
+/-- Equal executable numeral values yield scoped conversion, including mixed
+compact literals and unary successor spines. -/
+theorem rustDefeq_numerals_byValue
+    {left right : RustTerm} {value contextDepth : Nat}
+    (hleftValue : rustNatValue left = some value)
+    (hrightValue : rustNatValue right = some value)
+    (hleftScoped : MiniKernel.Scoped contextDepth (erase left))
+    (hrightScoped : MiniKernel.Scoped contextDepth (erase right)) :
+    MiniKernel.DependentPi.ScopedConv contextDepth (erase left) (erase right) := by
+  exact ⟨MiniKernel.DependentPi.Conv.trans (rustNatValue_toConv hleftValue)
+      (MiniKernel.DependentPi.Conv.symm (rustNatValue_toConv hrightValue)),
+    hleftScoped, hrightScoped⟩
+
 /-- Algorithm-shaped application case for definitional comparison. Each whole
 term WHNF reaches an application; the recursive function and argument
 comparisons may each normalize to their own common term. Congruence combines

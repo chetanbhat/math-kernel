@@ -182,7 +182,10 @@ recursive fields are scoped in their instantiated contexts; they no longer
 require an assumption-only context. Sigma comparison now has the same
 domain/codomain treatment, including codomain runs beneath a fresh assumption.
 Sum comparison now derives both nonbinding components through independent
-fuelled WHNF runs.
+fuelled WHNF runs. The numeral branch maps `Zero`, successor spines, and
+compact literals to canonical unary numerals; equal values therefore produce
+Lean conversion even when the syntax differs. Rust's checked-`u64` resource
+limit remains outside this mathematical value theorem.
 
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes
