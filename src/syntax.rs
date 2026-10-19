@@ -41,8 +41,10 @@
 //! and `(obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)`,
 //! `(change GOAL PROOF)`, `(apply FUNCTION ARGUMENT...)`, or
 //! `(apply LOCAL_OR_GLOBAL_FUNCTION)` with bounded premise search,
-//! `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`, and `(symm PROOF)` for equality
-//! symmetry
+//! `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`, multi-step `(rw STEP...
+//! BODY)` / `(rw-rhs STEP... BODY)` chains (a step may name a local equality
+//! fact or give an explicit `((Eq B FROM TO) PROOF)` pair), and `(symm PROOF)`
+//! for equality symmetry
 //! ```
 //!
 //! A list headed by anything else, e.g. `(add x y)`, is left-nested
@@ -363,6 +365,7 @@ struct LocalFact {
     name: String,
     ty: Term,
     depth: usize,
+    raw_ty: Option<RawTerm>,
 }
 
 fn fresh_anonymous_name(raw: &RawTerm, scope: &[String]) -> String {
@@ -1163,6 +1166,10 @@ fn elab_intro_proof(
             name: name.clone(),
             ty: shift(&domain, 0, 1)?,
             depth: scope.len(),
+            raw_ty: match binder {
+                RawTerm::List(items) if items.len() >= 3 => Some(items[2].clone()),
+                _ => None,
+            },
         });
         let body_term = elab_proof(body, body_type, scope, facts);
         facts.truncate(fact_depth);
@@ -1446,6 +1453,7 @@ fn elab_have_proof(
                 name: name.clone(),
                 ty: fact_ty,
                 depth: scope.len(),
+                raw_ty: Some(binder_ty.clone()),
             });
             let body_result = elab_proof(&args[2], expected, scope, facts);
             facts.truncate(fact_depth);
@@ -1543,16 +1551,19 @@ fn elab_obtain_proof(
             name: pair_name.clone(),
             ty: shift(&sigma_ty, 0, 1)?,
             depth: scope.len() - 2,
+            raw_ty: None,
         });
         facts.push(LocalFact {
             name: witness_name.clone(),
             ty: shift(&witness_ty, 0, 2)?,
             depth: scope.len() - 1,
+            raw_ty: None,
         });
         facts.push(LocalFact {
             name: evidence_name.clone(),
             ty: shift(&evidence_ty, 0, 1)?,
             depth: scope.len(),
+            raw_ty: Some(evidence_ty_raw.clone()),
         });
         let body_result = elab_proof(&args[3], expected, scope, facts);
         facts.truncate(fact_count);
@@ -1794,17 +1805,29 @@ fn elab_rw_chain_proof(
         }
         let mut expanded = items.last().unwrap().clone();
         for step in items[1..items.len() - 1].iter().rev() {
-            let pair = match step {
-                RawTerm::List(pair) if pair.len() == 2 => pair,
-                _ => return Err("rw steps must be `((Eq B FROM TO) EQUALITY_PROOF)`".into()),
+            let (step_ty, proof) = match step {
+                RawTerm::List(pair) if pair.len() == 2 => (pair[0].clone(), pair[1].clone()),
+                RawTerm::Atom(name) => {
+                    let fact = facts.iter().rev().find(|fact| fact.name == *name)
+                        .ok_or_else(|| format!("rw equality `{name}` is not a local fact"))?;
+                    let raw_ty = fact.raw_ty.as_ref()
+                        .ok_or_else(|| format!("rw equality `{name}` needs an explicit type"))?;
+                    if fact.depth > scope.len()
+                        || scope[fact.depth..].iter().any(|new_name| raw_contains_free_atom(raw_ty, new_name))
+                    {
+                        return Err(format!("rw equality `{name}` is shadowed; use an explicit typed step"));
+                    }
+                    (raw_ty.clone(), RawTerm::Atom(name.clone()))
+                }
+                _ => return Err("rw steps must be an equality name or `((Eq B FROM TO) EQUALITY_PROOF)`".into()),
             };
-            if !matches!(&pair[0], RawTerm::List(eq) if eq.len() == 4 && matches!(&eq[0], RawTerm::Atom(h) if h == "Eq")) {
-                return Err("rw step expects an explicit `(Eq B FROM TO)` type".into());
+            if !matches!(&step_ty, RawTerm::List(eq) if eq.len() == 4 && matches!(&eq[0], RawTerm::Atom(h) if h == "Eq")) {
+                return Err("rw step needs an equality type `(Eq B FROM TO)`".into());
             }
             expanded = RawTerm::List(vec![
                 RawTerm::Atom(if right_side { "rewrite-rhs" } else { "rewrite" }.into()),
-                pair[0].clone(),
-                pair[1].clone(),
+                step_ty,
+                proof,
                 expanded,
             ]);
         }
@@ -2270,10 +2293,11 @@ pub fn elaborate_source(src: &str) -> Result<(Env, Vec<String>), String> {
         let tag = i + 1;
         match d {
             RawDecl::Axiom { name, ty } => {
+                let raw_ty = ty.clone();
                 let ty = elab_term(ty, &mut Vec::new()).map_err(|e| ctx_err(tag, e))?;
                 env.push_axiom(name.clone(), ty.clone())
                     .map_err(|e| ctx_err(tag, e))?;
-                global_facts.push(LocalFact { name: name.clone(), ty, depth: 0 });
+                global_facts.push(LocalFact { name: name.clone(), ty, depth: 0, raw_ty: Some(raw_ty) });
                 log.push(format!("{tag}: ok axiom {name}"));
             }
             RawDecl::Def { name, ty, body } => {
@@ -2283,7 +2307,7 @@ pub fn elaborate_source(src: &str) -> Result<(Env, Vec<String>), String> {
                     .map_err(|e| ctx_err(tag, e))?;
                 env.push_def(name.clone(), ty.clone(), body)
                     .map_err(|e| ctx_err(tag, e))?;
-                global_facts.push(LocalFact { name: name.clone(), ty, depth: 0 });
+                global_facts.push(LocalFact { name: name.clone(), ty, depth: 0, raw_ty: Some(expected_raw.clone()) });
                 log.push(format!("{tag}: ok def {name}"));
             }
             RawDecl::Check { term, ty } => {
@@ -2633,12 +2657,16 @@ mod tests {
     #[test]
     fn rw_chain_lowers_to_checked_rewrite_steps() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
+        elaborate_source("(check (intro (intro (intro (rw h rfl)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x y)))))").unwrap();
+        elaborate_source("(check (intro (intro (intro (rw-rhs h h)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x x)))))").unwrap();
+        let shadowed = elaborate_source("(check (intro (intro (intro (intro (rw h rfl))))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (pi (x : Nat) (Eq Nat x y))))))").unwrap_err();
+        assert!(shadowed.contains("is shadowed"), "{shadowed}");
         let malformed = elaborate_source("(check (rw nope rfl) (Eq Nat zero zero))")
             .unwrap_err();
-        assert!(malformed.contains("rw steps must be"), "{malformed}");
+        assert!(malformed.contains("not a local fact"), "{malformed}");
         let malformed_rhs =
             elaborate_source("(check (rw-rhs nope rfl) (Eq Nat zero zero))").unwrap_err();
-        assert!(malformed_rhs.contains("rw steps must be"), "{malformed_rhs}");
+        assert!(malformed_rhs.contains("not a local fact"), "{malformed_rhs}");
     }
 
     #[test]

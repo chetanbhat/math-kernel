@@ -38,7 +38,7 @@ public abstract record RawDecl
 
 public static class Syntax
 {
-    private sealed record LocalFact(string Name, Term Type, int Depth);
+    private sealed record LocalFact(string Name, Term Type, int Depth, RawTerm? RawType);
     /// Largest accepted <c>Nat</c> literal; larger magnitudes fail with
     /// <c>nat literal too large</c>. Matches the Rust
     /// <c>syntax::MAX_NAT_LITERAL</c> exactly.
@@ -756,7 +756,8 @@ public static class Syntax
         int factCount = facts.Count;
         try
         {
-            facts.Add(new LocalFact(name, Kernel.Shift(domain, 0, 1), scope.Count));
+            RawTerm rawDomain = ((RawTerm.Seq)expectedItems[1]).Items[2];
+            facts.Add(new LocalFact(name, Kernel.Shift(domain, 0, 1), scope.Count, rawDomain));
             body = ElabProof(items[1], expectedItems[2], scope, facts);
         }
         finally
@@ -883,7 +884,7 @@ public static class Syntax
         Term body;
         try
         {
-            facts.Add(new LocalFact(name, Kernel.Shift(ty, 0, 1), scope.Count));
+            facts.Add(new LocalFact(name, Kernel.Shift(ty, 0, 1), scope.Count, binder[2]));
             body = ElabProof(items[3], expected, scope, facts);
         }
         finally { facts.RemoveRange(factCount, facts.Count - factCount); scope.RemoveAt(scope.Count - 1); }
@@ -924,9 +925,9 @@ public static class Syntax
         Term body;
         try
         {
-            facts.Add(new LocalFact(pairName, Kernel.Shift(sigmaTy, 0, 1), scope.Count - 2));
-            facts.Add(new LocalFact(witnessName, Kernel.Shift(witnessTy, 0, 2), scope.Count - 1));
-            facts.Add(new LocalFact(evidenceName, Kernel.Shift(evidenceTy, 0, 1), scope.Count));
+            facts.Add(new LocalFact(pairName, Kernel.Shift(sigmaTy, 0, 1), scope.Count - 2, null));
+            facts.Add(new LocalFact(witnessName, Kernel.Shift(witnessTy, 0, 2), scope.Count - 1, null));
+            facts.Add(new LocalFact(evidenceName, Kernel.Shift(evidenceTy, 0, 1), scope.Count, evidenceTyRaw));
             body = ElabProof(items[4], expected, scope, facts);
         }
         finally { facts.RemoveRange(factCount, facts.Count - factCount); scope.RemoveRange(scope.Count - 3, 3); }
@@ -1012,11 +1013,26 @@ public static class Syntax
         RawTerm expanded = items[^1];
         for (int i = items.Length - 2; i >= 1; i--)
         {
-            if (items[i] is not RawTerm.Seq(var pair) || pair.Length != 2)
-                throw new KernelException("rw steps must be `((Eq B FROM TO) EQUALITY_PROOF)`");
-            if (pair[0] is not RawTerm.Seq(var eq) || eq.Length != 4 || eq[0] is not RawTerm.Atom("Eq"))
-                throw new KernelException("rw step expects an explicit `(Eq B FROM TO)` type");
-            expanded = new RawTerm.Seq([new RawTerm.Atom(rightSide ? "rewrite-rhs" : "rewrite"), pair[0], pair[1], expanded]);
+            RawTerm stepType;
+            RawTerm proof;
+            if (items[i] is RawTerm.Seq(var pair) && pair.Length == 2)
+            {
+                stepType = pair[0];
+                proof = pair[1];
+            }
+            else if (items[i] is RawTerm.Atom(var name))
+            {
+                LocalFact? fact = facts.LastOrDefault(candidate => candidate.Name == name);
+                if (fact is null) throw new KernelException($"rw equality `{name}` is not a local fact");
+                stepType = fact.RawType ?? throw new KernelException($"rw equality `{name}` needs an explicit type");
+                if (fact.Depth > scope.Count || scope.Skip(fact.Depth).Any(newName => RawContainsFreeAtom(stepType, newName)))
+                    throw new KernelException($"rw equality `{name}` is shadowed; use an explicit typed step");
+                proof = new RawTerm.Atom(name);
+            }
+            else throw new KernelException("rw steps must be an equality name or `((Eq B FROM TO) EQUALITY_PROOF)`");
+            if (stepType is not RawTerm.Seq(var eq) || eq.Length != 4 || eq[0] is not RawTerm.Atom("Eq"))
+                throw new KernelException("rw step needs an equality type `(Eq B FROM TO)`");
+            expanded = new RawTerm.Seq([new RawTerm.Atom(rightSide ? "rewrite-rhs" : "rewrite"), stepType, proof, expanded]);
         }
         return ElabProof(expanded, expected, scope, facts);
     }
@@ -1263,7 +1279,7 @@ public static class Syntax
                     {
                         Term ty = ElabTerm(tyRaw, new List<string>());
                         env.PushAxiom(name, ty);
-                        globalFacts.Add(new LocalFact(name, ty, 0));
+                        globalFacts.Add(new LocalFact(name, ty, 0, tyRaw));
                         log.Add($"{tag}: ok axiom {name}");
                         break;
                     }
@@ -1272,7 +1288,7 @@ public static class Syntax
                         Term ty = ElabTerm(tyRaw, new List<string>());
                         Term body = ElabProof(bodyRaw, tyRaw, new List<string>(), new List<LocalFact>(globalFacts));
                         env.PushDef(name, ty, body);
-                        globalFacts.Add(new LocalFact(name, ty, 0));
+                        globalFacts.Add(new LocalFact(name, ty, 0, tyRaw));
                         log.Add($"{tag}: ok def {name}");
                         break;
                     }

@@ -122,6 +122,16 @@
         (refl Nat 1)) (refl Nat 1))
   (Eq Nat 1 1))
 
+; Local equality facts can drive rewriting without repeating their Eq type.
+(def rewriteByLocalName
+  (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x y))))
+  (intro (intro (intro (rw h rfl)))))
+(def rewriteRhsByLocalName
+  (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x x))))
+  (intro (intro (intro (rw-rhs h h)))))
+(check (app (app (app rewriteByLocalName 1) 1) (refl Nat 1)) (Eq Nat 1 1))
+(check (app (app (app rewriteRhsByLocalName 1) 1) (refl Nat 1)) (Eq Nat 1 1))
+
 ; Disjunction introductions elaborate to the existing Sum injections.
 (def orLeft
   (pi (P : Prop) (pi (Q : Prop) (pi (hp : P) (Prop.Or P Q))))

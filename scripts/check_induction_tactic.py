@@ -184,6 +184,12 @@ require("Rust rewrite chains", rust,
 require("C# rewrite chains", csharp,
         "ElabRwChainProof(", '"rw" or "rw-rhs"', 'rightSide ? "rewrite-rhs" : "rewrite"',
         "ElabProof(expanded, expected, scope, facts)")
+require("Rust local-fact rewrite shorthand", rust,
+        "raw_ty: Option<RawTerm>", "rw equality `{name}` is not a local fact",
+        "rw equality `{name}` is shadowed")
+require("C# local-fact rewrite shorthand", csharp,
+        "RawTerm? RawType", "rw equality `{name}` is not a local fact",
+        "rw equality `{name}` is shadowed")
 require("Lean equality symmetry expansion model", lean,
         "def proofSymmMotive", "def proofSymmExpansion",
         "proofSymmExpansion_erases", "proofSymmExpansion_hasType")
@@ -292,7 +298,8 @@ require("Shared arbitrary-goal rewrite regression", (ROOT / "examples/logic-suga
 require("Shared multi-step rewrite regression", logic_example,
         "rewriteChain", "rewriteChainRight",
         "(rw ((Eq Nat x y) hxy) ((Eq Nat y z) hyz) rfl)",
-        "(rw-rhs ((Eq Nat x y) hxy) ((Eq Nat y z) hyz) rfl)")
+        "(rw-rhs ((Eq Nat x y) hxy) ((Eq Nat y z) hyz) rfl)",
+        "rewriteByLocalName", "rewriteRhsByLocalName", "(rw h rfl)", "(rw-rhs h h)")
 require("Shared conjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "(split hp hp)", "andSplit", "Prop.And")
 require("Shared disjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
