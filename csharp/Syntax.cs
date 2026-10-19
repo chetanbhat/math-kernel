@@ -750,6 +750,28 @@ public static class Syntax
         return new Term.App(transported, right);
     }
 
+    /// <summary>Lower a readable equality chain to the existing checked transitivity sugar.</summary>
+    private static Term? ElabCalcProof(RawTerm raw, RawTerm expected, List<string> scope)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0
+            || items[0] is not RawTerm.Atom("calc")) return null;
+        if (expected is not RawTerm.Seq(var goal) || goal.Length != 4 || goal[0] is not RawTerm.Atom("Eq"))
+            throw new KernelException("calc proof expects an equality goal `(Eq A lhs rhs)`");
+        if (items.Length < 3)
+            throw new KernelException("usage: (calc (step MIDPOINT PROOF)... (done PROOF))");
+        if (items[^1] is not RawTerm.Seq(var end) || end.Length != 2 || end[0] is not RawTerm.Atom("done"))
+            throw new KernelException("calc must end with `(done PROOF)`");
+        RawTerm Build(int index)
+        {
+            if (index == items.Length - 1) return end[1];
+            if (items[index] is not RawTerm.Seq(var step) || step.Length != 3 || step[0] is not RawTerm.Atom("step"))
+                throw new KernelException("calc steps use `(step MIDPOINT PROOF)`");
+            return new RawTerm.Seq([new RawTerm.Atom("trans"), step[1], step[2], Build(index + 1)]);
+        }
+        if (items.Length == 2) throw new KernelException("calc requires at least one `(step MIDPOINT PROOF)`");
+        return ElabProof(Build(1), expected, scope);
+    }
+
     /// <summary>Elaborate conjunction introduction through its Sigma encoding.</summary>
     private static Term? ElabSplitProof(RawTerm raw, RawTerm expected, List<string> scope)
     {
@@ -825,6 +847,7 @@ public static class Syntax
             ?? ElabRflProof(raw, expected, scope)
             ?? ElabSymmProof(raw, expected, scope)
             ?? ElabTransProof(raw, expected, scope)
+            ?? ElabCalcProof(raw, expected, scope)
             ?? ElabSplitProof(raw, expected, scope)
             ?? ElabOrIntroProof(raw, expected, scope)
             ?? ElabExistsProof(raw, expected, scope)

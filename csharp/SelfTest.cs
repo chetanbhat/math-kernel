@@ -121,6 +121,11 @@ public static class SelfTest
     {
         var env = new Env();
 
+        ExpectOk("calc_proof_sugar_lowers_to_checked_transitivity", () =>
+            Syntax.ElaborateSource("(check (calc (step 4 rfl) (done rfl)) (Eq Nat 4 4))"));
+        ExpectFail("calc_proof_sugar_requires_equality_goal", () =>
+            Syntax.ElaborateSource("(check (calc (step 4 rfl) (done rfl)) Nat"));
+
         ExpectOk("identity_types", () =>
         {
             Term ty = Typer.Infer(env, Ctx.Empty, LamIdNat(), Fuel.Fresh());

@@ -112,3 +112,8 @@
 (check (app (app (app (app (app transSurface 4) 4) 4)
               (refl Nat 4)) (refl Nat 4))
        (Eq Nat 4 4))
+
+; Calc notation is elaborator sugar for nested transitivity. Every segment
+; receives its own equality goal before the core checker checks the result.
+(check (calc (step 4 rfl) (done rfl)) (Eq Nat 4 4))
+(check (calc (step 4 rfl) (step 4 rfl) (done rfl)) (Eq Nat 4 4))

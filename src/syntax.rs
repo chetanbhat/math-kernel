@@ -1030,6 +1030,33 @@ fn elab_trans_proof(
     })())
 }
 
+/// Lower `(calc (step MID PROOF)... (done PROOF))` to checked transitivity.
+fn elab_calc_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Option<Result<Term, String>> {
+    let items = match raw {
+        RawTerm::List(items) if !items.is_empty() && matches!(&items[0], RawTerm::Atom(h) if h == "calc") => items,
+        _ => return None,
+    };
+    Some((|| {
+        if !matches!(expected, RawTerm::List(xs) if xs.len() == 4 && matches!(&xs[0], RawTerm::Atom(h) if h == "Eq")) {
+            return Err("calc proof expects an equality goal `(Eq A lhs rhs)`".into());
+        }
+        if items.len() < 3 { return Err("usage: (calc (step MIDPOINT PROOF)... (done PROOF))".into()); }
+        let done = match items.last().unwrap() {
+            RawTerm::List(xs) if xs.len() == 2 && matches!(&xs[0], RawTerm::Atom(h) if h == "done") => xs[1].clone(),
+            _ => return Err("calc must end with `(done PROOF)`".into()),
+        };
+        fn build(steps: &[RawTerm], done: &RawTerm) -> Result<RawTerm, String> {
+            let xs = match &steps[0] {
+                RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "step") => xs,
+                _ => return Err("calc steps use `(step MIDPOINT PROOF)`".into()),
+            };
+            let tail = if steps.len() == 1 { done.clone() } else { build(&steps[1..], done)? };
+            Ok(RawTerm::List(vec![RawTerm::Atom("trans".into()), xs[1].clone(), xs[2].clone(), tail]))
+        }
+        elab_proof(&build(&items[1..items.len()-1], &done)?, expected, scope)
+    })())
+}
+
 /// Elaborate conjunction introduction from the encoded `Sigma` pair.
 fn elab_split_proof(
     raw: &RawTerm,
@@ -1163,6 +1190,9 @@ fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Res
         return result;
     }
     if let Some(result) = elab_trans_proof(raw, expected, scope) {
+        return result;
+    }
+    if let Some(result) = elab_calc_proof(raw, expected, scope) {
         return result;
     }
     if let Some(result) = elab_split_proof(raw, expected, scope) {
@@ -1386,6 +1416,13 @@ mod tests {
         elaborate_source(source).unwrap();
         let error = elaborate_source("(check (trans zero rfl rfl) Nat)").unwrap_err();
         assert!(error.contains("expects an equality goal"), "{error}");
+    }
+
+    #[test]
+    fn calc_proof_sugar_lowers_to_checked_transitivity() {
+        elaborate_source("(check (calc (step 4 rfl) (step 4 rfl) (done rfl)) (Eq Nat 4 4))").unwrap();
+        let error = elaborate_source("(check (calc (step 4 rfl) (done rfl)) Nat)").unwrap_err();
+        assert!(error.contains("calc proof expects an equality goal"), "{error}");
     }
 
     #[test]
