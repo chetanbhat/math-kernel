@@ -6438,17 +6438,14 @@ def rustInferPrimitive (maxLevel : Nat) (context : RustContext) :
           | _ => none
       | _ => none
   | .pair (.sigma domain codomain) first second =>
-      match rustInferPrimitive maxLevel context domain with
+      match rustInferPrimitive maxLevel context (.sigma domain codomain) with
       | some (.sort _) =>
-          match rustInferPrimitive maxLevel (domain :: context) codomain with
-          | some (.sort _) =>
-              if rustInferPrimitive maxLevel context first == some domain then
-                if rustInferPrimitive maxLevel context second ==
-                    some (substTop first codomain) then
-                  some (.sigma domain codomain)
-                else none
-              else none
-          | _ => none
+          if rustInferPrimitive maxLevel context first == some domain then
+            if rustInferPrimitive maxLevel context second ==
+                some (substTop first codomain) then
+              some (.sigma domain codomain)
+            else none
+          else none
       | _ => none
   | .natRec motive base step target =>
       match rustInferPrimitive maxLevel context motive with
@@ -6712,36 +6709,26 @@ theorem rustInferPrimitive_sound {maxLevel : Nat} {context : RustContext}
       cases annotation with
       | sigma domain codomain =>
           unfold rustInferPrimitive at hresult
-          cases hdomain : rustInferPrimitive maxLevel context domain with
-          | none => simp [hdomain] at hresult
-          | some domainType =>
-              cases domainType with
-              | sort domainLevel =>
-                  cases hcodomain : rustInferPrimitive maxLevel (domain :: context) codomain with
-                  | none => simp [hdomain, hcodomain] at hresult
-                  | some codomainType =>
-                      cases codomainType with
-                      | sort codomainLevel =>
-                          by_cases hfirst : rustInferPrimitive maxLevel context first == some domain
-                          · have hfirstCheck : rustInferPrimitive maxLevel context first = some domain :=
-                              beq_iff_eq.mp hfirst
-                            by_cases hsecond : rustInferPrimitive maxLevel context second ==
-                                some (substTop first codomain)
-                            · have hsecondCheck : rustInferPrimitive maxLevel context second =
-                                  some (substTop first codomain) := beq_iff_eq.mp hsecond
-                              simp [hdomain, hcodomain, hfirst, hsecond] at hresult
-                              cases hresult
-                              have hannotResult : rustInferPrimitive maxLevel context
-                                  (.sigma domain codomain) = some (.sort
-                                    (MiniKernel.DependentPi.sigmaLevel domainLevel codomainLevel)) := by
-                                simp [rustInferPrimitive, hdomain, hcodomain,
-                                  MiniKernel.DependentPi.sigmaLevel]
-                              exact .pairTyped (ihAnnotation hannotResult)
-                                (ihFirst hfirstCheck) (ihSecond hsecondCheck)
-                            · simp [hdomain, hcodomain, hfirst, hsecond] at hresult
-                          · simp [hdomain, hcodomain, hfirst] at hresult
-                      | _ => simp [hdomain, hcodomain] at hresult
-              | _ => simp [hdomain] at hresult
+          cases hannotationResult : rustInferPrimitive maxLevel context
+              (.sigma domain codomain) with
+          | none => simp [hannotationResult] at hresult
+          | some annotationType =>
+              cases annotationType with
+              | sort level =>
+                  by_cases hfirst : rustInferPrimitive maxLevel context first == some domain
+                  · have hfirstCheck : rustInferPrimitive maxLevel context first = some domain :=
+                      beq_iff_eq.mp hfirst
+                    by_cases hsecond : rustInferPrimitive maxLevel context second ==
+                        some (substTop first codomain)
+                    · have hsecondCheck : rustInferPrimitive maxLevel context second =
+                          some (substTop first codomain) := beq_iff_eq.mp hsecond
+                      simp [hannotationResult, hfirst, hsecond] at hresult
+                      cases hresult
+                      exact .pairTyped (ihAnnotation hannotationResult)
+                        (ihFirst hfirstCheck) (ihSecond hsecondCheck)
+                    · simp [hannotationResult, hfirst, hsecond] at hresult
+                  · simp [hannotationResult, hfirst] at hresult
+              | _ => simp [hannotationResult] at hresult
       | _ => simp [rustInferPrimitive] at hresult
   | fst pair ihPair =>
       unfold rustInferPrimitive at hresult

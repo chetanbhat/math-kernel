@@ -815,8 +815,10 @@ the Lean reference function. Exact Sigma annotated pair construction is also
 covered: domain and codomain must infer to universes, the first component must
 have the domain type, and the second must have the dependent codomain after
 substitution. Its typing proof recovers Sigma formation from the annotation's
-proved typing derivation. Sigma annotations requiring WHNF or conversion remain
-outside the model. A first NatRec slice is also modeled: the motive must infer
+proved typing derivation. The pair model checks the complete Sigma annotation
+through the recursive reference function, matching Rust's annotation sort check
+rather than independently rechecking the domain and codomain. Sigma annotations
+requiring WHNF or conversion remain outside the model. A first NatRec slice is also modeled: the motive must infer
 to a Nat-indexed sort, and base, step, and target types must exactly match the
 recursor's substituted premises. Successful outputs build the existing NatRec
 inference fragment and are therefore typed after erasure. Cases whose premises
