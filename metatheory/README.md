@@ -646,7 +646,11 @@ theorem transports each inferred child before applying the declarative NatRec
 rule. A closed dependent equality example supplies beta witnesses at the base
 and beneath both step binders, yielding a concrete `HasTypeSum` theorem. The
 Option-valued recursive reference function and operational Rust/C# simulation
-remain exact-shape obligations.
+remain exact-shape obligations. `rustSumInferNatRec_ofFuelledDefeq` now connects the
+relational rule to successful fuelled definitional-equality runs for the base,
+dependent step, and target, using the evaluator's audited scoped-conversion
+theorem. Relating those fuelled runs to executable Rust/C# results remains
+open.
 The recursive reference evaluator now also has an exact-shape `sumRec` case.
 Its premise-extraction theorem exposes the precise motive, branch, and target
 inference results required by `RustSumInferFragment.sumRec`; the tree

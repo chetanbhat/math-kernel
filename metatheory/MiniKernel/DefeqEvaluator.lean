@@ -7982,4 +7982,74 @@ theorem rustDefeqFuel_success_scopedConv
       (instantiateRuntimeTerm context (erase right)) :=
   (rustDefeqFuel_scopedSound context fuel left right) heval htrue hleftScoped hrightScoped
 
+/-- Connect the NatRec relation's conversion premises to successful fuelled
+Rust definitional-equality checks. The child inference derivations and scope
+proofs remain explicit; each equality result is obtained from the evaluator
+model and translated to `ScopedConv` by its global scoped-soundness theorem. -/
+theorem rustSumInferNatRec_ofFuelledDefeq
+    {maxLevel : Nat} {motive base step target baseType stepType targetType : RustTerm}
+    {name : String} {level : Nat}
+    (hmotive : RustSumInferFragment maxLevel [] motive
+      (.pi name .natTy (.sort level)))
+    (hbase : RustSumInferFragment maxLevel [] base baseType)
+    (hstep : RustSumInferFragment maxLevel [] step stepType)
+    (htarget : RustSumInferFragment maxLevel [] target targetType)
+    {baseFuel stepFuel targetFuel : Nat}
+    {baseResult : RustDefeqFuelResult baseFuel}
+    {stepResult : RustDefeqFuelResult stepFuel}
+    {targetResult : RustDefeqFuelResult targetFuel}
+    (hbaseEval : rustDefeqFuel [] [] baseFuel baseType (.app motive .zero) =
+      some baseResult)
+    (hbaseEqual : baseResult.equal = true)
+    (hstepEval : rustDefeqFuel [] [] stepFuel stepType
+      (.pi "n" .natTy
+        (.pi "ih" (.app (lift motive 0 1) (.bound 0))
+          (.app (lift motive 0 2) (.succ (.bound 1))))) = some stepResult)
+    (hstepEqual : stepResult.equal = true)
+    (htargetEval : rustDefeqFuel [] [] targetFuel targetType .natTy =
+      some targetResult)
+    (htargetEqual : targetResult.equal = true)
+    (hbaseTypeScoped : MiniKernel.Scoped 0 (erase baseType))
+    (hbaseExpectedScoped : MiniKernel.Scoped 0 (erase (.app motive .zero)))
+    (hstepTypeScoped : MiniKernel.Scoped 0 (erase stepType))
+    (hstepExpectedScoped : MiniKernel.Scoped 0 (erase (.pi "n" .natTy
+      (.pi "ih" (.app (lift motive 0 1) (.bound 0))
+        (.app (lift motive 0 2) (.succ (.bound 1)))))))
+    (htargetTypeScoped : MiniKernel.Scoped 0 (erase targetType)) :
+    RustSumInferFragment maxLevel [] (.natRec motive base step target)
+      (.app motive target) := by
+  have hmotiveShape : MiniKernel.DependentPi.ScopedConv 0
+      (erase (.pi name .natTy (.sort level)))
+      (.pi .natTy (.sort level)) := by
+    refine ⟨MiniKernel.DependentPi.Conv.refl _, ?_, ?_⟩ <;>
+      simp [erase, MiniKernel.Scoped]
+  have hbaseConv := rustDefeqFuel_success_scopedConv [] hbaseEval hbaseEqual
+    hbaseTypeScoped hbaseExpectedScoped
+  have hstepConv := rustDefeqFuel_success_scopedConv [] hstepEval hstepEqual
+    hstepTypeScoped hstepExpectedScoped
+  have htargetConv := rustDefeqFuel_success_scopedConv [] htargetEval htargetEqual
+    htargetTypeScoped (by simp [erase, instantiateRuntimeTerm,
+      instantiateRuntimeTermAux, instantiatedRuntimeContext,
+      instantiateRuntimeTypesAux, eraseRuntimeContextTypes, MiniKernel.Scoped])
+  have hbaseConv' : MiniKernel.DependentPi.ScopedConv 0
+      (erase baseType) (erase (.app motive .zero)) := by
+    simpa [erase, instantiateRuntimeTerm, instantiateRuntimeTermAux,
+      instantiatedRuntimeContext, instantiateRuntimeTypesAux,
+      eraseRuntimeContextTypes] using hbaseConv
+  have hstepConv' : MiniKernel.DependentPi.ScopedConv 0
+      (erase stepType) (erase (.pi "n" .natTy
+        (.pi "ih" (.app (lift motive 0 1) (.bound 0))
+          (.app (lift motive 0 2) (.succ (.bound 1)))))) := by
+    simpa [erase, instantiateRuntimeTerm, instantiateRuntimeTermAux,
+      instantiatedRuntimeContext, instantiateRuntimeTypesAux,
+      eraseRuntimeContextTypes] using hstepConv
+  have htargetConv' : MiniKernel.DependentPi.ScopedConv 0
+      (erase targetType) .natTy := by
+    simpa [erase, instantiateRuntimeTerm, instantiateRuntimeTermAux,
+      instantiatedRuntimeContext, instantiateRuntimeTypesAux,
+      eraseRuntimeContextTypes] using htargetConv
+  exact RustSumInferFragment.natRecConverted (name := name) (level := level)
+    hmotive hmotiveShape hbase hbaseConv' hstep hstepConv' htarget htargetConv'
+
+
 end MiniKernel.PortCorrespondence

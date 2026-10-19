@@ -988,7 +988,12 @@ those premises before applying `HasTypeSum.natRec`. A closed `Eq Nat n n`
 example supplies beta-conversion witnesses for the base and both dependent
 step fields and derives a `HasTypeSum` theorem. The executable Option-valued
 tree function still uses exact checks; proving its operational success agrees
-with the new relational rule remains open.
+with the new relational rule remains open. A bridge now constructs the
+conversion-closed NatRec relation from successful fuelled definitional-equality
+model runs for the base, step, and target checks, provided their endpoints are
+scoped. The global evaluator-to-conversion soundness theorem supplies each
+premise; proving the fuelled model matches executable Rust/C# runs remains a
+separate obligation.
 This is a Lean
 reference-model theorem, not yet a proof that Rust or C# execution follows
 the model. The shared executable corpus now pins a genuinely dependent NatRec
