@@ -120,6 +120,7 @@ python3 "$root_dir/scripts/check_scope_binders.py"
 python3 "$root_dir/scripts/check_lift_bounds.py"
 python3 "$root_dir/scripts/check_environment_lookup.py"
 python3 "$root_dir/scripts/check_inference_rule_coverage.py"
+python3 "$root_dir/scripts/check_defeq_branch_soundness_coverage.py"
 python3 "$root_dir/scripts/check_whnf_source.py"
 git -C "$root_dir" diff --check
 
