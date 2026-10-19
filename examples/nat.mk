@@ -928,6 +928,76 @@
               (app (app (app leLtOrEq b) a) hba)))))))))
 (check (app (app leOrGt 2) 3)
   (Sum (app (app Le 2) 3) (app (app Lt 3) 2)))
+(def eqDec
+  (pi (a : Nat) (pi (b : Nat) (Sum (Eq Nat a b) (pi (_proof : (Eq Nat a b)) Empty))))
+  (lam (a : Nat)
+    (natRec
+      (lam (v : Nat) (pi (b : Nat) (Sum (Eq Nat v b) (pi (_proof : (Eq Nat v b)) Empty))))
+      (lam (b : Nat)
+        (natRec
+          (lam (w : Nat) (Sum (Eq Nat zero w) (pi (_proof : (Eq Nat zero w)) Empty)))
+          (inl
+            (Sum (Eq Nat zero zero) (pi (_proof : (Eq Nat zero zero)) Empty))
+            (refl Nat zero))
+          (lam (q : Nat)
+            (lam (unused : (Sum (Eq Nat zero q) (pi (_proof : (Eq Nat zero q)) Empty)))
+              (inr
+                (Sum (Eq Nat zero (succ q)) (pi (_proof : (Eq Nat zero (succ q))) Empty))
+                (zeroNotSucc q))))
+          b))
+      (lam (p : Nat)
+        (lam (ih : (pi (b : Nat) (Sum (Eq Nat p b) (pi (_proof : (Eq Nat p b)) Empty))))
+          (lam (b : Nat)
+            (natRec
+              (lam (w : Nat)
+                (Sum (Eq Nat (succ p) w) (pi (_proof : (Eq Nat (succ p) w)) Empty)))
+              (inr
+                (Sum (Eq Nat (succ p) zero) (pi (_proof : (Eq Nat (succ p) zero)) Empty))
+                (succNotZero p))
+              (lam (q : Nat)
+                (lam
+                  (unused : (Sum (Eq Nat (succ p) q) (pi (_proof : (Eq Nat (succ p) q)) Empty)))
+                  (sumRec
+                    (lam (_case : (Sum (Eq Nat p q) (pi (_proof : (Eq Nat p q)) Empty)))
+                      (Sum
+                        (Eq Nat (succ p) (succ q))
+                        (pi (_proof : (Eq Nat (succ p) (succ q))) Empty)))
+                    (lam (pq : (Eq Nat p q))
+                      (inl
+                        (Sum
+                          (Eq Nat (succ p) (succ q))
+                          (pi (_proof : (Eq Nat (succ p) (succ q))) Empty))
+                        (succCong p q pq)))
+                    (lam (pq : (pi (_proof : (Eq Nat p q)) Empty))
+                      (inr
+                        (Sum
+                          (Eq Nat (succ p) (succ q))
+                          (pi (_proof : (Eq Nat (succ p) (succ q))) Empty))
+                        (lam (e : (Eq Nat (succ p) (succ q))) (pq (succInjective p q e)))))
+                    (ih q))))
+              b))))
+      a)))
+
+(check (app (app eqDec 0) 0)
+  (Sum (Eq Nat 0 0) (pi (_proof : (Eq Nat 0 0)) Empty)))
+(check (app (app eqDec 0) 1)
+  (Sum (Eq Nat 0 1) (pi (_proof : (Eq Nat 0 1)) Empty)))
+(check (app (app eqDec 3) 5)
+  (Sum (Eq Nat 3 5) (pi (_proof : (Eq Nat 3 5)) Empty)))
+(check (refl Nat
+  (sumRec
+    (lam (_case : (Sum (Eq Nat 2 2) (pi (_proof : (Eq Nat 2 2)) Empty))) Nat)
+    (lam (heq : (Eq Nat 2 2)) 1)
+    (lam (hne : (pi (_proof : (Eq Nat 2 2)) Empty)) 0)
+    (app (app eqDec 2) 2)))
+  (Eq Nat 1 1))
+(check (refl Nat
+  (sumRec
+    (lam (_case : (Sum (Eq Nat 2 3) (pi (_proof : (Eq Nat 2 3)) Empty))) Nat)
+    (lam (heq : (Eq Nat 2 3)) 1)
+    (lam (hne : (pi (_proof : (Eq Nat 2 3)) Empty)) 0)
+    (app (app eqDec 2) 3)))
+  (Eq Nat 0 0))
 (def leLtTrans
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (hab : (app (app Le a) b))
