@@ -6966,6 +6966,27 @@ theorem rustInferPrimitive_typed {maxLevel : Nat} {context : RustContext}
       (erase term) (erase inferred) :=
   (rustInferPrimitive_sound hresult).sound
 
+/-- Exact-annotation let inference, modeled at Rust's root-zeta result type.
+The value's inferred type must equal the annotation syntactically; conversion
+and WHNF cases are handled by the separate `RustLetInfer` relation. -/
+def rustInferPrimitiveLet (maxLevel : Nat) (context : RustContext)
+    (name : String) (type value body : RustTerm) : Option RustTerm :=
+  match rustInferPrimitive maxLevel context type with
+  | some (.sort _) =>
+      if rustInferPrimitive maxLevel context value == some type then
+        match rustInferPrimitive maxLevel (type :: context) body with
+        | some bodyType => some (substTop value bodyType)
+        | none => none
+      else none
+  | _ => none
+
+example : rustInferPrimitiveLet 8 [] "n" .natTy (.natLit 5) (.bound 0) =
+    some .natTy := by
+  decide
+
+example : rustInferPrimitiveLet 8 [] "n" .natTy .natTy (.bound 0) = none := by
+  decide
+
 /-- Exact-shape application case for the primitive reference model. It only
 accepts a function whose modeled type is syntactically Pi and an argument
 whose modeled type is syntactically the Pi domain. -/
@@ -8181,6 +8202,48 @@ theorem RustLetInfer.sound_contracts {maxLevel : Nat} {context : RustContext}
       have hresult := erased_resolved_let_result_typing [] (context.map erase)
         type value body bodyType hctx hvalue' hbody'
       simpa only [resolveGlobalNames_nil] using hresult
+
+/-- Exact primitive let inference is sound for the zeta-contracted subject
+and the type returned by Rust's inference rule. -/
+theorem rustInferPrimitiveLet_contract_typed {maxLevel : Nat}
+    {context : RustContext} (hcontext :
+      MiniKernel.DependentPi.ContextOKConv (context.map erase))
+    {name : String} {type value body inferred : RustTerm}
+    (hresult : rustInferPrimitiveLet maxLevel context name type value body =
+      some inferred) :
+    MiniKernel.DependentPi.HasTypeConv (context.map erase)
+      (erase (substTop value body)) (erase inferred) := by
+  unfold rustInferPrimitiveLet at hresult
+  cases htypeResult : rustInferPrimitive maxLevel context type with
+  | none => simp [htypeResult] at hresult
+  | some typeResult =>
+      cases typeResult with
+      | sort level =>
+          by_cases hvalue : rustInferPrimitive maxLevel context value == some type
+          · have hvalueResult : rustInferPrimitive maxLevel context value = some type :=
+              beq_iff_eq.mp hvalue
+            cases hbodyResult : rustInferPrimitive maxLevel (type :: context) body with
+            | none => simp [htypeResult, hvalue, hbodyResult] at hresult
+            | some bodyType =>
+                simp [htypeResult, hvalue, hbodyResult] at hresult
+                cases hresult
+                have htypeFragment := rustInferPrimitive_sound htypeResult
+                have hvalueFragment := rustInferPrimitive_sound hvalueResult
+                have hbodyFragment := rustInferPrimitive_sound hbodyResult
+                have htypeScoped : MiniKernel.Scoped context.length (erase type) := by
+                  simpa using MiniKernel.DependentPi.HasTypeConv.scoped
+                    htypeFragment.soundConv hcontext.scoped |>.1
+                have hvalueScoped : MiniKernel.Scoped context.length (erase type) := by
+                  simpa using MiniKernel.DependentPi.HasTypeConv.scoped
+                    hvalueFragment.soundConv hcontext.scoped |>.2
+                have hconversion : MiniKernel.DependentPi.ScopedConv
+                    context.length (erase type) (erase type) := by
+                  exact ⟨.refl _, hvalueScoped, htypeScoped⟩
+                exact RustLetInfer.sound_contracts hcontext
+                  (RustLetInfer.letE (name := name) htypeFragment hvalueFragment
+                    hconversion hbodyFragment)
+          · simp [htypeResult, hvalue] at hresult
+      | _ => simp [htypeResult] at hresult
 
 /-- Root contractions implemented by Rust WHNF whose result is substitution
 through the term. -/

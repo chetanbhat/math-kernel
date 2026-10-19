@@ -835,6 +835,12 @@ proof domain, the reflexive base case, target value, and equality proof; its
 result type is the motive applied to the target and proof. A local-context
 computation example exercises the binder lifting and dependent equation type.
 Motives or premises accepted only after conversion/WHNF are still excluded.
+An exact-annotation let reference case now covers the Rust rule's root-zeta
+result: it infers the annotation and value, requires an exact value-type match,
+infers the body under the extended type context, and substitutes the value into
+the body's inferred type. Its proof uses the existing `RustLetInfer` relation
+and validates the contracted subject. Conversion between the value type and
+annotation remains outside this slice.
 One conversion path is now connected: a finite modeled Rust WHNF sequence in
 an empty global environment yields Lean `ScopedConv` when both endpoints are
 scoped, and the sequence preserves scope from its source. `RustAppInfer` now

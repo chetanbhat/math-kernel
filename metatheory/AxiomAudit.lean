@@ -281,6 +281,7 @@ import MiniKernel.Sum
 #print axioms MiniKernel.PortCorrespondence.rustInferPrimitive_typed
 #print axioms MiniKernel.PortCorrespondence.RustInferFragment.soundConv
 #print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveApplication_typed
+#print axioms MiniKernel.PortCorrespondence.rustInferPrimitiveLet_contract_typed
 #print axioms MiniKernel.PortCorrespondence.RustInferFragment.let_root_sound
 #print axioms MiniKernel.PortCorrespondence.RustSumInferFragment.let_root_sound
 #print axioms MiniKernel.PortCorrespondence.RustSumInferFragment.let_root_sound_runtimeContext

@@ -179,6 +179,16 @@ for marker in (
 ):
     if marker not in lean:
         errors.append(f"Lean primitive application model is missing operation: {marker}")
+if "def rustInferPrimitiveLet" not in lean:
+    errors.append("Lean exact let reference function is missing")
+if "theorem rustInferPrimitiveLet_contract_typed" not in lean:
+    errors.append("Lean exact let reference lacks its contraction typing proof")
+for marker in (
+    "if rustInferPrimitive maxLevel context value == some type then",
+    "some (substTop value bodyType)",
+):
+    if marker not in lean:
+        errors.append(f"Lean exact let model is missing operation: {marker}")
 for marker in (
     "Term::Sort(l) => Ok(Term::Sort(level_successor(*l)?))",
     "Term::Bound(i) => match ctx.bound_entry(*i)",
@@ -196,6 +206,8 @@ for marker in (
     "Term::Eq(a, x, y) => {",
     "Term::Refl(a, x) => {",
     "Term::EqRec(a, lhs, m, h, x, e) => {",
+    "Term::Let(_, ty, v, b) => {",
+    "let bty = infer(env, &ctx1, b, fuel)?;",
 ):
     if marker not in rust_infer:
         errors.append(f"Rust primitive inference source branch changed: {marker}")
