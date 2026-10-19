@@ -207,6 +207,8 @@ a let-chain reduction in the left summand type.
 right summand type.
 `sumFormation_sound` lifts independent let-chains through both components of
 Sum formation while preserving the inferred universe level.
+`inlType_sound` handles let-chains in both summands of an `inl` annotation,
+transporting the payload type and inferred Sum result.
 `unitRecProof_sound` lifts proof-field let-chains without changing the result
 type, and `unitRecMotive_sound` transports the base proof and dependent result
 type across a motive reduction.
