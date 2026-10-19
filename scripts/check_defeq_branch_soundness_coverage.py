@@ -86,6 +86,18 @@ for label, (branch, theorem) in branches.items():
         errors.append(f"result-agnostic soundness wrapper missing for {label}: {theorem}")
     if not audited(theorem):
         errors.append(f"soundness wrapper missing from AxiomAudit: {theorem}")
+    wrapper_start = re.search(rf"^theorem\s+{re.escape(theorem)}\b", source, re.M)
+    if wrapper_start:
+        wrapper_end = source.find("(heval :", wrapper_start.end())
+        hih_start = source.find("(hih :", wrapper_start.end(), wrapper_end)
+        if hih_start < 0:
+            errors.append(f"recursive soundness wrapper has no IH premise: {theorem}")
+        else:
+            ih_type = source[hih_start:wrapper_end]
+            if "MiniKernel.DependentPi.Conv" not in ih_type:
+                errors.append(f"recursive IH is not an unscoped Conv for {label}: {theorem}")
+            if "ScopedConv" in ih_type:
+                errors.append(f"recursive IH still requires scoped evidence for {label}: {theorem}")
     rust_pattern, csharp_pattern = port_patterns[label]
     if rust_pattern not in rust_defeq:
         errors.append(f"Rust Defeq branch pattern missing for {label}: {rust_pattern}")
@@ -97,4 +109,4 @@ if errors:
     sys.exit(1)
 
 print(f"Comparator parity inventory: {len(branches)} successful branch families are present in Rust/C#/Lean, with audited Lean result-agnostic wrappers.")
-print("This is a source guard; it does not prove cross-port equivalence or the global positive-fuel soundness theorem.")
+print("This is a source guard, including the unscoped-IH interface; it does not prove cross-port equivalence or the global positive-fuel soundness theorem.")
