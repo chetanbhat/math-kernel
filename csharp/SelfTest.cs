@@ -382,6 +382,18 @@ public static class SelfTest
                 if (e.Message != "reduction fuel exhausted") throw;
             }
             Equal(expectedSumRight, Eval(sumRight));
+            var sumNeutral = new Term.SumRec(Opaque("m"), Opaque("left"), Opaque("right"), Opaque("sum"));
+            Equal(sumNeutral, Kernel.Whnf(env, Ctx.Empty, sumNeutral, new Fuel(2)));
+            try
+            {
+                Kernel.Whnf(env, Ctx.Empty, sumNeutral, new Fuel(1));
+                throw new KernelException("insufficient SumRec neutral-target fuel was accepted");
+            }
+            catch (KernelException e) when (e.Message != "insufficient SumRec neutral-target fuel was accepted")
+            {
+                if (e.Message != "reduction fuel exhausted") throw;
+            }
+            Equal(sumNeutral, Eval(sumNeutral));
             var unitRecStar = new Term.UnitRec(Opaque("m"), new Term.NatLit(7), new Term.Star());
             Equal(new Term.NatLit(7), Kernel.Whnf(env, Ctx.Empty, unitRecStar, new Fuel(3)));
             try

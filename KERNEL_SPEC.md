@@ -804,9 +804,11 @@ relation, and both single steps and finite sequences erase to the Lean-side
 relation. Core WHNF sequences separately erase to Lean `HeadStep` sequences
 and preserve `HasTypeSum`. UnitRec with a neutral target also preserves the
 recursor at fuel 2 and exhausts at fuel 1; Lean and both ports assert this
-complementary stuck case. A `RustRuntimeContextOK` invariant certifies stored
-values in their home scopes and proves that context-value unfolding preserves
-the variable type after weakening. The result composes through an application
+complementary stuck case. SumRec with a neutral target has the same fuel-2
+preservation and fuel-1 exhaustion boundary, complementing the injection cases.
+A `RustRuntimeContextOK` invariant certifies stored values in their home
+scopes and proves that context-value unfolding preserves the variable type
+after weakening. The result composes through an application
 head with a Pi-typed bound value and preserves the dependent result type.
 `contextValue_step_preserves_typing` now handles conversion-wrapped variable
 typings, and `appFunction_contextValue_preserves_typing_general` combines it

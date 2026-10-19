@@ -640,6 +640,16 @@ fn whnf_root_reduction_cases_match_the_model() {
     assert_eq!(whnf(&env, &context, &sum_right, &mut short_sum_right_fuel).unwrap_err(), "reduction fuel exhausted");
     assert_eq!(short_sum_right_fuel, 0);
     assert_eq!(evaluate(sum_right), expected_sum_right);
+    let sum_neutral = Term::SumRec(
+        Box::new(opaque("m")), Box::new(opaque("left")), Box::new(opaque("right")),
+        Box::new(opaque("sum")));
+    let mut exact_sum_neutral_fuel = 2;
+    assert_eq!(whnf(&env, &context, &sum_neutral, &mut exact_sum_neutral_fuel).unwrap(), sum_neutral);
+    assert_eq!(exact_sum_neutral_fuel, 0);
+    let mut short_sum_neutral_fuel = 1;
+    assert_eq!(whnf(&env, &context, &sum_neutral, &mut short_sum_neutral_fuel).unwrap_err(), "reduction fuel exhausted");
+    assert_eq!(short_sum_neutral_fuel, 0);
+    assert_eq!(evaluate(sum_neutral.clone()), sum_neutral);
     let unit_rec_star = Term::UnitRec(
         Box::new(opaque("m")), Box::new(Term::NatLit(7)), Box::new(Term::Star));
     let mut exact_unitrec_fuel = 3;

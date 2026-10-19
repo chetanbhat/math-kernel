@@ -1053,6 +1053,17 @@ theorem rustWhnfFuel_unitRecNeutral_exactBoundary :
   constructor <;> simp [rustWhnfFuel, deltaValue, lookupDeclaration,
     WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm]
 
+/-- SumRec with a neutral target preserves its handlers and normalized
+target, with the same shared-fuel boundary as the executable ports. -/
+theorem rustWhnfFuel_sumRecNeutral_exactBoundary :
+    rustWhnfFuel [] [] 2
+      (.sumRec (.const "m") (.const "l") (.const "r") (.const "s")) =
+      some (⟨.sumRec (.const "m") (.const "l") (.const "r") (.const "s"), ⟨0, by omega⟩⟩ : WhnfFuelResult 2) ∧
+    rustWhnfFuel [] [] 1
+      (.sumRec (.const "m") (.const "l") (.const "r") (.const "s")) = none := by
+  constructor <;> simp [rustWhnfFuel, deltaValue, lookupDeclaration,
+    WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm]
+
 /-- UnitRec on star returns and evaluates its proof using the shared
 remaining budget. -/
 theorem rustWhnfFuel_unitRecStarBranch (context : RustRuntimeContext)
