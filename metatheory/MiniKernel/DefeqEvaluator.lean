@@ -319,21 +319,20 @@ theorem rustDefeqFuel_numericFastPath
     {rightResult : WhnfFuelResult leftResult.remaining.val}
     {value : Nat}
     (hsyntax : left ≠ right)
+    (hnormalSyntax : leftResult.term ≠ rightResult.term)
     (hleftWhnf : rustWhnfFuel context environment fuel left = some leftResult)
     (hrightWhnf : rustWhnfFuel context environment leftResult.remaining.val right =
       some rightResult)
-    (hleftShape : leftResult.term = left)
-    (hrightShape : rightResult.term = right)
-    (hleftValue : rustNatValueU64 left = some value)
-    (hrightValue : rustNatValueU64 right = some value) :
+    (hleftValue : rustNatValueU64 leftResult.term = some value)
+    (hrightValue : rustNatValueU64 rightResult.term = some value) :
     rustDefeqFuel context environment (fuel + 1) left right =
       some ⟨true, ⟨rightResult.remaining.val, by
         have hleftBound := leftResult.remaining.isLt
         have hrightBound := rightResult.remaining.isLt
         omega⟩⟩ := by
   rw [rustDefeqFuel.eq_2]
-  simp [beq_iff_eq, hsyntax, hleftWhnf, hrightWhnf,
-    hleftShape, hrightShape, hleftValue, hrightValue]
+  simp [beq_iff_eq, hsyntax, hnormalSyntax, hleftWhnf, hrightWhnf,
+    hleftValue, hrightValue]
 
 /-- On scoped terms, the modeled numeric branch both returns true and proves
 scoped conversion of its inputs. -/
@@ -359,9 +358,57 @@ theorem rustDefeqFuel_numericFastPath_sound
         have hrightBound := rightResult.remaining.isLt
         omega⟩⟩) ∧
     MiniKernel.DependentPi.ScopedConv context.length (erase left) (erase right) := by
-  exact ⟨rustDefeqFuel_numericFastPath context environment hsyntax hleftWhnf
-    hrightWhnf hleftShape hrightShape hleftValue hrightValue,
+  have hnormalSyntax : leftResult.term ≠ rightResult.term := by
+    simpa [hleftShape, hrightShape] using hsyntax
+  have hleftResultValue : rustNatValueU64 leftResult.term = some value := by
+    simpa [hleftShape] using hleftValue
+  have hrightResultValue : rustNatValueU64 rightResult.term = some value := by
+    simpa [hrightShape] using hrightValue
+  exact ⟨rustDefeqFuel_numericFastPath context environment hsyntax hnormalSyntax
+    hleftWhnf hrightWhnf hleftResultValue hrightResultValue,
     rustNatValueU64_sameValue_scopedConv hleftValue hrightValue hleftScoped hrightScoped⟩
+
+/-- In an empty runtime context, the numeric branch remains sound when WHNF
+changes its inputs: the two evaluator traces connect the sources to the
+recognized numeral results, which are convertible by value. -/
+theorem rustDefeqFuel_numericFastPath_normalized_sound
+    {fuel : Nat} {left right : RustTerm}
+    {leftResult : WhnfFuelResult fuel}
+    {rightResult : WhnfFuelResult leftResult.remaining.val}
+    {value : Nat}
+    (hsyntax : left ≠ right)
+    (hnormalSyntax : leftResult.term ≠ rightResult.term)
+    (hleftWhnf : rustWhnfFuel [] [] fuel left = some leftResult)
+    (hrightWhnf : rustWhnfFuel [] [] leftResult.remaining.val right =
+      some rightResult)
+    (hleftValue : rustNatValueU64 leftResult.term = some value)
+    (hrightValue : rustNatValueU64 rightResult.term = some value)
+    (hleftScoped : MiniKernel.Scoped 0 (erase left))
+    (hrightScoped : MiniKernel.Scoped 0 (erase right))
+    (hleftResultScoped : MiniKernel.Scoped 0 (erase leftResult.term))
+    (hrightResultScoped : MiniKernel.Scoped 0 (erase rightResult.term)) :
+    (rustDefeqFuel [] [] (fuel + 1) left right =
+      some ⟨true, ⟨rightResult.remaining.val, by
+        have hleftBound := leftResult.remaining.isLt
+        have hrightBound := rightResult.remaining.isLt
+        omega⟩⟩) ∧
+    MiniKernel.DependentPi.ScopedConv 0 (erase left) (erase right) := by
+  have hleftTrace : RustRuntimeWhnfMultiStep [] [] left leftResult.term :=
+    rustWhnfFuel_sound [] [] fuel left hleftWhnf
+  have hrightTrace : RustRuntimeWhnfMultiStep [] [] right rightResult.term :=
+    rustWhnfFuel_sound [] [] leftResult.remaining.val right hrightWhnf
+  have hleftSourceConv := hleftTrace.emptyContext_toEnv.empty_scopedConv 0
+    hleftScoped hleftResultScoped
+  have hrightSourceConv := hrightTrace.emptyContext_toEnv.empty_scopedConv 0
+    hrightScoped hrightResultScoped
+  have hmiddleConv := rustNatValueU64_sameValue_scopedConv
+    hleftValue hrightValue hleftResultScoped hrightResultScoped
+  exact ⟨rustDefeqFuel_numericFastPath [] [] hsyntax hnormalSyntax
+      hleftWhnf hrightWhnf hleftValue hrightValue,
+    ⟨MiniKernel.DependentPi.Conv.trans hleftSourceConv.1
+        (MiniKernel.DependentPi.Conv.trans hmiddleConv.1
+          (MiniKernel.DependentPi.Conv.symm hrightSourceConv.1)),
+      hleftScoped, hrightScoped⟩⟩
 
 /-- Exact syntax is accepted before consulting fuel, leaving the budget intact. -/
 theorem rustDefeqFuel_syntax_fastPath (context : RustRuntimeContext)

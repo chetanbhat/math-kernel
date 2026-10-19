@@ -139,6 +139,9 @@ numeric branch is now proved to return true and yield that scoped conversion
 when its two successful WHNF results are unchanged and recognized as the same
 bounded value. This establishes one complete, conditional branch of the
 modeled comparator; general recursive soundness remains open.
+For an empty global environment, a stronger theorem composes WHNF traces to
+distinct same-value numerals into scoped conversion of the original inputs,
+given explicit scope premises for both sources and results.
 The model is audited and source-guarded, but the theorem that
 its successful outcomes imply Lean conversion is the next proof obligation;
 the guards are executable checks, not kernel proofs.
