@@ -27,6 +27,11 @@
 (check (snd package) Nat)
 (check (refl Nat (snd package)) (Eq Nat (snd package) 2))
 
+; Global definition unfolding in application domains and expected types.
+(def NatAlias (Type 0) Nat)
+(def idNatAlias (pi (n : NatAlias) NatAlias) (lam (n : NatAlias) n))
+(check (idNatAlias zero) NatAlias)
+
 ; Open substitution: a beta/let step must not capture the outer variable.
 (check (lam (A : (Type 0)) (lam (x : A)
   ((lam (y : A) (lam (z : Unit) y)) x)))

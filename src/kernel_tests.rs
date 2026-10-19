@@ -130,6 +130,26 @@ fn application_accepts_convertible_domain_and_result_types() {
 }
 
 #[test]
+fn global_definitions_unfold_during_application_checking() {
+    let mut env = Env::new();
+    let alias = Term::Const("NatAlias".into());
+    let identity = Term::Lam("n".into(), Box::new(alias.clone()), Box::new(Term::Bound(0)));
+    let identity_type = Term::Pi(
+        "n".into(),
+        Box::new(alias.clone()),
+        Box::new(alias.clone()),
+    );
+    env.push_def("NatAlias".into(), Term::Sort(1), Term::NatTy).unwrap();
+    env.push_def("idNatAlias".into(), identity_type, identity).unwrap();
+
+    let application = Term::App(
+        Box::new(Term::Const("idNatAlias".into())),
+        Box::new(Term::Zero),
+    );
+    check_closed(&env, &application, &alias).unwrap();
+}
+
+#[test]
 fn defeq_shared_fuel_model_fixtures() {
     let env = Env::new();
     let context = Ctx::default();

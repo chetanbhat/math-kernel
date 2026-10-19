@@ -132,6 +132,14 @@ if application_conversion_fixture not in rust_tests:
     errors.append("Rust lacks the conversion-driven application regression")
 if application_conversion_fixture not in (ROOT / "csharp/SelfTest.cs").read_text():
     errors.append("C# lacks the matching conversion-driven application regression")
+global_definition_application = "global_definitions_unfold_during_application_checking"
+if global_definition_application not in rust_tests:
+    errors.append("Rust lacks the global-definition application regression")
+if global_definition_application not in (ROOT / "csharp/SelfTest.cs").read_text():
+    errors.append("C# lacks the matching global-definition application regression")
+accept_fixture = (ROOT / "tests/soundness/accept.mk").read_text()
+if "(def NatAlias (Type 0) Nat)" not in accept_fixture or "(check (idNatAlias zero) NatAlias)" not in accept_fixture:
+    errors.append("Shared fixtures lack the global-definition application regression")
 if rust_variants != set(rules):
     errors.append(
         "rule map does not exactly cover the Rust AST: "

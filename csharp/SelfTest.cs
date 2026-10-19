@@ -183,6 +183,18 @@ public static class SelfTest
             Typer.CheckClosed(env, applied, new Term.NatTy());
         });
 
+        ExpectOk("global_definitions_unfold_during_application_checking", () =>
+        {
+            var declarations = new Env();
+            Term alias = new Term.Const("NatAlias");
+            declarations.PushDef("NatAlias", new Term.Sort(1), new Term.NatTy());
+            declarations.PushDef("idNatAlias",
+                new Term.Pi("n", alias, alias),
+                new Term.Lam("n", alias, new Term.Bound(0)));
+            Term application = new Term.App(new Term.Const("idNatAlias"), new Term.Zero());
+            Typer.CheckClosed(declarations, application, alias);
+        });
+
         ExpectOk("defeq_shared_fuel_model_fixtures", () =>
         {
             bool Compare(Term left, Term right, long budget) =>
