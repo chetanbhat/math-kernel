@@ -628,6 +628,22 @@ fn whnf_root_reduction_cases_match_the_model() {
     assert_eq!(whnf(&env, &context, &snd_pair, &mut short_snd_fuel).unwrap_err(), "reduction fuel exhausted");
     assert_eq!(short_snd_fuel, 0);
     assert_eq!(evaluate(snd_pair), Term::Star);
+    let fst_neutral = Term::Fst(Box::new(opaque("p")));
+    let mut exact_fst_neutral_fuel = 2;
+    assert_eq!(whnf(&env, &context, &fst_neutral, &mut exact_fst_neutral_fuel).unwrap(), fst_neutral);
+    assert_eq!(exact_fst_neutral_fuel, 0);
+    let mut short_fst_neutral_fuel = 1;
+    assert_eq!(whnf(&env, &context, &fst_neutral, &mut short_fst_neutral_fuel).unwrap_err(), "reduction fuel exhausted");
+    assert_eq!(short_fst_neutral_fuel, 0);
+    let snd_neutral = Term::Snd(Box::new(opaque("p")));
+    let mut exact_snd_neutral_fuel = 2;
+    assert_eq!(whnf(&env, &context, &snd_neutral, &mut exact_snd_neutral_fuel).unwrap(), snd_neutral);
+    assert_eq!(exact_snd_neutral_fuel, 0);
+    let mut short_snd_neutral_fuel = 1;
+    assert_eq!(whnf(&env, &context, &snd_neutral, &mut short_snd_neutral_fuel).unwrap_err(), "reduction fuel exhausted");
+    assert_eq!(short_snd_neutral_fuel, 0);
+    assert_eq!(evaluate(fst_neutral.clone()), fst_neutral);
+    assert_eq!(evaluate(snd_neutral.clone()), snd_neutral);
     let sum_left = Term::SumRec(
         Box::new(opaque("m")), Box::new(opaque("left")), Box::new(opaque("right")),
         Box::new(Term::Inl(Box::new(opaque("Sum")), Box::new(Term::Zero))));

@@ -885,6 +885,25 @@ theorem rustWhnfFuel_pairProjections_exactBoundary :
   · simp [rustWhnfFuel, WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm]
   · simp [rustWhnfFuel]
 
+/-- Neutral fst and snd targets preserve the projection after normalizing the
+pair expression, with the same shared-fuel boundary as both executable ports. -/
+theorem rustWhnfFuel_neutralProjections_exactBoundary :
+    rustWhnfFuel [] [] 2 (.fst (.const "p")) =
+      some (⟨.fst (.const "p"), ⟨0, by omega⟩⟩ : WhnfFuelResult 2) ∧
+    rustWhnfFuel [] [] 1 (.fst (.const "p")) = none ∧
+    rustWhnfFuel [] [] 2 (.snd (.const "p")) =
+      some (⟨.snd (.const "p"), ⟨0, by omega⟩⟩ : WhnfFuelResult 2) ∧
+    rustWhnfFuel [] [] 1 (.snd (.const "p")) = none := by
+  constructor
+  · simp [rustWhnfFuel, deltaValue, lookupDeclaration, WhnfFuelResult.weakenTo,
+      WhnfFuelResult.mapTerm]
+  constructor
+  · simp [rustWhnfFuel]
+  constructor
+  · simp [rustWhnfFuel, deltaValue, lookupDeclaration, WhnfFuelResult.weakenTo,
+      WhnfFuelResult.mapTerm]
+  · simp [rustWhnfFuel]
+
 /-- UnitRec on star evaluates its selected base with the remaining budget. -/
 theorem rustWhnfFuel_unitRecStar_exactBoundary :
     rustWhnfFuel [] [] 3 (.unitRec (.const "m") (.natLit 7) .star) =

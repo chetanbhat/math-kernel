@@ -367,6 +367,30 @@ public static class SelfTest
                 if (e.Message != "reduction fuel exhausted") throw;
             }
             Equal(new Term.Star(), Eval(sndPair));
+            var fstNeutral = new Term.Fst(Opaque("p"));
+            Equal(fstNeutral, Kernel.Whnf(env, Ctx.Empty, fstNeutral, new Fuel(2)));
+            try
+            {
+                Kernel.Whnf(env, Ctx.Empty, fstNeutral, new Fuel(1));
+                throw new KernelException("insufficient fst neutral-pair fuel was accepted");
+            }
+            catch (KernelException e) when (e.Message != "insufficient fst neutral-pair fuel was accepted")
+            {
+                if (e.Message != "reduction fuel exhausted") throw;
+            }
+            var sndNeutral = new Term.Snd(Opaque("p"));
+            Equal(sndNeutral, Kernel.Whnf(env, Ctx.Empty, sndNeutral, new Fuel(2)));
+            try
+            {
+                Kernel.Whnf(env, Ctx.Empty, sndNeutral, new Fuel(1));
+                throw new KernelException("insufficient snd neutral-pair fuel was accepted");
+            }
+            catch (KernelException e) when (e.Message != "insufficient snd neutral-pair fuel was accepted")
+            {
+                if (e.Message != "reduction fuel exhausted") throw;
+            }
+            Equal(fstNeutral, Eval(fstNeutral));
+            Equal(sndNeutral, Eval(sndNeutral));
             var sumLeft = new Term.SumRec(Opaque("m"), Opaque("left"), Opaque("right"),
                 new Term.Inl(Opaque("Sum"), new Term.Zero()));
             var expectedSumLeft = new Term.App(Opaque("left"), new Term.Zero());

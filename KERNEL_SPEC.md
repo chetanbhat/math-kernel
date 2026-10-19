@@ -804,6 +804,8 @@ relation, and both single steps and finite sequences erase to the Lean-side
 relation. Core WHNF sequences separately erase to Lean `HeadStep` sequences
 and preserve `HasTypeSum`. EqRec with a neutral equation preserves its
 recursor at fuel 2 and exhausts at fuel 1, complementing the reflexivity case.
+Neutral fst and snd targets preserve their projections at fuel 2 and exhaust
+at fuel 1, complementing the constructed-pair projection boundaries.
 UnitRec with a neutral target also preserves the
 recursor at fuel 2 and exhausts at fuel 1; Lean and both ports assert this
 complementary stuck case. SumRec with a neutral target has the same fuel-2

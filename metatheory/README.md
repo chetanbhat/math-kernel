@@ -490,6 +490,8 @@ preserves the recursor and fuel one exhausts in the model and both ports.
 First and second projections from a constructed pair also have exact-boundary
 theorems: fuel three returns the selected component and fuel two exhausts.
 Both ports assert these outcomes for the same dependent-pair fixture.
+For neutral pair expressions, both projections preserve their neutral form at
+fuel two and exhaust at fuel one, again checked in Lean, Rust, and C#.
 UnitRec on `star` also has a concrete exact boundary: fuel three evaluates
 the selected base and fuel two exhausts; Lean, Rust, and C# check the same
 outcome.
