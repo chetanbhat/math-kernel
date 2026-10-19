@@ -6187,6 +6187,11 @@ inductive RustInferFragment (maxLevel : Nat) :
       RustInferFragment maxLevel (domain :: context) body inferred →
       RustInferFragment maxLevel context (.lam name domain body)
         (.pi name domain inferred)
+  | appExact {context : RustContext} {fn arg domain codomain : RustTerm}
+      {name : String} :
+      RustInferFragment maxLevel context fn (.pi name domain codomain) →
+      RustInferFragment maxLevel context arg domain →
+      RustInferFragment maxLevel context (.app fn arg) (substTop arg codomain)
   | sigma {context : RustContext} {domain codomain : RustTerm}
       {i j : Nat} :
       RustInferFragment maxLevel context domain (.sort i) →
@@ -6308,6 +6313,9 @@ theorem RustInferFragment.sound {maxLevel : Nat} {context : RustContext}
   | lam hdomain hbody =>
       simpa [erase] using
         (MiniKernel.DependentPi.HasTypeSum.lam hdomain.sound hbody.sound)
+  | appExact hfn harg =>
+      simpa only [erase, erase_substTop] using
+        MiniKernel.DependentPi.HasTypeSum.app hfn.sound harg.sound
   | sigma hdomain hcodomain =>
       simpa [erase, MiniKernel.DependentPi.sigmaLevel] using
         (MiniKernel.DependentPi.HasTypeSum.sigma hdomain.sound hcodomain.sound)
@@ -6392,6 +6400,13 @@ def rustInferPrimitive (maxLevel : Nat) (context : RustContext) :
     RustTerm → Option RustTerm
   | .sort level => (checkedUniverseSucc maxLevel level).map RustTerm.sort
   | .bound index => lookupType context index
+  | .app fn arg =>
+      match rustInferPrimitive maxLevel context fn with
+      | some (.pi _ domain codomain) =>
+          if rustInferPrimitive maxLevel context arg == some domain then
+            some (substTop arg codomain)
+          else none
+      | _ => none
   | .natTy => some (.sort 1)
   | .zero => some .natTy
   | .natLit _ => some .natTy
@@ -6531,6 +6546,14 @@ example : rustInferPrimitive 8 [] (.pi "n" .natTy (.sort 0)) =
 example : rustInferPrimitive 8 [] (.lam "n" .natTy (.bound 0)) =
     some (.pi "n" .natTy .natTy) := rfl
 
+example : rustInferPrimitive 8 []
+    (.app (.lam "n" .natTy (.bound 0)) (.natLit 5)) = some .natTy := by
+  simp [rustInferPrimitive, lookupType, lookupHome, substTop, substAt, mapVars, lift]
+
+example : rustInferPrimitive 8 []
+    (.app (.lam "n" .natTy (.bound 0)) .natTy) = none := by
+  simp [rustInferPrimitive, lookupType, lookupHome]
+
 example : rustInferPrimitive 8 [] (.sigma .natTy .natTy) =
     some (.sort 1) := rfl
 
@@ -6600,6 +6623,21 @@ theorem rustInferPrimitive_sound {maxLevel : Nat} {context : RustContext}
           exact .sort hsuccess
   | bound index =>
       exact .bound index hresult
+  | app fn arg ihFn ihArg =>
+      unfold rustInferPrimitive at hresult
+      cases hfn : rustInferPrimitive maxLevel context fn with
+      | none => simp [hfn] at hresult
+      | some fnType =>
+          cases fnType with
+          | pi name domain codomain =>
+              by_cases harg : rustInferPrimitive maxLevel context arg == some domain
+              · have harg' : rustInferPrimitive maxLevel context arg = some domain :=
+                  beq_iff_eq.mp harg
+                simp [hfn, harg] at hresult
+                cases hresult
+                exact .appExact (ihFn hfn) (ihArg harg')
+              · simp [hfn, harg] at hresult
+          | _ => simp [hfn] at hresult
   | natTy =>
       simp only [rustInferPrimitive, Option.some.injEq] at hresult
       cases hresult
@@ -7078,6 +7116,9 @@ theorem RustInferFragment.soundConv {maxLevel : Nat} {context : RustContext}
   | successor hnumber => exact .succ hnumber.soundConv
   | pi hdomain hcodomain => exact .pi hdomain.soundConv hcodomain.soundConv
   | lam hdomain hbody => exact .lam hdomain.soundConv hbody.soundConv
+  | appExact hfn harg =>
+      simpa only [erase, erase_substTop] using
+        MiniKernel.DependentPi.HasTypeConv.app hfn.soundConv harg.soundConv
   | sigma hdomain hcodomain => exact .sigma hdomain.soundConv hcodomain.soundConv
   | pair hdomain hcodomain hfirst hsecond =>
       rename_i domain codomain first second i j

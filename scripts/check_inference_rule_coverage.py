@@ -132,6 +132,8 @@ primitive_model = lean.split("def rustInferPrimitive", 1)[1].split(
 for marker in (
     "| .sort level => (checkedUniverseSucc maxLevel level).map RustTerm.sort",
     "| .bound index => lookupType context index",
+    "| .app fn arg =>",
+    "if rustInferPrimitive maxLevel context arg == some domain then",
     "| .natTy => some (.sort 1)",
     "| .zero => some .natTy",
     "| .natLit _ => some .natTy",

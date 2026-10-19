@@ -802,7 +802,10 @@ application slice: the modeled function type must be syntactically Pi and the
 modeled argument type must exactly equal its domain. Successful results are
 proved to satisfy the existing dependent application typing rule. This slice
 does not model WHNF or definitional equality and therefore excludes valid
-applications accepted through conversion. The same reference function now
+applications accepted through conversion. Exact-shape application is now also
+part of the recursive primitive reference function, so applications can occur
+inside the modeled theorem rules rather than only at the outer boundary. The
+same reference function now
 covers exact-shape first and second projections from inferred Sigma types,
 including the dependent result type of `snd`; its fragment soundness proves
 these outputs satisfy the declarative projection rules. Projection types that
