@@ -1148,6 +1148,12 @@ each old-environment validator branch, and
 such validated append steps yields the certified environment invariant. This
 is the precise target for the still-open Rust/C# checker-return correspondence;
 it does not assume the executable validators satisfy the evidence relation.
+The `successfulSortOf_resolvedContext` and
+`successfulCheck_resolvedContext` corollaries now derive the same semantic API
+contracts from algorithm-shaped inference premises over an arbitrary resolved
+global context. They retain the explicit source-closure and conversion
+premises, so they extend the contract bridge without claiming executable
+checker soundness.
 The contract formally rejects a source `Bound(0)` for both `sort_of` and
 `check`, preventing it from becoming a seemingly valid global reference after
 resolution. The trace theorem lifts this to the whole accepted environment:

@@ -590,6 +590,11 @@ a separate expected-type sort derivation and a scoped conversion premise. This
 links the algorithm-shaped fragment to the API specification, while still
 assuming the recursive inference and conversion evidence rather than deriving
 it from Rust/C# execution.
+The corresponding `successfulSortOf_resolvedContext` and
+`successfulCheck_resolvedContext` theorems now lift those contracts to an
+arbitrary resolved global context, including source-closure premises before
+name resolution. They retain the same algorithm-shaped inference and
+conversion assumptions; executable checker soundness is still open.
 The semantic conversion premises are present, but correspondence of the
 executable WHNF and definitional-equality procedures, global resolution during
 checking, conversion-driven EqRec motive shapes, Sigma pair inference with

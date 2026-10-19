@@ -8357,6 +8357,20 @@ theorem RustInferFragment.successfulSortOf_empty {maxLevel : Nat}
   · simpa [erase, resolveGlobalNames_nil, resolvedRuntimeContext, runtimeEnvironmentContext,
       eraseRuntimeContextTypes] using htyped
 
+/-- Inference-fragment soundness lifts to the public sort contract in an
+arbitrary resolved global context. The raw source closure premise remains
+explicit because name resolution can otherwise turn an open bound index into
+a global-context variable. -/
+theorem RustInferFragment.successfulSortOf_resolvedContext {maxLevel : Nat}
+    {environment : RustEnvironment} {term : RustTerm} {level : Nat}
+    (hinfer : RustInferFragment maxLevel
+      (contextTypes (resolvedRuntimeContext environment))
+      (resolveGlobalNames environment 0 term) (.sort level))
+    (hclosed : MiniKernel.Scoped 0 (erase term)) :
+    SuccessfulSortOf environment term level := by
+  refine .returnsSort hclosed ?_
+  simpa [erase, erase_contextTypes] using hinfer.sound
+
 /-- Empty-environment inference plus a modeled successful type comparison
 supplies the complete public `check` contract. The expected type is separately
 proved to inhabit a sort, matching the executable checker's validation order. -/
@@ -8382,6 +8396,31 @@ theorem RustInferFragment.successfulCheck_empty {maxLevel : Nat}
       eraseRuntimeContextTypes] using hexpected
   · simpa [erase, resolveGlobalNames_nil, resolvedRuntimeContext, runtimeEnvironmentContext,
       eraseRuntimeContextTypes] using hchecked
+
+/-- The algorithm-shaped inference relation supplies the public `check`
+contract over resolved globals when both recursive inference results and the
+successful conversion are available. This preserves the checker's separate
+expected-type validation and the raw closed-input boundary. -/
+theorem RustInferFragment.successfulCheck_resolvedContext {maxLevel : Nat}
+    {environment : RustEnvironment} {term inferred expected : RustTerm}
+    {level : Nat}
+    (hinfer : RustInferFragment maxLevel
+      (contextTypes (resolvedRuntimeContext environment))
+      (resolveGlobalNames environment 0 term) inferred)
+    (hconversion : MiniKernel.DependentPi.ScopedConv
+      ((contextTypes (resolvedRuntimeContext environment)).map erase).length
+      (erase inferred) (erase (resolveGlobalNames environment 0 expected)))
+    (hexpected : RustInferFragment maxLevel
+      (contextTypes (resolvedRuntimeContext environment))
+      (resolveGlobalNames environment 0 expected) (.sort level))
+    (htermClosed : MiniKernel.Scoped 0 (erase term))
+    (hexpectedClosed : MiniKernel.Scoped 0 (erase expected)) :
+    SuccessfulCheck environment term expected := by
+  have htyped := hinfer.sound
+  have hchecked := MiniKernel.DependentPi.HasTypeSum.convert htyped hconversion
+  refine .returnsUnit (level := level) htermClosed hexpectedClosed ?_ ?_
+  · simpa [erase, erase_contextTypes] using hexpected.sound
+  · simpa [erase, erase_contextTypes] using hchecked
 
 /-- Application case of Rust synthesis. The hypotheses model recursive results
 and the conversions establishing Pi shape and argument compatibility. The
