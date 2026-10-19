@@ -6117,6 +6117,12 @@ theorem rustDefeqFuel_syntax_fastPath_sound (context : RustRuntimeContext)
   (.lam "x" .natTy (.bound 0))
   (.lam "y" .natTy (.bound 0))).map (·.remaining.val) = some 1
 
+#guard (rustDefeqFuel [] [] 8
+  (.pi "x" .natTy .natTy) (.pi "y" .natTy .natTy)).map (·.equal) = some true
+#guard (rustDefeqFuel [] [] 8
+  (.lam "x" .natTy (.bound 0))
+  (.lam "y" .natTy (.bound 0))).map (·.equal) = some true
+
 #guard (rustDefeqFuel [] [] 3 (.succ .zero) (.natLit 1)).map (·.equal) = some true
 #guard (rustDefeqFuel [] [] 3 (.succ .zero) (.natLit 1)).map (·.remaining.val) = some 0
 

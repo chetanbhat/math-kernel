@@ -77,3 +77,7 @@
 (check (lam (n : Nat) (natRec (lam (_ : Nat) Nat) zero
   (lam (n : Nat) (lam (ih : Nat) n)) zero))
   (pi (n : Nat) Nat))
+
+; Equality conversion must respect alpha-renaming in both Pi types and lambdas.
+(check (refl (pi (x : Nat) Nat) (lam (x : Nat) x))
+  (Eq (pi (y : Nat) Nat) (lam (y : Nat) y) (lam (y : Nat) y)))
