@@ -115,6 +115,15 @@ capturing names in the expected type. No kernel rule is added. Shared Rust/C#
 examples cover conjunction projection and repackaging a dependent existential;
 source parity is checked, while a formal source-to-AST refinement remains open.
 
+The proof form `(change GOAL PROOF)` checks `PROOF` against the explicitly
+written `GOAL`, then emits a `Let` whose body is the bound proof. The ordinary
+kernel checks that the proof has type `GOAL` and that this type converts to the
+outer expected goal. It therefore supports definitional unfolding or notation
+changes while introducing no conversion shortcut in the elaborator or new
+kernel rule. Rust and C# tests cover a successful `Prop.And`/`Sigma` change, a
+proof that does not inhabit the stated goal, and a stated goal that is not
+convertible to the outer goal.
+
 Equality symmetry and transitivity also have independent Lean expansion
 models whose erasure equations specify the dependent `EqRec` motives and
 transitivity's final application. These equations establish the modeled

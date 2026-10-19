@@ -838,6 +838,16 @@ public static class Syntax
         return new Term.Let(pairName, sigmaTy, pair, witnessLet);
     }
 
+    /// <summary>Check at an explicit goal and rely on kernel conversion to the outer goal.</summary>
+    private static Term? ElabChangeProof(RawTerm raw, RawTerm _expected, List<string> scope)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0 || items[0] is not RawTerm.Atom("change")) return null;
+        if (items.Length != 3) throw new KernelException("usage: (change GOAL PROOF)");
+        Term goalTy = ElabTerm(items[1], scope);
+        Term proof = ElabProof(items[2], items[1], scope);
+        return new Term.Let("_change_goal", goalTy, proof, new Term.Bound(0));
+    }
+
     /// <summary>Rewrite the left endpoint of an equality goal through EqRec.</summary>
     private static Term? ElabRewriteProof(RawTerm raw, RawTerm expected, List<string> scope)
     {
@@ -997,6 +1007,7 @@ public static class Syntax
             ?? ElabCalcProof(raw, expected, scope)
             ?? ElabHaveProof(raw, expected, scope)
             ?? ElabObtainProof(raw, expected, scope)
+            ?? ElabChangeProof(raw, expected, scope)
             ?? ElabRewriteProof(raw, expected, scope)
             ?? ElabSplitProof(raw, expected, scope)
             ?? ElabOrIntroProof(raw, expected, scope)

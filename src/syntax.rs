@@ -39,6 +39,7 @@
 //! `(induction BASE STEP)`, `(cases ZERO_CASE SUCCESSOR_CASE)` for Nat,
 //! `(calc (step MID PROOF)... (done PROOF))`, `(have (NAME : TYPE) PROOF BODY)`,
 //! and `(obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)`,
+//! `(change GOAL PROOF)`,
 //! `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`, and `(symm PROOF)` for equality
 //! symmetry
 //! ```
@@ -1138,6 +1139,21 @@ fn elab_obtain_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>)
     })())
 }
 
+/// Check a proof at a stated goal and return it at the outer, convertible goal.
+/// The generated Let makes both checks explicit to the ordinary kernel.
+fn elab_change_proof(raw: &RawTerm, _expected: &RawTerm, scope: &mut Vec<String>) -> Option<Result<Term, String>> {
+    let args = match raw {
+        RawTerm::List(xs) if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "change") => &xs[1..],
+        _ => return None,
+    };
+    Some((|| {
+        if args.len() != 2 { return Err("usage: (change GOAL PROOF)".into()); }
+        let goal_ty = elab_term(&args[0], scope)?;
+        let proof = elab_proof(&args[1], &args[0], scope)?;
+        Ok(Term::Let("_change_goal".into(), Box::new(goal_ty), Box::new(proof), Box::new(Term::Bound(0))))
+    })())
+}
+
 /// Mirror the core replacement on the surface goal used to elaborate BODY.
 /// Binder traversal checks resolved terms and skips shadowing names that could
 /// capture a free name from the replacement.
@@ -1384,6 +1400,9 @@ fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Res
         return result;
     }
     if let Some(result) = elab_obtain_proof(raw, expected, scope) {
+        return result;
+    }
+    if let Some(result) = elab_change_proof(raw, expected, scope) {
         return result;
     }
     if let Some(result) = elab_rewrite_proof(raw, expected, scope) {
@@ -1636,6 +1655,15 @@ mod tests {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
         let error = elaborate_source("(check (obtain (x : Nat) (h : Nat) zero h) Nat)").unwrap_err();
         assert!(error.contains("expected") || error.contains("inferred"), "{error}");
+    }
+
+    #[test]
+    fn change_proof_sugar_checks_both_goal_types() {
+        elaborate_source("(check (change (Sigma (ignored : Prop.True) Prop.True) (pair (Prop.And Prop.True Prop.True) (lam (e : Empty) e) (lam (e : Empty) e))) (Prop.And Prop.True Prop.True))").unwrap();
+        let mismatch = elaborate_source("(check (change (Eq Nat zero zero) zero) Nat)").unwrap_err();
+        assert!(mismatch.contains("expected") || mismatch.contains("inferred"), "{mismatch}");
+        let not_convertible = elaborate_source("(check (change Nat zero) (Eq Nat zero zero))").unwrap_err();
+        assert!(not_convertible.contains("expected") || not_convertible.contains("inferred"), "{not_convertible}");
     }
 
     #[test]

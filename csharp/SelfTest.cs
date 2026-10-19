@@ -133,6 +133,12 @@ public static class SelfTest
             Syntax.ElaborateSource(File.ReadAllText(Path.Combine(FindExamplesDir()!, "logic-sugar.mk"))));
         ExpectFail("obtain_rejects_non_pair_proofs", () =>
             Syntax.ElaborateSource("(check (obtain (x : Nat) (h : Nat) zero h) Nat)"));
+        ExpectOk("change_proof_sugar_checks_convertible_goal", () =>
+            Syntax.ElaborateSource("(check (change (Sigma (ignored : Prop.True) Prop.True) (pair (Prop.And Prop.True Prop.True) (lam (e : Empty) e) (lam (e : Empty) e))) (Prop.And Prop.True Prop.True))"));
+        ExpectFail("change_rejects_proof_not_at_stated_goal", () =>
+            Syntax.ElaborateSource("(check (change (Eq Nat zero zero) zero) Nat)"));
+        ExpectFail("change_requires_goal_convertibility", () =>
+            Syntax.ElaborateSource("(check (change Nat zero) (Eq Nat zero zero))"));
         ExpectOk("rewrite_proof_sugar_transports_left_endpoint", () =>
             Syntax.ElaborateSource("(check (intro (intro (intro (intro (rewrite (Eq Nat x y) h rfl))))) (pi (f : (pi (n : Nat) Nat)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat (app f x) (app f y)))))))"));
         ExpectOk("rewrite_proof_sugar_transports_right_endpoint", () =>

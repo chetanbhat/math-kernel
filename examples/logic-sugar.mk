@@ -45,6 +45,11 @@
   (intro (intro (split hp hp))))
 (check (app (app andSplit Prop.True) (lam (e : Empty) e))
   (Prop.And Prop.True Prop.True))
+(check
+  (change (Sigma (ignored : Prop.True) Prop.True)
+    (pair (Prop.And Prop.True Prop.True)
+      (lam (e : Empty) e) (lam (e : Empty) e)))
+  (Prop.And Prop.True Prop.True))
 
 ; Dependent-pair elimination uses only the existing projections and Let.
 (def andLeftByObtain
