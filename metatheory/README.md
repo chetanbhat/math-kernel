@@ -175,9 +175,10 @@ premise is assumed for the macro expansion.
 The let-aware inference model now also covers recursive let-chains in the
 equation field of `EqRec`. Its audited theorem reduces that source field under
 the recursor, applies the declarative `EqRec` rule to the typed reduct, and
-transports the dependent result type back to the original inferred type. This
-adds one field position to the compositional let-chain fragment; it does not
-yet prove correspondence to executable Rust/C# inference.
+transports the dependent result type back to the original inferred type. The
+companion `eqRecProof_sound` theorem handles lets in the EqRec proof field,
+where the result type stays fixed. Other nested-let positions and
+correspondence to executable Rust/C# inference remain open.
 
 ## Gate for broadening the foundation
 

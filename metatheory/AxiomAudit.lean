@@ -1352,3 +1352,4 @@ import MiniKernel.SyntaxSugar
 #print axioms MiniKernel.PortCorrespondence.proofTransEqRec_hasType
 #print axioms MiniKernel.PortCorrespondence.proofTransExpansion_hasType
 #print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.eqRecEquation_sound
+#print axioms MiniKernel.PortCorrespondence.RustLetChainInferFragment.eqRecProof_sound
