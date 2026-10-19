@@ -772,6 +772,29 @@ public static class Syntax
         return ElabProof(Build(1), expected, scope);
     }
 
+    /// <summary>Introduce a checked local proof fact through the existing Let term.</summary>
+    private static Term? ElabHaveProof(RawTerm raw, RawTerm expected, List<string> scope)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0
+            || items[0] is not RawTerm.Atom("have")) return null;
+        if (items.Length != 4) throw new KernelException("usage: (have (NAME : TYPE) PROOF BODY)");
+        var (name, ty, value) = ElabBinder(items[1], scope);
+        if (value is not null)
+        {
+            scope.RemoveAt(scope.Count - 1);
+            throw new KernelException("have binder takes no value");
+        }
+        try
+        {
+            if (items[1] is not RawTerm.Seq(var binder) || binder.Length != 3)
+                throw new KernelException("have binder must be `(NAME : TYPE)`");
+            Term proof = ElabProof(items[2], binder[2], scope);
+            Term body = ElabProof(items[3], expected, scope);
+            return new Term.Let(name, ty, proof, body);
+        }
+        finally { scope.RemoveAt(scope.Count - 1); }
+    }
+
     /// <summary>Elaborate conjunction introduction through its Sigma encoding.</summary>
     private static Term? ElabSplitProof(RawTerm raw, RawTerm expected, List<string> scope)
     {
@@ -848,6 +871,7 @@ public static class Syntax
             ?? ElabSymmProof(raw, expected, scope)
             ?? ElabTransProof(raw, expected, scope)
             ?? ElabCalcProof(raw, expected, scope)
+            ?? ElabHaveProof(raw, expected, scope)
             ?? ElabSplitProof(raw, expected, scope)
             ?? ElabOrIntroProof(raw, expected, scope)
             ?? ElabExistsProof(raw, expected, scope)

@@ -1057,6 +1057,30 @@ fn elab_calc_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -
     })())
 }
 
+/// `(have (NAME : TYPE) PROOF BODY)` introduces a locally checked proof fact.
+fn elab_have_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Option<Result<Term, String>> {
+    let args = match raw {
+        RawTerm::List(xs) if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "have") => &xs[1..],
+        _ => return None,
+    };
+    Some((|| {
+        if args.len() != 3 { return Err("usage: (have (NAME : TYPE) PROOF BODY)".into()); }
+        let (name, ty, value) = elab_binder(&args[0], scope, false)?;
+        if value.is_some() { scope.pop(); return Err("have binder takes no value".into()); }
+        let binder_ty = match &args[0] {
+            RawTerm::List(xs) if xs.len() == 3 => &xs[2],
+            _ => { scope.pop(); return Err("have binder must be `(NAME : TYPE)`".into()); }
+        };
+        let result = (|| {
+            let proof = elab_proof(&args[1], binder_ty, scope)?;
+            let body = elab_proof(&args[2], expected, scope)?;
+            Ok(Term::Let(name, Box::new(ty), Box::new(proof), Box::new(body)))
+        })();
+        scope.pop();
+        result
+    })())
+}
+
 /// Elaborate conjunction introduction from the encoded `Sigma` pair.
 fn elab_split_proof(
     raw: &RawTerm,
@@ -1193,6 +1217,9 @@ fn elab_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -> Res
         return result;
     }
     if let Some(result) = elab_calc_proof(raw, expected, scope) {
+        return result;
+    }
+    if let Some(result) = elab_have_proof(raw, expected, scope) {
         return result;
     }
     if let Some(result) = elab_split_proof(raw, expected, scope) {
@@ -1423,6 +1450,16 @@ mod tests {
         elaborate_source("(check (calc (step 4 rfl) (step 4 rfl) (done rfl)) (Eq Nat 4 4))").unwrap();
         let error = elaborate_source("(check (calc (step 4 rfl) (done rfl)) Nat)").unwrap_err();
         assert!(error.contains("calc proof expects an equality goal"), "{error}");
+    }
+
+    #[test]
+    fn have_proof_sugar_checks_local_fact_and_restores_scope() {
+        elaborate_source("(check (have (h : (Eq Nat 4 4)) rfl h) (Eq Nat 4 4))").unwrap();
+        let mut scope = Vec::new();
+        let raw = parse_file("(check (have (h : Nat) rfl h) Nat)").unwrap();
+        let RawDecl::Check { term, ty } = &raw[0] else { panic!("expected check") };
+        assert!(elab_proof(term, ty, &mut scope).is_err());
+        assert!(scope.is_empty());
     }
 
     #[test]

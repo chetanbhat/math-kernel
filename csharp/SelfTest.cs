@@ -125,6 +125,8 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (calc (step 4 rfl) (done rfl)) (Eq Nat 4 4))"));
         ExpectFail("calc_proof_sugar_requires_equality_goal", () =>
             Syntax.ElaborateSource("(check (calc (step 4 rfl) (done rfl)) Nat"));
+        ExpectOk("have_proof_sugar_checks_local_fact", () =>
+            Syntax.ElaborateSource("(check (have (h : (Eq Nat 4 4)) rfl h) (Eq Nat 4 4))"));
 
         ExpectOk("identity_types", () =>
         {

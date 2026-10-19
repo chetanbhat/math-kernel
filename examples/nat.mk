@@ -117,3 +117,4 @@
 ; receives its own equality goal before the core checker checks the result.
 (check (calc (step 4 rfl) (done rfl)) (Eq Nat 4 4))
 (check (calc (step 4 rfl) (step 4 rfl) (done rfl)) (Eq Nat 4 4))
+(check (have (h : (Eq Nat 4 4)) rfl h) (Eq Nat 4 4))
