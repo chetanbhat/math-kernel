@@ -240,6 +240,11 @@
 (def haveWithInferredType
   (pi (n : Nat) (Eq Nat n n))
   (intro (have (h := (refl Nat n)) assumption)))
+(def specializeLocalFunction
+  (pi (P : Prop) (pi (Q : Prop) (pi (R : Prop)
+    (pi (h : (pi (p : P) (pi (q : Q) R)))
+      (pi (hp : P) (pi (hq : Q) R))))))
+  (intro (intro (intro (intro (intro (intro (specialize h hp hq h))))))))
 (def rwInHypothesis
   (pi (P : (pi (n : Nat) Prop))
     (pi (x : Nat) (pi (y : Nat) (pi (hxy : (Eq Nat x y))

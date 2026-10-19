@@ -43,6 +43,7 @@
 //! `(cases UNIT_CASE)` for Unit, `(cases)` for Empty, and
 //! `(cases LEFT_CASE RIGHT_CASE)` for Sum,
 //! `(calc (step MID PROOF)... (done PROOF))`, typed or inferred `(have ...)`,
+//! `(specialize LOCAL_FUNCTION ARGUMENT... BODY)`,
 //! and `(obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)`,
 //! `(change GOAL PROOF)`, `contradiction` from a local Empty fact or a
 //! checked theorem whose premises can be discharged,
@@ -1867,6 +1868,39 @@ fn elab_have_proof(
     })())
 }
 
+/// Apply explicit arguments to a local function fact and bind the checked
+/// result under a fresh name for the continuation.
+fn elab_specialize_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    let items = match raw {
+        RawTerm::List(items) if !items.is_empty() && matches!(&items[0], RawTerm::Atom(h) if h == "specialize") => items,
+        _ => return None,
+    };
+    Some((|| {
+        if items.len() < 4 || !matches!(&items[1], RawTerm::Atom(_)) {
+            return Err("usage: (specialize LOCAL_FUNCTION ARGUMENT... BODY)".into());
+        }
+        let RawTerm::Atom(name) = &items[1] else { unreachable!() };
+        let visible = facts.iter().rev().any(|fact| fact.name == *name && fact.depth > 0
+            && fact.depth <= scope.len() && scope[fact.depth - 1] == fact.name
+            && !scope[fact.depth..].iter().any(|active| active == &fact.name));
+        if !visible { return Err(format!("specialize target `{name}` is not a visible local fact")); }
+        let fresh = fresh_anonymous_name(raw, scope);
+        let application = RawTerm::List(std::iter::once(RawTerm::Atom("app".into()))
+            .chain(std::iter::once(RawTerm::Atom(name.clone())))
+            .chain(items[2..items.len() - 1].iter().cloned()).collect());
+        let binder = RawTerm::List(vec![RawTerm::Atom(fresh.clone()), RawTerm::Atom(":=".into()), application]);
+        let body = substitute_raw_name(items.last().unwrap(), name, &RawTerm::Atom(fresh))?;
+        let expanded = RawTerm::List(vec![RawTerm::Atom("have".into()), binder, body]);
+        elab_have_proof(&expanded, expected, scope, facts)
+            .ok_or_else(|| "internal specialize expansion error".to_string())?
+    })())
+}
+
 /// Destructure an explicitly typed dependent pair through its existing projections.
 /// `(obtain (W : A) (H : B) PAIR BODY)` checks PAIR at `Sigma (W : A) B`.
 fn elab_obtain_proof(
@@ -3056,6 +3090,9 @@ fn elab_proof(
     if let Some(result) = elab_calc_proof(raw, expected, scope, facts) {
         return result;
     }
+    if let Some(result) = elab_specialize_proof(raw, expected, scope, facts) {
+        return result;
+    }
     if let Some(result) = elab_have_proof(raw, expected, scope, facts) {
         return result;
     }
@@ -3438,6 +3475,15 @@ mod tests {
         )
         .unwrap_err();
         assert!(shadow.contains("have binder may not shadow"), "{shadow}");
+    }
+
+    #[test]
+    fn specialize_applies_local_functions_into_checked_have_terms() {
+        elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
+        let missing = elaborate_source("(check (specialize missing 0 assumption) Nat)").unwrap_err();
+        assert!(missing.contains("specialize target `missing` is not a visible local fact"), "{missing}");
+        let wrong_argument = elaborate_source("(check (intro (specialize h zero assumption)) (pi (h : (pi (p : Prop) Prop)) Prop))").unwrap_err();
+        assert!(!wrong_argument.is_empty());
     }
 
     #[test]

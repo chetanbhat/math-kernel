@@ -143,12 +143,16 @@ require("Rust local proof facts", rust,
         "fn elab_have_proof(", 'h == "have"', "Term::Let(",
         "have binder may not shadow an existing name", "proof_search_context(scope, facts)",
         "infer(&env, &ctx, &proof, &mut fuel)", "scope.push(name.clone())")
+require("Rust checked specialize sugar", rust, "fn elab_specialize_proof(",
+        'h == "specialize"', "substitute_raw_name(items.last().unwrap()", "elab_have_proof(&expanded")
 require("C# local proof facts", csharp,
         "ElabHaveProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
         'Atom("have")', "new Term.Let(",
         "have binder may not shadow an existing name",
         "Typer.Infer(env, ProofSearchContext(scope, facts), proof, Fuel.Fresh())",
         "RawTerm bodyRaw", "finally { facts.RemoveRange")
+require("C# checked specialize sugar", csharp, "ElabSpecializeProof(",
+        'Atom("specialize")', "SubstituteRawName(items[^1], name", "ElabHaveProof(new RawTerm.Seq")
 require("Rust dependent-pair elimination", rust,
         "fn elab_obtain_proof(", 'h == "obtain"', "Term::Fst(", "Term::Snd(",
         "obtain binders must be distinct")
@@ -344,6 +348,8 @@ require("Shared checked assumption regressions", (ROOT / "examples/logic-sugar.m
         "andLeftByObtain", "(exists w assumption)")
 require("Shared kernel-inferred have regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "haveWithInferredType", "(have (h := (refl Nat n)) assumption)")
+require("Shared specialize regression", (ROOT / "examples/logic-sugar.mk").read_text(),
+        "specializeLocalFunction", "(specialize h hp hq h)")
 require("Shared checked no-confusion contradiction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
         "natNoZeroSucc", "natNoSuccZero", "(check (intro (intro contradiction))")
 require("Shared local apply regression", (ROOT / "examples/logic-sugar.mk").read_text(),

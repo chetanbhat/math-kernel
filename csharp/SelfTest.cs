@@ -137,6 +137,10 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (have (h := (refl Nat 4)) assumption) (Eq Nat 4 4))"));
         ExpectFail("have_rejects_ill_typed_inferred_term", () =>
             Syntax.ElaborateSource("(check (have (h := (app zero zero)) assumption) Nat)"));
+        ExpectFail("specialize_requires_visible_local_function", () =>
+            Syntax.ElaborateSource("(check (specialize missing 0 assumption) Nat)"));
+        ExpectFail("specialize_kernel_checks_arguments", () =>
+            Syntax.ElaborateSource("(check (intro (specialize h zero assumption)) (pi (h : (pi (p : Prop) Prop)) Prop))"));
         ExpectOk("have_assumption_shorthand_uses_kernel_checked_bound", () =>
             Syntax.ElaborateSource("(check (have (h : (Eq Nat 4 4)) rfl assumption) (Eq Nat 4 4))"));
         ExpectOk("proof_search_conversion_reduces_local_have_values", () =>

@@ -1148,6 +1148,25 @@ public static class Syntax
         return new Term.Let(name, ty, proof, body);
     }
 
+    /// <summary>Bind an explicitly specialized local function through checked have/Let syntax.</summary>
+    private static Term? ElabSpecializeProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0 || items[0] is not RawTerm.Atom("specialize")) return null;
+        if (items.Length < 4 || items[1] is not RawTerm.Atom(var name))
+            throw new KernelException("usage: (specialize LOCAL_FUNCTION ARGUMENT... BODY)");
+        bool visible = facts.AsEnumerable().Reverse().Any(fact => fact.Name == name && fact.Depth > 0
+            && fact.Depth <= scope.Count && scope[fact.Depth - 1] == fact.Name
+            && !scope.Skip(fact.Depth).Contains(fact.Name));
+        if (!visible) throw new KernelException($"specialize target `{name}` is not a visible local fact");
+        string fresh = FreshAnonymousName(raw, scope);
+        var application = new RawTerm.Seq(new[] { new RawTerm.Atom("app"), new RawTerm.Atom(name) }
+            .Concat(items[2..^1]).ToArray());
+        var binder = new RawTerm.Seq([new RawTerm.Atom(fresh), new RawTerm.Atom(":="), application]);
+        RawTerm body = SubstituteRawName(items[^1], name, new RawTerm.Atom(fresh));
+        return ElabHaveProof(new RawTerm.Seq([new RawTerm.Atom("have"), binder, body]), expected, scope, facts)
+            ?? throw new KernelException("internal specialize expansion error");
+    }
+
     /// <summary>Eliminate a dependent pair through Let, fst, and snd.</summary>
     private static Term? ElabObtainProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
@@ -1852,6 +1871,7 @@ public static class Syntax
             ?? ElabSymmProof(raw, expected, scope, facts)
             ?? ElabTransProof(raw, expected, scope, facts)
             ?? ElabCalcProof(raw, expected, scope, facts)
+            ?? ElabSpecializeProof(raw, expected, scope, facts)
             ?? ElabHaveProof(raw, expected, scope, facts)
             ?? ElabObtainProof(raw, expected, scope, facts)
             ?? ElabChangeProof(raw, expected, scope, facts)

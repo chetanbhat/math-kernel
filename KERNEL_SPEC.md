@@ -126,7 +126,10 @@ The Rust and C# surface elaborators also accept `(calc (step MID PROOF)...
 and `(have (NAME : TYPE) PROOF BODY)`, lowering a checked local fact to the
 existing `Let` term. `(have (NAME := TERM) BODY)` uses kernel inference to
 synthesize `TERM`'s type in the current context before lowering through the
-same `Let`. The atom `assumption` searches active facts introduced by
+same `Let`. `(specialize LOCAL_FUNCTION ARGUMENT... BODY)` explicitly applies
+arguments to a visible local function, binds the inferred result through the
+same checked `Let`, and hygienically redirects references in `BODY` to that
+specialized fact. The atom `assumption` searches active facts introduced by
 `intro`, `have`, and `obtain`, choosing the nearest fact whose shifted core
 type is definitionally equal to the goal type using the existing kernel
 conversion checker in a reconstructed local context, including values from
