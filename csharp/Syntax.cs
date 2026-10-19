@@ -876,7 +876,13 @@ public static class Syntax
         Term proof = ElabProof(items[2], binder[2], scope);
         scope.Add(name);
         Term body;
-        try { body = ElabProof(items[3], expected, scope); }
+        try
+        {
+            // The final kernel check validates this bound variable at the goal type.
+            body = items[3] is RawTerm.Atom("assumption")
+                ? new Term.Bound(0)
+                : ElabProof(items[3], expected, scope);
+        }
         finally { scope.RemoveAt(scope.Count - 1); }
         return new Term.Let(name, ty, proof, body);
     }

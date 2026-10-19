@@ -127,6 +127,10 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (calc (step 4 rfl) (done rfl)) Nat"));
         ExpectOk("have_proof_sugar_checks_local_fact", () =>
             Syntax.ElaborateSource("(check (have (h : (Eq Nat 4 4)) rfl h) (Eq Nat 4 4))"));
+        ExpectOk("have_assumption_shorthand_uses_kernel_checked_bound", () =>
+            Syntax.ElaborateSource("(check (have (h : (Eq Nat 4 4)) rfl assumption) (Eq Nat 4 4))"));
+        ExpectFail("have_assumption_shorthand_is_kernel_type_checked", () =>
+            Syntax.ElaborateSource("(check (have (h : Nat) zero assumption) (Eq Nat zero zero))"));
         ExpectFail("have_rejects_shadowing_outer_names", () =>
             Syntax.ElaborateSource("(check (intro (have (h : (Eq Nat zero zero)) rfl rfl)) (pi (h : Nat) (Eq Nat h h)))"));
         ExpectOk("obtain_proof_sugar_eliminates_dependent_pairs", () =>

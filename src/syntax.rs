@@ -1184,7 +1184,13 @@ fn elab_have_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>) -
         let result = (|| {
             let proof = elab_proof(&args[1], binder_ty, scope)?;
             scope.push(name.clone());
-            let body_result = elab_proof(&args[2], expected, scope);
+            let body_result = if matches!(&args[2], RawTerm::Atom(name) if name == "assumption") {
+                // The kernel checks the resulting bound variable against the
+                // expected type, so this shortcut cannot bypass type checking.
+                Ok(Term::Bound(0))
+            } else {
+                elab_proof(&args[2], expected, scope)
+            };
             scope.pop();
             let body = body_result?;
             Ok(Term::Let(name, Box::new(ty), Box::new(proof), Box::new(body)))
@@ -1783,6 +1789,8 @@ mod tests {
     #[test]
     fn have_proof_sugar_checks_local_fact_and_restores_scope() {
         elaborate_source("(check (have (h : (Eq Nat 4 4)) rfl h) (Eq Nat 4 4))").unwrap();
+        elaborate_source("(check (have (h : (Eq Nat 4 4)) rfl assumption) (Eq Nat 4 4))").unwrap();
+        assert!(elaborate_source("(check (have (h : Nat) zero assumption) (Eq Nat zero zero))").is_err());
         let mut scope = Vec::new();
         let raw = parse_file("(check (have (h : Nat) rfl h) Nat)").unwrap();
         let RawDecl::Check { term, ty } = &raw[0] else { panic!("expected check") };

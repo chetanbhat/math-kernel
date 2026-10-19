@@ -45,6 +45,7 @@
   (intro (intro (split hp hp))))
 (check (app (app andSplit Prop.True) (lam (e : Empty) e))
   (Prop.And Prop.True Prop.True))
+(check (have (h : (Eq Nat 4 4)) rfl assumption) (Eq Nat 4 4))
 (check
   (change (Sigma (ignored : Prop.True) Prop.True)
     (pair (Prop.And Prop.True Prop.True)
