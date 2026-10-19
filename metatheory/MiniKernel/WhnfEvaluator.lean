@@ -412,6 +412,15 @@ theorem rustWhnfFuel_letZeta_exactBoundary :
   constructor <;> simp [rustWhnfFuel, substTop, substAt, mapVars, lift,
     WhnfFuelResult.weakenTo]
 
+/-- Global delta reduction spends one unit at the constant and one at its
+stored definition value. -/
+theorem rustWhnfFuel_globalDelta_exactBoundary :
+    rustWhnfFuel [] [("k", .defn .natTy .zero)] 2 (.const "k") =
+      some (⟨.zero, ⟨0, by omega⟩⟩ : WhnfFuelResult 2) ∧
+    rustWhnfFuel [] [("k", .defn .natTy .zero)] 1 (.const "k") = none := by
+  constructor <;> simp [rustWhnfFuel, deltaValue, lookupDeclaration,
+    WhnfFuelResult.weakenTo]
+
 /-- The beta identity example consumes three shared fuel units: the outer
 application, normalization of its lambda head, and normalization of the
 substituted zero. This is the exact-fuel fixture mirrored by both ports. -/

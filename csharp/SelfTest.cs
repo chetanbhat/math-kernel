@@ -302,6 +302,19 @@ public static class SelfTest
                 if (e.Message != "reduction fuel exhausted") throw;
             }
             Equal(new Term.Zero(), Eval(letZeta));
+            var deltaEnv = new Env();
+            deltaEnv.PushDef("whnf_delta_zero", new Term.NatTy(), new Term.Zero());
+            var globalDelta = new Term.Const("whnf_delta_zero");
+            Equal(new Term.Zero(), Kernel.Whnf(deltaEnv, Ctx.Empty, globalDelta, new Fuel(2)));
+            try
+            {
+                Kernel.Whnf(deltaEnv, Ctx.Empty, globalDelta, new Fuel(1));
+                throw new KernelException("insufficient global delta fuel was accepted");
+            }
+            catch (KernelException e) when (e.Message != "insufficient global delta fuel was accepted")
+            {
+                if (e.Message != "reduction fuel exhausted") throw;
+            }
             Equal(One(), Eval(new Term.Let("x", new Term.NatTy(), One(), new Term.Bound(0))));
             var eqRecRefl = new Term.EqRec(new Term.NatTy(), new Term.Zero(), Opaque("m"),
                 new Term.NatLit(7), new Term.Zero(), new Term.Refl(new Term.NatTy(), new Term.Zero()));

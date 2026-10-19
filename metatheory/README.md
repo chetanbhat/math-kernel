@@ -498,6 +498,8 @@ EmptyRec with a neutral proof is also pinned: fuel two preserves the recursor
 and fuel one exhausts, with a Lean theorem and corresponding Rust/C# tests.
 Let/zeta substitution has an exact boundary: a bound-variable body reduces to
 the stored value at fuel two and exhausts at fuel one in Lean, Rust, and C#.
+Global delta unfolding has the same two-unit boundary for a stored definition
+whose value is zero; all three implementations check success and exhaustion.
 For every positive compact numeral, the model proves the same exact boundary:
 fuel five returns the generated application over its predecessor literal,
 while fuel four exhausts. Rust and C# tests pin the numeral-one instance and

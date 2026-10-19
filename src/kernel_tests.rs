@@ -578,6 +578,15 @@ fn whnf_root_reduction_cases_match_the_model() {
     assert_eq!(whnf(&env, &context, &let_zeta, &mut short_let_fuel).unwrap_err(), "reduction fuel exhausted");
     assert_eq!(short_let_fuel, 0);
     assert_eq!(evaluate(let_zeta), Term::Zero);
+    let mut delta_env = Env::new();
+    delta_env.push_def("whnf_delta_zero".into(), Term::NatTy, Term::Zero).unwrap();
+    let global_delta = Term::Const("whnf_delta_zero".into());
+    let mut exact_delta_fuel = 2;
+    assert_eq!(whnf(&delta_env, &context, &global_delta, &mut exact_delta_fuel).unwrap(), Term::Zero);
+    assert_eq!(exact_delta_fuel, 0);
+    let mut short_delta_fuel = 1;
+    assert_eq!(whnf(&delta_env, &context, &global_delta, &mut short_delta_fuel).unwrap_err(), "reduction fuel exhausted");
+    assert_eq!(short_delta_fuel, 0);
     assert_eq!(evaluate(Term::Let(
         "x".into(), Box::new(Term::NatTy), Box::new(Term::Succ(Box::new(Term::Zero))),
         Box::new(Term::Bound(0)))), Term::Succ(Box::new(Term::Zero)));
