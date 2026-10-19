@@ -808,6 +808,12 @@ results. This proves correspondence for that modeled execution slice, not the
 Rust or C# source itself. The cross-language source guard also checks the Sum
 operations within their owning Rust match arms and C# methods; those checks
 localize implementation drift but are not an operational simulation proof.
+Fuelled WHNF now also preserves Sum-extended typing for resolved inputs over
+any successfully validated global environment: the environment is represented
+as checked runtime definitions, and local/global unfolding is covered by the
+same exact runtime trace theorem. The result type is instantiated alongside
+the term. This theorem establishes a Lean-model evaluator property; executable
+Rust/C# control-flow correspondence remains open.
 The primitive inference slice now also has a total Lean reference function for
 sorts, local-variable lookup, Nat constructors, Pi, lambda, and Sigma, with a
 theorem that every successful result builds `RustInferFragment` evidence and

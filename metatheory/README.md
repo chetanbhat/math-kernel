@@ -127,6 +127,11 @@ tests do not prove that either executable checker implements the Lean typing
 rules. Resource and termination behavior for arbitrary API-constructed terms
 also remains a separate system-level obligation.
 
+Fuelled evaluator traces over a successfully validated global environment now
+preserve Sum-extended typing after resolving global names into the runtime
+context. This composes the modeled evaluator trace with certified context
+preservation; it does not prove that either executable port follows the model.
+
 The first operation bridge is `MiniKernel.PortCorrespondence`. Its Rust-shaped
 term model retains binder-name hints, and Lean proves that erasure commutes
 with positive lifting and substitution at arbitrary binder depth. The static

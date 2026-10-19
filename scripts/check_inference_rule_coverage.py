@@ -250,6 +250,13 @@ for marker in (
     if marker not in whnf_lean:
         errors.append(f"Lean fuelled SumRec correspondence is missing: {marker}")
 for marker in (
+    "theorem rustWhnfFuel_resolvedGlobals_preserves_typing_sum",
+    "hvalidated.certifiedEnvironment.resolvedContext_trace_preserves_typing",
+    "rustWhnfFuel_sound (resolvedRuntimeContext environment) [] fuel",
+):
+    if marker not in whnf_lean:
+        errors.append(f"Lean certified-global evaluator preservation is missing: {marker}")
+for marker in (
     "some (.sort (max leftLevel rightLevel))",
     "RustSumInferFragment maxLevel context (.sum left right)",
 ):

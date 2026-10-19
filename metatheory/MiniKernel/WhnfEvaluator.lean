@@ -1731,6 +1731,30 @@ theorem rustWhnfFuel_emptyGlobals_preserves_typing_sum
   simpa [contextTypes, eraseRuntimeContextTypes, Function.comp_def] using
     hpres
 
+/-- Fuelled WHNF preserves Sum-extended typing when a validated global
+environment is first resolved into the runtime context. Global constants in
+the input are resolved to the matching de Bruijn entries, so both global and
+local definition unfolding are covered by the same executable trace. -/
+theorem rustWhnfFuel_resolvedGlobals_preserves_typing_sum
+    {environment : RustEnvironment}
+    (hvalidated : SuccessfulValidationTrace environment)
+    (fuel : Nat) (source : RustTerm) {result : WhnfFuelResult fuel}
+    {ty : MiniKernel.Term}
+    (htyping : MiniKernel.DependentPi.HasTypeSum
+      (eraseRuntimeContextTypes (resolvedRuntimeContext environment))
+      (erase (resolveGlobalNames environment 0 source)) ty)
+    (heval : rustWhnfFuel (resolvedRuntimeContext environment) [] fuel
+      (resolveGlobalNames environment 0 source) = some result) :
+    MiniKernel.DependentPi.HasTypeSum
+      (instantiatedRuntimeContext (resolvedRuntimeContext environment))
+      (instantiateRuntimeTerm (resolvedRuntimeContext environment)
+        (erase result.term))
+      (instantiateRuntimeTerm (resolvedRuntimeContext environment) ty) := by
+  exact hvalidated.certifiedEnvironment.resolvedContext_trace_preserves_typing
+    htyping
+    (rustWhnfFuel_sound (resolvedRuntimeContext environment) [] fuel
+      (resolveGlobalNames environment 0 source) heval)
+
 /-- Successful fuelled WHNF results erase to finite Lean runtime reductions,
 including global and local value unfolding. -/
 theorem rustWhnfFuel_erases_to_lean (context : RustRuntimeContext)
