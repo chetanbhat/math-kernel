@@ -146,14 +146,15 @@
       (app (app add a) (app (app add b) c))))))
   (intro
     (intro
-      (induction
-        rfl
-        (intro
+      (intro
+        (induction c
+          rfl
           (intro
-            (apply succCong
-              (app (app add (app (app add a) b)) c)
-              (app (app add a) (app (app add b) c))
-              ih)))))))
+            (intro
+              (apply succCong
+                (app (app add (app (app add a) b)) c)
+                (app (app add a) (app (app add b) c))
+                ih))))))))
 (check (app (app (app addAssoc 1) 2) 3)
   (Eq Nat (app (app add (app (app add 1) 2)) 3)
     (app (app add 1) (app (app add 2) 3))))
