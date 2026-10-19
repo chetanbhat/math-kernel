@@ -3517,11 +3517,12 @@ theorem rustWhnfFuel_preserves_instantiatedScope
   exact hconversion.2.2
 
 /-- A successful exact-syntax comparison denotes reflexive conversion after
-runtime local definitions are instantiated. -/
+runtime local definitions are instantiated. The evaluator result is abstract,
+so this is directly usable in the mutual soundness invariant. -/
 theorem rustDefeqFuel_syntax_fastPath_sound (context : RustRuntimeContext)
     (environment : RustEnvironment) (fuel : Nat) (term : RustTerm)
-    (_hresult : rustDefeqFuel context environment fuel term term =
-      some ⟨true, ⟨fuel, by omega⟩⟩)
+    {result : RustDefeqFuelResult fuel}
+    (_hresult : rustDefeqFuel context environment fuel term term = some result)
     (hscoped : MiniKernel.Scoped (instantiatedRuntimeContext context).length
       (instantiateRuntimeTerm context (erase term))) :
     MiniKernel.DependentPi.ScopedConv (instantiatedRuntimeContext context).length
