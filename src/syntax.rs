@@ -2628,6 +2628,14 @@ fn elab_proof(
     scope: &mut Vec<String>,
     facts: &mut Vec<LocalFact>,
 ) -> Result<Term, String> {
+    if let RawTerm::List(xs) = raw {
+        if matches!(xs.first(), Some(RawTerm::Atom(head)) if head == "exact") {
+            if xs.len() != 2 {
+                return Err("usage: (exact TERM)".into());
+            }
+            return elab_term(&xs[1], scope);
+        }
+    }
     if let Some(result) = elab_assumption_proof(raw, expected, scope, facts) {
         return result;
     }
@@ -2930,6 +2938,13 @@ mod tests {
     fn rfl_proof_sugar_requires_equality_expected_type() {
         let error = elaborate_source("(check rfl Nat)").unwrap_err();
         assert!(error.contains("expects an equality goal"), "{error}");
+    }
+
+    #[test]
+    fn exact_proof_form_elaborates_a_term_for_kernel_checking() {
+        elaborate_source("(check (exact (refl Nat 4)) (Eq Nat 4 4))").unwrap();
+        assert!(elaborate_source("(check (exact zero) (Eq Nat 0 0))").is_err());
+        assert!(elaborate_source("(check (exact zero extra) Nat)").is_err());
     }
 
     #[test]

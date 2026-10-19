@@ -123,6 +123,12 @@ public static class SelfTest
 
         ExpectOk("calc_proof_sugar_lowers_to_checked_transitivity", () =>
             Syntax.ElaborateSource("(check (calc (step 4 rfl) (done rfl)) (Eq Nat 4 4))"));
+        ExpectOk("exact_proof_form_elaborates_a_term_for_kernel_checking", () =>
+            Syntax.ElaborateSource("(check (exact (refl Nat 4)) (Eq Nat 4 4))"));
+        ExpectFail("exact_proof_form_is_type_checked", () =>
+            Syntax.ElaborateSource("(check (exact zero) (Eq Nat 0 0))"));
+        ExpectFail("exact_proof_form_requires_one_term", () =>
+            Syntax.ElaborateSource("(check (exact zero extra) Nat)"));
         ExpectFail("calc_proof_sugar_requires_equality_goal", () =>
             Syntax.ElaborateSource("(check (calc (step 4 rfl) (done rfl)) Nat"));
         ExpectOk("have_proof_sugar_checks_local_fact", () =>

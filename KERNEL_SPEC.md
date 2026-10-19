@@ -112,6 +112,8 @@ witness. A further theorem types the Sum-cases lambda from the dependent
 extended context. These are theorems about the model expansions; arbitrary
 Rust/C# source-to-AST refinement remains open.
 
+The proof form `(exact TERM)` elaborates `TERM` directly; its expected type is
+still checked by the ordinary kernel, including definitional conversion.
 The Rust and C# surface elaborators also accept `(calc (step MID PROOF)...
 (done PROOF))`, lowering an equality chain to nested checked transitivity,
 and `(have (NAME : TYPE) PROOF BODY)`, lowering a checked local fact to the

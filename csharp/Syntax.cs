@@ -1497,6 +1497,12 @@ public static class Syntax
 
     private static Term ElabProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
+        if (raw is RawTerm.Seq(var exactItems) && exactItems.Length > 0
+            && exactItems[0] is RawTerm.Atom("exact"))
+        {
+            if (exactItems.Length != 2) throw new KernelException("usage: (exact TERM)");
+            return ElabTerm(exactItems[1], scope);
+        }
         Term? elaborated = ElabAssumptionProof(raw, expected, scope, facts)
             ?? ElabIntroProof(raw, expected, scope, facts)
             ?? ElabSumFactCasesProof(raw, expected, scope, facts)
