@@ -7983,6 +7983,63 @@
                       result)))))))))))))
 )
 
+; A value-respecting empty selection is both a zero-size clique and set.
+(def graphValueCliqueZero
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (GraphValueClique n G zero)))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (pair (GraphValueClique n G zero)
+      (graphValueSelectionZero n)
+      (pair
+        (Sigma (injective : (FinInjective zero n
+          (graphValueSelectionFunction zero n (graphValueSelectionZero n))))
+          (pi (i : (Fin zero)) (pi (j : (Fin zero))
+            (pi (different : (Not (Eq Nat (finValue zero i) (finValue zero j))))
+              (G
+                (finValue n (graphValueSelectionFunction zero n (graphValueSelectionZero n) i))
+                (finValue n (graphValueSelectionFunction zero n (graphValueSelectionZero n) j)))))))
+        (lam (i : (Fin zero)) (lam (j : (Fin zero))
+          (lam (same : (Eq Nat
+            (finValue n (graphValueSelectionFunction zero n (graphValueSelectionZero n) i))
+            (finValue n (graphValueSelectionFunction zero n (graphValueSelectionZero n) j))))
+            (emptyRec (Eq Nat (finValue zero i) (finValue zero j))
+              (finZeroEmpty i)))))
+        (lam (i : (Fin zero)) (lam (j : (Fin zero))
+          (lam (different : (Not (Eq Nat (finValue zero i) (finValue zero j))))
+            (emptyRec
+              (G
+                (finValue n (graphValueSelectionFunction zero n (graphValueSelectionZero n) i))
+                (finValue n (graphValueSelectionFunction zero n (graphValueSelectionZero n) j)))
+              (finZeroEmpty i)))))))))
+)
+
+(def graphValueIndependentZero
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (GraphValueIndependentSet n G zero)))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (pair (GraphValueIndependentSet n G zero)
+      (graphValueSelectionZero n)
+      (pair
+        (Sigma (injective : (FinInjective zero n
+          (graphValueSelectionFunction zero n (graphValueSelectionZero n))))
+          (pi (i : (Fin zero)) (pi (j : (Fin zero))
+            (pi (different : (Not (Eq Nat (finValue zero i) (finValue zero j))))
+              (Not (G
+                (finValue n (graphValueSelectionFunction zero n (graphValueSelectionZero n) i))
+                (finValue n (graphValueSelectionFunction zero n (graphValueSelectionZero n) j))))))))
+        (lam (i : (Fin zero)) (lam (j : (Fin zero))
+          (lam (same : (Eq Nat
+            (finValue n (graphValueSelectionFunction zero n (graphValueSelectionZero n) i))
+            (finValue n (graphValueSelectionFunction zero n (graphValueSelectionZero n) j))))
+            (emptyRec (Eq Nat (finValue zero i) (finValue zero j))
+              (finZeroEmpty i)))))
+        (lam (i : (Fin zero)) (lam (j : (Fin zero))
+          (lam (different : (Not (Eq Nat (finValue zero i) (finValue zero j))))
+            (emptyRec
+              (Not (G
+                (finValue n (graphValueSelectionFunction zero n (graphValueSelectionZero n) i))
+                (finValue n (graphValueSelectionFunction zero n (graphValueSelectionZero n) j))))
+              (finZeroEmpty i)))))))))
+)
+
 ; Apply the two recursive hypotheses after splitting the vertices at the last center.
 (def graphRamseyCenterStep
   (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))

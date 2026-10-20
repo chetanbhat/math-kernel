@@ -455,7 +455,9 @@ large class to the exact recursive size. `graphRamseyNeighborBranch` and
 `graphRamseyNonedgeBranch` transfer the recursive clique or independent-set
 result, extending it by the center when appropriate.
 `graphRamseyCenterStep` now combines these branches with the finite counting
-argument. The full induction over both targets and the final
+argument. `graphValueCliqueZero` and `graphValueIndependentZero` provide
+value-respecting zero-size witnesses for the recursive induction base cases.
+The full induction over both targets and the final
 `FiniteRamseyStatement` theorem remain to be proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
