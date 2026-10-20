@@ -94,6 +94,7 @@ theorem LeanWhnfValue.noRuntimeWhnfEvalStep {environment : LeanEnvironment}
       | fstTarget _ => cases hvalue
       | sndTarget _ => cases hvalue
       | sumRecTarget _ => cases hvalue
+      | sigmaRecTarget _ => cases hvalue
       | unitRecTarget _ => cases hvalue
       | emptyRecProof _ => cases hvalue
   | contextValue hcontext => cases hvalue <;> cases hcontext
@@ -103,6 +104,7 @@ theorem LeanWhnfValue.noRuntimeWhnfEvalStep {environment : LeanEnvironment}
   | fstTarget _ => cases hvalue
   | sndTarget _ => cases hvalue
   | sumRecTarget _ => cases hvalue
+  | sigmaRecTarget _ => cases hvalue
   | unitRecTarget _ => cases hvalue
   | emptyRecProof _ => cases hvalue
 
@@ -124,6 +126,7 @@ theorem LeanRuntimeWhnfEvalStepIn.toRuntimeWhnfEvalStep
   | fstTarget _ ih => exact .fstTarget ih
   | sndTarget _ ih => exact .sndTarget ih
   | sumRecTarget _ ih => exact .sumRecTarget ih
+  | sigmaRecTarget _ ih => exact .sigmaRecTarget ih
   | unitRecTarget _ ih => exact .unitRecTarget ih
   | emptyRecProof _ ih => exact .emptyRecProof ih
 
@@ -361,6 +364,24 @@ def rustWhnfFuel (context : RustRuntimeContext) (environment : RustEnvironment) 
               | _ =>
                   some (WhnfFuelResult.weakenTo fuel (fuel + 1)
                     (targetResult.mapTerm fun t => .sumRec motive left right t) (by
+                      have ht := targetResult.remaining.isLt
+                      omega))
+      | .sigmaRec sigmaTy motive branch target =>
+          match rustWhnfFuel context environment fuel target with
+          | none => none
+          | some targetResult =>
+              let n := targetResult.remaining.val
+              match targetResult.term with
+              | .pair pairTy first second =>
+                  match rustWhnfFuel context environment n
+                      (.app (.app branch first) second) with
+                  | none => none
+                  | some result => some (WhnfFuelResult.weakenTo n (fuel + 1) result (by
+                      have ht := targetResult.remaining.isLt
+                      omega))
+              | normalizedTarget =>
+                  some (WhnfFuelResult.weakenTo fuel (fuel + 1)
+                    (targetResult.mapTerm fun t => .sigmaRec sigmaTy motive branch t) (by
                       have ht := targetResult.remaining.isLt
                       omega))
       | .unitRec motive proof target =>
@@ -1785,6 +1806,38 @@ theorem rustWhnfFuel_sound_terminal (context : RustRuntimeContext)
                     cases heval
                     exact (rustWhnfFuel_sumRecStuckBranch context environment fuel
                       htarget hstop htargetTrace).2
+          | sigmaRec sigmaTy motive branch target =>
+              cases htarget : rustWhnfFuel context environment fuel target with
+              | none => simp [rustWhnfFuel, htarget] at heval
+              | some targetResult =>
+                  have htargetTrace := recurse (by omega) htarget
+                  cases hterm : targetResult.term with
+                  | pair pairTy first second =>
+                      cases hhandler : rustWhnfFuel context environment
+                          targetResult.remaining.val (.app (.app branch first) second) with
+                      | none => simp [rustWhnfFuel, htarget, hterm, hhandler] at heval
+                      | some handlerResult =>
+                          simp [rustWhnfFuel, htarget, hterm, hhandler] at heval
+                          cases heval
+                          have hhandlerTrace := recurse targetResult.remaining.isLt hhandler
+                          have htargetTrace' : RustRuntimeWhnfMultiStep context environment
+                              target (.pair pairTy first second) := by
+                            simpa [hterm] using htargetTrace
+                          have hbranch := RustRuntimeWhnfMultiStep.sigmaRecPairBranch
+                            (sigmaTy := sigmaTy) (motive := motive) (branch := branch)
+                            (target := target) (pairTy := pairTy) (first := first)
+                            (second := second) (result := handlerResult.term)
+                            htargetTrace' hhandlerTrace
+                          exact ⟨by simpa [WhnfFuelResult.weakenTo] using hbranch,
+                            recurseTerminal targetResult.remaining.isLt hhandler⟩
+                  | _ =>
+                      have hstop : rustRuntimeRootContract context environment
+                          (.sigmaRec sigmaTy motive branch targetResult.term) = none := by
+                        simp [rustRuntimeRootContract, rustRootContract, hterm]
+                      simp [rustWhnfFuel, htarget, hterm] at heval
+                      cases heval
+                      simpa [WhnfFuelResult.weakenTo, WhnfFuelResult.mapTerm, hterm] using
+                        (RustRuntimeWhnfMultiStep.sigmaRecStuckBranch htargetTrace hstop)
 
 /-- Backwards-compatible trace projection of the stronger soundness theorem. -/
 theorem rustWhnfFuel_sound (context : RustRuntimeContext)
@@ -1860,6 +1913,7 @@ theorem RustRuntimeWhnfStep.emptyContext_toEnv {environment : RustEnvironment}
   | fstTarget _ ih => exact .fstTarget ih
   | sndTarget _ ih => exact .sndTarget ih
   | sumRecTarget _ ih => exact .sumRecTarget ih
+  | sigmaRecTarget _ ih => exact .sigmaRecTarget ih
   | unitRecTarget _ ih => exact .unitRecTarget ih
   | emptyRecProof _ ih => exact .emptyRecProof ih
 
@@ -1882,6 +1936,7 @@ theorem RustRuntimeWhnfStep.noValues_toEnv {context : RustRuntimeContext}
   | fstTarget _ ih => exact .fstTarget ih
   | sndTarget _ ih => exact .sndTarget ih
   | sumRecTarget _ ih => exact .sumRecTarget ih
+  | sigmaRecTarget _ ih => exact .sigmaRecTarget ih
   | unitRecTarget _ ih => exact .unitRecTarget ih
   | emptyRecProof _ ih => exact .emptyRecProof ih
 
@@ -2557,6 +2612,7 @@ theorem rustNatValue_toConv {term : RustTerm} {value : Nat}
   | inl annotation value => simp [rustNatValue] at hvalue
   | inr annotation value => simp [rustNatValue] at hvalue
   | sumRec motive left right target => simp [rustNatValue] at hvalue
+  | sigmaRec sigmaTy motive branch target => simp [rustNatValue] at hvalue
 
 /-- Equal executable numeral values yield scoped conversion, including mixed
 compact literals and unary successor spines. -/

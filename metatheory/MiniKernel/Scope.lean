@@ -16,6 +16,7 @@ inductive Term where
   | pi : Term → Term → Term
   | letE : Term → Term → Term → Term
   | sigma : Term → Term → Term
+  | sigmaRec : Term → Term → Term → Term → Term
   | natTy : Term
   | zero : Term
   | natLit : Nat → Term
@@ -50,6 +51,8 @@ def liftBy (amount cutoff : Nat) : Term → Term
       .letE (liftBy amount cutoff a) (liftBy amount cutoff v)
         (liftBy amount (cutoff + 1) b)
   | .sigma a b => .sigma (liftBy amount cutoff a) (liftBy amount (cutoff + 1) b)
+  | .sigmaRec s m c p => .sigmaRec (liftBy amount cutoff s) (liftBy amount cutoff m)
+      (liftBy amount cutoff c) (liftBy amount cutoff p)
   | .natTy => .natTy
   | .zero => .zero
   | .natLit n => .natLit n
@@ -92,6 +95,9 @@ def substAt (replacement : Term) (depth : Nat) : Term → Term
       .letE (substAt replacement depth a) (substAt replacement depth v)
         (substAt replacement (depth + 1) b)
   | .sigma a b => .sigma (substAt replacement depth a) (substAt replacement (depth + 1) b)
+  | .sigmaRec s m c p => .sigmaRec (substAt replacement depth s)
+      (substAt replacement depth m) (substAt replacement depth c)
+      (substAt replacement depth p)
   | .natTy => .natTy
   | .zero => .zero
   | .natLit n => .natLit n
@@ -161,6 +167,9 @@ theorem substAt_liftBy_one_cancel (replacement : Term) (cutoff : Nat) (t : Term)
   | sumRec m l r s ihm ihl ihr ihs =>
       simp [liftBy, substAt, ihm, ihl, ihr, ihs]
 
+  | sigmaRec s m c p ihs ihm ihc ihp =>
+      simp [liftBy, substAt, ihs, ihm, ihc, ihp]
+
 /- A term is well scoped when every index refers to a local binder or context
 entry. The `depth` parameter counts binders introduced inside the term. -/
 def Scoped (contextDepth : Nat) : Term → Prop
@@ -171,6 +180,8 @@ def Scoped (contextDepth : Nat) : Term → Prop
   | .letE a v b =>
       Scoped contextDepth a ∧ Scoped contextDepth v ∧ Scoped (contextDepth + 1) b
   | .sigma a b => Scoped contextDepth a ∧ Scoped (contextDepth + 1) b
+  | .sigmaRec s m c p => Scoped contextDepth s ∧ Scoped contextDepth m ∧
+      Scoped contextDepth c ∧ Scoped contextDepth p
   | .succ n => Scoped contextDepth n
   | .natRec m z s n => Scoped contextDepth m ∧ Scoped contextDepth z ∧
       Scoped contextDepth s ∧ Scoped contextDepth n
@@ -240,6 +251,11 @@ theorem Scoped.mono {smaller larger : Nat} {term : Term}
       exact ⟨ihm hdepth hscoped.1, ihl hdepth hscoped.2.1,
         ihr hdepth hscoped.2.2.1, ihs hdepth hscoped.2.2.2⟩
 
+  | sigmaRec s m c p ihs ihm ihc ihp =>
+      simp only [Scoped] at hscoped ⊢
+      exact ⟨ihs hdepth hscoped.1, ihm hdepth hscoped.2.1,
+        ihc hdepth hscoped.2.2.1, ihp hdepth hscoped.2.2.2⟩
+
 theorem scoped_liftBy_iff (amount cutoff depth : Nat) (t : Term)
     (hcut : cutoff ≤ depth) :
     Scoped (depth + amount) (liftBy amount cutoff t) ↔ Scoped depth t := by
@@ -300,6 +316,10 @@ theorem scoped_liftBy_iff (amount cutoff depth : Nat) (t : Term)
       simp only [Scoped, liftBy, ihm cutoff depth hcut, ihl cutoff depth hcut,
         ihr cutoff depth hcut, ihs cutoff depth hcut]
 
+  | sigmaRec s m c p ihs ihm ihc ihp =>
+      simp only [Scoped, liftBy, ihs cutoff depth hcut, ihm cutoff depth hcut,
+        ihc cutoff depth hcut, ihp cutoff depth hcut]
+
 theorem liftBy_zero (cutoff : Nat) (t : Term) : liftBy 0 cutoff t = t := by
   induction t generalizing cutoff with
   | sort l => rfl
@@ -327,6 +347,9 @@ theorem liftBy_zero (cutoff : Nat) (t : Term) : liftBy 0 cutoff t = t := by
   | sum a b iha ihb => simp [liftBy, iha, ihb]
   | inl s a ihs iha | inr s a ihs iha => simp [liftBy, ihs, iha]
   | sumRec m l r s ihm ihl ihr ihs => simp [liftBy, ihm, ihl, ihr, ihs]
+
+  | sigmaRec s m c p ihs ihm ihc ihp =>
+      simp [liftBy, ihs, ihm, ihc, ihp]
 
 theorem liftBy_comp (outer inner cutoff : Nat) (t : Term) :
     liftBy outer cutoff (liftBy inner cutoff t) =
@@ -364,6 +387,9 @@ theorem liftBy_comp (outer inner cutoff : Nat) (t : Term) :
   | inr s b ihs ihb => simp [liftBy, ihs, ihb]
   | sumRec m l r s ihm ihl ihr ihs =>
       simp [liftBy, ihm, ihl, ihr, ihs]
+
+  | sigmaRec s m c p ihs ihm ihc ihp =>
+      simp [liftBy, ihs, ihm, ihc, ihp]
 
 theorem liftBy_one_above_scoped (cutoff depth : Nat) (t : Term)
     (hcut : depth ≤ cutoff) (hscope : Scoped depth t) :
@@ -455,6 +481,13 @@ theorem liftBy_one_above_scoped (cutoff depth : Nat) (t : Term)
         ihr cutoff depth hcut hscope.2.2.1,
         ihs cutoff depth hcut hscope.2.2.2]
 
+  | sigmaRec s m c p ihs ihm ihc ihp =>
+      simp only [Scoped] at hscope
+      simp [liftBy, ihs cutoff depth hcut hscope.1,
+        ihm cutoff depth hcut hscope.2.1,
+        ihc cutoff depth hcut hscope.2.2.1,
+        ihp cutoff depth hcut hscope.2.2.2]
+
 theorem liftBy_commute (outer inner outerCutoff innerCutoff : Nat) (t : Term)
     (hcut : outerCutoff ≤ innerCutoff) :
     liftBy outer outerCutoff (liftBy inner innerCutoff t) =
@@ -515,6 +548,9 @@ theorem liftBy_commute (outer inner outerCutoff innerCutoff : Nat) (t : Term)
   | sumRec m l r s ihm ihl ihr ihs =>
       simp [liftBy, ihm, ihl, ihr, ihs, hcut]
 
+  | sigmaRec s m c p ihs ihm ihc ihp =>
+      simp [liftBy, ihs, ihm, ihc, ihp, hcut]
+
 theorem liftBy_comp_after_lift (outer inner cutoff localDepth : Nat) (t : Term)
     (hcut : cutoff ≤ inner) :
     liftBy outer (cutoff + localDepth) (liftBy inner localDepth t) =
@@ -569,6 +605,9 @@ theorem liftBy_comp_after_lift (outer inner cutoff localDepth : Nat) (t : Term)
   | inr s b ihs ihb => simp [liftBy, ihs, ihb, hcut]
   | sumRec m l r s ihm ihl ihr ihs =>
       simp [liftBy, ihm, ihl, ihr, ihs, hcut]
+
+  | sigmaRec s m c p ihs ihm ihc ihp =>
+      simp [liftBy, ihs, ihm, ihc, ihp, hcut]
 
 theorem substAt_liftBy_commute (replacement : Term) (amount depth localDepth : Nat)
     (t : Term) (hcut : localDepth ≤ depth) :
@@ -641,6 +680,9 @@ theorem substAt_liftBy_commute (replacement : Term) (amount depth localDepth : N
   | inr s b ihs ihb => simp [substAt, liftBy, ihs, ihb, hcut]
   | sumRec m l r s ihm ihl ihr ihs =>
       simp [substAt, liftBy, ihm, ihl, ihr, ihs, hcut]
+
+  | sigmaRec s m c p ihs ihm ihc ihp =>
+      simp [substAt, liftBy, ihs, ihm, ihc, ihp, hcut]
 
 theorem substAt_liftBy_above (replacement : Term) (amount depth localDepth : Nat)
     (t : Term) (hlower : localDepth ≤ depth) (hupper : depth < amount + localDepth) :
@@ -730,6 +772,11 @@ theorem substAt_liftBy_above (replacement : Term) (amount depth localDepth : Nat
         ihl depth localDepth hlower hupper, ihr depth localDepth hlower hupper,
         ihs depth localDepth hlower hupper]
 
+  | sigmaRec s m c p ihs ihm ihc ihp =>
+      simp [substAt, liftBy, ihs depth localDepth hlower hupper,
+        ihm depth localDepth hlower hupper, ihc depth localDepth hlower hupper,
+        ihp depth localDepth hlower hupper]
+
 theorem substAt_substAt_fusion (outer inner : Term) (cutoff depth : Nat) (t : Term) :
     substAt outer (cutoff + depth) (substAt inner depth t) =
       substAt (substAt outer cutoff inner) depth
@@ -806,6 +853,9 @@ theorem substAt_substAt_fusion (outer inner : Term) (cutoff depth : Nat) (t : Te
   | inr s b ihs ihb => simp [substAt, ihs, ihb]
   | sumRec m l r s ihm ihl ihr ihs => simp [substAt, ihm, ihl, ihr, ihs]
 
+  | sigmaRec s m c p ihs ihm ihc ihp =>
+      simp [substAt, ihs, ihm, ihc, ihp]
+
 theorem liftBy_substAt (amount cutoff depth : Nat) (replacement t : Term) :
     liftBy amount (cutoff + depth) (substAt replacement depth t) =
       substAt (liftBy amount cutoff replacement) depth
@@ -874,6 +924,9 @@ theorem liftBy_substAt (amount cutoff depth : Nat) (replacement t : Term) :
   | inr s b ihs ihb => simp [liftBy, substAt, ihs, ihb, Nat.add_assoc]
   | sumRec m l r s ihm ihl ihr ihs =>
       simp [liftBy, substAt, ihm, ihl, ihr, ihs, Nat.add_assoc]
+
+  | sigmaRec s m c p ihs ihm ihc ihp =>
+      simp [liftBy, substAt, ihs, ihm, ihc, ihp, Nat.add_assoc]
 
 theorem liftBy_substTop (amount cutoff : Nat) (replacement body : Term) :
     liftBy amount cutoff (substTop replacement body) =
@@ -961,6 +1014,11 @@ theorem liftBy_preserves_scoped (amount contextDepth cutoff : Nat) (t : Term)
       simp only [Scoped, liftBy] at h ⊢
       exact ⟨ihm contextDepth cutoff h.1, ihl contextDepth cutoff h.2.1,
         ihr contextDepth cutoff h.2.2.1, ihs contextDepth cutoff h.2.2.2⟩
+
+  | sigmaRec s m c p ihs ihm ihc ihp =>
+      simp only [Scoped, liftBy] at h ⊢
+      exact ⟨ihs contextDepth cutoff h.1, ihm contextDepth cutoff h.2.1,
+        ihc contextDepth cutoff h.2.2.1, ihp contextDepth cutoff h.2.2.2⟩
 
 theorem liftBy_one_after_lift_scoped (amount cutoff contextDepth localDepth : Nat) (t : Term)
     (hcut : cutoff ≤ amount) (hscope : Scoped (contextDepth + localDepth) t) :
@@ -1060,6 +1118,13 @@ theorem liftBy_one_after_lift_scoped (amount cutoff contextDepth localDepth : Na
         ihr amount cutoff contextDepth localDepth hcut hscope.2.2.1,
         ihs amount cutoff contextDepth localDepth hcut hscope.2.2.2]
 
+  | sigmaRec s m c p ihs ihm ihc ihp =>
+      simp only [Scoped] at hscope
+      simp [liftBy, ihs amount cutoff contextDepth localDepth hcut hscope.1,
+        ihm amount cutoff contextDepth localDepth hcut hscope.2.1,
+        ihc amount cutoff contextDepth localDepth hcut hscope.2.2.1,
+        ihp amount cutoff contextDepth localDepth hcut hscope.2.2.2]
+
 theorem substAt_eq_of_scoped (replacement : Term) (contextDepth depth : Nat)
     (body : Term) (hscope : Scoped contextDepth body) (hdepth : contextDepth ≤ depth) :
     substAt replacement depth body = body := by
@@ -1146,6 +1211,13 @@ theorem substAt_eq_of_scoped (replacement : Term) (contextDepth depth : Nat)
         ihl contextDepth depth hscope.2.1 hdepth,
         ihr contextDepth depth hscope.2.2.1 hdepth,
         ihs contextDepth depth hscope.2.2.2 hdepth]
+
+  | sigmaRec s m c p ihs ihm ihc ihp =>
+      simp only [Scoped] at hscope
+      simp [substAt, ihs contextDepth depth hscope.1 hdepth,
+        ihm contextDepth depth hscope.2.1 hdepth,
+        ihc contextDepth depth hscope.2.2.1 hdepth,
+        ihp contextDepth depth hscope.2.2.2 hdepth]
 
 theorem substAt_preserves_scoped (contextDepth depth : Nat) (replacement body : Term)
     (hr : Scoped contextDepth replacement)
@@ -1234,6 +1306,11 @@ theorem substAt_preserves_scoped (contextDepth depth : Nat) (replacement body : 
       simp only [Scoped] at hb ⊢
       exact ⟨ihm contextDepth depth hr hb.1, ihl contextDepth depth hr hb.2.1,
         ihr contextDepth depth hr hb.2.2.1, ihs contextDepth depth hr hb.2.2.2⟩
+
+  | sigmaRec s m c p ihs ihm ihc ihp =>
+      simp only [Scoped] at hb ⊢
+      exact ⟨ihs contextDepth depth hr hb.1, ihm contextDepth depth hr hb.2.1,
+        ihc contextDepth depth hr hb.2.2.1, ihp contextDepth depth hr hb.2.2.2⟩
 
 theorem substTop_preserves_scoped (contextDepth : Nat) (replacement body : Term)
     (hr : Scoped contextDepth replacement) (hb : Scoped (contextDepth + 1) body) :

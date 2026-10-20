@@ -22,6 +22,7 @@ inductive RustTerm where
   | lam : String → RustTerm → RustTerm → RustTerm
   | pi : String → RustTerm → RustTerm → RustTerm
   | letE : String → RustTerm → RustTerm → RustTerm → RustTerm
+  | sigmaRec : RustTerm → RustTerm → RustTerm → RustTerm → RustTerm
   | natTy : RustTerm
   | zero : RustTerm
   | succ : RustTerm → RustTerm
@@ -55,6 +56,8 @@ def erase : RustTerm → MiniKernel.Term
   | .lam _ domain body => .lam (erase domain) (erase body)
   | .pi _ domain codomain => .pi (erase domain) (erase codomain)
   | .letE _ ty value body => .letE (erase ty) (erase value) (erase body)
+  | .sigmaRec sigmaTy motive branch target =>
+      .sigmaRec (erase sigmaTy) (erase motive) (erase branch) (erase target)
   | .natTy => .natTy
   | .zero => .zero
   | .succ number => .succ (erase number)
@@ -92,6 +95,8 @@ def reify : MiniKernel.Term → RustTerm
   | .pi domain codomain => .pi "" (reify domain) (reify codomain)
   | .letE ty value body => .letE "" (reify ty) (reify value) (reify body)
   | .sigma first second => .sigma (reify first) (reify second)
+  | .sigmaRec sigmaTy motive branch target =>
+      .sigmaRec (reify sigmaTy) (reify motive) (reify branch) (reify target)
   | .natTy => .natTy
   | .zero => .zero
   | .natLit number => .natLit number
@@ -292,6 +297,11 @@ def resolveGlobalNames (environment : RustEnvironment) (depth : Nat) :
   | .sigma domain codomain => .sigma
       (resolveGlobalNames environment depth domain)
       (resolveGlobalNames environment (depth + 1) codomain)
+  | .sigmaRec sigmaTy motive branch target => .sigmaRec
+      (resolveGlobalNames environment depth sigmaTy)
+      (resolveGlobalNames environment depth motive)
+      (resolveGlobalNames environment depth branch)
+      (resolveGlobalNames environment depth target)
   | .pair sigmaTy first second => .pair
       (resolveGlobalNames environment depth sigmaTy)
       (resolveGlobalNames environment depth first)
@@ -572,6 +582,11 @@ def AllGlobalNamesDeclared (environment : RustEnvironment) : RustTerm → Prop
   | .sumRec motive left right target => AllGlobalNamesDeclared environment motive ∧
       AllGlobalNamesDeclared environment left ∧ AllGlobalNamesDeclared environment right ∧
       AllGlobalNamesDeclared environment target
+  | .sigmaRec sigmaTy motive branch target =>
+      AllGlobalNamesDeclared environment sigmaTy ∧
+        AllGlobalNamesDeclared environment motive ∧
+        AllGlobalNamesDeclared environment branch ∧
+        AllGlobalNamesDeclared environment target
 
 /-- If globally resolved syntax is typable, every constant occurrence in the
 Rust-shaped source must have resolved to a declaration. Unknown names remain
@@ -607,6 +622,11 @@ theorem constantFree_resolved_implies_all_names_declared
         MiniKernel.DependentPi.ConstantFree] at hfree ⊢
       exact ⟨ihType depth hfree.1, ihValue depth hfree.2.1,
         ihBody (depth + 1) hfree.2.2⟩
+  | sigmaRec sigmaTy motive branch target ihSigma ihMotive ihBranch ihTarget =>
+      simp only [AllGlobalNamesDeclared, resolveGlobalNames, erase,
+        MiniKernel.DependentPi.ConstantFree] at hfree ⊢
+      exact ⟨ihSigma depth hfree.1, ihMotive depth hfree.2.1,
+        ihBranch depth hfree.2.2.1, ihTarget depth hfree.2.2.2⟩
   | succ number ih =>
       simp only [AllGlobalNamesDeclared, resolveGlobalNames, erase,
         MiniKernel.DependentPi.ConstantFree] at hfree ⊢
@@ -975,6 +995,9 @@ def mapVars (term : RustTerm) (var : Nat → Nat → RustTerm) (depth : Nat) : R
   | .unitRec motive base target =>
       .unitRec (mapVars motive var depth) (mapVars base var depth) (mapVars target var depth)
   | .sigma domain codomain => .sigma (mapVars domain var depth) (mapVars codomain var (depth + 1))
+  | .sigmaRec sigmaTy motive branch target =>
+      .sigmaRec (mapVars sigmaTy var depth) (mapVars motive var depth)
+        (mapVars branch var depth) (mapVars target var depth)
   | .pair sigmaTy first second =>
       .pair (mapVars sigmaTy var depth) (mapVars first var depth) (mapVars second var depth)
   | .fst pair => .fst (mapVars pair var depth)
@@ -1129,6 +1152,16 @@ theorem resolveGlobalNames_append_fresh
       | exact ihTy depth hscoped.1 hnames.1
       | exact ihValue depth hscoped.2.1 hnames.2.1
       | exact ihBody (depth + 1) hscoped.2.2 hnames.2.2
+  | sigmaRec sigmaTy motive branch target ihSigma ihMotive ihBranch ihTarget =>
+      simp only [resolveGlobalNames, lift, mapVars]
+      simp only [erase, MiniKernel.Scoped] at hscoped
+      simp only [AllGlobalNamesDeclared] at hnames
+      congr 1
+      all_goals first
+      | exact ihSigma depth hscoped.1 hnames.1
+      | exact ihMotive depth hscoped.2.1 hnames.2.1
+      | exact ihBranch depth hscoped.2.2.1 hnames.2.2.1
+      | exact ihTarget depth hscoped.2.2.2 hnames.2.2.2
   | sort level => simp [resolveGlobalNames, lift, mapVars]
   | natTy => simp [resolveGlobalNames, lift, mapVars]
   | zero => simp [resolveGlobalNames, lift, mapVars]
@@ -1387,6 +1420,8 @@ def boundIndices : RustTerm → List Nat
   | .pair sigmaTy first second => boundIndices sigmaTy ++ boundIndices first ++ boundIndices second
   | .sumRec motive leftCase rightCase target =>
       boundIndices motive ++ boundIndices leftCase ++ boundIndices rightCase ++ boundIndices target
+  | .sigmaRec sigmaTy motive branch target =>
+      boundIndices sigmaTy ++ boundIndices motive ++ boundIndices branch ++ boundIndices target
 
 private def maxList : List Nat → Nat
   | [] => 0
@@ -1409,6 +1444,9 @@ def maxBinderDepth : RustTerm → Nat
   | .emptyRec motive proof => maxList [maxBinderDepth motive, maxBinderDepth proof]
   | .unitRec motive base target => maxList [maxBinderDepth motive, maxBinderDepth base, maxBinderDepth target]
   | .sigma domain codomain => maxList [maxBinderDepth domain, maxBinderDepth codomain + 1]
+  | .sigmaRec sigmaTy motive branch target =>
+      maxList [maxBinderDepth sigmaTy, maxBinderDepth motive,
+        maxBinderDepth branch, maxBinderDepth target]
   | .pair sigmaTy first second => maxList [maxBinderDepth sigmaTy, maxBinderDepth first, maxBinderDepth second]
   | .sum left right => maxList [maxBinderDepth left, maxBinderDepth right]
   | .inl sumTy value => maxList [maxBinderDepth sumTy, maxBinderDepth value]
@@ -1449,6 +1487,9 @@ def mapVarsDepthSafe (remaining : Nat) : RustTerm → Prop
   | .pair sigmaTy first second =>
       mapVarsDepthSafe remaining sigmaTy ∧ mapVarsDepthSafe remaining first ∧
         mapVarsDepthSafe remaining second
+  | .sigmaRec sigmaTy motive branch target =>
+      mapVarsDepthSafe remaining sigmaTy ∧ mapVarsDepthSafe remaining motive ∧
+        mapVarsDepthSafe remaining branch ∧ mapVarsDepthSafe remaining target
   | .sum left right | .inl left right | .inr left right =>
       mapVarsDepthSafe remaining left ∧ mapVarsDepthSafe remaining right
   | .sumRec motive leftCase rightCase target =>
@@ -1529,6 +1570,12 @@ def depthCheckedMapVars (remaining depth : Nat) (var : Nat → Nat → RustTerm)
       if remaining == 0 then none else do
         let codomain' ← depthCheckedMapVars (remaining - 1) (depth + 1) var codomain
         pure (.sigma domain' codomain')
+  | .sigmaRec sigmaTy motive branch target => do
+      let sigmaTy' ← depthCheckedMapVars remaining depth var sigmaTy
+      let motive' ← depthCheckedMapVars remaining depth var motive
+      let branch' ← depthCheckedMapVars remaining depth var branch
+      let target' ← depthCheckedMapVars remaining depth var target
+      pure (.sigmaRec sigmaTy' motive' branch' target')
   | .pair sigmaTy first second => do
       let sigmaTy' ← depthCheckedMapVars remaining depth var sigmaTy
       let first' ← depthCheckedMapVars remaining depth var first
@@ -1728,6 +1775,11 @@ def mapVarsIndexSafe (maxIndex amount depth : Nat) : RustTerm → Prop
       mapVarsIndexSafe maxIndex amount depth sigmaTy ∧
         mapVarsIndexSafe maxIndex amount depth first ∧
         mapVarsIndexSafe maxIndex amount depth second
+  | .sigmaRec sigmaTy motive branch target =>
+      mapVarsIndexSafe maxIndex amount depth sigmaTy ∧
+        mapVarsIndexSafe maxIndex amount depth motive ∧
+        mapVarsIndexSafe maxIndex amount depth branch ∧
+        mapVarsIndexSafe maxIndex amount depth target
   | .sum left right | .inl left right | .inr left right =>
       mapVarsIndexSafe maxIndex amount depth left ∧
         mapVarsIndexSafe maxIndex amount depth right
@@ -1753,6 +1805,11 @@ def shiftIndicesCheck (maxIndex amount depth : Nat) : RustTerm → Bool
   | .sigma domain codomain =>
       shiftIndicesCheck maxIndex amount depth domain &&
         shiftIndicesCheck maxIndex amount (depth + 1) codomain
+  | .sigmaRec sigmaTy motive branch target =>
+      shiftIndicesCheck maxIndex amount depth sigmaTy &&
+        shiftIndicesCheck maxIndex amount depth motive &&
+        shiftIndicesCheck maxIndex amount depth branch &&
+        shiftIndicesCheck maxIndex amount depth target
   | .letE _ ty value body =>
       shiftIndicesCheck maxIndex amount depth ty &&
         shiftIndicesCheck maxIndex amount depth value &&
@@ -1858,6 +1915,11 @@ def mapVarsSignedIndexSafe (maxIndex depth : Nat) (delta : Int) : RustTerm → P
       mapVarsSignedIndexSafe maxIndex depth delta sigmaTy ∧
         mapVarsSignedIndexSafe maxIndex depth delta first ∧
         mapVarsSignedIndexSafe maxIndex depth delta second
+  | .sigmaRec sigmaTy motive branch target =>
+      mapVarsSignedIndexSafe maxIndex depth delta sigmaTy ∧
+        mapVarsSignedIndexSafe maxIndex depth delta motive ∧
+        mapVarsSignedIndexSafe maxIndex depth delta branch ∧
+        mapVarsSignedIndexSafe maxIndex depth delta target
   | .sum left right | .inl left right | .inr left right =>
       mapVarsSignedIndexSafe maxIndex depth delta left ∧
         mapVarsSignedIndexSafe maxIndex depth delta right
@@ -1907,6 +1969,11 @@ def signedShiftIndicesCheck (maxIndex depth : Nat) (delta : Int) : RustTerm → 
       signedShiftIndicesCheck maxIndex depth delta target
   | .sigma domain codomain => signedShiftIndicesCheck maxIndex depth delta domain &&
       signedShiftIndicesCheck maxIndex (depth + 1) delta codomain
+  | .sigmaRec sigmaTy motive branch target =>
+      signedShiftIndicesCheck maxIndex depth delta sigmaTy &&
+        signedShiftIndicesCheck maxIndex depth delta motive &&
+        signedShiftIndicesCheck maxIndex depth delta branch &&
+        signedShiftIndicesCheck maxIndex depth delta target
   | .pair sigmaTy first second => signedShiftIndicesCheck maxIndex depth delta sigmaTy &&
       signedShiftIndicesCheck maxIndex depth delta first &&
       signedShiftIndicesCheck maxIndex depth delta second
@@ -2288,6 +2355,15 @@ theorem erase_lift (term : RustTerm) (cutoff amount : Nat) :
         MiniKernel.Term.sigma (MiniKernel.liftBy amount cutoff (erase domain))
           (MiniKernel.liftBy amount (cutoff + 1) (erase codomain))
       rw [ihd cutoff, ihc (cutoff + 1)]
+  | sigmaRec sigmaTy motive branch target ihSigma ihMotive ihBranch ihTarget =>
+      change MiniKernel.Term.sigmaRec (erase (lift sigmaTy cutoff amount))
+        (erase (lift motive cutoff amount)) (erase (lift branch cutoff amount))
+        (erase (lift target cutoff amount)) =
+        MiniKernel.Term.sigmaRec (MiniKernel.liftBy amount cutoff (erase sigmaTy))
+          (MiniKernel.liftBy amount cutoff (erase motive))
+          (MiniKernel.liftBy amount cutoff (erase branch))
+          (MiniKernel.liftBy amount cutoff (erase target))
+      rw [ihSigma cutoff, ihMotive cutoff, ihBranch cutoff, ihTarget cutoff]
   | pair sigmaTy first second ihs ihf ihsec =>
       change MiniKernel.Term.pair (erase (lift sigmaTy cutoff amount)) (erase (lift first cutoff amount))
         (erase (lift second cutoff amount)) =
@@ -3205,6 +3281,19 @@ theorem instantiateRuntimeTermAux_sumRec (context : RustRuntimeContext) (cutoff 
         (instantiateRuntimeTermAux context cutoff right)
         (instantiateRuntimeTermAux context cutoff target) := by
   induction context generalizing cutoff motive left right target with
+  | nil => rfl
+  | cons entry older ih =>
+      cases hvalue : entry.value <;>
+        simp [instantiateRuntimeTermAux, hvalue, MiniKernel.substAt, ih]
+
+theorem instantiateRuntimeTermAux_sigmaRec (context : RustRuntimeContext) (cutoff : Nat)
+    (sigmaTy motive branch target : MiniKernel.Term) :
+    instantiateRuntimeTermAux context cutoff (.sigmaRec sigmaTy motive branch target) =
+      .sigmaRec (instantiateRuntimeTermAux context cutoff sigmaTy)
+        (instantiateRuntimeTermAux context cutoff motive)
+        (instantiateRuntimeTermAux context cutoff branch)
+        (instantiateRuntimeTermAux context cutoff target) := by
+  induction context generalizing cutoff sigmaTy motive branch target with
   | nil => rfl
   | cons entry older ih =>
       cases hvalue : entry.value <;>
@@ -5706,6 +5795,9 @@ def substLiftDepths (term : RustTerm) (depth : Nat) : List Nat :=
   | .sumRec motive leftCase rightCase target =>
       substLiftDepths motive depth ++ substLiftDepths leftCase depth ++
         substLiftDepths rightCase depth ++ substLiftDepths target depth
+  | .sigmaRec sigmaTy motive branch target =>
+      substLiftDepths sigmaTy depth ++ substLiftDepths motive depth ++
+        substLiftDepths branch depth ++ substLiftDepths target depth
 
 /-- Every bound-variable callback reached by the recursive `mapVars`
 traversal, recorded in visitation order as `(index, binderDepth)`. -/
@@ -5744,6 +5836,9 @@ def mapVarsBoundCallbacks (term : RustTerm) (depth : Nat) : List (Nat × Nat) :=
   | .sumRec motive leftCase rightCase target =>
       mapVarsBoundCallbacks motive depth ++ mapVarsBoundCallbacks leftCase depth ++
         mapVarsBoundCallbacks rightCase depth ++ mapVarsBoundCallbacks target depth
+  | .sigmaRec sigmaTy motive branch target =>
+      mapVarsBoundCallbacks sigmaTy depth ++ mapVarsBoundCallbacks motive depth ++
+        mapVarsBoundCallbacks branch depth ++ mapVarsBoundCallbacks target depth
 
 /-- The callback trace visits every bound occurrence exactly once and in the
 same order as the structural variable-index collector. -/
@@ -6243,6 +6338,17 @@ theorem erase_substAt (replacement term : RustTerm) (depth : Nat) :
         MiniKernel.Term.sigma (MiniKernel.substAt (erase replacement) depth (erase domain))
           (MiniKernel.substAt (erase replacement) (depth + 1) (erase codomain))
       rw [ihd replacement depth, ihc replacement (depth + 1)]
+  | sigmaRec sigmaTy motive branch target ihSigma ihMotive ihBranch ihTarget =>
+      change MiniKernel.Term.sigmaRec (erase (substAt replacement sigmaTy depth))
+        (erase (substAt replacement motive depth))
+        (erase (substAt replacement branch depth))
+        (erase (substAt replacement target depth)) =
+        MiniKernel.Term.sigmaRec (MiniKernel.substAt (erase replacement) depth (erase sigmaTy))
+          (MiniKernel.substAt (erase replacement) depth (erase motive))
+          (MiniKernel.substAt (erase replacement) depth (erase branch))
+          (MiniKernel.substAt (erase replacement) depth (erase target))
+      rw [ihSigma replacement depth, ihMotive replacement depth,
+        ihBranch replacement depth, ihTarget replacement depth]
   | pair sigmaTy first second ihs ihf ihsec =>
       change MiniKernel.Term.pair (erase (substAt replacement sigmaTy depth))
         (erase (substAt replacement first depth)) (erase (substAt replacement second depth)) =
@@ -11741,6 +11847,9 @@ inductive RustRootStep : RustTerm → RustTerm → Prop where
       RustRootStep (.fst (.pair type first second)) first
   | sndPair (type first second : RustTerm) :
       RustRootStep (.snd (.pair type first second)) second
+  | sigmaRecPair (sigmaTy motive branch pairTy first second : RustTerm) :
+      RustRootStep (.sigmaRec sigmaTy motive branch (.pair pairTy first second))
+        (.app (.app branch first) second)
   | sumRecInl (motive left right sumType value : RustTerm) :
       RustRootStep (.sumRec motive left right (.inl sumType value)) (.app left value)
   | sumRecInr (motive left right sumType value : RustTerm) :
@@ -11799,6 +11908,7 @@ theorem RustRootStep.resolveNames
   | eqRecRefl => exact .eqRecRefl _ _ _ _ _ _ _
   | fstPair => exact .fstPair _ _ _
   | sndPair => exact .sndPair _ _ _
+  | sigmaRecPair => exact .sigmaRecPair _ _ _ _ _ _
   | sumRecInl => exact .sumRecInl _ _ _ _ _
   | sumRecInr => exact .sumRecInr _ _ _ _ _
   | unitRecStar => exact .unitRecStar _ _
@@ -11843,6 +11953,7 @@ theorem RustRootStep.resolveNamesAtDepth
   | eqRecRefl => exact .eqRecRefl _ _ _ _ _ _ _
   | fstPair => exact .fstPair _ _ _
   | sndPair => exact .sndPair _ _ _
+  | sigmaRecPair => exact .sigmaRecPair _ _ _ _ _ _
   | sumRecInl => exact .sumRecInl _ _ _ _ _
   | sumRecInr => exact .sumRecInr _ _ _ _ _
   | unitRecStar => exact .unitRecStar _ _
@@ -11860,6 +11971,8 @@ def rustRootContract : RustTerm → Option RustTerm
   | .eqRec _ _ _ proof _ (.refl _ _) => some proof
   | .fst (.pair _ first _) => some first
   | .snd (.pair _ _ second) => some second
+  | .sigmaRec _ _ branch (.pair _ first second) =>
+      some (.app (.app branch first) second)
   | .sumRec _ left _ (.inl _ value) => some (.app left value)
   | .sumRec _ _ right (.inr _ value) => some (.app right value)
   | .unitRec _ proof .star => some proof
@@ -11914,6 +12027,13 @@ theorem RustRootStep.of_rustRootContract {source target : RustTerm}
           have heq := Option.some.inj (by simpa [rustRootContract] using h)
           cases heq
           exact .sndPair _ _ _
+      | _ => simp [rustRootContract] at h
+  | sigmaRec sigmaTy motive branch targetTerm =>
+      cases targetTerm with
+      | pair pairTy first second =>
+          have heq := Option.some.inj (by simpa [rustRootContract] using h)
+          cases heq
+          exact .sigmaRecPair sigmaTy motive branch pairTy first second
       | _ => simp [rustRootContract] at h
   | sumRec motive left right targetTerm =>
       cases targetTerm with
@@ -11975,6 +12095,10 @@ theorem erase_rootStep {source target : RustTerm} (h : RustRootStep source targe
   | sndPair =>
       simpa [erase] using
         (MiniKernel.DependentPi.HeadStep.sndPair _ _ _)
+  | sigmaRecPair sigmaTy motive branch pairTy first second =>
+      simpa [erase] using
+        (MiniKernel.DependentPi.HeadStep.sigmaRecPair (erase sigmaTy) (erase pairTy)
+          (erase motive) (erase branch) (erase first) (erase second))
   | sumRecInl motive left right sumType value =>
       simpa [erase] using
         (MiniKernel.DependentPi.HeadStep.sumRecInl (erase motive) (erase left)
@@ -12019,6 +12143,10 @@ theorem erase_rootStep_toWhnfRootStep {source target : RustTerm}
       simpa [erase] using (MiniKernel.DependentPi.WhnfRootStep.fstPair _ _ _)
   | sndPair =>
       simpa [erase] using (MiniKernel.DependentPi.WhnfRootStep.sndPair _ _ _)
+  | sigmaRecPair sigmaTy motive branch pairTy first second =>
+      simpa [erase] using
+        (MiniKernel.DependentPi.WhnfRootStep.sigmaRecPair (erase sigmaTy) (erase pairTy)
+          (erase motive) (erase branch) (erase first) (erase second))
   | sumRecInl motive left right sumType value =>
       simpa [erase] using (MiniKernel.DependentPi.WhnfRootStep.sumRecInl
         (erase motive) (erase left) (erase right) (erase sumType) (erase value))
@@ -12061,6 +12189,11 @@ theorem RustRootStep.of_whnfRootStep {source target : MiniKernel.Term}
       simp [erase, reify]
   | sndPair ty first second =>
       refine ⟨reify target, .sndPair (reify ty) (reify first) (reify target), ?_⟩
+      simp [erase, reify]
+  | sigmaRecPair sigmaTy pairTy motive branch first second =>
+      refine ⟨.app (.app (reify branch) (reify first)) (reify second),
+        .sigmaRecPair (reify sigmaTy) (reify motive) (reify branch)
+          (reify pairTy) (reify first) (reify second), ?_⟩
       simp [erase, reify]
   | sumRecInl motive left right ty value =>
       refine ⟨.app (reify left) (reify value),
@@ -12172,6 +12305,10 @@ inductive RustCoreWhnfStep : RustTerm → RustTerm → Prop where
   | sumRecTarget {motive left right target target' : RustTerm} :
       RustCoreWhnfStep target target' →
       RustCoreWhnfStep (.sumRec motive left right target) (.sumRec motive left right target')
+  | sigmaRecTarget {sigmaTy motive branch target target' : RustTerm} :
+      RustCoreWhnfStep target target' →
+      RustCoreWhnfStep (.sigmaRec sigmaTy motive branch target)
+        (.sigmaRec sigmaTy motive branch target')
   | unitRecTarget {motive proof target target' : RustTerm} :
       RustCoreWhnfStep target target' →
       RustCoreWhnfStep (.unitRec motive proof target) (.unitRec motive proof target')
@@ -12191,6 +12328,7 @@ theorem erase_coreWhnfStep {source target : RustTerm} (h : RustCoreWhnfStep sour
   | fstTarget _ ih => simpa [erase] using MiniKernel.DependentPi.HeadStep.fstTarget ih
   | sndTarget _ ih => simpa [erase] using MiniKernel.DependentPi.HeadStep.sndTarget ih
   | sumRecTarget _ ih => simpa [erase] using MiniKernel.DependentPi.HeadStep.sumRecTarget ih
+  | sigmaRecTarget _ ih => simpa [erase] using MiniKernel.DependentPi.HeadStep.sigmaRecTarget ih
   | unitRecTarget _ ih => simpa [erase] using MiniKernel.DependentPi.HeadStep.unitRecTarget ih
   | emptyRecProof _ ih => simpa [erase] using MiniKernel.DependentPi.HeadStep.emptyRecProof ih
 
@@ -12780,6 +12918,10 @@ inductive LeanEnvWhnfEvalStep (environment : LeanEnvironment) :
       LeanEnvWhnfEvalStep environment target target' →
       LeanEnvWhnfEvalStep environment (.sumRec motive left right target)
         (.sumRec motive left right target')
+  | sigmaRecTarget {sigmaTy motive branch target target' : MiniKernel.Term} :
+      LeanEnvWhnfEvalStep environment target target' →
+      LeanEnvWhnfEvalStep environment (.sigmaRec sigmaTy motive branch target)
+        (.sigmaRec sigmaTy motive branch target')
   | unitRecTarget {motive proof target target' : MiniKernel.Term} :
       LeanEnvWhnfEvalStep environment target target' →
       LeanEnvWhnfEvalStep environment (.unitRec motive proof target)
@@ -12807,6 +12949,7 @@ theorem LeanEnvWhnfEvalStep.empty_toCompatibleStep
   | fstTarget _ ih => exact .fst ih
   | sndTarget _ ih => exact .snd ih
   | sumRecTarget _ ih => exact .sumRecTarget ih
+  | sigmaRecTarget _ ih => exact .sigmaRecTarget ih
   | unitRecTarget _ ih => exact .unitRecValue ih
   | emptyRecProof _ ih => exact .emptyRecProof ih
 
@@ -12825,6 +12968,7 @@ theorem LeanEnvWhnfEvalStep.substAt {environment : LeanEnvironment}
   | fstTarget _ ih => simpa [MiniKernel.substAt] using LeanEnvWhnfEvalStep.fstTarget ih
   | sndTarget _ ih => simpa [MiniKernel.substAt] using LeanEnvWhnfEvalStep.sndTarget ih
   | sumRecTarget _ ih => simpa [MiniKernel.substAt] using LeanEnvWhnfEvalStep.sumRecTarget ih
+  | sigmaRecTarget _ ih => simpa [MiniKernel.substAt] using LeanEnvWhnfEvalStep.sigmaRecTarget ih
   | unitRecTarget _ ih => simpa [MiniKernel.substAt] using LeanEnvWhnfEvalStep.unitRecTarget ih
   | emptyRecProof _ ih => simpa [MiniKernel.substAt] using LeanEnvWhnfEvalStep.emptyRecProof ih
 
@@ -13151,6 +13295,10 @@ inductive RustEnvWhnfStep (environment : RustEnvironment) :
       RustEnvWhnfStep environment target target' →
       RustEnvWhnfStep environment (.sumRec motive left right target)
         (.sumRec motive left right target')
+  | sigmaRecTarget {sigmaTy motive branch target target' : RustTerm} :
+      RustEnvWhnfStep environment target target' →
+      RustEnvWhnfStep environment (.sigmaRec sigmaTy motive branch target)
+        (.sigmaRec sigmaTy motive branch target')
   | unitRecTarget {motive proof target target' : RustTerm} :
       RustEnvWhnfStep environment target target' →
       RustEnvWhnfStep environment (.unitRec motive proof target)
@@ -13184,6 +13332,10 @@ inductive LeanEnvWhnfStep (environment : LeanEnvironment) :
       LeanEnvWhnfStep environment target target' →
       LeanEnvWhnfStep environment (.sumRec motive left right target)
         (.sumRec motive left right target')
+  | sigmaRecTarget {sigmaTy motive branch target target' : MiniKernel.Term} :
+      LeanEnvWhnfStep environment target target' →
+      LeanEnvWhnfStep environment (.sigmaRec sigmaTy motive branch target)
+        (.sigmaRec sigmaTy motive branch target')
   | unitRecTarget {motive proof target target' : MiniKernel.Term} :
       LeanEnvWhnfStep environment target target' →
       LeanEnvWhnfStep environment (.unitRec motive proof target)
@@ -13216,6 +13368,8 @@ theorem LeanEnvWhnfStep.substAt {environment : LeanEnvironment}
       simpa [MiniKernel.substAt] using LeanEnvWhnfStep.sndTarget ih
   | sumRecTarget _ ih =>
       simpa [MiniKernel.substAt] using LeanEnvWhnfStep.sumRecTarget ih
+  | sigmaRecTarget _ ih =>
+      simpa [MiniKernel.substAt] using LeanEnvWhnfStep.sigmaRecTarget ih
   | unitRecTarget _ ih =>
       simpa [MiniKernel.substAt] using LeanEnvWhnfStep.unitRecTarget ih
   | emptyRecProof _ ih =>
@@ -13264,6 +13418,7 @@ theorem LeanEnvWhnfStep.empty_toHeadStep {source target : MiniKernel.Term}
   | fstTarget _ ih => exact .fstTarget ih
   | sndTarget _ ih => exact .sndTarget ih
   | sumRecTarget _ ih => exact .sumRecTarget ih
+  | sigmaRecTarget _ ih => exact .sigmaRecTarget ih
   | unitRecTarget _ ih => exact .unitRecTarget ih
   | emptyRecProof _ ih => exact .emptyRecProof ih
 
@@ -13279,6 +13434,7 @@ theorem erase_envWhnfStep {environment : RustEnvironment} {source target : RustT
   | fstTarget _ ih => simpa [erase] using LeanEnvWhnfStep.fstTarget ih
   | sndTarget _ ih => simpa [erase] using LeanEnvWhnfStep.sndTarget ih
   | sumRecTarget _ ih => simpa [erase] using LeanEnvWhnfStep.sumRecTarget ih
+  | sigmaRecTarget _ ih => simpa [erase] using LeanEnvWhnfStep.sigmaRecTarget ih
   | unitRecTarget _ ih => simpa [erase] using LeanEnvWhnfStep.unitRecTarget ih
   | emptyRecProof _ ih => simpa [erase] using LeanEnvWhnfStep.emptyRecProof ih
 
@@ -13295,6 +13451,7 @@ theorem erase_envWhnfStep_toEval {environment : RustEnvironment}
   | fstTarget _ ih => simpa [erase] using LeanEnvWhnfEvalStep.fstTarget ih
   | sndTarget _ ih => simpa [erase] using LeanEnvWhnfEvalStep.sndTarget ih
   | sumRecTarget _ ih => simpa [erase] using LeanEnvWhnfEvalStep.sumRecTarget ih
+  | sigmaRecTarget _ ih => simpa [erase] using LeanEnvWhnfEvalStep.sigmaRecTarget ih
   | unitRecTarget _ ih => simpa [erase] using LeanEnvWhnfEvalStep.unitRecTarget ih
   | emptyRecProof _ ih => simpa [erase] using LeanEnvWhnfEvalStep.emptyRecProof ih
 
@@ -13548,6 +13705,10 @@ inductive RustRuntimeWhnfStep (context : RustRuntimeContext)
       RustRuntimeWhnfStep context environment target target' →
       RustRuntimeWhnfStep context environment (.sumRec motive left right target)
         (.sumRec motive left right target')
+  | sigmaRecTarget {sigmaTy motive branch target target' : RustTerm} :
+      RustRuntimeWhnfStep context environment target target' →
+      RustRuntimeWhnfStep context environment (.sigmaRec sigmaTy motive branch target)
+        (.sigmaRec sigmaTy motive branch target')
   | unitRecTarget {motive proof target target' : RustTerm} :
       RustRuntimeWhnfStep context environment target target' →
       RustRuntimeWhnfStep context environment (.unitRec motive proof target)
@@ -13587,6 +13748,8 @@ theorem SuccessfulValidationTrace.envWhnfStep_resolves
       simpa [resolveGlobalNames] using RustRuntimeWhnfStep.sndTarget ih
   | sumRecTarget _ ih =>
       simpa [resolveGlobalNames] using RustRuntimeWhnfStep.sumRecTarget ih
+  | sigmaRecTarget _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.sigmaRecTarget ih
   | unitRecTarget _ ih =>
       simpa [resolveGlobalNames] using RustRuntimeWhnfStep.unitRecTarget ih
   | emptyRecProof _ ih =>
@@ -13624,6 +13787,8 @@ theorem SuccessfulValidationTrace.envWhnfStep_resolves_underLocals
       simpa [resolveGlobalNames] using RustRuntimeWhnfStep.sndTarget ih
   | sumRecTarget _ ih =>
       simpa [resolveGlobalNames] using RustRuntimeWhnfStep.sumRecTarget ih
+  | sigmaRecTarget _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.sigmaRecTarget ih
   | unitRecTarget _ ih =>
       simpa [resolveGlobalNames] using RustRuntimeWhnfStep.unitRecTarget ih
   | emptyRecProof _ ih =>
@@ -13667,6 +13832,8 @@ theorem SuccessfulValidationTrace.runtimeWhnfStep_resolves_underLocals
       simpa [resolveGlobalNames] using RustRuntimeWhnfStep.sndTarget ih
   | sumRecTarget _ ih =>
       simpa [resolveGlobalNames] using RustRuntimeWhnfStep.sumRecTarget ih
+  | sigmaRecTarget _ ih =>
+      simpa [resolveGlobalNames] using RustRuntimeWhnfStep.sigmaRecTarget ih
   | unitRecTarget _ ih =>
       simpa [resolveGlobalNames] using RustRuntimeWhnfStep.unitRecTarget ih
   | emptyRecProof _ ih =>
@@ -13701,6 +13868,10 @@ inductive LeanRuntimeWhnfStep (environment : LeanEnvironment) :
       LeanRuntimeWhnfStep environment target target' →
       LeanRuntimeWhnfStep environment (.sumRec motive left right target)
         (.sumRec motive left right target')
+  | sigmaRecTarget {sigmaTy motive branch target target' : MiniKernel.Term} :
+      LeanRuntimeWhnfStep environment target target' →
+      LeanRuntimeWhnfStep environment (.sigmaRec sigmaTy motive branch target)
+        (.sigmaRec sigmaTy motive branch target')
   | unitRecTarget {motive proof target target' : MiniKernel.Term} :
       LeanRuntimeWhnfStep environment target target' →
       LeanRuntimeWhnfStep environment (.unitRec motive proof target)
@@ -13741,6 +13912,10 @@ inductive LeanRuntimeWhnfEvalStep (environment : LeanEnvironment) :
       LeanRuntimeWhnfEvalStep environment target target' →
       LeanRuntimeWhnfEvalStep environment (.sumRec motive left right target)
         (.sumRec motive left right target')
+  | sigmaRecTarget {sigmaTy motive branch target target' : MiniKernel.Term} :
+      LeanRuntimeWhnfEvalStep environment target target' →
+      LeanRuntimeWhnfEvalStep environment (.sigmaRec sigmaTy motive branch target)
+        (.sigmaRec sigmaTy motive branch target')
   | unitRecTarget {motive proof target target' : MiniKernel.Term} :
       LeanRuntimeWhnfEvalStep environment target target' →
       LeanRuntimeWhnfEvalStep environment (.unitRec motive proof target)
@@ -13783,6 +13958,10 @@ inductive LeanRuntimeWhnfEvalStepIn (context : RustRuntimeContext)
       LeanRuntimeWhnfEvalStepIn context environment target target' →
       LeanRuntimeWhnfEvalStepIn context environment
         (.sumRec motive left right target) (.sumRec motive left right target')
+  | sigmaRecTarget {sigmaTy motive branch target target' : MiniKernel.Term} :
+      LeanRuntimeWhnfEvalStepIn context environment target target' →
+      LeanRuntimeWhnfEvalStepIn context environment
+        (.sigmaRec sigmaTy motive branch target) (.sigmaRec sigmaTy motive branch target')
   | unitRecTarget {motive proof target target' : MiniKernel.Term} :
       LeanRuntimeWhnfEvalStepIn context environment target target' →
       LeanRuntimeWhnfEvalStepIn context environment (.unitRec motive proof target)
@@ -13829,6 +14008,10 @@ theorem RustEnvWhnfStep.of_LeanEnvWhnfEvalStep
       obtain ⟨rustTarget, hstep', hsource, htarget⟩ := ih
       exact ⟨.sumRec (reify _) (reify _) (reify _) rustTarget,
         .sumRecTarget hstep', by simpa using hsource, by simpa [erase] using htarget⟩
+  | sigmaRecTarget _ ih =>
+      obtain ⟨rustTarget, hstep', hsource, htarget⟩ := ih
+      exact ⟨.sigmaRec (reify _) (reify _) (reify _) rustTarget,
+        .sigmaRecTarget hstep', by simpa using hsource, by simpa [erase] using htarget⟩
   | unitRecTarget _ ih =>
       obtain ⟨rustTarget, hstep', hsource, htarget⟩ := ih
       exact ⟨.unitRec (reify _) (reify _) rustTarget, .unitRecTarget hstep',
@@ -13881,6 +14064,10 @@ theorem RustRuntimeWhnfStep.of_LeanRuntimeWhnfEvalStepIn
       obtain ⟨rustTarget, hstep', hsource, htarget⟩ := ih
       exact ⟨.sumRec (reify _) (reify _) (reify _) rustTarget,
         .sumRecTarget hstep', by simpa using hsource, by simpa [erase] using htarget⟩
+  | sigmaRecTarget _ ih =>
+      obtain ⟨rustTarget, hstep', hsource, htarget⟩ := ih
+      exact ⟨.sigmaRec (reify _) (reify _) (reify _) rustTarget,
+        .sigmaRecTarget hstep', by simpa using hsource, by simpa [erase] using htarget⟩
   | unitRecTarget _ ih =>
       obtain ⟨rustTarget, hstep', hsource, htarget⟩ := ih
       exact ⟨.unitRec (reify _) (reify _) rustTarget, .unitRecTarget hstep',
@@ -13906,6 +14093,7 @@ theorem erase_runtimeWhnfStepIn {context : RustRuntimeContext}
   | fstTarget _ ih => simpa [erase] using LeanRuntimeWhnfEvalStepIn.fstTarget ih
   | sndTarget _ ih => simpa [erase] using LeanRuntimeWhnfEvalStepIn.sndTarget ih
   | sumRecTarget _ ih => simpa [erase] using LeanRuntimeWhnfEvalStepIn.sumRecTarget ih
+  | sigmaRecTarget _ ih => simpa [erase] using LeanRuntimeWhnfEvalStepIn.sigmaRecTarget ih
   | unitRecTarget _ ih => simpa [erase] using LeanRuntimeWhnfEvalStepIn.unitRecTarget ih
   | emptyRecProof _ ih => simpa [erase] using LeanRuntimeWhnfEvalStepIn.emptyRecProof ih
 
@@ -13968,6 +14156,13 @@ theorem RustRuntimeWhnfStep.instantiation_step_or_eq
           using LeanRuntimeWhnfStep.sumRecTarget hstep
       · right
         simpa [instantiateRuntimeTerm, erase, instantiateRuntimeTermAux_sumRec] using heq
+  | sigmaRecTarget _ ih =>
+      rcases ih with hstep | heq
+      · left
+        simpa [instantiateRuntimeTerm, erase, instantiateRuntimeTermAux_sigmaRec]
+          using LeanRuntimeWhnfStep.sigmaRecTarget hstep
+      · right
+        simpa [instantiateRuntimeTerm, erase, instantiateRuntimeTermAux_sigmaRec] using heq
   | unitRecTarget _ ih =>
       rcases ih with hstep | heq
       · left
@@ -14041,6 +14236,13 @@ theorem RustRuntimeWhnfStep.instantiation_step_or_eq_eval
             LeanRuntimeWhnfEvalStep.sumRecTarget hstep)
       · exact Or.inr (by
           simpa [instantiateRuntimeTerm, erase, instantiateRuntimeTermAux_sumRec] using heq)
+  | sigmaRecTarget _ ih =>
+      rcases ih with hstep | heq
+      · exact Or.inl (by
+          simpa [instantiateRuntimeTerm, erase, instantiateRuntimeTermAux_sigmaRec] using
+            LeanRuntimeWhnfEvalStep.sigmaRecTarget hstep)
+      · exact Or.inr (by
+          simpa [instantiateRuntimeTerm, erase, instantiateRuntimeTermAux_sigmaRec] using heq)
   | unitRecTarget _ ih =>
       rcases ih with hstep | heq
       · exact Or.inl (by
@@ -14115,6 +14317,13 @@ theorem RustRuntimeWhnfStep.instantiation_envStep_or_eq
             LeanEnvWhnfEvalStep.sumRecTarget hstep)
       · exact Or.inr (by
           simpa [instantiateRuntimeTerm, erase, instantiateRuntimeTermAux_sumRec] using heq)
+  | sigmaRecTarget _ ih =>
+      rcases ih with hstep | heq
+      · exact Or.inl (by
+          simpa [instantiateRuntimeTerm, erase, instantiateRuntimeTermAux_sigmaRec] using
+            LeanEnvWhnfEvalStep.sigmaRecTarget hstep)
+      · exact Or.inr (by
+          simpa [instantiateRuntimeTerm, erase, instantiateRuntimeTermAux_sigmaRec] using heq)
   | unitRecTarget _ ih =>
       rcases ih with hstep | heq
       · exact Or.inl (by
@@ -14145,6 +14354,7 @@ theorem erase_runtimeWhnfStep {context : RustRuntimeContext}
   | fstTarget _ ih => simpa [erase] using LeanRuntimeWhnfStep.fstTarget ih
   | sndTarget _ ih => simpa [erase] using LeanRuntimeWhnfStep.sndTarget ih
   | sumRecTarget _ ih => simpa [erase] using LeanRuntimeWhnfStep.sumRecTarget ih
+  | sigmaRecTarget _ ih => simpa [erase] using LeanRuntimeWhnfStep.sigmaRecTarget ih
   | unitRecTarget _ ih => simpa [erase] using LeanRuntimeWhnfStep.unitRecTarget ih
   | emptyRecProof _ ih => simpa [erase] using LeanRuntimeWhnfStep.emptyRecProof ih
 
@@ -14581,6 +14791,15 @@ theorem RustRuntimeWhnfMultiStep.sumRecTarget {context : RustRuntimeContext}
   | refl => exact .refl _
   | tail hstep _ ih => exact .tail (.sumRecTarget hstep) ih
 
+theorem RustRuntimeWhnfMultiStep.sigmaRecTarget {context : RustRuntimeContext}
+    {environment : RustEnvironment} {sigmaTy motive branch target target' : RustTerm}
+    (h : RustRuntimeWhnfMultiStep context environment target target') :
+    RustRuntimeWhnfMultiStep context environment
+      (.sigmaRec sigmaTy motive branch target) (.sigmaRec sigmaTy motive branch target') := by
+  induction h with
+  | refl => exact .refl _
+  | tail hstep _ ih => exact .tail (.sigmaRecTarget hstep) ih
+
 theorem RustRuntimeWhnfMultiStep.unitRecTarget {context : RustRuntimeContext}
     {environment : RustEnvironment} {motive proof target target' : RustTerm}
     (h : RustRuntimeWhnfMultiStep context environment target target') :
@@ -14719,6 +14938,35 @@ theorem RustRuntimeWhnfMultiStep.sumRecInlBranch {context : RustRuntimeContext}
     (context := context) (environment := environment)
     (.environment (.core (.sumRecInl motive left right sumType value))) hcontinue
   exact htarget'.trans hcontract
+
+theorem RustRuntimeWhnfMultiStep.sigmaRecPairBranch {context : RustRuntimeContext}
+    {environment : RustEnvironment}
+    {sigmaTy motive branch target pairTy first second result : RustTerm}
+    (htarget : RustRuntimeWhnfMultiStep context environment target
+      (.pair pairTy first second))
+    (hcontinue : RustRuntimeWhnfMultiStep context environment
+      (.app (.app branch first) second) result) :
+    RustRuntimeWhnfMultiStep context environment (.sigmaRec sigmaTy motive branch target)
+      result := by
+  have htarget' := RustRuntimeWhnfMultiStep.sigmaRecTarget
+    (sigmaTy := sigmaTy) (motive := motive) (branch := branch) htarget
+  have hcontract := RustRuntimeWhnfMultiStep.rootBranch
+    (context := context) (environment := environment)
+    (.environment (.core (.sigmaRecPair sigmaTy motive branch pairTy first second))) hcontinue
+  exact htarget'.trans hcontract
+
+theorem RustRuntimeWhnfMultiStep.sigmaRecStuckBranch {context : RustRuntimeContext}
+    {environment : RustEnvironment} {sigmaTy motive branch target target' : RustTerm}
+    (htarget : RustRuntimeWhnfMultiStep context environment target target')
+    (hstop : rustRuntimeRootContract context environment
+      (.sigmaRec sigmaTy motive branch target') = none) :
+    RustRuntimeWhnfMultiStep context environment (.sigmaRec sigmaTy motive branch target)
+      (.sigmaRec sigmaTy motive branch target') ∧
+      ∀ next, ¬ RustRuntimeRootStep context environment
+        (.sigmaRec sigmaTy motive branch target') next :=
+  ⟨RustRuntimeWhnfMultiStep.sigmaRecTarget
+      (sigmaTy := sigmaTy) (motive := motive) (branch := branch) htarget,
+    (RustRuntimeRootStep.none_iff_noStep _).mp hstop⟩
 
 theorem RustRuntimeWhnfMultiStep.sumRecInrBranch {context : RustRuntimeContext}
     {environment : RustEnvironment} {motive left right target sumType value result : RustTerm}

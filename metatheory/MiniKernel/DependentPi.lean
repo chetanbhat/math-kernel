@@ -1555,6 +1555,13 @@ inductive HeadStep : CoreTerm → CoreTerm → Prop where
       HeadStep pair pair' → HeadStep (.snd pair) (.snd pair')
   | sndPair (type first second : CoreTerm) :
       HeadStep (.snd (.pair type first second)) second
+  | sigmaRecTarget {sigmaTy motive branch target target' : CoreTerm} :
+      HeadStep target target' →
+      HeadStep (.sigmaRec sigmaTy motive branch target)
+        (.sigmaRec sigmaTy motive branch target')
+  | sigmaRecPair (sigmaTy pairTy motive branch first second : CoreTerm) :
+      HeadStep (.sigmaRec sigmaTy motive branch (.pair pairTy first second))
+        (.app (.app branch first) second)
   | sumRecTarget {motive left right target target' : CoreTerm} :
       HeadStep target target' →
       HeadStep (.sumRec motive left right target) (.sumRec motive left right target')
@@ -1593,6 +1600,9 @@ inductive WhnfRootStep : CoreTerm → CoreTerm → Prop where
       WhnfRootStep (.fst (.pair type first second)) first
   | sndPair (type first second : CoreTerm) :
       WhnfRootStep (.snd (.pair type first second)) second
+  | sigmaRecPair (sigmaTy pairTy motive branch first second : CoreTerm) :
+      WhnfRootStep (.sigmaRec sigmaTy motive branch (.pair pairTy first second))
+        (.app (.app branch first) second)
   | sumRecInl (motive left right type value : CoreTerm) :
       WhnfRootStep (.sumRec motive left right (.inl type value)) (.app left value)
   | sumRecInr (motive left right type value : CoreTerm) :
@@ -1622,6 +1632,7 @@ theorem WhnfRootStep.toHeadStep {source target : CoreTerm}
   | sndPair _ _ _ => exact .sndPair _ _ _
   | sumRecInl _ _ _ _ _ => exact .sumRecInl _ _ _ _ _
   | sumRecInr _ _ _ _ _ => exact .sumRecInr _ _ _ _ _
+  | sigmaRecPair _ _ _ _ _ _ => exact .sigmaRecPair _ _ _ _ _ _
   | unitRecStar _ _ => exact .unitRecStar _ _
   | natRecZero _ _ _ => exact .natRecZero _ _ _
   | natRecSucc _ _ _ _ => exact .natRecSucc _ _ _ _
@@ -1692,6 +1703,8 @@ theorem WhnfRootStep.substAt {source target : CoreTerm}
       simpa only [_root_.MiniKernel.substAt] using (WhnfRootStep.sumRecInl _ _ _ _ _)
   | sumRecInr _ _ _ _ _ =>
       simpa only [_root_.MiniKernel.substAt] using (WhnfRootStep.sumRecInr _ _ _ _ _)
+  | sigmaRecPair _ _ _ _ _ _ =>
+      simpa only [_root_.MiniKernel.substAt] using (WhnfRootStep.sigmaRecPair _ _ _ _ _ _)
   | unitRecStar _ _ =>
       simpa only [_root_.MiniKernel.substAt] using (WhnfRootStep.unitRecStar _ _)
   | natRecZero _ _ _ =>
@@ -1792,6 +1805,22 @@ inductive CompatibleStep : CoreTerm → CoreTerm → Prop where
       CompatibleStep (.fst pair) (.fst pair')
   | snd {pair pair' : CoreTerm} : CompatibleStep pair pair' →
       CompatibleStep (.snd pair) (.snd pair')
+  | sigmaRecSigmaTy {sigmaTy sigmaTy' motive branch target : CoreTerm} :
+      CompatibleStep sigmaTy sigmaTy' →
+      CompatibleStep (.sigmaRec sigmaTy motive branch target)
+        (.sigmaRec sigmaTy' motive branch target)
+  | sigmaRecMotive {sigmaTy motive motive' branch target : CoreTerm} :
+      CompatibleStep motive motive' →
+      CompatibleStep (.sigmaRec sigmaTy motive branch target)
+        (.sigmaRec sigmaTy motive' branch target)
+  | sigmaRecBranch {sigmaTy motive branch branch' target : CoreTerm} :
+      CompatibleStep branch branch' →
+      CompatibleStep (.sigmaRec sigmaTy motive branch target)
+        (.sigmaRec sigmaTy motive branch' target)
+  | sigmaRecTarget {sigmaTy motive branch target target' : CoreTerm} :
+      CompatibleStep target target' →
+      CompatibleStep (.sigmaRec sigmaTy motive branch target)
+        (.sigmaRec sigmaTy motive branch target')
   | sumLeft {left left' right : CoreTerm} : CompatibleStep left left' →
       CompatibleStep (.sum left right) (.sum left' right)
   | sumRight {left right right' : CoreTerm} : CompatibleStep right right' →
@@ -1962,6 +1991,18 @@ inductive BetaParallel : CoreTerm → CoreTerm → Prop where
       BetaParallel motive motive' → BetaParallel left left' →
       BetaParallel right right' → BetaParallel type type' → BetaParallel value value' →
       BetaParallel (.sumRec motive left right (.inr type value)) (.app right' value')
+  | sigmaRec {sigmaTy sigmaTy' motive motive' branch branch' target target' : CoreTerm} :
+      BetaParallel sigmaTy sigmaTy' → BetaParallel motive motive' →
+      BetaParallel branch branch' → BetaParallel target target' →
+      BetaParallel (.sigmaRec sigmaTy motive branch target)
+        (.sigmaRec sigmaTy' motive' branch' target')
+  | sigmaRecPair {sigmaTy sigmaTy' motive motive' branch branch' pairTy pairTy'
+      first first' second second' : CoreTerm} :
+      BetaParallel sigmaTy sigmaTy' → BetaParallel motive motive' →
+      BetaParallel branch branch' → BetaParallel pairTy pairTy' → BetaParallel first first' →
+      BetaParallel second second' →
+      BetaParallel (.sigmaRec sigmaTy motive branch (.pair pairTy first second))
+        (.app (.app branch' first') second')
 
 def BetaParallel.development : CoreTerm → CoreTerm
   | .sort level => .sort level
@@ -1975,6 +2016,11 @@ def BetaParallel.development : CoreTerm → CoreTerm
   | .letE _ value body =>
       _root_.MiniKernel.substTop (development value) (development body)
   | .sigma domain codomain => .sigma (development domain) (development codomain)
+  | .sigmaRec sigmaTy motive branch (.pair _ first second) =>
+      .app (.app (development branch) (development first)) (development second)
+  | .sigmaRec sigmaTy motive branch target =>
+      .sigmaRec (development sigmaTy) (development motive) (development branch)
+        (development target)
   | .natTy => .natTy
   | .zero => .zero
   | .natLit 0 => .zero
@@ -2074,6 +2120,23 @@ theorem BetaParallel.development_reachable (term : CoreTerm) :
           simp only [development]
           exact .sigma (ih (sizeOf domain) (by rw [← hsize]; simp_wf <;> omega) domain rfl)
             (ih (sizeOf codomain) (by rw [← hsize]; simp_wf <;> omega) codomain rfl)
+      | sigmaRec sigmaTy motive branch target =>
+          have hsigma := ih (sizeOf sigmaTy) (by rw [← hsize]; simp_wf <;> omega) sigmaTy rfl
+          have hmotive := ih (sizeOf motive) (by rw [← hsize]; simp_wf <;> omega) motive rfl
+          have hbranch := ih (sizeOf branch) (by rw [← hsize]; simp_wf <;> omega) branch rfl
+          by_cases hpair : ∃ pairTy first second, target = .pair pairTy first second
+          · obtain ⟨pairTy, first, second, rfl⟩ := hpair
+            have hfirst := ih (sizeOf first) (by rw [← hsize]; simp_wf <;> omega) first rfl
+            have hsecond := ih (sizeOf second) (by rw [← hsize]; simp_wf <;> omega) second rfl
+            simp only [development]
+            exact .sigmaRecPair hsigma hmotive hbranch (.refl pairTy) hfirst hsecond
+          · have htarget := ih (sizeOf target) (by rw [← hsize]; simp_wf <;> omega) target rfl
+            have hdev : development (.sigmaRec sigmaTy motive branch target) =
+                .sigmaRec (development sigmaTy) (development motive)
+                  (development branch) (development target) := by
+              cases target <;> simp_all [development]
+            rw [hdev]
+            exact .sigmaRec hsigma hmotive hbranch htarget
       | natTy => simp [development]; exact .refl _
       | zero => simp [development]; exact .refl _
       | natLit value =>
@@ -2304,6 +2367,11 @@ theorem HeadStep.toBetaParallel {source target : CoreTerm}
   | sndTarget _ ih => exact .snd ih
   | sndPair type first second =>
       exact .sndPair (.refl type) (.refl first) (.refl second)
+  | sigmaRecTarget _ ih =>
+      exact .sigmaRec (.refl _) (.refl _) (.refl _) ih
+  | sigmaRecPair sigmaTy pairTy motive branch first second =>
+      exact .sigmaRecPair (.refl sigmaTy) (.refl motive) (.refl branch)
+        (.refl pairTy) (.refl first) (.refl second)
   | sumRecTarget _ ih => exact .sumRec (.refl _) (.refl _) (.refl _) ih
   | sumRecInl motive left right type value =>
       exact .sumRecInl (.refl motive) (.refl left) (.refl right)
@@ -2334,6 +2402,10 @@ theorem CompatibleStep.toBetaParallel {source target : CoreTerm}
   | letBody _ ih => exact .letE (.refl _) (.refl _) ih
   | sigmaDomain _ ih => exact .sigma ih (.refl _)
   | sigmaCodomain _ ih => exact .sigma (.refl _) ih
+  | sigmaRecSigmaTy _ ih => exact .sigmaRec ih (.refl _) (.refl _) (.refl _)
+  | sigmaRecMotive _ ih => exact .sigmaRec (.refl _) ih (.refl _) (.refl _)
+  | sigmaRecBranch _ ih => exact .sigmaRec (.refl _) (.refl _) ih (.refl _)
+  | sigmaRecTarget _ ih => exact .sigmaRec (.refl _) (.refl _) (.refl _) ih
   | succ _ ih => exact .succ ih
   | natRecMotive _ ih => exact .natRec ih (.refl _) (.refl _) (.refl _)
   | natRecBase _ ih => exact .natRec (.refl _) ih (.refl _) (.refl _)
@@ -2545,6 +2617,13 @@ theorem BetaParallel.liftBy {source target : CoreTerm}
       simpa [_root_.MiniKernel.liftBy] using BetaParallel.sumRec
         (ihm amount cutoff) (ihl amount cutoff) (ihr amount cutoff)
         (iht amount cutoff)
+  | sigmaRec hs hm hb ht ihs ihm ihb iht =>
+      simpa [_root_.MiniKernel.liftBy] using BetaParallel.sigmaRec
+        (ihs amount cutoff) (ihm amount cutoff) (ihb amount cutoff) (iht amount cutoff)
+  | sigmaRecPair hs hm hb hp ha hx ihs ihm ihb ihp iha ihx =>
+      simpa [_root_.MiniKernel.liftBy] using BetaParallel.sigmaRecPair
+        (ihs amount cutoff) (ihm amount cutoff) (ihb amount cutoff)
+        (ihp amount cutoff) (iha amount cutoff) (ihx amount cutoff)
   | sumRecInl hm hl hr ht hv ihm ihl ihr iht ihv =>
       simpa [_root_.MiniKernel.liftBy] using BetaParallel.sumRecInl
         (ihm amount cutoff) (ihl amount cutoff) (ihr amount cutoff)
@@ -2700,6 +2779,15 @@ theorem BetaParallel.substAt_same {source target replacement : CoreTerm}
   | sumRec hm hl hr ht ihm ihl ihr iht =>
       simpa [_root_.MiniKernel.substAt] using BetaParallel.sumRec (ihm (replacement := replacement) depth)
         (ihl (replacement := replacement) depth) (ihr (replacement := replacement) depth) (iht (replacement := replacement) depth)
+  | sigmaRec hs hm hb ht ihs ihm ihb iht =>
+      simpa [_root_.MiniKernel.substAt] using BetaParallel.sigmaRec
+        (ihs (replacement := replacement) depth) (ihm (replacement := replacement) depth)
+        (ihb (replacement := replacement) depth) (iht (replacement := replacement) depth)
+  | sigmaRecPair hs hm hb hp ha hx ihs ihm ihb ihp iha ihx =>
+      simpa [_root_.MiniKernel.substAt] using BetaParallel.sigmaRecPair
+        (ihs (replacement := replacement) depth) (ihm (replacement := replacement) depth)
+        (ihb (replacement := replacement) depth) (ihp (replacement := replacement) depth)
+        (iha (replacement := replacement) depth) (ihx (replacement := replacement) depth)
   | sumRecInl hm hl hr ht hv ihm ihl ihr iht ihv =>
       simpa [_root_.MiniKernel.substAt] using BetaParallel.sumRecInl
         (ihm (replacement := replacement) depth) (ihl (replacement := replacement) depth)
@@ -2737,6 +2825,8 @@ theorem BetaParallel.substAt_related {source target replacement replacement' : C
       | pi a b iha ihb => exact .pi (iha depth) (ihb (depth + 1))
       | letE a v b iha ihv ihb => exact .letE (iha depth) (ihv depth) (ihb (depth + 1))
       | sigma a b iha ihb => exact .sigma (iha depth) (ihb (depth + 1))
+      | sigmaRec s m c p ihs ihm ihc ihp =>
+          exact .sigmaRec (ihs depth) (ihm depth) (ihc depth) (ihp depth)
       | succ n ih => exact .succ (ih depth)
       | natRec m z st n ihm ihz ihst ihn => exact .natRec (ihm depth) (ihz depth) (ihst depth) (ihn depth)
       | eq a x y iha ihx ihy => exact .eq (iha depth) (ihx depth) (ihy depth)
@@ -2893,6 +2983,14 @@ theorem BetaParallel.substAt_related {source target replacement replacement' : C
   | sumRec hm hl hr ht ihm ihl ihr iht =>
       simpa [_root_.MiniKernel.substAt] using BetaParallel.sumRec (ihm (replacement := replacement) (replacement' := replacement') (hreplacement := hreplacement) depth)
         (ihl (replacement := replacement) (replacement' := replacement') (hreplacement := hreplacement) depth) (ihr (replacement := replacement) (replacement' := replacement') (hreplacement := hreplacement) depth) (iht (replacement := replacement) (replacement' := replacement') (hreplacement := hreplacement) depth)
+  | sigmaRec hs hm hb ht ihs ihm ihb iht =>
+      simpa [_root_.MiniKernel.substAt] using BetaParallel.sigmaRec
+        (ihs hreplacement depth) (ihm hreplacement depth)
+        (ihb hreplacement depth) (iht hreplacement depth)
+  | sigmaRecPair hs hm hb hp ha hx ihs ihm ihb ihp iha ihx =>
+      simpa [_root_.MiniKernel.substAt] using BetaParallel.sigmaRecPair
+        (ihs hreplacement depth) (ihm hreplacement depth) (ihb hreplacement depth)
+        (ihp hreplacement depth) (iha hreplacement depth) (ihx hreplacement depth)
   | sumRecInl hm hl hr ht hv ihm ihl ihr iht ihv =>
       simpa [_root_.MiniKernel.substAt] using BetaParallel.sumRecInl
         (ihm hreplacement depth) (ihl hreplacement depth) (ihr hreplacement depth)
@@ -3010,7 +3108,8 @@ def BetaParallel.triangle_natRec
       .letE _ _ _ | .sigma _ _ | .natTy | .natRec _ _ _ _ |
       .eq _ _ _ | .refl _ _ | .eqRec _ _ _ _ _ _ | .empty |
       .emptyRec _ _ | .unit | .star | .unitRec _ _ _ | .pair _ _ _ |
-      .fst _ | .snd _ | .sum _ _ | .inl _ _ | .inr _ _ | .sumRec _ _ _ _ => by
+      .sigmaRec _ _ _ _ | .fst _ | .snd _ | .sum _ _ | .inl _ _ |
+      .inr _ _ | .sumRec _ _ _ _ => by
       simp only [development] at iht ⊢
       exact .natRec ihm ihb ihs iht
 
@@ -3170,6 +3269,27 @@ theorem BetaParallel.triangle {source target : CoreTerm}
             cases target <;> simp_all [development]
           rw [hdev]
           exact .sumRec ihm ihl ihr iht
+  | @sigmaRec sigmaTy sigmaTy' motive motive' branch branch' target target'
+      hs hm hb ht ihs ihm ihb iht =>
+      by_cases hpair : ∃ pairTy first second, target = .pair pairTy first second
+      · obtain ⟨pairTy, first, second, rfl⟩ := hpair
+        obtain ⟨pairTy', first', second', rfl, hpairTy, hfirst, hsecond⟩ :=
+          BetaParallel.pair_components ht
+        obtain ⟨pairTy'', first'', second'', hdev, hpairTyDev, hfirstDev, hsecondDev⟩ :=
+          BetaParallel.pair_components iht
+        simp only [development] at hdev
+        cases hdev
+        simp only [development]
+        exact .sigmaRecPair ihs ihm ihb hpairTyDev hfirstDev hsecondDev
+      · have hdev : development (.sigmaRec sigmaTy motive branch target) =
+            .sigmaRec (development sigmaTy) (development motive)
+              (development branch) (development target) := by
+          cases target <;> simp_all [development]
+        rw [hdev]
+        exact .sigmaRec ihs ihm ihb iht
+  | sigmaRecPair hs hm hb hp ha hx ihs ihm ihb ihp iha ihx =>
+      simp only [development]
+      exact .app (.app ihb iha) ihx
 
 
 theorem BetaParallel.diamond {source left right : CoreTerm}
@@ -3463,6 +3583,43 @@ theorem MultiStep.map {Step : CoreTerm → CoreTerm → Prop}
   induction h with
   | refl => exact .refl _
   | tail hstep _ ih => exact .tail (hcontext hstep) ih
+
+theorem MultiStep.sigmaRec_congr
+    {sigmaTy sigmaTy' motive motive' branch branch' target target' : CoreTerm}
+    (hsigma : MultiStep CompatibleStep sigmaTy sigmaTy')
+    (hmotive : MultiStep CompatibleStep motive motive')
+    (hbranch : MultiStep CompatibleStep branch branch')
+    (htarget : MultiStep CompatibleStep target target') :
+    MultiStep CompatibleStep (.sigmaRec sigmaTy motive branch target)
+      (.sigmaRec sigmaTy' motive' branch' target') := by
+  have hs := hsigma.map (fun x => .sigmaRec x motive branch target)
+    (by intro a b h; exact CompatibleStep.sigmaRecSigmaTy h)
+  have hm := hmotive.map (fun x => .sigmaRec sigmaTy' x branch target)
+    (by intro a b h; exact CompatibleStep.sigmaRecMotive h)
+  have hb := hbranch.map (fun x => .sigmaRec sigmaTy' motive' x target)
+    (by intro a b h; exact CompatibleStep.sigmaRecBranch h)
+  have ht := htarget.map (fun x => .sigmaRec sigmaTy' motive' branch' x)
+    (by intro a b h; exact CompatibleStep.sigmaRecTarget h)
+  exact hs.trans (hm.trans (hb.trans ht))
+
+theorem BetaParallel.sigmaRecPair_toMultiStepCompatible
+    {sigmaTy motive branch branch' pairTy first first' second second' : CoreTerm}
+    (hbranch : MultiStep CompatibleStep branch branch')
+    (hfirst : MultiStep CompatibleStep first first')
+    (hsecond : MultiStep CompatibleStep second second') :
+    MultiStep CompatibleStep (.sigmaRec sigmaTy motive branch
+      (.pair pairTy first second)) (.app (.app branch' first') second') := by
+  have hb := hbranch.map (fun c => .sigmaRec sigmaTy motive c (.pair pairTy first second))
+    (by intro a b h; exact CompatibleStep.sigmaRecBranch h)
+  have hf := hfirst.map (fun a => .sigmaRec sigmaTy motive branch'
+      (.pair pairTy a second))
+    (by intro a b h; exact CompatibleStep.sigmaRecTarget (CompatibleStep.pairFirst h))
+  have hs := hsecond.map (fun b => .sigmaRec sigmaTy motive branch'
+      (.pair pairTy first' b))
+    (by intro a b h; exact CompatibleStep.sigmaRecTarget (CompatibleStep.pairSecond h))
+  exact hb.trans (hf.trans (hs.trans
+    (.tail (.head (.sigmaRecPair sigmaTy pairTy motive branch' first' second'))
+      (.refl _))))
 
 /-- Parallel reduction of a compact natural numeral can be replayed by
 compatible reduction. This is the first constructor family in the reverse
@@ -4066,6 +4223,9 @@ def LocallyJoinableTree : CoreTerm → Prop
   | .pi domain codomain => LocallyJoinableAt (.pi domain codomain) ∧ LocallyJoinableTree domain ∧ LocallyJoinableTree codomain
   | .letE type value body => LocallyJoinableAt (.letE type value body) ∧ LocallyJoinableTree type ∧ LocallyJoinableTree value ∧ LocallyJoinableTree body
   | .sigma domain codomain => LocallyJoinableAt (.sigma domain codomain) ∧ LocallyJoinableTree domain ∧ LocallyJoinableTree codomain
+  | .sigmaRec sigmaTy motive branch target => LocallyJoinableAt (.sigmaRec sigmaTy motive branch target) ∧
+      LocallyJoinableTree sigmaTy ∧ LocallyJoinableTree motive ∧
+      LocallyJoinableTree branch ∧ LocallyJoinableTree target
   | .natTy => LocallyJoinableAt .natTy ∧ True
   | .zero => LocallyJoinableAt .zero ∧ True
   | .natLit number => LocallyJoinableAt (.natLit number) ∧ True
@@ -8621,6 +8781,16 @@ theorem HeadStep.substAt {source target : CoreTerm} (h : HeadStep source target)
           (_root_.MiniKernel.substAt replacement cutoff base)
           (_root_.MiniKernel.substAt replacement cutoff step)
           number
+  | sigmaRecTarget hstep ih =>
+      simpa [_root_.MiniKernel.substAt] using HeadStep.sigmaRecTarget (ih replacement cutoff)
+  | sigmaRecPair sigmaTy pairTy motive branch first second =>
+      simpa [_root_.MiniKernel.substAt] using HeadStep.sigmaRecPair
+        (_root_.MiniKernel.substAt replacement cutoff sigmaTy)
+        (_root_.MiniKernel.substAt replacement cutoff pairTy)
+        (_root_.MiniKernel.substAt replacement cutoff motive)
+        (_root_.MiniKernel.substAt replacement cutoff branch)
+        (_root_.MiniKernel.substAt replacement cutoff first)
+        (_root_.MiniKernel.substAt replacement cutoff second)
 
 theorem HeadStep.liftBy {source target : CoreTerm} (h : HeadStep source target)
     (amount cutoff : Nat) :
@@ -8715,6 +8885,16 @@ theorem HeadStep.liftBy {source target : CoreTerm} (h : HeadStep source target)
         HeadStep.natRecNumeralSucc (_root_.MiniKernel.liftBy amount cutoff motive)
           (_root_.MiniKernel.liftBy amount cutoff base)
           (_root_.MiniKernel.liftBy amount cutoff step) number
+  | sigmaRecTarget hstep ih =>
+      simpa [_root_.MiniKernel.liftBy] using HeadStep.sigmaRecTarget (ih amount cutoff)
+  | sigmaRecPair sigmaTy pairTy motive branch first second =>
+      simpa [_root_.MiniKernel.liftBy] using HeadStep.sigmaRecPair
+        (_root_.MiniKernel.liftBy amount cutoff sigmaTy)
+        (_root_.MiniKernel.liftBy amount cutoff pairTy)
+        (_root_.MiniKernel.liftBy amount cutoff motive)
+        (_root_.MiniKernel.liftBy amount cutoff branch)
+        (_root_.MiniKernel.liftBy amount cutoff first)
+        (_root_.MiniKernel.liftBy amount cutoff second)
 
 theorem HeadStep.preserves_scoped {source target : CoreTerm}
     (h : HeadStep source target) (contextDepth : Nat)
@@ -8787,6 +8967,12 @@ theorem HeadStep.preserves_scoped {source target : CoreTerm}
       simp only [_root_.MiniKernel.Scoped] at hsource ⊢
       exact ⟨⟨hsource.2.2.1, by trivial⟩,
         ⟨hsource.1, hsource.2.1, hsource.2.2.1, by trivial⟩⟩
+  | sigmaRecTarget hstep ih =>
+      simp only [_root_.MiniKernel.Scoped] at hsource ⊢
+      exact ⟨hsource.1, hsource.2.1, hsource.2.2.1, ih hsource.2.2.2⟩
+  | sigmaRecPair =>
+      simp only [_root_.MiniKernel.Scoped] at hsource ⊢
+      exact ⟨⟨hsource.2.2.1, hsource.2.2.2.2.1⟩, hsource.2.2.2.2.2⟩
 
 /- Convertibility is the equivalence and constructor congruence closure of the
    fragment's head computation. It is kept separate from HasType so the
@@ -8803,6 +8989,9 @@ inductive Conv : CoreTerm → CoreTerm → Prop where
   | letE {a a' v v' b b' : CoreTerm} :
       Conv a a' → Conv v v' → Conv b b' → Conv (.letE a v b) (.letE a' v' b')
   | sigma {a a' b b' : CoreTerm} : Conv a a' → Conv b b' → Conv (.sigma a b) (.sigma a' b')
+  | sigmaRec {s s' m m' c c' p p' : CoreTerm} :
+      Conv s s' → Conv m m' → Conv c c' → Conv p p' →
+      Conv (.sigmaRec s m c p) (.sigmaRec s' m' c' p')
   | succ {n n' : CoreTerm} : Conv n n' → Conv (.succ n) (.succ n')
   | natRec {m m' z z' s s' n n' : CoreTerm} :
       Conv m m' → Conv z z' → Conv s s' → Conv n n' →
@@ -8847,6 +9036,10 @@ theorem CompatibleStep.toConv {source target : CoreTerm}
   | letBody h ih => exact Conv.letE (Conv.refl _) (Conv.refl _) ih
   | sigmaDomain h ih => exact Conv.sigma ih (Conv.refl _)
   | sigmaCodomain h ih => exact Conv.sigma (Conv.refl _) ih
+  | sigmaRecSigmaTy h ih => exact Conv.sigmaRec ih (Conv.refl _) (Conv.refl _) (Conv.refl _)
+  | sigmaRecMotive h ih => exact Conv.sigmaRec (Conv.refl _) ih (Conv.refl _) (Conv.refl _)
+  | sigmaRecBranch h ih => exact Conv.sigmaRec (Conv.refl _) (Conv.refl _) ih (Conv.refl _)
+  | sigmaRecTarget h ih => exact Conv.sigmaRec (Conv.refl _) (Conv.refl _) (Conv.refl _) ih
   | succ h ih => exact Conv.succ ih
   | natRecMotive h ih => exact Conv.natRec ih (Conv.refl _) (Conv.refl _) (Conv.refl _)
   | natRecBase h ih => exact Conv.natRec (Conv.refl _) ih (Conv.refl _) (Conv.refl _)
@@ -9243,6 +9436,18 @@ theorem CompatibleStep.preserves_scoped {source target : CoreTerm}
   | sumRecTarget h ih =>
       simp only [_root_.MiniKernel.Scoped] at hsource ⊢
       exact ⟨hsource.1, hsource.2.1, hsource.2.2.1, ih contextDepth hsource.2.2.2⟩
+  | sigmaRecSigmaTy h ih =>
+      simp only [_root_.MiniKernel.Scoped] at hsource ⊢
+      exact ⟨ih contextDepth hsource.1, hsource.2.1, hsource.2.2.1, hsource.2.2.2⟩
+  | sigmaRecMotive h ih =>
+      simp only [_root_.MiniKernel.Scoped] at hsource ⊢
+      exact ⟨hsource.1, ih contextDepth hsource.2.1, hsource.2.2.1, hsource.2.2.2⟩
+  | sigmaRecBranch h ih =>
+      simp only [_root_.MiniKernel.Scoped] at hsource ⊢
+      exact ⟨hsource.1, hsource.2.1, ih contextDepth hsource.2.2.1, hsource.2.2.2⟩
+  | sigmaRecTarget h ih =>
+      simp only [_root_.MiniKernel.Scoped] at hsource ⊢
+      exact ⟨hsource.1, hsource.2.1, hsource.2.2.1, ih contextDepth hsource.2.2.2⟩
   | natLitZero => simp [_root_.MiniKernel.Scoped]
   | natLitSucc number => simp [_root_.MiniKernel.Scoped]
 
@@ -9308,6 +9513,10 @@ theorem CompatibleStep.substAt {source target replacement : CoreTerm}
   | sumRecLeft h ih => simpa [_root_.MiniKernel.substAt] using CompatibleStep.sumRecLeft (ih (replacement := replacement) cutoff)
   | sumRecRight h ih => simpa [_root_.MiniKernel.substAt] using CompatibleStep.sumRecRight (ih (replacement := replacement) cutoff)
   | sumRecTarget h ih => simpa [_root_.MiniKernel.substAt] using CompatibleStep.sumRecTarget (ih (replacement := replacement) cutoff)
+  | sigmaRecSigmaTy h ih => simpa [_root_.MiniKernel.substAt] using CompatibleStep.sigmaRecSigmaTy (ih (replacement := replacement) cutoff)
+  | sigmaRecMotive h ih => simpa [_root_.MiniKernel.substAt] using CompatibleStep.sigmaRecMotive (ih (replacement := replacement) cutoff)
+  | sigmaRecBranch h ih => simpa [_root_.MiniKernel.substAt] using CompatibleStep.sigmaRecBranch (ih (replacement := replacement) cutoff)
+  | sigmaRecTarget h ih => simpa [_root_.MiniKernel.substAt] using CompatibleStep.sigmaRecTarget (ih (replacement := replacement) cutoff)
   | natLitZero => simpa [_root_.MiniKernel.substAt] using CompatibleStep.natLitZero
   | natLitSucc number => simpa [_root_.MiniKernel.substAt] using CompatibleStep.natLitSucc number
 
@@ -9395,6 +9604,10 @@ theorem CompatibleStep.liftBy {source target : CoreTerm}
   | sumRecLeft h ih => simpa [_root_.MiniKernel.liftBy] using CompatibleStep.sumRecLeft (ih amount cutoff)
   | sumRecRight h ih => simpa [_root_.MiniKernel.liftBy] using CompatibleStep.sumRecRight (ih amount cutoff)
   | sumRecTarget h ih => simpa [_root_.MiniKernel.liftBy] using CompatibleStep.sumRecTarget (ih amount cutoff)
+  | sigmaRecSigmaTy h ih => simpa [_root_.MiniKernel.liftBy] using CompatibleStep.sigmaRecSigmaTy (ih amount cutoff)
+  | sigmaRecMotive h ih => simpa [_root_.MiniKernel.liftBy] using CompatibleStep.sigmaRecMotive (ih amount cutoff)
+  | sigmaRecBranch h ih => simpa [_root_.MiniKernel.liftBy] using CompatibleStep.sigmaRecBranch (ih amount cutoff)
+  | sigmaRecTarget h ih => simpa [_root_.MiniKernel.liftBy] using CompatibleStep.sigmaRecTarget (ih amount cutoff)
   | natLitZero => simpa [_root_.MiniKernel.liftBy] using CompatibleStep.natLitZero
   | natLitSucc number => simpa [_root_.MiniKernel.liftBy] using CompatibleStep.natLitSucc number
 
@@ -9474,6 +9687,9 @@ theorem MultiStep.substAt_replacement {replacement replacement' term : CoreTerm}
           (by intro a b h; exact .sigmaDomain h) |>.trans
         ((ihcodomain (cutoff + 1)).map (fun b => .sigma (_root_.MiniKernel.substAt replacement' cutoff domain) b)
           (by intro a b h; exact .sigmaCodomain h))
+  | sigmaRec sigmaTy motive branch target ihSigma ihMotive ihBranch ihTarget =>
+      exact MultiStep.sigmaRec_congr (ihSigma cutoff) (ihMotive cutoff)
+        (ihBranch cutoff) (ihTarget cutoff)
   | succ number ih =>
       simpa only [_root_.MiniKernel.substAt] using
         (ih cutoff).map _root_.MiniKernel.Term.succ (by intro a b h; exact .succ h)
@@ -9659,6 +9875,10 @@ theorem BetaParallel.toMultiStepCompatible {source target : CoreTerm}
       exact BetaParallel.eq_congr_toMultiStepCompatible ihtype ihleft ihright
   | sigma hdomain hcodomain ihdomain ihcodomain =>
       exact BetaParallel.sigma_congr_toMultiStepCompatible ihdomain ihcodomain
+  | sigmaRec hs hm hb ht ihs ihm ihb iht =>
+      exact MultiStep.sigmaRec_congr ihs ihm ihb iht
+  | sigmaRecPair hs hm hb hp ha hx ihs ihm ihb ihp iha ihx =>
+      exact BetaParallel.sigmaRecPair_toMultiStepCompatible ihb iha ihx
   | pair htype hfirst hsecond ihtype ihfirst ihsecond =>
       exact BetaParallel.pair_congr_toMultiStepCompatible ihtype ihfirst ihsecond
   | sum hleft hright ihleft ihright =>
@@ -10153,6 +10373,17 @@ theorem Conv.toCompatibleConv {left right : CoreTerm} (h : Conv left right) :
           (by intro a b h; exact .sigmaDomain h) ihd)
         (CompatibleConv.map (fun term => _root_.MiniKernel.Term.sigma domain' term)
           (by intro a b h; exact .sigmaCodomain h) ihc)
+  | @sigmaRec sigmaTy sigmaTy' motive motive' branch branch' target target'
+      hs hm hb ht ihs ihm ihb iht =>
+      exact .trans (.trans (.trans
+        (CompatibleConv.map (fun x => _root_.MiniKernel.Term.sigmaRec x motive branch target)
+          (by intro a b h; exact .sigmaRecSigmaTy h) ihs)
+        (CompatibleConv.map (fun x => _root_.MiniKernel.Term.sigmaRec sigmaTy' x branch target)
+          (by intro a b h; exact .sigmaRecMotive h) ihm))
+        (CompatibleConv.map (fun x => _root_.MiniKernel.Term.sigmaRec sigmaTy' motive' x target)
+          (by intro a b h; exact .sigmaRecBranch h) ihb))
+        (CompatibleConv.map (fun x => _root_.MiniKernel.Term.sigmaRec sigmaTy' motive' branch' x)
+          (by intro a b h; exact .sigmaRecTarget h) iht)
   | @succ number number' hn ihn =>
       exact CompatibleConv.map _root_.MiniKernel.Term.succ (by intro a b h; exact .succ h) ihn
   | @natRec motive motive' base base' step step' target target' hm hz hs ht ihm ihz ihs iht =>
@@ -10542,6 +10773,10 @@ theorem Conv.substAt {left right : CoreTerm} (h : Conv left right)
   | sigma ha hb iha ihb =>
       simp only [_root_.MiniKernel.substAt]
       exact Conv.sigma (iha replacement cutoff) (ihb replacement (cutoff + 1))
+  | sigmaRec hs hm hb hp ihs ihm ihb ihp =>
+      simpa [_root_.MiniKernel.substAt] using Conv.sigmaRec
+        (ihs replacement cutoff) (ihm replacement cutoff)
+        (ihb replacement cutoff) (ihp replacement cutoff)
   | succ hn ihn =>
       simpa [_root_.MiniKernel.substAt] using Conv.succ (ihn replacement cutoff)
   | natRec hm hz hs hn ihm ihz ihs ihn =>
@@ -10603,6 +10838,10 @@ theorem Conv.liftBy {left right : CoreTerm} (h : Conv left right)
   | sigma ha hb iha ihb =>
       simp only [_root_.MiniKernel.liftBy]
       exact Conv.sigma (iha amount cutoff) (ihb amount (cutoff + 1))
+  | sigmaRec hs hm hb hp ihs ihm ihb ihp =>
+      simpa [_root_.MiniKernel.liftBy] using Conv.sigmaRec
+        (ihs amount cutoff) (ihm amount cutoff)
+        (ihb amount cutoff) (ihp amount cutoff)
   | succ hn ihn =>
       simpa [_root_.MiniKernel.liftBy] using Conv.succ (ihn amount cutoff)
   | natRec hm hz hs hn ihm ihz ihs ihn =>
@@ -10672,6 +10911,9 @@ theorem Conv.substAt_replacement {replacement replacement' term : CoreTerm}
   | sigma domain codomain ihdomain ihcodomain =>
       simp only [_root_.MiniKernel.substAt]
       exact Conv.sigma (ihdomain cutoff) (ihcodomain (cutoff + 1))
+  | sigmaRec sigmaTy motive branch target ihSigma ihMotive ihBranch ihTarget =>
+      exact Conv.sigmaRec (ihSigma cutoff) (ihMotive cutoff)
+        (ihBranch cutoff) (ihTarget cutoff)
   | natTy | zero | empty | unit | star => exact Conv.refl _
   | natLit value => exact Conv.refl _
   | succ number ih => simpa [_root_.MiniKernel.substAt] using Conv.succ (ih cutoff)
@@ -17164,6 +17406,157 @@ theorem LocallyJoinableTree.sumRec_node
       (by intro type value heq; cases heq)
       hmotive.local hleft.local hright.local htarget.local
 
+theorem CompatibleStep.sigmaRecPair_root_overlap
+    {sigmaTy motive branch pairTy first second other : CoreTerm}
+    (hother : CompatibleStep
+      (.sigmaRec sigmaTy motive branch (.pair pairTy first second)) other) :
+    ∃ common, MultiStep CompatibleStep (.app (.app branch first) second) common ∧
+      MultiStep CompatibleStep other common := by
+  cases hother with
+  | head hroot =>
+      cases hroot with
+      | sigmaRecPair => exact ⟨_, .refl _, .refl _⟩
+      | sigmaRecTarget htarget => cases htarget
+  | sigmaRecSigmaTy hsigma =>
+      exact ⟨_root_.MiniKernel.Term.app (_root_.MiniKernel.Term.app branch first) second, .refl _,
+        .tail (.head (.sigmaRecPair _ pairTy _ branch first second)) (.refl _)⟩
+  | sigmaRecMotive hmotive =>
+      exact ⟨_root_.MiniKernel.Term.app (_root_.MiniKernel.Term.app branch first) second, .refl _,
+        .tail (.head (.sigmaRecPair sigmaTy pairTy _ branch first second)) (.refl _)⟩
+  | sigmaRecBranch hbranch =>
+      exact ⟨_root_.MiniKernel.Term.app (_root_.MiniKernel.Term.app _ first) second,
+        .tail (.appFunction (.appFunction hbranch)) (.refl _),
+        .tail (.head (.sigmaRecPair sigmaTy pairTy motive _ first second)) (.refl _)⟩
+  | sigmaRecTarget htarget =>
+      cases htarget with
+      | head hstep => cases hstep
+      | pairType hpairTy =>
+          exact ⟨.app (.app branch first) second, .refl _,
+            .tail (.head (.sigmaRecPair sigmaTy _ motive branch first second)) (.refl _)⟩
+      | pairFirst hfirst =>
+          exact ⟨.app (.app branch _) second,
+            .tail (.appFunction (.appArgument hfirst)) (.refl _),
+            .tail (.head (.sigmaRecPair sigmaTy pairTy motive branch _ second)) (.refl _)⟩
+      | pairSecond hsecond =>
+          exact ⟨.app (.app branch first) _,
+            .tail (.appArgument hsecond) (.refl _),
+            .tail (.head (.sigmaRecPair sigmaTy pairTy motive branch first _)) (.refl _)⟩
+
+theorem CompatibleStep.sigmaRecPair_field_pair
+    {sigmaTy motive branch pairTy first second result₁ result₂ : CoreTerm}
+    (h₁ : CompatibleStep (.sigmaRec sigmaTy motive branch
+      (.pair pairTy first second)) result₁)
+    (h₂ : CompatibleStep (.sigmaRec sigmaTy motive branch
+      (.pair pairTy first second)) result₂)
+    (h₁root : result₁ ≠ .app (.app branch first) second)
+    (h₂root : result₂ ≠ .app (.app branch first) second)
+    (hsigma : LocallyJoinableAt sigmaTy) (hmotive : LocallyJoinableAt motive)
+    (hbranch : LocallyJoinableAt branch) (hpairTy : LocallyJoinableAt pairTy)
+    (hfirst : LocallyJoinableAt first) (hsecond : LocallyJoinableAt second) :
+    ∃ common, MultiStep CompatibleStep result₁ common ∧
+      MultiStep CompatibleStep result₂ common := by
+  have decompose {result : CoreTerm}
+      (h : CompatibleStep (.sigmaRec sigmaTy motive branch
+        (.pair pairTy first second)) result)
+      (hroot : result ≠ .app (.app branch first) second) :
+      (∃ sigmaTy', result = .sigmaRec sigmaTy' motive branch
+          (.pair pairTy first second) ∧ CompatibleStep sigmaTy sigmaTy') ∨
+      (∃ motive', result = .sigmaRec sigmaTy motive' branch
+          (.pair pairTy first second) ∧ CompatibleStep motive motive') ∨
+      (∃ branch', result = .sigmaRec sigmaTy motive branch'
+          (.pair pairTy first second) ∧ CompatibleStep branch branch') ∨
+      (∃ pairTy', result = .sigmaRec sigmaTy motive branch
+          (.pair pairTy' first second) ∧ CompatibleStep pairTy pairTy') ∨
+      (∃ first', result = .sigmaRec sigmaTy motive branch
+          (.pair pairTy first' second) ∧ CompatibleStep first first') ∨
+      (∃ second', result = .sigmaRec sigmaTy motive branch
+          (.pair pairTy first second') ∧ CompatibleStep second second') := by
+    cases h with
+    | head hstep =>
+        cases hstep with
+        | sigmaRecPair => exact False.elim (hroot rfl)
+        | sigmaRecTarget htarget => cases htarget
+    | sigmaRecSigmaTy hs => exact Or.inl ⟨_, rfl, hs⟩
+    | sigmaRecMotive hm => exact Or.inr (Or.inl ⟨_, rfl, hm⟩)
+    | sigmaRecBranch hb => exact Or.inr (Or.inr (Or.inl ⟨_, rfl, hb⟩))
+    | sigmaRecTarget ht =>
+        rcases CompatibleStep.pair_components ht with
+          ⟨ty', rfl, hty⟩ | ⟨a', rfl, ha⟩ | ⟨b', rfl, hb⟩
+        · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨_, rfl, hty⟩)))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨_, rfl, ha⟩))))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨b', rfl, hb⟩))))
+  exact CompatibleStep.sixField_pair_joinable_of_decompositions
+    (fun s m b t a c => .sigmaRec s m b (.pair t a c))
+    (fun h => .sigmaRecSigmaTy h)
+    (fun h => .sigmaRecMotive h)
+    (fun h => .sigmaRecBranch h)
+    (fun h => .sigmaRecTarget (.pairType h))
+    (fun h => .sigmaRecTarget (.pairFirst h))
+    (fun h => .sigmaRecTarget (.pairSecond h))
+    h₁ h₂ (decompose h₁ h₁root) (decompose h₂ h₂root)
+    hsigma hmotive hbranch hpairTy hfirst hsecond
+
+theorem CompatibleStep.sigmaRec_neutral_locally_joinable
+    {sigmaTy motive branch target : CoreTerm}
+    (hnoPair : ∀ pairTy first second, target ≠ .pair pairTy first second)
+    (hsigma : LocallyJoinableAt sigmaTy) (hmotive : LocallyJoinableAt motive)
+    (hbranch : LocallyJoinableAt branch) (htarget : LocallyJoinableAt target) :
+    LocallyJoinableAt (.sigmaRec sigmaTy motive branch target) := by
+  have decompose : ∀ {result}, CompatibleStep
+      (.sigmaRec sigmaTy motive branch target) result →
+      (∃ sigmaTy', result = .sigmaRec sigmaTy' motive branch target ∧
+        CompatibleStep sigmaTy sigmaTy') ∨
+      (∃ motive', result = .sigmaRec sigmaTy motive' branch target ∧
+        CompatibleStep motive motive') ∨
+      (∃ branch', result = .sigmaRec sigmaTy motive branch' target ∧
+        CompatibleStep branch branch') ∨
+      (∃ target', result = .sigmaRec sigmaTy motive branch target' ∧
+        CompatibleStep target target') := by
+    intro result h
+    cases h with
+    | head hroot =>
+        cases hroot with
+        | sigmaRecPair => exact False.elim (hnoPair _ _ _ rfl)
+        | sigmaRecTarget ht => exact Or.inr (Or.inr (Or.inr ⟨_, rfl, .head ht⟩))
+    | sigmaRecSigmaTy hs => exact Or.inl ⟨_, rfl, hs⟩
+    | sigmaRecMotive hm => exact Or.inr (Or.inl ⟨_, rfl, hm⟩)
+    | sigmaRecBranch hb => exact Or.inr (Or.inr (Or.inl ⟨_, rfl, hb⟩))
+    | sigmaRecTarget ht => exact Or.inr (Or.inr (Or.inr ⟨_, rfl, ht⟩))
+  intro result₁ result₂ h₁ h₂
+  exact CompatibleStep.fourField_locally_joinable_of_decompositions
+    (fun s m b t => .sigmaRec s m b t)
+    (fun h => .sigmaRecSigmaTy h)
+    (fun h => .sigmaRecMotive h)
+    (fun h => .sigmaRecBranch h)
+    (fun h => .sigmaRecTarget h)
+    decompose decompose
+    hsigma hmotive hbranch htarget h₁ h₂
+
+theorem LocallyJoinableTree.sigmaRec_node
+    {sigmaTy motive branch target : CoreTerm}
+    (hsigma : LocallyJoinableTree sigmaTy) (hmotive : LocallyJoinableTree motive)
+    (hbranch : LocallyJoinableTree branch) (htarget : LocallyJoinableTree target) :
+    LocallyJoinableAt (.sigmaRec sigmaTy motive branch target) := by
+  cases target with
+  | pair pairTy first second =>
+      simp only [LocallyJoinableTree] at htarget
+      intro result₁ result₂ h₁ h₂
+      by_cases hroot₁ : result₁ = .app (.app branch first) second
+      · obtain ⟨common, hrootPath, h₂Path⟩ :=
+          CompatibleStep.sigmaRecPair_root_overlap h₂
+        exact ⟨common, by simpa [hroot₁] using hrootPath, h₂Path⟩
+      · by_cases hroot₂ : result₂ = .app (.app branch first) second
+        · obtain ⟨common, hrootPath, h₁Path⟩ :=
+            CompatibleStep.sigmaRecPair_root_overlap h₁
+          exact ⟨common, h₁Path, by simpa [hroot₂] using hrootPath⟩
+        · exact CompatibleStep.sigmaRecPair_field_pair h₁ h₂ hroot₁ hroot₂
+            hsigma.local hmotive.local hbranch.local
+            htarget.2.1.local htarget.2.2.1.local htarget.2.2.2.local
+  | _ =>
+      exact CompatibleStep.sigmaRec_neutral_locally_joinable
+        (by intro pairTy first second heq; cases heq)
+        hsigma.local hmotive.local hbranch.local htarget.local
+
 theorem LocallyJoinableTree.fst_node {pair : CoreTerm}
     (hpair : LocallyJoinableTree pair) : LocallyJoinableAt (.fst pair) := by
   cases pair with
@@ -17255,6 +17648,9 @@ theorem LocallyJoinableTree.all_terms (term : CoreTerm) : LocallyJoinableTree te
   | sumRec motive left right target ihMotive ihLeft ihRight ihTarget =>
       exact ⟨LocallyJoinableTree.sumRec_node ihMotive ihLeft ihRight ihTarget,
         ihMotive, ihLeft, ihRight, ihTarget⟩
+  | sigmaRec sigmaTy motive branch target ihSigma ihMotive ihBranch ihTarget =>
+      exact ⟨LocallyJoinableTree.sigmaRec_node ihSigma ihMotive ihBranch ihTarget,
+        ihSigma, ihMotive, ihBranch, ihTarget⟩
 
 theorem CompatibleStep.locallyConfluent {source left right : CoreTerm}
     (hleft : CompatibleStep source left) (hright : CompatibleStep source right) :

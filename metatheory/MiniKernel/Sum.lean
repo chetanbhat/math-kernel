@@ -21,6 +21,9 @@ def ConstantFree : CoreTerm → Prop
   | .lam domain body | .pi domain body => ConstantFree domain ∧ ConstantFree body
   | .letE ty value body => ConstantFree ty ∧ ConstantFree value ∧ ConstantFree body
   | .sigma domain codomain => ConstantFree domain ∧ ConstantFree codomain
+  | .sigmaRec sigmaTy motive branch target =>
+      ConstantFree sigmaTy ∧ ConstantFree motive ∧
+        ConstantFree branch ∧ ConstantFree target
   | .succ number => ConstantFree number
   | .natRec motive base step target =>
       ConstantFree motive ∧ ConstantFree base ∧ ConstantFree step ∧ ConstantFree target
@@ -7677,6 +7680,18 @@ theorem HasTypeConv.compatibleStep_preserves_typing_sum
     (hstep : CompatibleStep source target) : HasTypeSum ctx target ty := by
   induction hstep generalizing ctx ty hctx with
   | head hhead => exact HasTypeConv.headStep_preserves_typing_sum hctx htyping hhead
+  | sigmaRecSigmaTy _ _ =>
+      have hsubject := htyping.subject_in_typing_fragment
+      cases hsubject
+  | sigmaRecMotive _ _ =>
+      have hsubject := htyping.subject_in_typing_fragment
+      cases hsubject
+  | sigmaRecBranch _ _ =>
+      have hsubject := htyping.subject_in_typing_fragment
+      cases hsubject
+  | sigmaRecTarget _ _ =>
+      have hsubject := htyping.subject_in_typing_fragment
+      cases hsubject
   | @appFunction fn fn' arg hfield ih =>
       exact HasTypeConv.appFunction_step_preserves_typing_sum hctx htyping hfield
         (fun hfn => ih hctx hfn)
@@ -7858,6 +7873,19 @@ theorem HasTypeConv.compatibleStep_preserves_typing_sum
       exact .convert hsucc ⟨htype, (HasTypeSum.scoped hsucc hctx.scoped).2,
         (HasTypeConv.scoped htyping hctx.scoped).2⟩
 
+/-- The inherited sum language has no typing constructor for `SigmaRec`. -/
+theorem HasTypeSum.noSigmaRec
+    {ctx : List CoreTerm} {term ty sigmaTy motive branch target : CoreTerm}
+    (htyping : HasTypeSum ctx term ty)
+    (hterm : term = .sigmaRec sigmaTy motive branch target) : False := by
+  induction htyping generalizing sigmaTy motive branch target with
+  | base hbase =>
+      have hsubject := hbase.subject_in_typing_fragment
+      cases hterm
+      cases hsubject
+  | convert _ _ ih => exact ih hterm
+  | _ => cases hterm
+
 /-- Compatible-step preservation for the complete extended typing judgment. -/
 theorem HasTypeSum.compatibleStep_preserves_typing
     {ctx : List CoreTerm} {source target ty : CoreTerm}
@@ -7865,6 +7893,14 @@ theorem HasTypeSum.compatibleStep_preserves_typing
     (hstep : CompatibleStep source target) : HasTypeSum ctx target ty := by
   induction hstep generalizing ctx ty hctx with
   | head hhead => exact HasTypeSum.headStep_preserves_typing hctx htyping hhead
+  | sigmaRecSigmaTy _ _ =>
+      exact False.elim (htyping.noSigmaRec rfl)
+  | sigmaRecMotive _ _ =>
+      exact False.elim (htyping.noSigmaRec rfl)
+  | sigmaRecBranch _ _ =>
+      exact False.elim (htyping.noSigmaRec rfl)
+  | sigmaRecTarget _ _ =>
+      exact False.elim (htyping.noSigmaRec rfl)
   | @appFunction fn fn' arg hfield ih =>
       exact (HasTypeSum.appFunction_step_preserves hctx htyping hfield
         (fun hfn => ih hctx hfn)).2
