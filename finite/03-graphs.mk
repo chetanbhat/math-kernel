@@ -3287,3 +3287,60 @@
                         (fst (fst mapped)) i))
                     (app (snd mapped) i))))))))))))
 )
+
+; A nonedge selection before the last vertex yields a non-neighborhood independent set.; Predicate-selected nonedges and an explicit center-avoidance proof give the target set.; Every selected vertex lifted from Fin n differs from the final vertex n.
+(def graphPredicateSelectionWeakenAvoidsLast
+  (pi (k : Nat) (pi (n : Nat) (pi (P : NatPredicate)
+    (pi (chosen : (GraphValuePredicateSelection k n P))
+      (pi (i : (Fin k))
+        (Not (Eq Nat
+          (finValue (succ n)
+            (graphValueSelectionFunction k (succ n)
+              (fst (graphValuePredicateSelectionWeaken k n P chosen)) i))
+          n)))))))
+  (lam (k : Nat) (lam (n : Nat) (lam (P : NatPredicate)
+    (lam (chosen : (GraphValuePredicateSelection k n P))
+      (lam (i : (Fin k))
+        (finWeakenNotLast n
+          (graphValueSelectionFunction k n (fst chosen) i)))))))
+)
+
+; Package explicit nonedge and center-avoidance facts as a non-neighborhood set.
+(def graphPredicateIndependentSetToNonNeighborhood
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (center : (Fin n)) (pi (P : NatPredicate) (pi (r : Nat)
+      (pi (chosen : (GraphValuePredicateIndependentSet n G P r))
+        (pi (isNonedge : (pi (label : Nat)
+          (pi (selected : (P label))
+            (Not (G (finValue n center) label)))))
+          (pi (avoidsCenter : (pi (i : (Fin r))
+            (Not (Eq Nat (finValue n center)
+              (finValue n (graphValueSelectionFunction r n
+                (fst (fst chosen)) i))))))
+            (GraphNonNeighborhoodIndependent n G center r)))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (center : (Fin n)) (lam (P : NatPredicate) (lam (r : Nat)
+      (lam (chosen : (GraphValuePredicateIndependentSet n G P r))
+        (lam (isNonedge : (pi (label : Nat)
+          (pi (selected : (P label))
+            (Not (G (finValue n center) label)))))
+          (lam (avoidsCenter : (pi (i : (Fin r))
+            (Not (Eq Nat (finValue n center)
+              (finValue n (graphValueSelectionFunction r n
+                (fst (fst chosen)) i))))))
+            (pair (GraphNonNeighborhoodIndependent n G center r)
+              (fst chosen)
+              (lam (i : (Fin r))
+                (pair (And
+                  (Not (G (finValue n center)
+                    (finValue n (graphValueSelectionFunction r n
+                      (fst (fst chosen)) i))))
+                  (Not (Eq Nat (finValue n center)
+                    (finValue n (graphValueSelectionFunction r n
+                      (fst (fst chosen)) i)))))
+                  (app (app isNonedge
+                    (finValue n (graphValueSelectionFunction r n
+                      (fst (fst chosen)) i)))
+                    (app (snd chosen) i))
+                  (avoidsCenter i))))))))))))
+)
