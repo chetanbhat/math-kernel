@@ -318,9 +318,10 @@ edges across equal endpoint labels. `graphValueAppendEarlierLastEdge` and
 `graphValueAppendLastEarlierEdge` check both mixed old/center adjacency
 branches. `graphAppendEarlierIndicesDistinct` carries distinctness through two
 earlier-index equations, and `graphValueAppendEarlierEarlierEdge` preserves an
-old clique edge under appending. Rust and C# check these terms. The
-center/center edge case, the packaged extensions, and the main Ramsey induction
-still need development.
+old clique edge under appending. `graphValueAppendLastLastEdge` closes the
+center/center case because two final indices cannot be distinct. Rust and C#
+check these terms. The packaged extensions and the main Ramsey induction still
+need development.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

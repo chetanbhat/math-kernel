@@ -1782,3 +1782,25 @@
                       (graphAppendEarlierIndicesDistinct k i j earlierI earlierJ
                         different)))))))))))))))
 )
+
+; The final/final adjacency case is impossible for distinct indices.
+(def graphValueAppendLastLastEdge
+  (pi (k : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (center : (Fin n)) (pi (i : (Fin (succ k)))
+      (pi (j : (Fin (succ k)))
+        (pi (lastI : (Eq Nat (finValue (succ k) i) k))
+          (pi (lastJ : (Eq Nat (finValue (succ k) j) k))
+            (pi (different : (Not (Eq Nat
+              (finValue (succ k) i) (finValue (succ k) j))))
+              (G (finValue n center) (finValue n center)))))))))))
+  (lam (k : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (center : (Fin n)) (lam (i : (Fin (succ k)))
+      (lam (j : (Fin (succ k)))
+        (lam (lastI : (Eq Nat (finValue (succ k) i) k))
+          (lam (lastJ : (Eq Nat (finValue (succ k) j) k))
+            (lam (different : (Not (Eq Nat
+              (finValue (succ k) i) (finValue (succ k) j))))
+              (emptyRec (G (finValue n center) (finValue n center))
+                (graphValueAppendLastLastImpossible k i j lastI lastJ different)))))))))
+)
+))
