@@ -451,3 +451,29 @@
                 (GraphIndependentSet n G (succ zero)))
         (graphIndependentOne n G v)))))))
 )
+
+; Positive vertex count supplies the vertex needed for a size-one clique case.
+(def graphRamseyPositiveOneClique
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G)) (pi (s : Nat)
+      (pi (positive : (Lt zero n))
+        (GraphRamseyConclusion n G simple (succ zero) s))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (simple : (GraphSimple n G)) (lam (s : Nat)
+      (lam (positive : (Lt zero n))
+        (graphRamseyOneClique n G simple s
+          (finIntro n zero positive)))))))
+)
+
+; Positive vertex count supplies the vertex needed for a size-one independent case.
+(def graphRamseyPositiveOneIndependent
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G)) (pi (r : Nat)
+      (pi (positive : (Lt zero n))
+        (GraphRamseyConclusion n G simple r (succ zero)))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (simple : (GraphSimple n G)) (lam (r : Nat)
+      (lam (positive : (Lt zero n))
+        (graphRamseyOneIndependent n G simple r
+          (finIntro n zero positive)))))))
+)

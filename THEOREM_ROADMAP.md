@@ -238,8 +238,11 @@ Rust and C# check both proofs. `graphCliqueOneVertices`,
 one-vertex clique from any chosen graph vertex; `graphCliqueOne` packages it.
 `graphIndependentOne` gives the matching independent set, and
 `graphRamseyOneClique` / `graphRamseyOneIndependent` prove the disjunction
-whenever a vertex is supplied and either target size is one. The positive
-parameter Ramsey induction and its neighborhood lemmas remain outstanding.
+whenever a vertex is supplied and either target size is one.
+`graphRamseyPositiveOneClique` and `graphRamseyPositiveOneIndependent` remove
+the supplied-vertex condition by constructing index zero from a positive
+vertex-count proof. The positive-parameter Ramsey induction and its
+neighborhood lemmas remain outstanding.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
