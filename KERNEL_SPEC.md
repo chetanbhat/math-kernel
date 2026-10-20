@@ -184,9 +184,10 @@ goals include a computed quotient and multiplication equality. False and
 unsupported goals fail elaboration.
 The Rust and C# elaborators also accept `(omega)` for Nat `Le` and `Lt` goals.
 It normalizes `Lt a b` to `Le (succ a) b`, then searches up to 64 visible
-local facts for a path of order hypotheses and composes it with checked
-`leTrans` applications. If that fails, it can compose one visible fact with a
-closed numeric gap certified by `norm_num`. This is a bounded fragment of
+local facts and closed numeric comparisons between their endpoints for a path.
+Numeric edges are introduced as local propositions proved by `norm_num`, and
+the path is composed with checked `leTrans` applications. The graph is bounded
+to 130 vertices and 4096 edges. This is a bounded fragment of
 Presburger reasoning, not a complete `omega` procedure; all generated terms
 are checked by the ordinary kernel.
 This bounded evaluator is untrusted certificate construction: it changes no

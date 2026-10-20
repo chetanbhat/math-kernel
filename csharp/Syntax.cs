@@ -1078,7 +1078,7 @@ public static class Syntax
             RawTerm normalizedProof = new RawTerm.Seq([Atom("change"), normalizedGoal, Atom("omega")]);
             return ElabProof(normalizedProof, expected, new List<string>(scope), new List<LocalFact>(facts));
         }
-        var edges = new List<(RawTerm From, RawTerm To, string Proof)>();
+        var edges = new List<(RawTerm From, RawTerm To, string? Proof)>();
         foreach (LocalFact fact in facts.AsEnumerable().Reverse())
         {
             if (edges.Count >= 64) break;
@@ -1097,6 +1097,14 @@ public static class Syntax
         {
             if (!nodes.Any(node => RawTermsEqual(node, edge.From))) nodes.Add(edge.From);
             if (!nodes.Any(node => RawTermsEqual(node, edge.To))) nodes.Add(edge.To);
+        }
+        if (nodes.Count <= 130)
+        {
+            ulong?[] constants = nodes.Select(NatValue).ToArray();
+            for (int i = 0; i < nodes.Count && edges.Count < 4096; i++)
+                for (int j = 0; j < nodes.Count && edges.Count < 4096; j++)
+                    if (constants[i] is ulong left && constants[j] is ulong right && left <= right)
+                        edges.Add((nodes[i], nodes[j], null));
         }
         int start = nodes.FindIndex(node => RawTermsEqual(node, goalEndpoints.Value.Left));
         int finish = nodes.FindIndex(node => RawTermsEqual(node, goalEndpoints.Value.Right));
@@ -1131,13 +1139,36 @@ public static class Syntax
             path.Reverse();
             if (path.Count > 0)
             {
-                RawTerm proof = Atom(edges[path[^1]].Proof);
+                var localNames = new string?[path.Count];
+                var edgeProofs = new RawTerm[path.Count];
+                for (int pathIndex = 0; pathIndex < path.Count; pathIndex++)
+                {
+                    var edge = edges[path[pathIndex]];
+                    if (edge.Proof is string factName) edgeProofs[pathIndex] = Atom(factName);
+                    else
+                    {
+                        string local = $"__omega_gap_{pathIndex}";
+                        while (scope.Contains(local) || RawContainsAtom(expected, local) || facts.Any(f => f.Name == local)) local += "_";
+                        localNames[pathIndex] = local;
+                        edgeProofs[pathIndex] = Atom(local);
+                    }
+                }
+                RawTerm proof = edgeProofs[^1];
                 for (int pathIndex = path.Count - 2; pathIndex >= 0; pathIndex--)
                 {
                     var edge = edges[path[pathIndex]];
-                    RawTerm[] arguments = [edge.From, edge.To, goal.Value.Right, Atom(edge.Proof), proof];
+                    RawTerm[] arguments = [edge.From, edge.To, goal.Value.Right, edgeProofs[pathIndex], proof];
                     proof = arguments.Aggregate<RawTerm, RawTerm>(Atom("leTrans"),
                         (function, argument) => new RawTerm.Seq([Atom("app"), function, argument]));
+                }
+                for (int pathIndex = path.Count - 1; pathIndex >= 0; pathIndex--)
+                {
+                    if (localNames[pathIndex] is not string local) continue;
+                    var edge = edges[path[pathIndex]];
+                    RawTerm gapType = new RawTerm.Seq([Atom("app"),
+                        new RawTerm.Seq([Atom("app"), Atom("Le"), edge.From]), edge.To]);
+                    proof = new RawTerm.Seq([Atom("have"),
+                        new RawTerm.Seq([Atom(local), Atom(":"), gapType]), Atom("norm_num"), proof]);
                 }
                 try { return ElabProof(proof, expected, new List<string>(scope), new List<LocalFact>(facts)); }
                 catch (KernelException) { }

@@ -1502,7 +1502,9 @@ fn elab_omega_proof(
             let proof = RawTerm::List(vec![atom("change"), normalized_goal, atom("omega")]);
             return elab_proof(&proof, expected, &mut scope.clone(), &mut facts.clone());
         }
-        let mut edges: Vec<(RawTerm, RawTerm, String)> = Vec::new();
+        // Edges are either visible hypotheses or closed numeric inequalities.
+        // Numeric edges are materialized below as local `have` proofs.
+        let mut edges: Vec<(RawTerm, RawTerm, Option<String>)> = Vec::new();
         for fact in facts.iter().rev() {
             if edges.len() >= 64 { break; }
             let visible = if fact.depth == 0 {
@@ -1517,12 +1519,25 @@ fn elab_omega_proof(
             if !visible { continue; }
             let Some(fact_raw) = fact.raw_ty.as_ref() else { continue; };
             let Some((fact_left, fact_right)) = order_endpoints(fact_raw) else { continue; };
-            edges.push((fact_left, fact_right, fact.name.clone()));
+            edges.push((fact_left, fact_right, Some(fact.name.clone())));
         }
         let mut nodes = vec![goal_left.clone(), goal_right.clone()];
         for (from, to, _) in &edges {
             if !nodes.contains(from) { nodes.push(from.clone()); }
             if !nodes.contains(to) { nodes.push(to.clone()); }
+        }
+        // Add every useful closed numeric comparison between graph vertices.
+        // The vertex and edge caps keep elaboration predictable for large contexts.
+        if nodes.len() <= 130 {
+            let constants: Vec<_> = nodes.iter().map(raw_nat_value).collect();
+            for i in 0..nodes.len() {
+                for j in 0..nodes.len() {
+                    if edges.len() >= 4096 { break; }
+                    if constants[i].zip(constants[j]).is_some_and(|(a, b)| a <= b) {
+                        edges.push((nodes[i].clone(), nodes[j].clone(), None));
+                    }
+                }
+            }
         }
         let start = nodes.iter().position(|node| node == &goal_left).unwrap();
         let finish = nodes.iter().position(|node| node == &goal_right).unwrap();
@@ -1554,12 +1569,36 @@ fn elab_omega_proof(
             }
             path.reverse();
             if !path.is_empty() {
-                let mut proof = atom(&edges[*path.last().unwrap()].2);
-                for edge_index in path[..path.len() - 1].iter().rev() {
-                    let (from, mid, name) = &edges[*edge_index];
+                let mut local_names = Vec::new();
+                let mut edge_proofs = Vec::new();
+                for (index, edge_index) in path.iter().enumerate() {
+                    let (_, _, name) = &edges[*edge_index];
+                    if let Some(name) = name {
+                        edge_proofs.push(atom(name));
+                        local_names.push(None);
+                    } else {
+                        let mut local = format!("__omega_gap_{index}");
+                        while scope.contains(&local) || raw_contains_atom(expected, &local) || facts.iter().any(|f| f.name == local) { local.push('_'); }
+                        edge_proofs.push(atom(&local));
+                        local_names.push(Some(local));
+                    }
+                }
+                let final_to = edges[*path.last().unwrap()].1.clone();
+                let mut proof = edge_proofs[path.len() - 1].clone();
+                for path_index in (0..path.len() - 1).rev() {
+                    let edge_index = path[path_index];
+                    let (from, mid, _) = &edges[edge_index];
                     let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
                     let apply = |f: RawTerm, args: Vec<RawTerm>| args.into_iter().fold(f, app);
-                    proof = apply(atom("leTrans"), vec![from.clone(), mid.clone(), goal_right.clone(), atom(name), proof]);
+                    proof = apply(atom("leTrans"), vec![from.clone(), mid.clone(), final_to.clone(), edge_proofs[path_index].clone(), proof]);
+                }
+                // Introduce numeric edges as checked local facts before composing.
+                for (index, edge_index) in path.iter().enumerate().rev() {
+                    if let Some(local) = &local_names[index] {
+                        let (from, to, _) = &edges[*edge_index];
+                        let gap_type = RawTerm::List(vec![atom("app"), RawTerm::List(vec![atom("app"), atom("Le"), from.clone()]), to.clone()]);
+                        proof = RawTerm::List(vec![atom("have"), RawTerm::List(vec![atom(local), atom(":"), gap_type]), atom("norm_num"), proof]);
+                    }
                 }
                 if let Ok(term) = elab_proof(&proof, expected, &mut scope.clone(), &mut facts.clone()) {
                     return Ok(term);

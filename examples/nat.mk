@@ -677,6 +677,10 @@
   (pi (n : Nat)
     (pi (h1 : (app (app Le n) 4))
       (pi (h2 : (app (app Le 4) 6)) (app (app Le n) 6)))))
+(check (intro (intro (intro omega)))
+  (pi (n : Nat)
+    (pi (h1 : (app (app Le n) 4))
+      (pi (h2 : (app (app Le 7) 9)) (app (app Le n) 12)))))
 (def leAntisymm
   (pi (a : Nat) (pi (b : Nat)
     (pi (ab : (app (app Le a) b))
