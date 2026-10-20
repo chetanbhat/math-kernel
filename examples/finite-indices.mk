@@ -8491,6 +8491,22 @@
             (app labels spernerCornerZero))))))
 )
 
+; The identity labeling gives a checked concrete rainbow triangle with one
+; marked edge, illustrating the local count used in the parity argument.
+(def spernerIdentityTriangleLabels SpernerTriangleLabels
+  (lam (color : SpernerColor) color))
+(def spernerIdentityTriangleRainbow
+  (SpernerRainbow spernerIdentityTriangleLabels)
+  (lam (i : (Fin (succ (succ (succ zero)))))
+    (lam (j : (Fin (succ (succ (succ zero)))))
+      (lam (same : (Eq Nat (finValue (succ (succ (succ zero))) i)
+        (finValue (succ (succ (succ zero))) j)))
+        same))))
+(check (refl Nat (succ zero))
+  (Eq Nat
+    (spernerTriangleMarkedEdgeCount spernerIdentityTriangleLabels)
+    (succ zero)))
+
 ; Boundary incidence records which outer simplex side contains a vertex.
 (def SpernerBoundaryIncidence
   (pi (n : Nat) (Type 0))

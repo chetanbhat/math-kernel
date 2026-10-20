@@ -471,10 +471,11 @@ The Sperner encoding has begun in `finite/04-sperner.mk`: colors are `Fin 3`,
 proper boundary labels are expressed through side incidences, and a finite
 mesh skeleton records triangle corners and edge endpoints. Both Rust and C#
 check these definitions. The marked edge test and count for one triangle are
-also defined using explicit equality decisions. This is still the data and
-counting layer; mesh incidence consistency, the boundary transition count,
-the interior-edge pairing argument, and the parity proof of a rainbow triangle
-remain open.
+also defined using explicit equality decisions. A concrete triangle labeled
+`0, 1, 2` is checked to be rainbow with exactly one marked edge. This is still
+the data and counting layer; mesh incidence consistency, the boundary
+transition count, the interior-edge pairing argument, and the general parity
+proof of a rainbow triangle remain open.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
