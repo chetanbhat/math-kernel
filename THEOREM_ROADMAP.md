@@ -539,7 +539,12 @@ the side opposite color two can only have colors zero or one. It uses the
 checked three-color classification and eliminates color two with the boundary
 exclusion rule. This is groundwork for counting color transitions along that
 side; it does not yet prove the transition count is odd or establish Sperner's
-global conclusion.
+global conclusion. `spernerValueAvoidOneAndTwoIsZero` packages the small
+three-color elimination used at corners. `spernerBoundaryCornerZeroHasColorZero`
+then shows that a vertex on both sides opposite colors one and two is forced
+to have color zero. This verifies the interaction of the two boundary
+restrictions at that corner; the other corner cases, a boundary cycle, and the
+global odd-transition argument still need to be formalized.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
