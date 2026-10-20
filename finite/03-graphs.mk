@@ -3151,3 +3151,62 @@
             (graphNonNeighborhoodIndependentNoCenterEdge n G center k
               independent))))))))
 )
+
+; Count adjacent and nonadjacent labels around a fixed graph vertex.
+(def graphCenterNeighborCount
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (center : (Fin (succ m)))
+      (pi (decision : (GraphAdjacencyDecision (succ m) G)) (pi (n : Nat) Nat)))))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (center : (Fin (succ m)))
+      (lam (decision : (GraphAdjacencyDecision (succ m) G)) (lam (n : Nat)
+        (natPredicatePrefixCount
+          (GraphCenterNeighborPredicate m G center)
+          (graphCenterNeighborPredicateDecision m G center decision) n))))))
+)
+
+(def graphCenterNonedgeCount
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (center : (Fin (succ m)))
+      (pi (decision : (GraphAdjacencyDecision (succ m) G)) (pi (n : Nat) Nat)))))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (center : (Fin (succ m)))
+      (lam (decision : (GraphAdjacencyDecision (succ m) G)) (lam (n : Nat)
+        (natPredicatePrefixComplementCount
+          (GraphCenterNeighborPredicate m G center)
+          (graphCenterNeighborPredicateDecision m G center decision) n))))))
+)
+
+; More than twice a threshold many labels yield a large neighbor or nonedge class.
+(def graphCenterHasLargeSide
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (center : (Fin (succ m)))
+      (pi (decision : (GraphAdjacencyDecision (succ m) G))
+        (pi (k : Nat) (pi (above : (Lt (add k k) m))
+          (Sum
+            (Lt k (graphCenterNeighborCount m G center decision m))
+            (Lt k (graphCenterNonedgeCount m G center decision m)))))))))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (center : (Fin (succ m)))
+      (lam (decision : (GraphAdjacencyDecision (succ m) G))
+        (lam (k : Nat) (lam (above : (Lt (add k k) m))
+          (natPairPigeonhole
+            (graphCenterNeighborCount m G center decision m)
+            (graphCenterNonedgeCount m G center decision m)
+            k
+            (ltTransportRight (add k k) m
+              (add
+                (graphCenterNeighborCount m G center decision m)
+                (graphCenterNonedgeCount m G center decision m))
+              (eqSymm Nat
+                (add
+                  (graphCenterNeighborCount m G center decision m)
+                  (graphCenterNonedgeCount m G center decision m))
+                m
+                (natPredicatePrefixCountsPartition
+                  (GraphCenterNeighborPredicate m G center)
+                  (graphCenterNeighborPredicateDecision m G center decision)
+                  m))
+              above)))))))
+)
+)
