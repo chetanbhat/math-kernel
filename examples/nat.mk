@@ -1043,6 +1043,8 @@
   (Sum (Eq Nat 0 1) (pi (_proof : (Eq Nat 0 1)) Empty)))
 (check (app (app eqDec 3) 5)
   (Sum (Eq Nat 3 5) (pi (_proof : (Eq Nat 3 5)) Empty)))
+(check (norm_num) (Prop.Not (Eq Nat 2 5)))
+(check (norm_num) (pi (h : (Eq Nat (app (app sub 9) 4) 3)) Empty))
 (check (refl Nat
   (sumRec
     (lam (_case : (Sum (Eq Nat 2 2) (pi (_proof : (Eq Nat 2 2)) Empty))) Nat)

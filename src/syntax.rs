@@ -1212,13 +1212,63 @@ fn elab_norm_num_proof(
         if !matches!(raw, RawTerm::Atom(_)) && !matches!(raw, RawTerm::List(xs) if xs.len() == 1) {
             return Err("usage: (norm_num)".into());
         }
-        if let RawTerm::List(xs) = expected {
+        let normalized_expected = match expected {
+            RawTerm::List(xs) if xs.len() == 2 && matches!(&xs[0], RawTerm::Atom(h) if h == "Prop.Not") =>
+                RawTerm::List(vec![RawTerm::Atom("pi".into()),
+                    RawTerm::List(vec![RawTerm::Atom("_not".into()), RawTerm::Atom(":".into()), xs[1].clone()]),
+                    RawTerm::Atom("Empty".into())]),
+            _ => expected.clone(),
+        };
+        if let RawTerm::List(xs) = &normalized_expected {
             if xs.len() == 4 && matches!(&xs[0], RawTerm::Atom(h) if h == "Eq")
                 && matches!(&xs[1], RawTerm::Atom(h) if h == "Nat") {
                 let left = raw_nat_value(&xs[2]).ok_or("norm_num supports closed Nat expressions up to 10000")?;
                 let right = raw_nat_value(&xs[3]).ok_or("norm_num supports closed Nat expressions up to 10000")?;
                 if left != right { return Err(format!("norm_num found unequal Nat values {left} and {right}")); }
                 return elab_proof(&RawTerm::Atom("rfl".into()), expected, scope, facts);
+            }
+            // A closed disequality is certified by repeatedly cancelling
+            // successor constructors, ending in the checked zero/successor
+            // disjointness theorems. Every generated step is kernel checked.
+            if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "pi")
+                && matches!(&xs[2], RawTerm::Atom(h) if h == "Empty")
+            {
+                if let RawTerm::List(binder) = &xs[1] {
+                    if binder.len() == 3 && matches!(&binder[1], RawTerm::Atom(h) if h == ":") {
+                        if let RawTerm::List(eq) = &binder[2] {
+                            if eq.len() == 4 && matches!(&eq[0], RawTerm::Atom(h) if h == "Eq")
+                                && matches!(&eq[1], RawTerm::Atom(h) if h == "Nat")
+                            {
+                                let left = raw_nat_value(&eq[2]).ok_or("norm_num supports closed Nat expressions up to 10000")?;
+                                let right = raw_nat_value(&eq[3]).ok_or("norm_num supports closed Nat expressions up to 10000")?;
+                                if left == right { return Err(format!("norm_num found equal Nat values {left} and {right}")); }
+                                let cancellations = left.min(right);
+                                if cancellations > 256 { return Err("norm_num disequality certificate exceeds 256 successor cancellations".into()); }
+                                let atom = |name: &str| RawTerm::Atom(name.into());
+                                let app = |f: RawTerm, a: RawTerm| RawTerm::List(vec![atom("app"), f, a]);
+                                let app2 = |f: RawTerm, a: RawTerm, b: RawTerm| app(app(f, a), b);
+                                let mut smaller_left = left;
+                                let mut smaller_right = right;
+                                let mut evidence = binder[0].clone();
+                                for _ in 0..cancellations {
+                                    evidence = RawTerm::List(vec![atom("app"),
+                                        RawTerm::List(vec![atom("app"),
+                                            RawTerm::List(vec![atom("app"), atom("succInjective"), nat_literal_raw(smaller_left - 1)]),
+                                            nat_literal_raw(smaller_right - 1)]), evidence]);
+                                    smaller_left -= 1;
+                                    smaller_right -= 1;
+                                }
+                                evidence = if smaller_left == 0 {
+                                    app2(atom("zeroNotSucc"), nat_literal_raw(smaller_right - 1), evidence)
+                                } else {
+                                    app2(atom("succNotZero"), nat_literal_raw(smaller_left - 1), evidence)
+                                };
+                                let proof = RawTerm::List(vec![atom("lam"), RawTerm::List(binder.clone()), evidence]);
+                                return elab_proof(&proof, expected, scope, facts);
+                            }
+                        }
+                    }
+                }
             }
         }
         let Some((relation, lhs_raw, rhs_raw)) = raw_binary_args(expected) else {
@@ -4059,6 +4109,9 @@ mod tests {
         let nondivisor = format!("{source}\n(check (norm_num) (app (app Divides 5) 12))");
         let error = elaborate_source(&nondivisor).unwrap_err();
         assert!(error.contains("does not divide"), "{error}");
+        let equal_disequality = format!("{source}\n(check (norm_num) (pi (h : (Eq Nat 3 3)) Empty))");
+        let error = elaborate_source(&equal_disequality).unwrap_err();
+        assert!(error.contains("found equal Nat values"), "{error}");
     }
 
     #[test]

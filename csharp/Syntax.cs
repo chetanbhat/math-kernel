@@ -819,12 +819,46 @@ public static class Syntax
         if (!invoked) return null;
         if (raw is RawTerm.Seq(var callItems) && callItems.Length != 1)
             throw new KernelException("usage: (norm_num)");
-        if (expected is RawTerm.Seq(var eq) && eq.Length == 4 && eq[0] is RawTerm.Atom("Eq") && eq[1] is RawTerm.Atom("Nat"))
+        RawTerm normalizedExpected = expected is RawTerm.Seq(var not) && not.Length == 2 && not[0] is RawTerm.Atom("Prop.Not")
+            ? new RawTerm.Seq([new RawTerm.Atom("pi"),
+                new RawTerm.Seq([new RawTerm.Atom("_not"), new RawTerm.Atom(":"), not[1]]), new RawTerm.Atom("Empty")])
+            : expected;
+        if (normalizedExpected is RawTerm.Seq(var eq) && eq.Length == 4 && eq[0] is RawTerm.Atom("Eq") && eq[1] is RawTerm.Atom("Nat"))
         {
             ulong left = NatValue(eq[2]) ?? throw new KernelException("norm_num supports closed Nat expressions up to 10000");
             ulong right = NatValue(eq[3]) ?? throw new KernelException("norm_num supports closed Nat expressions up to 10000");
             if (left != right) throw new KernelException($"norm_num found unequal Nat values {left} and {right}");
             return ElabProof(new RawTerm.Atom("rfl"), expected, scope, facts);
+        }
+        if (normalizedExpected is RawTerm.Seq(var pi) && pi.Length == 3 && pi[0] is RawTerm.Atom("pi")
+            && pi[2] is RawTerm.Atom("Empty") && pi[1] is RawTerm.Seq(var binder)
+            && binder.Length == 3 && binder[1] is RawTerm.Atom(":")
+            && binder[2] is RawTerm.Seq(var disequality) && disequality.Length == 4
+            && disequality[0] is RawTerm.Atom("Eq") && disequality[1] is RawTerm.Atom("Nat"))
+        {
+            ulong left = NatValue(disequality[2]) ?? throw new KernelException("norm_num supports closed Nat expressions up to 10000");
+            ulong right = NatValue(disequality[3]) ?? throw new KernelException("norm_num supports closed Nat expressions up to 10000");
+            if (left == right) throw new KernelException($"norm_num found equal Nat values {left} and {right}");
+            ulong cancellations = Math.Min(left, right);
+            if (cancellations > 256) throw new KernelException("norm_num disequality certificate exceeds 256 successor cancellations");
+            RawTerm Atom(string name) => new RawTerm.Atom(name);
+            RawTerm App(RawTerm f, RawTerm a) => new RawTerm.Seq([Atom("app"), f, a]);
+            RawTerm App2(RawTerm f, RawTerm a, RawTerm b) => App(App(f, a), b);
+            ulong smallerLeft = left, smallerRight = right;
+            RawTerm evidence = binder[0];
+            for (ulong i = 0; i < cancellations; i++)
+            {
+                evidence = new RawTerm.Seq([Atom("app"),
+                    new RawTerm.Seq([Atom("app"),
+                        new RawTerm.Seq([Atom("app"), Atom("succInjective"), NatRaw(smallerLeft - 1)]),
+                        NatRaw(smallerRight - 1)]), evidence]);
+                smallerLeft--; smallerRight--;
+            }
+            evidence = smallerLeft == 0
+                ? App2(Atom("zeroNotSucc"), NatRaw(smallerRight - 1), evidence)
+                : App2(Atom("succNotZero"), NatRaw(smallerLeft - 1), evidence);
+            RawTerm disequalityProof = new RawTerm.Seq([Atom("lam"), new RawTerm.Seq(binder), evidence]);
+            return ElabProof(disequalityProof, expected, scope, facts);
         }
         var parts = RawBinaryArgs(expected);
         if (parts is null || parts.Value.Head is not RawTerm.Atom(var relation)
