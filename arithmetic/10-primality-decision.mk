@@ -1,5 +1,10 @@
 ; Constructive primality decision and proper-factor witnesses. No axioms.
 
+; Successor addition is commutative by a checked semiring normalization.
+(def successorAddArithmetic
+  (pi (a : Nat) (pi (r : Nat) (Eq Nat (add (succ a) r) (add a (succ r)))))
+  (intro (intro (ring))))
+
 ; A non-strict comparison of unequal naturals is strict.
 (def leNeLt
   (pi (a : Nat)
@@ -37,103 +42,7 @@
                     (add (succ a) (fst ds))
                     (add a (succ (fst ds)))
                     (add a (fst h))
-                    (eqTrans
-                      Nat
-                      (add (succ a) (fst ds))
-                      (add 1 (add (fst ds) a))
-                      (add a (succ (fst ds)))
-                      (eqTrans
-                        Nat
-                        (add (succ a) (fst ds))
-                        (add (add 1 a) (fst ds))
-                        (add 1 (add (fst ds) a))
-                        (addCongLeft
-                          (succ a)
-                          (add 1 a)
-                          (fst ds)
-                          (eqTrans
-                            Nat
-                            (succ a)
-                            (add a 1)
-                            (add 1 a)
-                            (addCongLeft a a 1 (refl Nat a))
-                            (addComm a 1)))
-                        (eqTrans
-                          Nat
-                          (add (add 1 a) (fst ds))
-                          (add (add 1 a) (fst ds))
-                          (add 1 (add (fst ds) a))
-                          (addCongRight (fst ds) (fst ds) (add 1 a) (refl Nat (fst ds)))
-                          (eqTrans
-                            Nat
-                            (add (add 1 a) (fst ds))
-                            (add 1 (add a (fst ds)))
-                            (add 1 (add (fst ds) a))
-                            (addAssoc 1 a (fst ds))
-                            (eqTrans
-                              Nat
-                              (add 1 (add a (fst ds)))
-                              (add 1 (add (fst ds) a))
-                              (add 1 (add (fst ds) a))
-                              (addCongRight
-                                (add a (fst ds))
-                                (add (fst ds) a)
-                                1
-                                (addComm a (fst ds)))
-                              (refl Nat (add 1 (add (fst ds) a)))))))
-                      (eqSymm
-                        Nat
-                        (add a (succ (fst ds)))
-                        (add 1 (add (fst ds) a))
-                        (eqTrans
-                          Nat
-                          (add a (succ (fst ds)))
-                          (add a (succ (fst ds)))
-                          (add 1 (add (fst ds) a))
-                          (addCongLeft a a (succ (fst ds)) (refl Nat a))
-                          (eqTrans
-                            Nat
-                            (add a (succ (fst ds)))
-                            (add a (add 1 (fst ds)))
-                            (add 1 (add (fst ds) a))
-                            (addCongRight
-                              (succ (fst ds))
-                              (add 1 (fst ds))
-                              a
-                              (eqTrans
-                                Nat
-                                (succ (fst ds))
-                                (add (fst ds) 1)
-                                (add 1 (fst ds))
-                                (addCongLeft (fst ds) (fst ds) 1 (refl Nat (fst ds)))
-                                (addComm (fst ds) 1)))
-                            (eqTrans
-                              Nat
-                              (add a (add 1 (fst ds)))
-                              (add 1 (add a (fst ds)))
-                              (add 1 (add (fst ds) a))
-                              (eqTrans
-                                Nat
-                                (add a (add 1 (fst ds)))
-                                (add (add a 1) (fst ds))
-                                (add 1 (add a (fst ds)))
-                                (eqSymm
-                                  Nat
-                                  (add (add a 1) (fst ds))
-                                  (add a (add 1 (fst ds)))
-                                  (addAssoc a 1 (fst ds)))
-                                (eqTrans
-                                  Nat
-                                  (add (add a 1) (fst ds))
-                                  (add (add 1 a) (fst ds))
-                                  (add 1 (add a (fst ds)))
-                                  (addCongLeft (add a 1) (add 1 a) (fst ds) (addComm a 1))
-                                  (addAssoc 1 a (fst ds))))
-                              (addCongRight
-                                (add a (fst ds))
-                                (add (fst ds) a)
-                                1
-                                (addComm a (fst ds))))))))
+                    (successorAddArithmetic a (fst ds))
                     (addCongRight
                       (succ (fst ds))
                       (fst h)

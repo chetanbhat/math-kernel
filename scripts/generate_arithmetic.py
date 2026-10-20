@@ -921,11 +921,16 @@ def primality_decision():
     lt=lambda a,b:app('Lt',a,b)
     dv=lambda d,n:app('Divides',d,n)
     a,b,d,n='a','b','d','n'
+    ring_proof='(ring)'
+    for _ in range(2): ring_proof=f'(intro {ring_proof})'
+    out.append(f'; Successor addition is commutative by a checked semiring normalization.\n'
+      f'(def successorAddArithmetic\n  {pi([("a","Nat"),("r","Nat")],eq(add(succ("a"),"r"),add("a",succ("r"))))}\n'
+      f'  {ring_proof})\n\n')
     r=app('fst','ds'); difference=app('fst','h')
     e0=trans(a,add(a,difference),b,
       sym(add(a,difference),a,app('addCongRight',difference,'zero',a,'d0')),app('snd','h'))
     es=trans(add(succ(a),r),add(a,difference),b,
-      trans(add(succ(a),r),add(a,succ(r)),add(a,difference),ring(add(succ(a),r),add(a,succ(r))),
+      trans(add(succ(a),r),add(a,succ(r)),add(a,difference),app('successorAddArithmetic',a,r),
         app('addCongRight',succ(r),difference,a,sym(difference,succ(r),app('snd','ds')))),app('snd','h'))
     cases=app('Or',eq(difference,'zero'),app('Sigma','(w : Nat)',eq(difference,succ('w'))))
     emit('leNeLt',[(a,'Nat'),(b,'Nat'),('h',le(a,b)),('ne',app('Not',eq(a,b)))],lt(a,b),
