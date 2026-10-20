@@ -9410,6 +9410,171 @@
           (eqDec (labels pathLength) (labels (succ pathLength))))))))
 )
 
+; The count either stays the same or increases by one at each path step.
+(def spernerTransitionCountStepCases
+  (pi (labels : (pi (position : Nat) Nat)) (pi (pathLength : Nat)
+    (Sum
+      (Eq Nat
+        (SpernerTransitionCount labels (succ pathLength))
+        (SpernerTransitionCount labels pathLength))
+      (Eq Nat
+        (SpernerTransitionCount labels (succ pathLength))
+        (succ (SpernerTransitionCount labels pathLength))))))
+  (lam (labels : (pi (position : Nat) Nat)) (lam (pathLength : Nat)
+    (sumRec
+      (lam (_ :
+        (Sum
+          (Eq Nat
+            (spernerTransitionIndicator
+              (labels pathLength) (labels (succ pathLength))
+              (eqDec (labels pathLength) (labels (succ pathLength))))
+            zero)
+          (Eq Nat
+            (spernerTransitionIndicator
+              (labels pathLength) (labels (succ pathLength))
+              (eqDec (labels pathLength) (labels (succ pathLength))))
+            (succ zero))))
+        (Sum
+          (Eq Nat
+            (SpernerTransitionCount labels (succ pathLength))
+            (SpernerTransitionCount labels pathLength))
+          (Eq Nat
+            (SpernerTransitionCount labels (succ pathLength))
+            (succ (SpernerTransitionCount labels pathLength)))))
+      (lam (indicatorIsZero :
+        (Eq Nat
+          (spernerTransitionIndicator
+            (labels pathLength) (labels (succ pathLength))
+            (eqDec (labels pathLength) (labels (succ pathLength))))
+          zero))
+        (inl
+          (Sum
+            (Eq Nat
+              (SpernerTransitionCount labels (succ pathLength))
+              (SpernerTransitionCount labels pathLength))
+            (Eq Nat
+              (SpernerTransitionCount labels (succ pathLength))
+              (succ (SpernerTransitionCount labels pathLength))))
+          (eqTrans Nat
+            (SpernerTransitionCount labels (succ pathLength))
+            (add (SpernerTransitionCount labels pathLength)
+              (spernerTransitionIndicator
+                (labels pathLength) (labels (succ pathLength))
+                (eqDec (labels pathLength) (labels (succ pathLength)))))
+            (SpernerTransitionCount labels pathLength)
+            (spernerTransitionCountStep labels pathLength)
+            (eqTrans Nat
+              (add (SpernerTransitionCount labels pathLength)
+                (spernerTransitionIndicator
+                  (labels pathLength) (labels (succ pathLength))
+                  (eqDec (labels pathLength) (labels (succ pathLength)))))
+              (add (SpernerTransitionCount labels pathLength) zero)
+              (SpernerTransitionCount labels pathLength)
+              (addCongRight
+                (spernerTransitionIndicator
+                  (labels pathLength) (labels (succ pathLength))
+                  (eqDec (labels pathLength) (labels (succ pathLength))))
+                zero (SpernerTransitionCount labels pathLength)
+                indicatorIsZero)
+              (addZeroRight (SpernerTransitionCount labels pathLength))))))
+      (lam (indicatorIsOne :
+        (Eq Nat
+          (spernerTransitionIndicator
+            (labels pathLength) (labels (succ pathLength))
+            (eqDec (labels pathLength) (labels (succ pathLength))))
+          (succ zero)))
+        (inr
+          (Sum
+            (Eq Nat
+              (SpernerTransitionCount labels (succ pathLength))
+              (SpernerTransitionCount labels pathLength))
+            (Eq Nat
+              (SpernerTransitionCount labels (succ pathLength))
+              (succ (SpernerTransitionCount labels pathLength))))
+          (eqTrans Nat
+            (SpernerTransitionCount labels (succ pathLength))
+            (add (SpernerTransitionCount labels pathLength)
+              (spernerTransitionIndicator
+                (labels pathLength) (labels (succ pathLength))
+                (eqDec (labels pathLength) (labels (succ pathLength)))))
+            (succ (SpernerTransitionCount labels pathLength))
+            (spernerTransitionCountStep labels pathLength)
+            (eqTrans Nat
+              (add (SpernerTransitionCount labels pathLength)
+                (spernerTransitionIndicator
+                  (labels pathLength) (labels (succ pathLength))
+                  (eqDec (labels pathLength) (labels (succ pathLength)))))
+              (add (SpernerTransitionCount labels pathLength) (succ zero))
+              (succ (SpernerTransitionCount labels pathLength))
+              (addCongRight
+                (spernerTransitionIndicator
+                  (labels pathLength) (labels (succ pathLength))
+                  (eqDec (labels pathLength) (labels (succ pathLength))))
+                (succ zero) (SpernerTransitionCount labels pathLength)
+                indicatorIsOne)
+              (eqTrans Nat
+                (add (SpernerTransitionCount labels pathLength) (succ zero))
+                (succ (add (SpernerTransitionCount labels pathLength) zero))
+                (succ (SpernerTransitionCount labels pathLength))
+                (addSuccRight (SpernerTransitionCount labels pathLength) zero)
+                (succCong
+                  (add (SpernerTransitionCount labels pathLength) zero)
+                  (SpernerTransitionCount labels pathLength)
+                  (addZeroRight (SpernerTransitionCount labels pathLength))))))))
+      (spernerTransitionIndicatorCases
+        (labels pathLength) (labels (succ pathLength))
+        (eqDec (labels pathLength) (labels (succ pathLength)))))
+)))
+
+; The accumulated count never exceeds the number of edges in its path.
+(def spernerTransitionCountAtMostLength
+  (pi (labels : (pi (position : Nat) Nat)) (pi (pathLength : Nat)
+    (Le (SpernerTransitionCount labels pathLength) pathLength)))
+  (lam (labels : (pi (position : Nat) Nat)) (lam (pathLength : Nat)
+    (natRec
+      (lam (length : Nat)
+        (Le (SpernerTransitionCount labels length) length))
+      (pair (Le zero zero) zero (refl Nat zero))
+      (lam (length : Nat)
+        (lam (previousBound :
+          (Le (SpernerTransitionCount labels length) length))
+          (sumRec
+            (lam (_ :
+              (Sum
+                (Eq Nat (SpernerTransitionCount labels (succ length))
+                  (SpernerTransitionCount labels length))
+                (Eq Nat (SpernerTransitionCount labels (succ length))
+                  (succ (SpernerTransitionCount labels length)))))
+              (Le (SpernerTransitionCount labels (succ length))
+                (succ length)))
+            (lam (sameCount :
+              (Eq Nat (SpernerTransitionCount labels (succ length))
+                (SpernerTransitionCount labels length)))
+              (transportData
+                (lam (count : Nat) (Le count (succ length)))
+                (SpernerTransitionCount labels length)
+                (SpernerTransitionCount labels (succ length))
+                (eqSymm Nat
+                  (SpernerTransitionCount labels (succ length))
+                  (SpernerTransitionCount labels length) sameCount)
+                (leTrans
+                  (SpernerTransitionCount labels length) length (succ length)
+                  previousBound (leSelfSucc length))))
+            (lam (nextCount :
+              (Eq Nat (SpernerTransitionCount labels (succ length))
+                (succ (SpernerTransitionCount labels length))))
+              (transportData
+                (lam (count : Nat) (Le count (succ length)))
+                (succ (SpernerTransitionCount labels length))
+                (SpernerTransitionCount labels (succ length))
+                (eqSymm Nat
+                  (SpernerTransitionCount labels (succ length))
+                  (succ (SpernerTransitionCount labels length)) nextCount)
+                (leSucc (SpernerTransitionCount labels length) length
+                  previousBound)))
+            (spernerTransitionCountStepCases labels length))))
+      pathLength))))
+
 ; Induction proves that the accumulated state equals the current path label.
 (def spernerBinaryTransitionParityTracksLabel
   (pi (labels : (pi (position : Nat) Nat))
