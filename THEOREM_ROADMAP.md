@@ -1,0 +1,125 @@
+# Roadmap to the five target theorems
+
+This document tracks the requested theorem goals against the current Rust and
+C# kernels. A theorem counts as proved only when its complete statement and
+proof term are checked by both kernels. Definitions and computational
+certificates alone do not count as the general theorem.
+
+## What the kernels can already express
+
+The core has dependent functions and pairs, natural numbers with recursion,
+equality, empty and unit types, and sum types. The proof language supports
+natural-number induction, strong induction, case analysis, and equality
+transport. The arithmetic library already represents finite sequences as a
+length plus a function `Nat -> Nat`, and contains bounded search proofs.
+There are no general user-declared inductive types, list/vector library, finite
+set library, graph library, or general computation model yet.
+
+This is enough to encode finite objects using natural-number indices and
+predicates, but the encodings and their basic theorems must be built in the
+proof language. Tactics may help construct proof terms; both kernels must still
+check those terms independently.
+
+## Targets and proof contracts
+
+### Arrow's impossibility theorem
+
+**Contract:** For at least three alternatives and at least two voters, every
+social choice function from profiles of strict total rankings to a strict
+total social ranking that satisfies unanimity and independence of irrelevant
+alternatives has a dictator. The equivalent formulation says no such system
+can also satisfy non-dictatorship.
+
+**Prerequisites:** finite voter and alternative indices; encodings and proofs
+of strict total orders; profiles and social rankings; definitions of unanimity,
+IIA, and dictator; lemmas about decisive coalitions and their propagation.
+Care is needed about the theorem's size assumptions: without them the
+statement has small counterexamples or degeneracies.
+
+### Finite Ramsey theorem
+
+**Contract:** For positive integers `r` and `s`, there is an `N` such that
+every simple undirected graph on `N` vertices has an `r`-clique or an
+`s`-independent set. The proof will use induction on `r` and `s`, together
+with finite pigeonhole reasoning.
+
+**Prerequisites:** finite vertex sets, symmetric irreflexive adjacency,
+clique and independent-set predicates, finite pigeonhole and finite
+neighborhood arguments. The proof should establish the universal theorem,
+not merely calculate a bound for selected small values.
+
+### Sperner's lemma in dimension two
+
+**Contract:** For a finite triangulation of a triangle, with the standard
+boundary labeling rule (each boundary edge may use only its endpoint colors),
+some small triangle has all three colors.
+
+**Prerequisites:** a representation of finite planar triangulations and
+incidence, boundary edges, triangle labels, and a checked parity/counting
+argument. The central proof invariant counts edges labeled with the chosen
+two colors and shows the boundary count is odd while interior edges contribute
+in pairs.
+
+### Halting problem undecidability
+
+**Contract:** For a fixed effective program encoding and a universal
+interpreter, there is no total computable decider that correctly decides
+whether an encoded program halts on an encoded input.
+
+**Prerequisites:** programs as data, an evaluator or small-step execution
+relation, a precise notion of total computable function, a universal-program
+property, and the diagonal program. This is a theorem about a formal model of
+computation; it cannot be obtained by adding a bare `halts` predicate without
+proving the required properties of that model.
+
+### Gödel's first incompleteness theorem
+
+**Contract:** For a consistent, effectively axiomatized theory extending a
+sufficient arithmetic base, there is a sentence in the theory's language
+that the theory neither proves nor refutes (the modern first theorem form).
+The requested “true but unprovable” wording additionally needs a specified
+intended model and soundness for the relevant sentence; consistency alone
+does not imply that every unprovable sentence is true in the standard natural
+numbers.
+
+**Prerequisites:** coded syntax and proof checking, primitive-recursive
+arithmetization, a provability predicate with verified derivability
+properties, a diagonal/fixed-point lemma, and a precise consistency or
+soundness assumption. The theorem statement must say which assumptions it
+uses.
+
+## Recommended build order
+
+1. **Finite combinatorics foundation.** Establish reusable finite-index and
+   finite-function encodings, then prove the finite pigeonhole lemmas needed
+   by both Ramsey and the later social-choice proof. Keep every definition and
+   lemma in ordinary terms checked in Rust and C#.
+2. **Finite Ramsey.** It uses the first shared infrastructure directly and
+   gives a substantial induction theorem about finite structures.
+3. **Sperner.** Add a finite triangulation representation and verify the parity
+   argument over its incidence data.
+4. **Arrow.** Build rankings and profiles on the finite foundation, then
+   formalize the decisive-coalition argument with the theorem's explicit size
+   assumptions.
+5. **Halting undecidability.** Add a verified encoding and interpreter before
+   the diagonal construction.
+6. **Gödel.** Reuse the formal-syntax and computation foundations, then add
+   arithmetization and the fixed-point argument. This is the largest target
+   and needs especially careful statement assumptions.
+
+## Verification and milestone policy
+
+For each milestone, record the exact new definitions and theorem names here.
+Run the Rust and C# checkers on the same generated proof sources and run the
+repository's port and soundness verification script. A passing build is
+evidence that the two implementations accept the source; it is not by itself
+a mathematical proof that the kernel implementations are sound. No target is
+marked complete until its general theorem is checked without axioms added for
+that target.
+
+Current status: **finite-index encoding is implemented.** `Fin n` is a
+natural-number index paired with evidence that it is below `n`; `finValue`,
+`finBelow`, and `finIntro` expose that representation, and `finZeroEmpty`
+proves there are no indices below zero. Rust and C# both check the generated
+standalone example. The next milestone is a useful decomposition theorem for
+indices below a successor, followed by finite pigeonhole reasoning.

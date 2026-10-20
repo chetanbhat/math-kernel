@@ -56,6 +56,12 @@ division, Bézout certificates, Euclid's lemma, and both halves of the
 theorem. Concrete certificates cover primes 2, 3 and 5, factorizations
 of 12 and 60, and reordered factors.
 
+The next theorem targets and their prerequisites are tracked in
+[`THEOREM_ROADMAP.md`](THEOREM_ROADMAP.md). The first shared foundation is
+finite indices: `Fin n` is represented by a natural number and proof that it
+is below `n`, checked in both kernels in
+[`examples/finite-indices.mk`](examples/finite-indices.mk).
+
 ## Architecture: three judgments
 
 ```

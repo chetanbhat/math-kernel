@@ -1,0 +1,28 @@
+; Finite indices represented as a number together with proof that it is below n.
+; This is ordinary kernel language: no new trusted type or axiom is introduced.
+(def Fin (pi (n : Nat) (Type 0))
+  (lam (n : Nat) (Sigma (i : Nat) (Lt i n))))
+
+(def finValue (pi (n : Nat) (pi (i : (Fin n)) Nat))
+  (lam (n : Nat) (lam (i : (Fin n)) (fst i))))
+
+(def finBelow (pi (n : Nat) (pi (i : (Fin n)) (Lt (finValue n i) n)))
+  (lam (n : Nat) (lam (i : (Fin n)) (snd i))))
+
+(def finIntro
+  (pi (n : Nat) (pi (i : Nat) (pi (bound : (Lt i n)) (Fin n))))
+  (lam (n : Nat) (lam (i : Nat) (lam (bound : (Lt i n))
+    (pair (Fin n) i bound)))))
+
+(def FinFunction
+  (pi (n : Nat) (pi (A : (Type 0)) (Type 0)))
+  (lam (n : Nat) (lam (A : (Type 0)) (pi (i : (Fin n)) A))))
+
+(def finZero (Fin (succ zero))
+  (finIntro (succ zero) zero
+    (pair (Le (succ zero) (succ zero)) zero (refl Nat (succ zero)))))
+
+; There is no index below zero: its strict bound would give a successor <= 0.
+(def finZeroEmpty (pi (i : (Fin zero)) Empty)
+  (lam (i : (Fin zero))
+    (notSuccLeZero (finValue zero i) (finBelow zero i))))
