@@ -705,3 +705,146 @@
         (lam (i : Nat) (FinNatRowProperty g m i))
         (lam (i : Nat) (finNatRowPropertyDec g m i)) m))))
 )
+
+; A predicate on natural-number vertex labels.
+(def NatPredicate
+  (Type 0)
+  (pi (i : Nat) Prop))
+
+; A constructive decision procedure for a predicate at every label.
+(def NatPredicateDecision
+  (pi (P : NatPredicate) Prop)
+  (lam (P : NatPredicate)
+    (pi (i : Nat) (Sum (P i) (Not (P i)))))
+)
+
+; Decide whether a label satisfies the complementary predicate.
+(def natPredicateComplementDecisionCase
+  (pi (P : NatPredicate) (pi (i : Nat)
+    (pi (choice : (Sum (P i) (Not (P i))))
+      (Sum (Not (P i)) (Not (Not (P i)))))))
+  (lam (P : NatPredicate) (lam (i : Nat) (lam (choice :
+    (Sum (P i) (Not (P i))))
+    (sumRec
+      (lam (_case : (Sum (P i) (Not (P i))))
+        (Sum (Not (P i)) (Not (Not (P i)))))
+      (lam (yes : (P i))
+        (inr (Sum (Not (P i)) (Not (Not (P i))))
+          (lam (no : (Not (P i))) (no yes))))
+      (lam (no : (Not (P i)))
+        (inl (Sum (Not (P i)) (Not (Not (P i)))) no))
+      choice))))
+)
+
+; Lift pointwise decisions to the complementary predicate.
+(def natPredicateComplementDecision
+  (pi (P : NatPredicate) (pi (decision : (NatPredicateDecision P))
+    (NatPredicateDecision (lam (i : Nat) (Not (P i))))))
+  (lam (P : NatPredicate) (lam (decision : (NatPredicateDecision P))
+    (lam (i : Nat)
+      (natPredicateComplementDecisionCase P i (decision i)))))
+)
+
+; Count one more label from its previous count and explicit decision.
+(def natPredicatePrefixCountStep
+  (pi (P : NatPredicate) (pi (decision : (NatPredicateDecision P))
+    (pi (n : Nat) (pi (previous : Nat)
+      (pi (choice : (Sum (P n) (Not (P n)))) Nat)))))
+  (lam (P : NatPredicate) (lam (decision : (NatPredicateDecision P))
+    (lam (n : Nat) (lam (previous : Nat) (lam (choice :
+      (Sum (P n) (Not (P n))))
+      (sumRec
+        (lam (_case : (Sum (P n) (Not (P n)))) Nat)
+        (lam (_yes : (P n)) (succ previous))
+        (lam (_no : (Not (P n))) previous)
+        choice))))))
+)
+
+; Count the labels below n satisfying a decidable predicate.
+(def natPredicatePrefixCount
+  (pi (P : NatPredicate) (pi (decision : (NatPredicateDecision P))
+    (pi (n : Nat) Nat)))
+  (lam (P : NatPredicate) (lam (decision : (NatPredicateDecision P))
+    (lam (n : Nat)
+      (natRec
+        (lam (_ : Nat) Nat)
+        zero
+        (lam (k : Nat) (lam (previous : Nat)
+          (natPredicatePrefixCountStep P decision k previous
+            (decision k))))
+        n))))
+)
+
+; Count labels below n failing the same predicate.
+(def natPredicatePrefixComplementCount
+  (pi (P : NatPredicate) (pi (decision : (NatPredicateDecision P))
+    (pi (n : Nat) Nat)))
+  (lam (P : NatPredicate) (lam (decision : (NatPredicateDecision P))
+    (natPredicatePrefixCount
+      (lam (i : Nat) (Not (P i)))
+      (natPredicateComplementDecision P decision))))
+)
+
+; The two complementary predicate counts add up to the prefix length.
+(def natPredicatePrefixCountsPartition
+  (pi (P : NatPredicate) (pi (decision : (NatPredicateDecision P))
+    (pi (n : Nat)
+      (Eq Nat
+        (add
+          (natPredicatePrefixCount P decision n)
+          (natPredicatePrefixComplementCount P decision n))
+        n))))
+  (lam (P : NatPredicate) (lam (decision : (NatPredicateDecision P))
+    (lam (n : Nat)
+      (natRec
+        (lam (m : Nat)
+          (Eq Nat
+            (add
+              (natPredicatePrefixCount P decision m)
+              (natPredicatePrefixComplementCount P decision m))
+            m))
+        (refl Nat zero)
+        (lam (k : Nat) (lam (ih : (Eq Nat
+          (add
+            (natPredicatePrefixCount P decision k)
+            (natPredicatePrefixComplementCount P decision k))
+          k))
+          (sumRec
+            (lam (choice : (Sum (P k) (Not (P k))))
+              (Eq Nat
+                (add
+                  (natPredicatePrefixCountStep P decision k
+                    (natPredicatePrefixCount P decision k) choice)
+                  (natPredicatePrefixCountStep
+                    (lam (i : Nat) (Not (P i)))
+                    (natPredicateComplementDecision P decision) k
+                    (natPredicatePrefixComplementCount P decision k)
+                    (natPredicateComplementDecisionCase P k choice)))
+                (succ k)))
+            (lam (yes : (P k))
+              (eqTrans Nat
+                  (add
+                    (succ (natPredicatePrefixCount P decision k))
+                    (natPredicatePrefixComplementCount P decision k))
+                  (succ
+                    (add
+                      (natPredicatePrefixCount P decision k)
+                      (natPredicatePrefixComplementCount P decision k)))
+                  (succ k)
+                  (addSuccLeft
+                    (natPredicatePrefixCount P decision k)
+                    (natPredicatePrefixComplementCount P decision k))
+                  (succCong
+                    (add
+                      (natPredicatePrefixCount P decision k)
+                      (natPredicatePrefixComplementCount P decision k))
+                    k ih)))
+            (lam (no : (Not (P k)))
+              (succCong
+                (add
+                  (natPredicatePrefixCount P decision k)
+                  (natPredicatePrefixComplementCount P decision k))
+                k ih))
+            (decision k))))
+        n))))
+)

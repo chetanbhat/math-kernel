@@ -343,6 +343,19 @@ generated from the same source. The remaining Ramsey work is to prove the
 recursive numerical bound and assemble both extensions into the general
 theorem.
 
+Finite predicate counting now has a checked starting point in
+`finite/02-pigeonhole.mk`: `NatPredicate` and `NatPredicateDecision` encode a
+decidable predicate on natural-number labels;
+`natPredicatePrefixCountStep` makes its recursive count depend on an explicit
+membership decision; `natPredicatePrefixCount` and
+`natPredicatePrefixComplementCount` count the two classes below a bound; and
+`natPredicatePrefixCountsPartition` proves that the two counts sum to the
+prefix length. Rust and C# check the generated definitions and proof. This
+establishes the arithmetic split, but it does not yet enumerate either class
+as a finite vertex selection. The next prerequisite is that enumeration and
+its restriction/injectivity facts so the graph induction can apply to each
+class.
+
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
 are included in full verification. This provides substantial independent
