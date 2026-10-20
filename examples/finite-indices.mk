@@ -2462,3 +2462,156 @@
       (Not (FinNatPairCondition g i j))))))
   (lam (g : (pi (k : Nat) Nat)) (lam (i : Nat) (lam (j : Nat)
     (finEqImpDec (g i) (g j) i j)))))
+
+
+; A collision has equal outputs and unequal input values.
+(def FinNatCollision
+  (pi (g : (pi (k : Nat) Nat)) (pi (i : Nat) (pi (j : Nat) Prop)))
+  (lam (g : (pi (k : Nat) Nat)) (lam (i : Nat) (lam (j : Nat)
+    (Sigma (sameOutput : (Eq Nat (g i) (g j)))
+      (Not (Eq Nat i j))))))
+)
+
+
+; Refuting the pairwise implication yields a concrete collision.
+(def finNatPairFailureCollision
+  (pi (g : (pi (k : Nat) Nat)) (pi (i : Nat) (pi (j : Nat)
+    (pi (failure : (Not (FinNatPairCondition g i j)))
+      (FinNatCollision g i j)))))
+  (lam (g : (pi (k : Nat) Nat)) (lam (i : Nat) (lam (j : Nat)
+    (lam (failure : (Not (FinNatPairCondition g i j)))
+      (sumRec
+        (lam (_outputDecision :
+          (Sum (Eq Nat (g i) (g j)) (Not (Eq Nat (g i) (g j)))))
+          (FinNatCollision g i j))
+        (lam (sameOutput : (Eq Nat (g i) (g j)))
+          (sumRec
+            (lam (_inputDecision : (Sum (Eq Nat i j) (Not (Eq Nat i j))))
+              (FinNatCollision g i j))
+            (lam (sameInput : (Eq Nat i j))
+              (emptyRec (FinNatCollision g i j)
+                (failure (lam (_sameOutput : (Eq Nat (g i) (g j)))
+                  sameInput))))
+            (lam (differentInput : (Not (Eq Nat i j)))
+              (pair (FinNatCollision g i j) sameOutput differentInput))
+            (eqDec i j)))
+        (lam (differentOutput : (Not (Eq Nat (g i) (g j))))
+          (emptyRec (FinNatCollision g i j)
+            (failure
+              (lam (sameOutput : (Eq Nat (g i) (g j)))
+                (emptyRec (Eq Nat i j)
+                  (differentOutput sameOutput))))))
+        (eqDec (g i) (g j)))))))
+)
+
+; For one input, either every equal output forces equality with it,
+; or a finite input index gives an explicit collision.
+(def FinNatRowSearchResult
+  (pi (g : (pi (k : Nat) Nat)) (pi (m : Nat) (pi (i : Nat) (Type 0))))
+  (lam (g : (pi (k : Nat) Nat)) (lam (m : Nat) (lam (i : Nat)
+    (Sum
+      (FinForallNat (lam (j : Nat) (FinNatPairCondition g i j)) m)
+      (Sigma (j : (Fin m))
+        (FinNatCollision g i (finValue m j)))))))
+)
+
+(def finNatRowSearch
+  (pi (g : (pi (k : Nat) Nat)) (pi (m : Nat) (pi (i : Nat)
+    (FinNatRowSearchResult g m i))))
+  (lam (g : (pi (k : Nat) Nat)) (lam (m : Nat) (lam (i : Nat)
+    (sumRec
+      (lam (_search :
+        (Sum
+          (FinForallNat (lam (j : Nat) (FinNatPairCondition g i j)) m)
+          (FinForallNatFailure (lam (j : Nat) (FinNatPairCondition g i j)) m)))
+        (FinNatRowSearchResult g m i))
+      (lam (all :
+        (FinForallNat (lam (j : Nat) (FinNatPairCondition g i j)) m))
+        (inl (FinNatRowSearchResult g m i) all))
+      (lam (failed :
+        (FinForallNatFailure (lam (j : Nat) (FinNatPairCondition g i j)) m))
+        (inr (FinNatRowSearchResult g m i)
+          (pair
+            (Sigma (j : (Fin m))
+              (FinNatCollision g i (finValue m j)))
+            (fst failed)
+            (finNatPairFailureCollision g i (finValue m (fst failed))
+              (snd failed)))))
+      (finForallNatSearch
+        (lam (j : Nat) (FinNatPairCondition g i j))
+        (lam (j : Nat) (finNatPairConditionDec g i j)) m)))))
+)
+
+; Every pair in the finite range satisfies the injectivity implication.
+(def FinNatRowProperty
+  (pi (g : (pi (k : Nat) Nat)) (pi (m : Nat) (pi (i : Nat) Prop)))
+  (lam (g : (pi (k : Nat) Nat)) (lam (m : Nat) (lam (i : Nat)
+    (FinForallNat (lam (j : Nat) (FinNatPairCondition g i j)) m))))
+)
+
+(def finNatRowPropertyDec
+  (pi (g : (pi (k : Nat) Nat)) (pi (m : Nat) (pi (i : Nat)
+    (Sum (FinNatRowProperty g m i) (Not (FinNatRowProperty g m i))))))
+  (lam (g : (pi (k : Nat) Nat)) (lam (m : Nat) (lam (i : Nat)
+    (finForallNatDec
+      (lam (j : Nat) (FinNatPairCondition g i j))
+      (lam (j : Nat) (finNatPairConditionDec g i j)) m))))
+)
+
+(def FinNatAllRows
+  (pi (g : (pi (k : Nat) Nat)) (pi (m : Nat) Prop))
+  (lam (g : (pi (k : Nat) Nat)) (lam (m : Nat)
+    (FinForallNat (lam (i : Nat) (FinNatRowProperty g m i)) m)))
+)
+
+(def FinNatCollisionInRange
+  (pi (g : (pi (k : Nat) Nat)) (pi (m : Nat) (Type 0)))
+  (lam (g : (pi (k : Nat) Nat)) (lam (m : Nat)
+    (Sigma (i : (Fin m))
+      (Sigma (j : (Fin m))
+        (FinNatCollision g (finValue m i) (finValue m j))))))
+)
+
+(def FinNatAllRowsSearchResult
+  (pi (g : (pi (k : Nat) Nat)) (pi (m : Nat) (Type 0)))
+  (lam (g : (pi (k : Nat) Nat)) (lam (m : Nat)
+    (Sum (FinNatAllRows g m) (FinNatCollisionInRange g m))))
+)
+
+; Search all finite input pairs, returning either injectivity or a collision.
+(def finNatAllRowsSearch
+  (pi (g : (pi (k : Nat) Nat)) (pi (m : Nat)
+    (FinNatAllRowsSearchResult g m)))
+  (lam (g : (pi (k : Nat) Nat)) (lam (m : Nat)
+    (sumRec
+      (lam (_search :
+        (Sum (FinNatAllRows g m)
+          (FinForallNatFailure (lam (i : Nat) (FinNatRowProperty g m i)) m)))
+        (FinNatAllRowsSearchResult g m))
+      (lam (all : (FinNatAllRows g m))
+        (inl (FinNatAllRowsSearchResult g m) all))
+      (lam (failedRow :
+        (FinForallNatFailure (lam (i : Nat) (FinNatRowProperty g m i)) m))
+        (sumRec
+          (lam (_rowSearch :
+            (FinNatRowSearchResult g m (finValue m (fst failedRow))))
+            (FinNatAllRowsSearchResult g m))
+          (lam (allPairs :
+            (FinForallNat (lam (j : Nat)
+              (FinNatPairCondition g (finValue m (fst failedRow)) j)) m))
+            (emptyRec (FinNatAllRowsSearchResult g m)
+              ((snd failedRow) allPairs)))
+          (lam (rowCollision :
+            (Sigma (j : (Fin m))
+              (FinNatCollision g (finValue m (fst failedRow))
+                (finValue m j))))
+            (inr (FinNatAllRowsSearchResult g m)
+              (pair
+                (FinNatCollisionInRange g m)
+                (fst failedRow)
+                rowCollision)))
+          (finNatRowSearch g m (finValue m (fst failedRow)))))
+      (finForallNatSearch
+        (lam (i : Nat) (FinNatRowProperty g m i))
+        (lam (i : Nat) (finNatRowPropertyDec g m i)) m))))
+)
