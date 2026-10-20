@@ -198,8 +198,10 @@ still goes through ordinary elaboration and the kernel. Regression cases
 cover commutativity, distributive expansion, numeral coefficients, small
 closed powers, expanded cubic binomial and power-of-product identities in the
 generated arithmetic example, and use `ring` as one checked subproof in the
-generated strict-to-nonstrict and positive-multiplier order theorems. They
-also cover the power bound and a false polynomial identity.
+generated strict-to-nonstrict, positive-multiplier, and strict multiplication
+order theorems. The last theorem composes two ring certificates with a checked
+congruence step. They also cover the power bound and a false polynomial
+identity.
 The Rust and C# surface elaborators accept `(calc (step MID PROOF)...
 (done PROOF))`, lowering an equality chain to nested checked transitivity.
 For a binary relation, `(calc (via TRANSITIVITY)... )` accepts the same step

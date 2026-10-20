@@ -184,6 +184,11 @@ require("Arithmetic theorem composes ring with its witness proof", lt_to_le,
 le_mul_positive = prime_factorization.split("(def leMulPositive", 1)[1].split("(def mulLtMono", 1)[0]
 require("Arithmetic order proof composes ring with congruence", le_mul_positive,
         "(mul a (fst positive))", "ring", "mulCongRight")
+mul_lt_mono = prime_factorization.split("(def mulLtMono", 1)[1].split("(def mulLeCancel", 1)[0]
+require("Strict multiplication proof composes two ring certificates", mul_lt_mono,
+        "(add (fst positive) (mul c (fst ab)))", "congr", "ring", "mulCongRight")
+if mul_lt_mono.count("ring") < 2:
+    errors.append("Strict multiplication theorem needs two ring subproofs")
 require("Rust strong-induction application sugar", rust,
         "fn elab_strong_induction_proof(", 'h == "strong_induction"',
         'let strong_name = if is_prop', '"strongInductionProp"', '"strongInduction"',

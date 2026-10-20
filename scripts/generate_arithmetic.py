@@ -553,14 +553,24 @@ def order_algebra():
     # 1<=c and a<b: expand b=(a+1)+d and c=1+r.
     d=app('fst','ab'); r=app('fst','positive')
     difference=add(r,mul(c,d)); lhs=add(succ(mul(c,a)),difference)
-    mid=add(mul(c,a),add(add('1',r),mul(c,d)))
-    mid2=add(mul(c,a),add(c,mul(c,d))); mid3=mul(c,add(succ(a),d)); rhs=mul(c,b)
-    h=trans(lhs,mid,rhs,ring(lhs,mid),
-      trans(mid,mid2,rhs,
-        cong('v',add(mul(c,a),add('v',mul(c,d))),add('1',r),c,app('snd','positive')),
-        trans(mid2,mid3,rhs,ring(mid2,mid3),app('mulCongRight',add(succ(a),d),b,c,app('snd','ab')))))
-    emit('mulLtMono',nnn+[('positive',le('1',c)),('ab',lt(a,b))],lt(mul(c,a),mul(c,b)),
-      app('pair',lt(mul(c,a),mul(c,b)),difference,h),'A positive multiplier preserves strict order.')
+    out.append('''; A positive multiplier preserves strict order. Ring checks both
+; polynomial rearrangements; congruence transports the supplied witnesses.
+(def mulLtMono
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (positive : (Le 1 c)) (pi (ab : (Lt a b)) (Lt (mul c a) (mul c b)))))))
+  (intro (intro (intro (intro (intro
+    (change (Prop.Exists (k : Nat) (Eq Nat (add (succ (mul c a)) k) (mul c b)))
+      (exists (add (fst positive) (mul c (fst ab)))
+        (trans (add (mul c a) (add (add 1 (fst positive)) (mul c (fst ab))))
+          ring
+          (trans (add (mul c a) (add c (mul c (fst ab))))
+            (congr Nat Nat
+              (lam (v : Nat) (add (mul c a) (add v (mul c (fst ab)))))
+              (add 1 (fst positive)) c (snd positive))
+            (trans (mul c (add (succ a) (fst ab))) ring
+              (mulCongRight (add (succ a) (fst ab)) b c (snd ab)))))))))))))
+
+''')
     # Compare a,b; if b<a multiplication would contradict the premise.
     cases=app('Or',le(a,b),lt(b,a)); res=le(a,b)
     body=app('sumRec',lam([('_case',cases)],res),lam([('ab',le(a,b))],'ab'),
