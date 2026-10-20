@@ -9485,6 +9485,116 @@
                 ((proper vertex spernerCornerTwo) onSideTwo)))))))))
 )
 
+; Of the three colors, avoiding zero and two forces color one.
+(def spernerValueAvoidZeroAndTwoIsOne
+  (pi (value : Nat)
+    (pi (cases : (SpernerValueCases value))
+      (pi (notZero : (Not (Eq Nat value zero)))
+        (pi (notTwo : (Not (Eq Nat value (succ (succ zero)))))
+          (Eq Nat value (succ zero))))))
+  (lam (value : Nat) (lam (cases : (SpernerValueCases value))
+    (lam (notZero : (Not (Eq Nat value zero)))
+      (lam (notTwo : (Not (Eq Nat value (succ (succ zero)))))
+        (sumRec
+          (lam (_cases : (SpernerValueCases value))
+            (Eq Nat value (succ zero)))
+          (lam (isZero : (Eq Nat value zero)) (emptyRec
+            (Eq Nat value (succ zero)) (notZero isZero)))
+          (lam (tail : (Sum
+            (Eq Nat value (succ zero))
+            (Eq Nat value (succ (succ zero)))))
+            (sumRec
+              (lam (_tail : (Sum
+                (Eq Nat value (succ zero))
+                (Eq Nat value (succ (succ zero)))))
+                (Eq Nat value (succ zero)))
+              (lam (isOne : (Eq Nat value (succ zero))) isOne)
+              (lam (isTwo : (Eq Nat value (succ (succ zero)))) (emptyRec
+                (Eq Nat value (succ zero)) (notTwo isTwo)))
+              tail))
+          cases)))))
+)
+
+; The corner opposite one is forced to have color one by the two other sides.
+(def spernerBoundaryCornerOneHasColorOne
+  (pi (n : Nat)
+    (pi (labels : (SpernerVertexLabeling n))
+      (pi (boundary : (SpernerBoundaryIncidence n))
+        (pi (proper : (SpernerProperBoundaryLabeling n labels boundary))
+          (pi (vertex : (Fin n))
+            (pi (onSideZero : (boundary vertex spernerCornerZero))
+              (pi (onSideTwo : (boundary vertex spernerCornerTwo))
+                (Eq Nat
+                  (spernerColorValue (app labels (finValue n vertex)))
+                  (succ zero)))))))))
+  (lam (n : Nat) (lam (labels : (SpernerVertexLabeling n))
+    (lam (boundary : (SpernerBoundaryIncidence n))
+      (lam (proper : (SpernerProperBoundaryLabeling n labels boundary))
+        (lam (vertex : (Fin n))
+          (lam (onSideZero : (boundary vertex spernerCornerZero))
+            (lam (onSideTwo : (boundary vertex spernerCornerTwo))
+              (spernerValueAvoidZeroAndTwoIsOne
+                (spernerColorValue (app labels (finValue n vertex)))
+                (spernerColorValueCases (app labels (finValue n vertex)))
+                ((proper vertex spernerCornerZero) onSideZero)
+                ((proper vertex spernerCornerTwo) onSideTwo)))))))))
+)
+
+; Of the three colors, avoiding zero and one forces color two.
+(def spernerValueAvoidZeroAndOneIsTwo
+  (pi (value : Nat)
+    (pi (cases : (SpernerValueCases value))
+      (pi (notZero : (Not (Eq Nat value zero)))
+        (pi (notOne : (Not (Eq Nat value (succ zero))))
+          (Eq Nat value (succ (succ zero)))))))
+  (lam (value : Nat) (lam (cases : (SpernerValueCases value))
+    (lam (notZero : (Not (Eq Nat value zero)))
+      (lam (notOne : (Not (Eq Nat value (succ zero))))
+        (sumRec
+          (lam (_cases : (SpernerValueCases value))
+            (Eq Nat value (succ (succ zero))))
+          (lam (isZero : (Eq Nat value zero)) (emptyRec
+            (Eq Nat value (succ (succ zero))) (notZero isZero)))
+          (lam (tail : (Sum
+            (Eq Nat value (succ zero))
+            (Eq Nat value (succ (succ zero)))))
+            (sumRec
+              (lam (_tail : (Sum
+                (Eq Nat value (succ zero))
+                (Eq Nat value (succ (succ zero)))))
+                (Eq Nat value (succ (succ zero))))
+              (lam (isOne : (Eq Nat value (succ zero))) (emptyRec
+                (Eq Nat value (succ (succ zero))) (notOne isOne)))
+              (lam (isTwo : (Eq Nat value (succ (succ zero)))) isTwo)
+              tail))
+          cases)))))
+)
+
+; The corner opposite two is forced to have color two by the other sides.
+(def spernerBoundaryCornerTwoHasColorTwo
+  (pi (n : Nat)
+    (pi (labels : (SpernerVertexLabeling n))
+      (pi (boundary : (SpernerBoundaryIncidence n))
+        (pi (proper : (SpernerProperBoundaryLabeling n labels boundary))
+          (pi (vertex : (Fin n))
+            (pi (onSideZero : (boundary vertex spernerCornerZero))
+              (pi (onSideOne : (boundary vertex spernerCornerOne))
+                (Eq Nat
+                  (spernerColorValue (app labels (finValue n vertex)))
+                  (succ (succ zero))))))))))
+  (lam (n : Nat) (lam (labels : (SpernerVertexLabeling n))
+    (lam (boundary : (SpernerBoundaryIncidence n))
+      (lam (proper : (SpernerProperBoundaryLabeling n labels boundary))
+        (lam (vertex : (Fin n))
+          (lam (onSideZero : (boundary vertex spernerCornerZero))
+            (lam (onSideOne : (boundary vertex spernerCornerOne))
+              (spernerValueAvoidZeroAndOneIsTwo
+                (spernerColorValue (app labels (finValue n vertex)))
+                (spernerColorValueCases (app labels (finValue n vertex)))
+                ((proper vertex spernerCornerZero) onSideZero)
+                ((proper vertex spernerCornerOne) onSideOne)))))))))
+)
+
 ; A finite incidence system: each triangle has three vertex and edge slots;
 ; each edge has two endpoint slots. The parity theorem will add incidence laws.
 (def SpernerTriangleVertexSystem

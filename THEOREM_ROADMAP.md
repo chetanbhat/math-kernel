@@ -545,6 +545,14 @@ then shows that a vertex on both sides opposite colors one and two is forced
 to have color zero. This verifies the interaction of the two boundary
 restrictions at that corner; the other corner cases, a boundary cycle, and the
 global odd-transition argument still need to be formalized.
+`spernerValueAvoidZeroAndTwoIsOne` and
+`spernerValueAvoidZeroAndOneIsTwo` complete the remaining small color-case
+eliminations. `spernerBoundaryCornerOneHasColorOne` and
+`spernerBoundaryCornerTwoHasColorTwo` apply them to the proper-boundary rule.
+Thus a vertex lying on the two sides that meet at each simplex corner is
+forced to have that corner's color. These are local consequences of the
+boundary incidence assumptions; they do not establish that an arbitrary mesh
+has a boundary cycle with those incidences.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
