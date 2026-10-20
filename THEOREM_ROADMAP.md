@@ -676,6 +676,11 @@ the sum over all triangle-side mesh slots. The next step is to regroup those
 side slots by edge and apply the one-versus-two incidence law. The supporting
 arithmetic lemmas `spernerAddPairShuffle` and `spernerFiniteSumAdd` now prove,
 inside the kernel, that finite sums preserve pointwise addition.
+`SpernerFiniteSumZero` proves that summing zero entries gives zero, and
+`spernerFiniteSumFubini` proves that a finite rectangular table has the same
+total when summed by rows first or columns first. Both results are checked by
+Rust and C# and provide the sum reordering machinery for the next incidence
+step.
 `SpernerMeshTriangleSideMarkedCountAt` isolates one chosen side position, and
 `spernerMeshTriangleMarkedCountAtIsThreeSideSum` proves that the three
 positions add to the full triangle count. The sequence

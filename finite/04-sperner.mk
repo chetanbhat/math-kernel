@@ -2468,6 +2468,28 @@
           count))))
 )
 
+; A finite sum of zeros is zero.
+(def spernerFiniteSumZero
+  (pi (count : Nat)
+    (Eq Nat (SpernerFiniteSum (lam (_ : Nat) zero) count) zero))
+  (lam (count : Nat)
+    (natRec
+      (lam (length : Nat)
+        (Eq Nat (SpernerFiniteSum (lam (_ : Nat) zero) length) zero))
+      (refl Nat zero)
+      (lam (index : Nat)
+        (lam (previous :
+          (Eq Nat (SpernerFiniteSum (lam (_ : Nat) zero) index) zero))
+          (eqTrans Nat
+            (add (SpernerFiniteSum (lam (_ : Nat) zero) index) zero)
+            (add zero zero)
+            zero
+            (addCongLeft
+              (SpernerFiniteSum (lam (_ : Nat) zero) index) zero zero
+              previous)
+            (refl Nat zero))))
+      count)))
+
 (def spernerFiniteSumEven
   (pi (values : (pi (index : Nat) Nat))
     (pi (eachEven : (pi (index : Nat) (SpernerEven (values index))))
@@ -2522,6 +2544,115 @@
                     (sameAtEachIndex index)))))
             count)))))
 )
+
+; Summing a finite rectangular table by rows or by columns gives the same
+; result. This is the basic reordering step needed to regroup triangle sides
+; according to their mesh-edge index.
+(def spernerFiniteSumFubini
+  (pi (values : (pi (row : Nat) (pi (column : Nat) Nat)))
+    (pi (rows : Nat) (pi (columns : Nat)
+      (Eq Nat
+        (SpernerFiniteSum
+          (lam (row : Nat)
+            (SpernerFiniteSum
+              (lam (column : Nat) (values row column)) columns))
+          rows)
+        (SpernerFiniteSum
+          (lam (column : Nat)
+            (SpernerFiniteSum
+              (lam (row : Nat) (values row column)) rows))
+          columns)))))
+  (lam (values : (pi (row : Nat) (pi (column : Nat) Nat)))
+    (lam (rows : Nat) (lam (columns : Nat)
+      (natRec
+        (lam (length : Nat)
+          (Eq Nat
+            (SpernerFiniteSum
+              (lam (row : Nat)
+                (SpernerFiniteSum
+                  (lam (column : Nat) (values row column)) columns))
+              length)
+            (SpernerFiniteSum
+              (lam (column : Nat)
+                (SpernerFiniteSum
+                  (lam (row : Nat) (values row column)) length))
+              columns)))
+        (eqSymm Nat
+          (SpernerFiniteSum (lam (_ : Nat) zero) columns) zero
+          (spernerFiniteSumZero columns))
+        (lam (index : Nat)
+          (lam (previous :
+            (Eq Nat
+              (SpernerFiniteSum
+                (lam (row : Nat)
+                  (SpernerFiniteSum
+                    (lam (column : Nat) (values row column)) columns))
+                index)
+              (SpernerFiniteSum
+                (lam (column : Nat)
+                  (SpernerFiniteSum
+                    (lam (row : Nat) (values row column)) index))
+                columns)))
+            (eqTrans Nat
+              (add
+                (SpernerFiniteSum
+                  (lam (row : Nat)
+                    (SpernerFiniteSum
+                      (lam (column : Nat) (values row column)) columns))
+                  index)
+                (SpernerFiniteSum
+                  (lam (column : Nat) (values index column)) columns))
+              (add
+                (SpernerFiniteSum
+                  (lam (column : Nat)
+                    (SpernerFiniteSum
+                      (lam (row : Nat) (values row column)) index))
+                  columns)
+                (SpernerFiniteSum
+                  (lam (column : Nat) (values index column)) columns))
+              (SpernerFiniteSum
+                (lam (column : Nat)
+                  (SpernerFiniteSum
+                    (lam (row : Nat) (values row column))
+                    (succ index)))
+                columns)
+              (addCongLeft
+                (SpernerFiniteSum
+                  (lam (row : Nat)
+                    (SpernerFiniteSum
+                      (lam (column : Nat) (values row column)) columns))
+                  index)
+                (SpernerFiniteSum
+                  (lam (column : Nat)
+                    (SpernerFiniteSum
+                      (lam (row : Nat) (values row column)) index))
+                  columns)
+                (SpernerFiniteSum
+                  (lam (column : Nat) (values index column)) columns)
+                previous)
+              (eqSymm Nat
+                (SpernerFiniteSum
+                  (lam (column : Nat)
+                    (add
+                      (SpernerFiniteSum
+                        (lam (row : Nat) (values row column)) index)
+                      (values index column)))
+                  columns)
+                (add
+                  (SpernerFiniteSum
+                    (lam (column : Nat)
+                      (SpernerFiniteSum
+                        (lam (row : Nat) (values row column)) index))
+                    columns)
+                  (SpernerFiniteSum
+                    (lam (column : Nat) (values index column)) columns))
+                (spernerFiniteSumAdd
+                  (lam (column : Nat)
+                    (SpernerFiniteSum
+                      (lam (row : Nat) (values row column)) index))
+                  (lam (column : Nat) (values index column))
+                  columns)))))
+        rows)))))
 
 (def spernerFiniteSumCongruenceBelowCount
   (pi (left : (pi (index : Nat) Nat))
