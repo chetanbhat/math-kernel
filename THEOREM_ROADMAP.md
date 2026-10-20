@@ -624,10 +624,14 @@ path and edge views locally. `SpernerTransitionIndicator` and
 changes along a path. `spernerTransitionIndicatorCases` checks that each edge
 contributes exactly zero or one, `spernerTransitionCountStep` proves the
 one-edge update equation, and `spernerTransitionCountAtMostLength` proves the
-whole count cannot exceed the number of path edges. The remaining boundary
-step is to prove this numeric count is odd from the zero-to-one endpoints,
-then connect its edge sum and the triangle-side incidence sum. Those geometric
-bridges are still open, so the general Sperner theorem is not yet proved.
+whole count cannot exceed the number of path edges. The lemmas
+`spernerTransitionCountSameStep` and `spernerTransitionCountChangedStep` now
+prove that equal labels leave the count unchanged and different labels add one.
+Even and odd witness transport, and the zero-versus-one contradiction lemmas,
+are also available for the endpoint induction. The remaining boundary step is
+to prove this numeric count is odd from the zero-to-one endpoints, then connect
+its edge sum and the triangle-side incidence sum. Those geometric bridges are
+still open, so the general Sperner theorem is not yet proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

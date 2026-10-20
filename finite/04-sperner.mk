@@ -1254,6 +1254,166 @@
             (spernerTransitionCountStepCases labels length))))
       pathLength))))
 
+; Equality decides that an edge contributes zero; inequality makes it contribute one.
+(def spernerTransitionIndicatorZeroIfSame
+  (pi (left : Nat) (pi (right : Nat)
+    (pi (same : (Eq Nat left right))
+      (Eq Nat
+        (spernerTransitionIndicator left right (eqDec left right)) zero))))
+  (lam (left : Nat) (lam (right : Nat) (lam (same : (Eq Nat left right))
+    (sumRec
+      (lam (decision : (Sum (Eq Nat left right) (Not (Eq Nat left right))))
+        (Eq Nat (spernerTransitionIndicator left right decision) zero))
+      (lam (_ : (Eq Nat left right)) (refl Nat zero))
+      (lam (different : (Not (Eq Nat left right)))
+        (emptyRec
+          (Eq Nat
+            (spernerTransitionIndicator left right
+              (inr (Sum (Eq Nat left right) (Not (Eq Nat left right))) different))
+            zero)
+          (different same)))
+      (eqDec left right)))))
+)
+
+(def spernerTransitionIndicatorOneIfDifferent
+  (pi (left : Nat) (pi (right : Nat)
+    (pi (different : (Not (Eq Nat left right)))
+      (Eq Nat
+        (spernerTransitionIndicator left right (eqDec left right))
+        (succ zero)))))
+  (lam (left : Nat) (lam (right : Nat) (lam (different : (Not (Eq Nat left right)))
+    (sumRec
+      (lam (decision : (Sum (Eq Nat left right) (Not (Eq Nat left right))))
+        (Eq Nat (spernerTransitionIndicator left right decision) (succ zero)))
+      (lam (same : (Eq Nat left right))
+        (emptyRec
+          (Eq Nat
+            (spernerTransitionIndicator left right
+              (inl (Sum (Eq Nat left right) (Not (Eq Nat left right))) same))
+            (succ zero))
+          (different same)))
+      (lam (_ : (Not (Eq Nat left right))) (refl Nat (succ zero)))
+      (eqDec left right)))))
+)
+
+(def spernerTransitionCountSameStep
+  (pi (labels : (pi (position : Nat) Nat)) (pi (position : Nat)
+    (pi (same : (Eq Nat (labels position) (labels (succ position))))
+      (Eq Nat
+        (SpernerTransitionCount labels (succ position))
+        (SpernerTransitionCount labels position)))))
+  (lam (labels : (pi (position : Nat) Nat))
+    (lam (position : Nat)
+      (lam (same : (Eq Nat (labels position) (labels (succ position))))
+        (eqTrans Nat
+          (SpernerTransitionCount labels (succ position))
+          (add (SpernerTransitionCount labels position)
+            (spernerTransitionIndicator
+              (labels position) (labels (succ position))
+              (eqDec (labels position) (labels (succ position)))))
+          (SpernerTransitionCount labels position)
+          (spernerTransitionCountStep labels position)
+          (eqTrans Nat
+            (add (SpernerTransitionCount labels position)
+              (spernerTransitionIndicator
+                (labels position) (labels (succ position))
+                (eqDec (labels position) (labels (succ position)))))
+            (add (SpernerTransitionCount labels position) zero)
+            (SpernerTransitionCount labels position)
+            (addCongRight
+              (spernerTransitionIndicator
+                (labels position) (labels (succ position))
+                (eqDec (labels position) (labels (succ position))))
+              zero (SpernerTransitionCount labels position)
+              (spernerTransitionIndicatorZeroIfSame
+                (labels position) (labels (succ position)) same))
+            (addZeroRight (SpernerTransitionCount labels position)))))))
+)
+
+(def spernerTransitionCountChangedStep
+  (pi (labels : (pi (position : Nat) Nat)) (pi (position : Nat)
+    (pi (different : (Not (Eq Nat (labels position) (labels (succ position)))))
+      (Eq Nat
+        (SpernerTransitionCount labels (succ position))
+        (succ (SpernerTransitionCount labels position))))))
+  (lam (labels : (pi (position : Nat) Nat))
+    (lam (position : Nat)
+      (lam (different : (Not (Eq Nat (labels position) (labels (succ position)))))
+        (eqTrans Nat
+          (SpernerTransitionCount labels (succ position))
+          (add (SpernerTransitionCount labels position)
+            (spernerTransitionIndicator
+              (labels position) (labels (succ position))
+              (eqDec (labels position) (labels (succ position)))))
+          (succ (SpernerTransitionCount labels position))
+          (spernerTransitionCountStep labels position)
+          (eqTrans Nat
+            (add (SpernerTransitionCount labels position)
+              (spernerTransitionIndicator
+                (labels position) (labels (succ position))
+                (eqDec (labels position) (labels (succ position)))))
+            (add (SpernerTransitionCount labels position) (succ zero))
+            (succ (SpernerTransitionCount labels position))
+            (addCongRight
+              (spernerTransitionIndicator
+                (labels position) (labels (succ position))
+                (eqDec (labels position) (labels (succ position))))
+              (succ zero) (SpernerTransitionCount labels position)
+              (spernerTransitionIndicatorOneIfDifferent
+                (labels position) (labels (succ position)) different))
+            (eqTrans Nat
+              (add (SpernerTransitionCount labels position) (succ zero))
+              (succ (add (SpernerTransitionCount labels position) zero))
+              (succ (SpernerTransitionCount labels position))
+              (addSuccRight (SpernerTransitionCount labels position) zero)
+              (succCong
+                (add (SpernerTransitionCount labels position) zero)
+                (SpernerTransitionCount labels position)
+                (addZeroRight (SpernerTransitionCount labels position)))))))))
+)
+
+(def spernerEvenTransport
+  (pi (from : Nat) (pi (to : Nat)
+    (pi (same : (Eq Nat from to))
+      (pi (even : (SpernerEven from)) (SpernerEven to)))))
+  (lam (from : Nat) (lam (to : Nat)
+    (lam (same : (Eq Nat from to)) (lam (even : (SpernerEven from))
+      (transportData (lam (number : Nat) (SpernerEven number))
+        from to same even)))))
+)
+
+(def spernerOddTransport
+  (pi (from : Nat) (pi (to : Nat)
+    (pi (same : (Eq Nat from to))
+      (pi (odd : (SpernerOdd from)) (SpernerOdd to)))))
+  (lam (from : Nat) (lam (to : Nat)
+    (lam (same : (Eq Nat from to)) (lam (odd : (SpernerOdd from))
+      (transportData (lam (number : Nat) (SpernerOdd number))
+        from to same odd)))))
+)
+
+(def spernerZeroOneEqualitiesImpossible
+  (pi (number : Nat)
+    (pi (isZero : (Eq Nat number zero))
+      (pi (isOne : (Eq Nat number (succ zero))) Empty)))
+  (lam (number : Nat) (lam (isZero : (Eq Nat number zero))
+    (lam (isOne : (Eq Nat number (succ zero)))
+      (zeroNotSucc zero
+        (eqTrans Nat zero number (succ zero)
+          (eqSymm Nat number zero isZero) isOne)))))
+)
+
+(def spernerOneZeroEqualitiesImpossible
+  (pi (number : Nat)
+    (pi (isOne : (Eq Nat number (succ zero)))
+      (pi (isZero : (Eq Nat number zero)) Empty)))
+  (lam (number : Nat) (lam (isOne : (Eq Nat number (succ zero)))
+    (lam (isZero : (Eq Nat number zero))
+      (succNotZero zero
+        (eqTrans Nat (succ zero) number zero
+          (eqSymm Nat number (succ zero) isOne) isZero)))))
+)
+
 ; Induction proves that the accumulated state equals the current path label.
 (def spernerBinaryTransitionParityTracksLabel
   (pi (labels : (pi (position : Nat) Nat))
