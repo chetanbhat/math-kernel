@@ -309,9 +309,15 @@ step also has explicit computation equations:
 vertex, while `graphAppendVertexLastEquation` shows that the final split
 selects the center. Both are checked by Rust and C#. These equations make
 equality transport available when assembling the four adjacency cases and
-packaging larger value-respecting clique and independent-set certificates;
-the main Ramsey statement and induction proof still need migration and
-development.
+packaging larger value-respecting clique and independent-set certificates.
+`graphAppendVertexEarlierLabelEquation` and
+`graphAppendVertexLastLabelEquation` expose those equalities at the natural
+number labels used by graph adjacency. The generic
+`graphAdjacencyTransportLeft` / `graphAdjacencyTransportRight` lemmas transport
+edges across equal endpoint labels, and `graphValueAppendEarlierLastEdge`
+checks the earlier/center adjacency branch. Rust and C# check these terms. The
+other three adjacency branches, the packaged extensions, and the main Ramsey
+induction still need development.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

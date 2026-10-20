@@ -1483,3 +1483,136 @@
         (lam (last : (Eq Nat (finValue (succ k) i) k))
           (refl (Fin n) center)))))))
 )
+
+; The earlier case equation also gives equality of numeric vertex labels.
+(def graphAppendVertexEarlierLabelEquation
+  (pi (k : Nat) (pi (n : Nat)
+    (pi (vertices : (FinFunction k (Fin n))) (pi (center : (Fin n))
+      (pi (i : (Fin (succ k)))
+        (pi (earlier : (Sigma (j : (Fin k))
+          (Eq Nat (finValue k j) (finValue (succ k) i))))
+          (Eq Nat
+            (finValue n (graphAppendVertexFromSplit k n vertices center i
+              (inl (GraphAppendSplit k i) earlier)))
+            (finValue n (app vertices (fst earlier))))))))))
+  (lam (k : Nat) (lam (n : Nat)
+    (lam (vertices : (FinFunction k (Fin n))) (lam (center : (Fin n))
+      (lam (i : (Fin (succ k)))
+        (lam (earlier : (Sigma (j : (Fin k))
+          (Eq Nat (finValue k j) (finValue (succ k) i))))
+          (congr (Fin n) Nat (lam (v : (Fin n)) (finValue n v))
+            (graphAppendVertexFromSplit k n vertices center i
+              (inl (GraphAppendSplit k i) earlier))
+            (app vertices (fst earlier))
+            (graphAppendVertexEarlierEquation k n vertices center i earlier))))))))
+)
+
+; The final case equation also gives equality of numeric vertex labels.
+(def graphAppendVertexLastLabelEquation
+  (pi (k : Nat) (pi (n : Nat)
+    (pi (vertices : (FinFunction k (Fin n))) (pi (center : (Fin n))
+      (pi (i : (Fin (succ k)))
+        (pi (last : (Eq Nat (finValue (succ k) i) k))
+          (Eq Nat
+            (finValue n (graphAppendVertexFromSplit k n vertices center i
+              (inr (GraphAppendSplit k i) last)))
+            (finValue n center))))))))
+  (lam (k : Nat) (lam (n : Nat)
+    (lam (vertices : (FinFunction k (Fin n))) (lam (center : (Fin n))
+      (lam (i : (Fin (succ k)))
+        (lam (last : (Eq Nat (finValue (succ k) i) k))
+          (congr (Fin n) Nat (lam (v : (Fin n)) (finValue n v))
+            (graphAppendVertexFromSplit k n vertices center i
+              (inr (GraphAppendSplit k i) last))
+            center
+            (graphAppendVertexLastEquation k n vertices center i last))))))))
+)
+
+; Equality of the first endpoint transports an edge along any graph relation.
+(def graphAdjacencyTransportLeft
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+      (pi (same : (Eq Nat a b))
+        (pi (edge : (G a c)) (G b c))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (a : Nat) (lam (b : Nat) (lam (c : Nat)
+      (lam (same : (Eq Nat a b)) (lam (edge : (G a c))
+        (eqRec Prop (G a c) (lam (P : Prop) (lam (q : (Eq Prop (G a c) P)) P)) edge (G b c)
+          (congr Nat Prop (lam (x : Nat) (G x c)) a b same)))))))))
+)
+
+; Equality of the second endpoint also transports an edge.
+(def graphAdjacencyTransportRight
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+      (pi (same : (Eq Nat a b))
+        (pi (edge : (G c a)) (G c b))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (a : Nat) (lam (b : Nat) (lam (c : Nat)
+      (lam (same : (Eq Nat a b)) (lam (edge : (G c a))
+        (eqRec Prop (G c a) (lam (P : Prop) (lam (q : (Eq Prop (G c a) P)) P)) edge (G c b)
+          (congr Nat Prop (lam (x : Nat) (G c x)) a b same)))))))))
+)
+
+; The earlier/final adjacency case transports a selected edge to the appended map.
+(def graphValueAppendEarlierLastEdge
+  (pi (k : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (selection : (GraphValueSelection k n)) (pi (center : (Fin n))
+      (pi (i : (Fin (succ k))) (pi (j : (Fin (succ k)))
+        (pi (earlierI : (Sigma (a : (Fin k))
+          (Eq Nat (finValue k a) (finValue (succ k) i))))
+          (pi (lastJ : (Eq Nat (finValue (succ k) j) k))
+            (pi (oldToCenter : (pi (a : (Fin k))
+              (G
+                (finValue n (graphValueSelectionFunction k n selection a))
+                (finValue n center))))
+              (G
+                (graphAppendVertexLabel k n
+                  (graphValueSelectionFunction k n selection) center i
+                  (inl (GraphAppendSplit k i) earlierI))
+                (graphAppendVertexLabel k n
+                  (graphValueSelectionFunction k n selection) center j
+                  (inr (GraphAppendSplit k j) lastJ)))))))))))))
+  (lam (k : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (selection : (GraphValueSelection k n)) (lam (center : (Fin n))
+      (lam (i : (Fin (succ k))) (lam (j : (Fin (succ k)))
+        (lam (earlierI : (Sigma (a : (Fin k))
+          (Eq Nat (finValue k a) (finValue (succ k) i))))
+          (lam (lastJ : (Eq Nat (finValue (succ k) j) k))
+            (lam (oldToCenter : (pi (a : (Fin k))
+              (G
+                (finValue n (graphValueSelectionFunction k n selection a))
+                (finValue n center))))
+              (graphAdjacencyTransportRight n G
+                (finValue n center)
+                (graphAppendVertexLabel k n
+                  (graphValueSelectionFunction k n selection) center j
+                  (inr (GraphAppendSplit k j) lastJ))
+                (graphAppendVertexLabel k n
+                  (graphValueSelectionFunction k n selection) center i
+                  (inl (GraphAppendSplit k i) earlierI))
+                (eqSymm Nat
+                  (graphAppendVertexLabel k n
+                    (graphValueSelectionFunction k n selection) center j
+                    (inr (GraphAppendSplit k j) lastJ))
+                  (finValue n center)
+                  (graphAppendVertexLastLabelEquation k n
+                    (graphValueSelectionFunction k n selection) center j lastJ))
+                (graphAdjacencyTransportLeft n G
+                  (finValue n
+                    (graphValueSelectionFunction k n selection (fst earlierI)))
+                  (graphAppendVertexLabel k n
+                    (graphValueSelectionFunction k n selection) center i
+                    (inl (GraphAppendSplit k i) earlierI))
+                  (finValue n center)
+                  (eqSymm Nat
+                    (graphAppendVertexLabel k n
+                      (graphValueSelectionFunction k n selection) center i
+                      (inl (GraphAppendSplit k i) earlierI))
+                    (finValue n
+                      (graphValueSelectionFunction k n selection (fst earlierI)))
+                    (graphAppendVertexEarlierLabelEquation k n
+                      (graphValueSelectionFunction k n selection) center i earlierI))
+                  (oldToCenter (fst earlierI))))))))))))
+)
+))
