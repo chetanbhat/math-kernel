@@ -1563,7 +1563,6 @@ fn elab_omega_proof(
         let mut edges: Vec<(RawTerm, RawTerm, Option<String>, Option<RawTerm>)> = Vec::new();
         let mut strict_add_facts = Vec::new();
         let mut strict_mul_facts = Vec::new();
-        let mut non_strict_mul_facts = Vec::new();
         let mut positive_multipliers = Vec::new();
         let has_mul_lt_mono = facts.iter().any(|fact| fact.depth == 0 && fact.name == "mulLtMono");
         let has_mul_lt_right_mono = facts.iter().any(|fact| fact.depth == 0 && fact.name == "mulLtRightMono");
@@ -1607,7 +1606,6 @@ fn elab_omega_proof(
                     strict_add_facts.push((left.clone(), right.clone(), fact.name.clone()));
                     strict_mul_facts.push((left.clone(), right.clone(), fact.name.clone()));
                 } else if head == "Le" {
-                    non_strict_mul_facts.push((left.clone(), right.clone(), fact.name.clone()));
                     if raw_nat_value(left) == Some(1) {
                         positive_multipliers.push((right.clone(), fact.name.clone()));
                     }
@@ -1632,21 +1630,29 @@ fn elab_omega_proof(
             add_subterms(to, &mut additive_candidates);
         }
         let mut generated_nodes = additive_candidates.clone();
-        for (from, to, proof_name) in &non_strict_mul_facts {
+        // Cancel one common positive factor at a time. Newly derived bounds are
+        // scanned too, which handles nested products while strictly reducing
+        // the size of each cancellation edge.
+        let mut cancellation_index = 0;
+        while cancellation_index < edges.len() && edges.len() < 1024 {
+            let (from, to, proof_name, proof_term) = edges[cancellation_index].clone();
+            cancellation_index += 1;
             let (Some((RawTerm::Atom(from_op), a, c)), Some((RawTerm::Atom(to_op), b, d))) =
-                (raw_binary_args(from), raw_binary_args(to)) else { continue; };
+                (raw_binary_args(&from), raw_binary_args(&to)) else { continue; };
             if from_op != "mul" || to_op != "mul" { continue; }
             let (inner_from, inner_to, common, lemma) = if a == b && has_mul_le_cancel {
-                (c, d, a, "mulLeCancel")
+                (c.clone(), d.clone(), a.clone(), "mulLeCancel")
             } else if c == d && has_mul_le_right_cancel {
-                (a, b, c, "mulLeRightCancel")
+                (a.clone(), b.clone(), c.clone(), "mulLeRightCancel")
             } else { continue; };
             if !additive_candidates.contains(&inner_from) || !additive_candidates.contains(&inner_to) { continue; }
-            let Some((_, positive_proof)) = positive_multipliers.iter().find(|(multiplier, _)| multiplier == common) else { continue; };
+            let Some((_, positive_proof)) = positive_multipliers.iter().find(|(multiplier, _)| multiplier == &common) else { continue; };
+            if edges.iter().any(|(edge_from, edge_to, _, _)| edge_from == &inner_from && edge_to == &inner_to) { continue; }
+            let Some(source_proof) = proof_term.or_else(|| proof_name.map(|name| atom(&name))) else { continue; };
             let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
-            let proof = [inner_from.clone(), inner_to.clone(), common.clone(), atom(positive_proof), atom(proof_name)]
+            let proof = [inner_from.clone(), inner_to.clone(), common.clone(), atom(positive_proof), source_proof]
                 .into_iter().fold(atom(lemma), app);
-            edges.push((inner_from.clone(), inner_to.clone(), None, Some(proof)));
+            edges.push((inner_from, inner_to, None, Some(proof)));
         }
         for (from, to, proof_name) in &strict_add_facts {
             if edges.len() >= 1024 { break; }

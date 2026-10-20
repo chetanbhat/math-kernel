@@ -233,6 +233,9 @@ establishes that the factor is positive (`Le 1 c`). The right-factor form uses
 checked multiplication commutativity to reach the left-factor cancellation
 theorem. These generated proofs are kernel checked. It adds `Le c (succ c)` bridges from checked
 `leAddRight` applications so consecutive strict edges can compose.
+Cancellation repeats on newly derived product bounds, allowing nested products
+to be reduced one factor at a time. Each canceled factor still requires its own
+visible positivity proof.
 Checked monotonicity certificates can introduce bounded intermediate graph
 vertices and then lift those edges through successors. This allows mixed
 strict and non-strict product bounds to compose even when the intermediate

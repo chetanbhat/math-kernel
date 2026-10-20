@@ -1127,7 +1127,6 @@ public static class Syntax
         var edges = new List<(RawTerm From, RawTerm To, string? Proof, RawTerm? ProofTerm)>();
         var strictAddFacts = new List<(RawTerm From, RawTerm To, string Proof)>();
         var strictMulFacts = new List<(RawTerm From, RawTerm To, string Proof)>();
-        var nonStrictMulFacts = new List<(RawTerm From, RawTerm To, string Proof)>();
         var positiveMultipliers = new List<(RawTerm Multiplier, string Proof)>();
         bool hasMulLtMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "mulLtMono");
         bool hasMulLtRightMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "mulLtRightMono");
@@ -1174,7 +1173,6 @@ public static class Syntax
             }
             else if (rawRelation is not null && rawRelation.Value.Head is RawTerm.Atom("Le"))
             {
-                nonStrictMulFacts.Add((rawRelation.Value.Left, rawRelation.Value.Right, fact.Name));
                 if (rawRelation.Value.Left is RawTerm.Atom("1"))
                     positiveMultipliers.Add((rawRelation.Value.Right, fact.Name));
             }
@@ -1200,10 +1198,14 @@ public static class Syntax
             AddSubterms(edge.To);
         }
         var generatedNodes = new List<RawTerm>(additiveCandidates);
-        foreach (var nonStrictFact in nonStrictMulFacts)
+        // Revisit generated bounds so nested products can be canceled one
+        // positive factor at a time. Each step removes one outer product.
+        int cancellationIndex = 0;
+        while (cancellationIndex < edges.Count && edges.Count < 1024)
         {
-            var left = RawBinaryArgs(nonStrictFact.From);
-            var right = RawBinaryArgs(nonStrictFact.To);
+            var edge = edges[cancellationIndex++];
+            var left = RawBinaryArgs(edge.From);
+            var right = RawBinaryArgs(edge.To);
             if (left is null || right is null
                 || left.Value.Head is not RawTerm.Atom("mul")
                 || right.Value.Head is not RawTerm.Atom("mul")) continue;
@@ -1214,11 +1216,14 @@ public static class Syntax
             RawTerm b = cancelLeft ? right.Value.Right : right.Value.Left;
             RawTerm common = cancelLeft ? left.Value.Left : left.Value.Right;
             if (!additiveCandidates.Any(node => RawTermsEqual(node, a))
-                || !additiveCandidates.Any(node => RawTermsEqual(node, b))) continue;
+                || !additiveCandidates.Any(node => RawTermsEqual(node, b))
+                || edges.Any(existing => RawTermsEqual(existing.From, a) && RawTermsEqual(existing.To, b))) continue;
             var positive = positiveMultipliers.FirstOrDefault(candidate => RawTermsEqual(candidate.Multiplier, common));
             if (positive.Proof is null) continue;
+            RawTerm? sourceProof = edge.ProofTerm ?? (edge.Proof is null ? null : Atom(edge.Proof));
+            if (sourceProof is null) continue;
             string lemma = cancelLeft ? "mulLeCancel" : "mulLeRightCancel";
-            RawTerm proof = new[] { a, b, common, Atom(positive.Proof), Atom(nonStrictFact.Proof) }
+            RawTerm proof = new[] { a, b, common, Atom(positive.Proof), sourceProof }
                 .Aggregate(Atom(lemma), (function, argument) =>
                     new RawTerm.Seq([Atom("app"), function, argument]));
             edges.Add((a, b, null, proof));
