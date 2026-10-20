@@ -2789,6 +2789,16 @@
       (GraphSymmetric n G))))
 )
 
+; A finite graph includes a decision for every in-range adjacency question.
+(def GraphAdjacencyDecision
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) Prop))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (pi (i : (Fin n)) (pi (j : (Fin n))
+      (Sum
+        (G (finValue n i) (finValue n j))
+        (Not (G (finValue n i) (finValue n j))))))))
+)
+
 ; A clique is an injective choice of vertices with every distinct pair adjacent.
 (def GraphClique
   (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (k : Nat) (Type 0))))
@@ -3599,6 +3609,142 @@
                     (finValue n (graphValueSelectionFunction m n selection j)))
                   (graphValueSelectionInducedAdjacencyValue m n G selection i j)
                   edge))))))))))))
+)
+
+; Map a proof-level sum through checked maps on both alternatives.
+(def graphMapSum
+  (pi (A : Prop) (pi (B : Prop) (pi (C : Prop) (pi (D : Prop)
+    (pi (leftMap : (pi (a : A) (Sum C D)))
+      (pi (rightMap : (pi (b : B) (Sum C D)))
+        (pi (choice : (Sum A B)) (Sum C D))))))))
+  (lam (A : Prop) (lam (B : Prop) (lam (C : Prop) (lam (D : Prop)
+    (lam (leftMap : (pi (a : A) (Sum C D)))
+      (lam (rightMap : (pi (b : B) (Sum C D)))
+        (lam (choice : (Sum A B))
+          (sumRec
+            (lam (_ : (Sum A B)) (Sum C D))
+            leftMap rightMap choice))))))))
+)
+
+; A selected graph inherits decisions for all its finite edges.
+(def graphValueSelectionInducedDecision
+  (pi (m : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (decision : (GraphAdjacencyDecision n G))
+      (pi (selection : (GraphValueSelection m n))
+        (GraphAdjacencyDecision m
+          (graphValueSelectionInducedAdjacency m n G selection)))))))
+  (lam (m : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (decision : (GraphAdjacencyDecision n G))
+      (lam (selection : (GraphValueSelection m n))
+        (lam (a : (Fin m)) (lam (b : (Fin m))
+          (graphMapSum
+            (G
+              (finValue n (graphValueSelectionFunction m n selection a))
+              (finValue n (graphValueSelectionFunction m n selection b)))
+            (Not (G
+              (finValue n (graphValueSelectionFunction m n selection a))
+              (finValue n (graphValueSelectionFunction m n selection b))))
+            (graphValueSelectionInducedAdjacency m n G selection
+              (finValue m a) (finValue m b))
+            (Not (graphValueSelectionInducedAdjacency m n G selection
+              (finValue m a) (finValue m b)))
+            (lam (edge :
+              (G
+                (finValue n (graphValueSelectionFunction m n selection a))
+                (finValue n (graphValueSelectionFunction m n selection b))))
+              (inl
+                (Sum
+                  (graphValueSelectionInducedAdjacency m n G selection
+                    (finValue m a) (finValue m b))
+                  (Not (graphValueSelectionInducedAdjacency m n G selection
+                    (finValue m a) (finValue m b))))
+                (graphTransportProp
+                  (G
+                    (finValue n (graphValueSelectionFunction m n selection a))
+                    (finValue n (graphValueSelectionFunction m n selection b)))
+                  (graphValueSelectionInducedAdjacency m n G selection
+                    (finValue m a) (finValue m b))
+                  (eqSymm Prop
+                    (graphValueSelectionInducedAdjacency m n G selection
+                      (finValue m a) (finValue m b))
+                    (G
+                      (finValue n (graphValueSelectionFunction m n selection a))
+                      (finValue n (graphValueSelectionFunction m n selection b)))
+                    (graphValueSelectionInducedAdjacencyValue m n G selection a b))
+                  edge)))
+            (lam (nonedge : (Not
+              (G
+                (finValue n (graphValueSelectionFunction m n selection a))
+                (finValue n (graphValueSelectionFunction m n selection b)))))
+              (inr
+                (Sum
+                  (graphValueSelectionInducedAdjacency m n G selection
+                    (finValue m a) (finValue m b))
+                  (Not (graphValueSelectionInducedAdjacency m n G selection
+                    (finValue m a) (finValue m b))))
+                (lam (edge :
+                  (graphValueSelectionInducedAdjacency m n G selection
+                    (finValue m a) (finValue m b)))
+                  (nonedge
+                    (graphTransportProp
+                      (graphValueSelectionInducedAdjacency m n G selection
+                        (finValue m a) (finValue m b))
+                      (G
+                        (finValue n (graphValueSelectionFunction m n selection a))
+                        (finValue n (graphValueSelectionFunction m n selection b)))
+                      (graphValueSelectionInducedAdjacencyValue m n G selection a b)
+                      edge)))))
+            (decision
+              (graphValueSelectionFunction m n selection a)
+              (graphValueSelectionFunction m n selection b))))))))))
+)
+
+; The neighborhood predicate on a nonempty finite graph.
+(def GraphCenterNeighborPredicate
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (center : (Fin (succ m))) NatPredicate)))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (center : (Fin (succ m)))
+      (lam (label : Nat)
+        (G
+          (finValue (succ m) center)
+          (finValue (succ m)
+            (graphSelectionTotalizeSuccessor m label (leOrGt label m))))))))
+)
+
+; A finite graph's edge decision decides every neighborhood label.
+(def graphCenterNeighborPredicateDecision
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (center : (Fin (succ m)))
+      (pi (decision : (GraphAdjacencyDecision (succ m) G))
+        (NatPredicateDecision
+          (GraphCenterNeighborPredicate m G center))))))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (center : (Fin (succ m))) (lam (decision : (GraphAdjacencyDecision (succ m) G))
+      (lam (label : Nat)
+        (decision center
+          (graphSelectionTotalizeSuccessor m label (leOrGt label m))))))))
+)
+
+; On valid vertices, the totalized neighborhood predicate is the graph edge.
+(def graphCenterNeighborPredicateValue
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (center : (Fin (succ m))) (pi (vertex : (Fin (succ m)))
+      (Eq Prop
+        (GraphCenterNeighborPredicate m G center
+          (finValue (succ m) vertex))
+        (G (finValue (succ m) center) (finValue (succ m) vertex)))))))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (center : (Fin (succ m))) (lam (vertex : (Fin (succ m)))
+      (congr Nat Prop
+        (lam (label : Nat) (G (finValue (succ m) center) label))
+        (finValue (succ m)
+          (graphSelectionTotalizeSuccessor m (finValue (succ m) vertex)
+            (leOrGt (finValue (succ m) vertex) m)))
+        (finValue (succ m) vertex)
+        (graphSelectionTotalizeSuccessorValue m (finValue (succ m) vertex)
+          (leOrGt (finValue (succ m) vertex) m)
+          (finBelow (succ m) vertex)))))))
 )
 
 ; Transfer edges and non-edges between the selected graph and its source.
