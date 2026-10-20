@@ -3338,6 +3338,85 @@
       (app (app (app (snd selection) i) j) same)))))))
 )
 
+; A finite predicate selection is injective and every chosen label satisfies P.
+(def GraphValuePredicateSelection
+  (pi (k : Nat) (pi (n : Nat) (pi (P : NatPredicate) (Type 0))))
+  (lam (k : Nat) (lam (n : Nat) (lam (P : NatPredicate)
+    (Sigma (selection : (GraphValueSelection k n))
+      (Sigma (injective : (FinInjective k n
+        (graphValueSelectionFunction k n selection)))
+        (pi (i : (Fin k))
+          (P (finValue n (graphValueSelectionFunction k n selection i)))))))))
+)
+
+; Lift a predicate selection into the next larger finite range.
+(def graphValuePredicateSelectionWeaken
+  (pi (k : Nat) (pi (n : Nat) (pi (P : NatPredicate)
+    (pi (chosen : (GraphValuePredicateSelection k n P))
+      (GraphValuePredicateSelection k (succ n) P)))))
+  (lam (k : Nat) (lam (n : Nat) (lam (P : NatPredicate)
+    (lam (chosen : (GraphValuePredicateSelection k n P))
+      (let (lifted : (GraphValueSelection k (succ n)) :=
+        (pair (GraphValueSelection k (succ n))
+          (lam (i : (Fin k))
+            (finWeaken n
+              (graphValueSelectionFunction k n (fst chosen) i)))
+          (lam (i : (Fin k)) (lam (j : (Fin k))
+            (lam (same : (Eq Nat (finValue k i) (finValue k j)))
+              (eqTrans Nat
+                (finValue (succ n) (finWeaken n
+                  (graphValueSelectionFunction k n (fst chosen) i)))
+                (finValue n (graphValueSelectionFunction k n (fst chosen) i))
+                (finValue (succ n) (finWeaken n
+                  (graphValueSelectionFunction k n (fst chosen) j)))
+                (finWeakenValue n
+                  (graphValueSelectionFunction k n (fst chosen) i))
+                (eqTrans Nat
+                  (finValue n (graphValueSelectionFunction k n (fst chosen) i))
+                  (finValue n (graphValueSelectionFunction k n (fst chosen) j))
+                  (finValue (succ n) (finWeaken n
+                    (graphValueSelectionFunction k n (fst chosen) j)))
+                  (graphValueSelectionRespectsValues k n (fst chosen) i j same)
+                  (eqSymm Nat
+                    (finValue (succ n) (finWeaken n
+                      (graphValueSelectionFunction k n (fst chosen) j)))
+                    (finValue n (graphValueSelectionFunction k n (fst chosen) j))
+                    (finWeakenValue n
+                      (graphValueSelectionFunction k n (fst chosen) j))))))))))
+        (pair (GraphValuePredicateSelection k (succ n) P)
+          lifted
+          (pair
+            (Sigma (injective : (FinInjective k (succ n)
+              (graphValueSelectionFunction k (succ n) lifted)))
+              (pi (i : (Fin k))
+                (P (finValue (succ n)
+                  (graphValueSelectionFunction k (succ n) lifted i)))))
+            (lam (i : (Fin k)) (lam (j : (Fin k))
+              (lam (same : (Eq Nat
+                (finValue (succ n)
+                  (graphValueSelectionFunction k (succ n) lifted i))
+                (finValue (succ n)
+                  (graphValueSelectionFunction k (succ n) lifted j))))
+                (app
+                  (app (app (fst (snd chosen)) i) j)
+                  (finWeakenInjective n
+                    (graphValueSelectionFunction k n (fst chosen) i)
+                    (graphValueSelectionFunction k n (fst chosen) j) same)))))
+            (lam (i : (Fin k))
+              (transport
+                (lam (x : Nat) (P x))
+                (finValue n (graphValueSelectionFunction k n (fst chosen) i))
+                (finValue (succ n) (finWeaken n
+                  (graphValueSelectionFunction k n (fst chosen) i)))
+                (eqSymm Nat
+                  (finValue (succ n) (finWeaken n
+                    (graphValueSelectionFunction k n (fst chosen) i)))
+                  (finValue n (graphValueSelectionFunction k n (fst chosen) i))
+                  (finWeakenValue n
+                    (graphValueSelectionFunction k n (fst chosen) i)))
+                (app (snd (snd chosen)) i))))))))
+)))
+
 ; A clique whose selection is invariant under numeric equality of input indices.
 (def GraphValueClique
   (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (k : Nat) (Type 0))))
