@@ -104,6 +104,7 @@ elaboration, and the kernel never sees them again.
   proposition and `Type 0` motives; `(strong_induction STEP)` selects by the
   motive's sort and checks the all-smaller-numbers premise. It also covers local proof facts with `have`,
   constructive `(by_cases P DECIDER LEFT RIGHT)` over explicit `Sum P (P -> Empty)` decisions,
+  and `(by_contra NAME DECIDER PROOF)` with a checked refutation,
   left- and right-side equality rewriting inside application and lambda
   endpoints, multi-step `rw` and `rw-rhs` chains by explicit typed steps or
   local equality names, a local-equality `simp` chain that closes through

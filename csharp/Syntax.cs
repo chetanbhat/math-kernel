@@ -901,6 +901,40 @@ public static class Syntax
         return new Term.SumRec(motive, left, right, decider);
     }
 
+    /// <summary>Prove a decidable goal from a checked contradiction under its negation.</summary>
+    private static Term? ElabByContraProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0
+            || items[0] is not RawTerm.Atom("by_contra")) return null;
+        if (items.Length != 4 || items[1] is not RawTerm.Atom(var name))
+            throw new KernelException("usage: (by_contra NEGATION_NAME DECIDER CONTRADICTION_PROOF)");
+        if (scope.Contains(name)) throw new KernelException("by_contra binder may not shadow an existing name");
+        Term propositionType = ElabTerm(expected, scope);
+        string negName = FreshAnonymousName(raw, scope);
+        RawTerm notProposition = new RawTerm.Seq([new RawTerm.Atom("pi"),
+            new RawTerm.Seq([new RawTerm.Atom(negName), new RawTerm.Atom(":"), expected]),
+            new RawTerm.Atom("Empty")]);
+        Term sumType = new Term.Sum(propositionType, ElabTerm(notProposition, scope));
+        string motiveName = FreshAnonymousName(raw, scope);
+        scope.Add(motiveName);
+        Term motiveBody;
+        try { motiveBody = ElabTerm(expected, scope); }
+        finally { scope.RemoveAt(scope.Count - 1); }
+        Term motive = new Term.Lam(motiveName, sumType, motiveBody);
+        string trueName = FreshAnonymousName(raw, scope);
+        RawTerm leftGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
+            new RawTerm.Seq([new RawTerm.Atom(trueName), new RawTerm.Atom(":"), expected]), expected]);
+        RawTerm rightGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
+            new RawTerm.Seq([new RawTerm.Atom(name), new RawTerm.Atom(":"), notProposition]), expected]);
+        RawTerm leftRaw = new RawTerm.Seq([new RawTerm.Atom("intro"), new RawTerm.Atom("assumption")]);
+        RawTerm rightRaw = new RawTerm.Seq([new RawTerm.Atom("intro"),
+            new RawTerm.Seq([new RawTerm.Atom("absurd"), items[3]])]);
+        Term left = ElabProof(leftRaw, leftGoal, scope, facts);
+        Term right = ElabProof(rightRaw, rightGoal, scope, facts);
+        Term decider = ElabTerm(items[2], scope);
+        return new Term.SumRec(motive, left, right, decider);
+    }
+
     private static Term? ElabSumFactCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length is not (4 or 5) || items[0] is not RawTerm.Atom("cases")
@@ -2364,6 +2398,7 @@ public static class Syntax
             ?? ElabAssumptionProof(raw, expected, scope, facts)
             ?? ElabIntroProof(raw, expected, scope, facts)
             ?? ElabByCasesProof(raw, expected, scope, facts)
+            ?? ElabByContraProof(raw, expected, scope, facts)
             ?? ElabSumFactCasesProof(raw, expected, scope, facts)
             ?? ElabNatFactCasesProof(raw, expected, scope, facts)
             ?? ElabEqualityCasesProof(raw, expected, scope, facts)

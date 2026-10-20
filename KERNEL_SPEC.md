@@ -136,6 +136,13 @@ This is constructive case analysis: no excluded-middle axiom or kernel rule
 is introduced, and the kernel checks both branch terms and the supplied
 decision. The shared Nat example uses `eqDec` to prove `P or not P`; negative
 regressions reject an invalid decision and an ill-typed branch in both ports.
+The form `(by_contra NAME DECIDER CONTRADICTION_PROOF)` proves the expected
+goal `P` from an explicit `Sum P (P -> Empty)`: the positive branch returns
+its proof of `P`, while the negative branch checks `CONTRADICTION_PROOF :
+Empty` under `NAME : P -> Empty` and eliminates it with `EmptyRec`. The
+decision and refutation remain ordinary terms checked by the kernel; no
+classical principle is added. Shared examples use decidable equality, and
+regressions reject malformed decisions and refutations.
 The ordinary checker validates every generated term. These forms are untrusted
 syntax sugar: they add no typing rule or trusted kernel operation. Nested
 tactic forms elaborate recursively when they take proof children; automatic

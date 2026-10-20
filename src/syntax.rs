@@ -39,6 +39,7 @@
 //! `(induction BASE STEP)`, `(cases ZERO_CASE SUCCESSOR_CASE)` for Nat,
 //! `(strong_induction STEP)` via the previously declared checked Nat theorem,
 //! `(by_cases P DECIDER TRUE_BRANCH FALSE_BRANCH)` over an explicit Sum decision,
+//! `(by_contra NAME DECIDER CONTRADICTION_PROOF)` for decidable goals,
 //! and local dependent `(induction NAT_FACT BASE STEP)` with an `ih` binder;
 //! local Nat cases may name the predecessor with `(as PREDECESSOR)`
 //! after `(generalize LOCAL_FACT...)`,
@@ -1010,6 +1011,50 @@ fn elab_by_cases_proof(
             RawTerm::List(vec![RawTerm::Atom(branch_name), RawTerm::Atom(":".into()), not_proposition]), expected.clone()]);
         let left = elab_proof(&items[3], &left_goal, scope, facts)?;
         let right = elab_proof(&items[4], &right_goal, scope, facts)?;
+        let decider = elab_term(&items[2], scope)?;
+        Ok(Term::SumRec(Box::new(motive), Box::new(left), Box::new(right), Box::new(decider)))
+    })())
+}
+
+/// Prove a decidable goal by contradiction, requiring an explicit decision
+/// and a checked contradiction under the generated negative assumption.
+fn elab_by_contra_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    let items = match raw {
+        RawTerm::List(xs) if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "by_contra") => xs,
+        _ => return None,
+    };
+    Some((|| {
+        if items.len() != 4 || !matches!(&items[1], RawTerm::Atom(_)) {
+            return Err("usage: (by_contra NEGATION_NAME DECIDER CONTRADICTION_PROOF)".into());
+        }
+        let RawTerm::Atom(name) = &items[1] else { unreachable!() };
+        if scope.contains(name) { return Err("by_contra binder may not shadow an existing name".into()); }
+        let proposition_type = elab_term(expected, scope)?;
+        let neg_name = fresh_anonymous_name(raw, scope);
+        let not_proposition = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+            RawTerm::List(vec![RawTerm::Atom(neg_name), RawTerm::Atom(":".into()), expected.clone()]),
+            RawTerm::Atom("Empty".into())]);
+        let sum_type = Term::Sum(Box::new(proposition_type), Box::new(elab_term(&not_proposition, scope)?));
+        let motive_name = fresh_anonymous_name(raw, scope);
+        scope.push(motive_name.clone());
+        let motive_body = elab_term(expected, scope);
+        scope.pop();
+        let motive = Term::Lam(motive_name, Box::new(sum_type), Box::new(motive_body?));
+        let true_name = fresh_anonymous_name(raw, scope);
+        let left_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+            RawTerm::List(vec![RawTerm::Atom(true_name), RawTerm::Atom(":".into()), expected.clone()]), expected.clone()]);
+        let right_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+            RawTerm::List(vec![RawTerm::Atom(name.clone()), RawTerm::Atom(":".into()), not_proposition]), expected.clone()]);
+        let left_raw = RawTerm::List(vec![RawTerm::Atom("intro".into()), RawTerm::Atom("assumption".into())]);
+        let right_raw = RawTerm::List(vec![RawTerm::Atom("intro".into()),
+            RawTerm::List(vec![RawTerm::Atom("absurd".into()), items[3].clone()])]);
+        let left = elab_proof(&left_raw, &left_goal, scope, facts)?;
+        let right = elab_proof(&right_raw, &right_goal, scope, facts)?;
         let decider = elab_term(&items[2], scope)?;
         Ok(Term::SumRec(Box::new(motive), Box::new(left), Box::new(right), Box::new(decider)))
     })())
@@ -3590,6 +3635,9 @@ fn elab_proof(
     if let Some(result) = elab_by_cases_proof(raw, expected, scope, facts) {
         return result;
     }
+    if let Some(result) = elab_by_contra_proof(raw, expected, scope, facts) {
+        return result;
+    }
     if let Some(result) = elab_induction_proof(raw, expected, scope, facts) {
         return result;
     }
@@ -4036,6 +4084,22 @@ mod tests {
             "{source}\n(check (by_cases (Eq Nat 2 3) (app (app eqDec 2) 3) (intro zero) (intro (right assumption))) (Prop.Or (Eq Nat 2 3) (Prop.Not (Eq Nat 2 3))))"
         );
         let error = elaborate_source(&invalid_branch).unwrap_err();
+        assert!(error.contains("type mismatch"), "{error}");
+    }
+
+    #[test]
+    fn by_contra_requires_a_decision_and_a_checked_refutation() {
+        let source = include_str!("../examples/nat.mk");
+        elaborate_source(source).unwrap();
+        let invalid_decision = format!(
+            "{source}\n(check (by_contra h zero (app h (refl Nat 2))) (Eq Nat 2 2))"
+        );
+        let error = elaborate_source(&invalid_decision).unwrap_err();
+        assert!(error.contains("type mismatch"), "{error}");
+        let invalid_refutation = format!(
+            "{source}\n(check (by_contra h (app (app eqDec 2) 3) zero) (Eq Nat 2 3))"
+        );
+        let error = elaborate_source(&invalid_refutation).unwrap_err();
         assert!(error.contains("type mismatch"), "{error}");
     }
 

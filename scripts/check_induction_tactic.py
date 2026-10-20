@@ -175,10 +175,20 @@ require("Rust constructive decision cases", rust,
 require("C# constructive decision cases", csharp,
         "ElabByCasesProof(RawTerm raw", 'Atom("by_cases")',
         "return new Term.SumRec(motive, left, right, decider)")
+require("Rust constructive contradiction sugar", rust,
+        "fn elab_by_contra_proof(", 'h == "by_contra"', 'Atom("absurd".into())',
+        '"usage: (by_contra NEGATION_NAME DECIDER CONTRADICTION_PROOF)"')
+require("C# constructive contradiction sugar", csharp,
+        "ElabByContraProof(RawTerm raw", 'Atom("by_contra")',
+        'new RawTerm.Atom("absurd")', "return new Term.SumRec(motive, left, right, decider)")
 require("Constructive decision-case rejection regressions", rust,
         "by_cases_checks_the_decider_and_both_branches")
+require("Constructive contradiction rejection regressions", rust,
+        "by_contra_requires_a_decision_and_a_checked_refutation")
 require("C# constructive decision-case rejection regressions", csharp_tests,
         "by_cases_rejects_invalid_decider", "by_cases_rejects_ill_typed_branch")
+require("C# constructive contradiction rejection regressions", csharp_tests,
+        "by_contra_rejects_invalid_decider", "by_contra_rejects_ill_typed_refutation")
 require("Rust local proof facts", rust,
         "fn elab_have_proof(", 'h == "have"', "Term::Let(",
         "have binder may not shadow an existing name", "proof_search_context(scope, facts)",
@@ -490,5 +500,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust/C# goal-directed and local Nat induction including strong induction, constructive by-cases over explicit decisions, context-aware assumption/contradiction/apply search, goal and hypothesis simp/rewrite, bounded dependent apply search, Nat/Sum/Unit/equality elimination, equality and relational calc, bounded closed-Nat norm_num equality/order/divisibility certificates, have, specialize, obtain, change, Sigma construction, and capture-aware rewriting are covered by shared regressions.")
+print("Proof-sugar guard passed: Rust/C# goal-directed and local Nat induction including strong induction, constructive by-cases and by-contradiction over explicit decisions, context-aware assumption/contradiction/apply search, goal and hypothesis simp/rewrite, bounded dependent apply search, Nat/Sum/Unit/equality elimination, equality and relational calc, bounded closed-Nat norm_num equality/order/divisibility certificates, have, specialize, obtain, change, Sigma construction, and capture-aware rewriting are covered by shared regressions.")
 print("This source guard and shared examples are regression evidence, not a proof of arbitrary parser refinement.")

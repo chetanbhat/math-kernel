@@ -1060,6 +1060,9 @@
     (intro (left assumption))
     (intro (right assumption))))
   (pi (n : Nat) (Prop.Or (Eq Nat n 0) (Prop.Not (Eq Nat n 0)))))
+(check
+  (by_contra h (app (app eqDec 2) 2) (app h (refl Nat 2)))
+  (Eq Nat 2 2))
 (def leSuccCases
   (pi (a : Nat) (pi (b : Nat)
     (pi (h : (app (app Le a) (succ b)))
