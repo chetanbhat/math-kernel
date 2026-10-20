@@ -437,9 +437,17 @@ step; `natPredicatePartition3CountsTotal` exposes the checked result that the
 three counts add up to the prefix length. The arithmetic helper
 `addSuccRight` handles a count increase in the right-hand parts of that total.
 The next bridge is to prove each stored count agrees with
-`natPredicatePrefixCount` for its projected class decision. That will make the
-size equation directly usable with the selected-class Ramsey arguments; the
-recurrence and induction on both target sizes remain to be proved.
+`natPredicatePrefixCount` for its projected class decision. A direct prefix
+induction does not reduce both sides together: the certificate and the
+projected decisions each eliminate `partition k` independently, and an
+ordinary (nondependent) case split does not rewrite those nested computations.
+The count step should therefore be exposed as a function of one explicit
+three-way choice. Prove, by dependent elimination of that choice, that each
+field update agrees with the corresponding predicate-counter update; then use
+those shared-choice equations in the prefix induction. This is the remaining
+bridge needed to make the size equation directly usable with the selected-class
+Ramsey arguments; the recurrence and induction on both target sizes remain to
+be proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
