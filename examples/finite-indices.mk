@@ -12231,6 +12231,147 @@
 )
 )
 
+; The first triangle-side marked status agrees with its mesh edge.
+(def spernerTriangleFirstSideIndicatorMatchesMeshEdge
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleVertices :
+        (SpernerTriangleVertexSystem triangleCount vertexCount))
+        (pi (triangleEdges :
+          (SpernerTriangleEdgeSystem triangleCount edgeCount))
+          (pi (endpoints :
+            (SpernerEdgeEndpointSystem edgeCount vertexCount))
+            (pi (consistent : (SpernerTriangleEdgeConsistency
+              vertexCount triangleCount edgeCount triangleVertices
+              triangleEdges endpoints))
+              (pi (triangle : (Fin triangleCount))
+                (Eq Nat
+                  (SpernerMarkedIndicator
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (triangleVertices triangle) spernerCornerZero))
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (triangleVertices triangle) spernerCornerOne)))
+                  (SpernerMarkedIndicator
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (endpoints (app (triangleEdges triangle)
+                        spernerCornerZero)) spernerEndpointZero))
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (endpoints (app (triangleEdges triangle)
+                        spernerCornerZero)) spernerEndpointOne)))))))))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleVertices :
+        (SpernerTriangleVertexSystem triangleCount vertexCount))
+        (lam (triangleEdges :
+          (SpernerTriangleEdgeSystem triangleCount edgeCount))
+          (lam (endpoints :
+            (SpernerEdgeEndpointSystem edgeCount vertexCount))
+            (lam (consistent : (SpernerTriangleEdgeConsistency
+              vertexCount triangleCount edgeCount triangleVertices
+              triangleEdges endpoints))
+              (lam (triangle : (Fin triangleCount))
+                (spernerEdgeMarkedIndicatorMatchesVertices
+                  vertexCount edgeCount labels endpoints
+                  (app (triangleEdges triangle) spernerCornerZero)
+                  (app (triangleVertices triangle) spernerCornerZero)
+                  (app (triangleVertices triangle) spernerCornerOne)
+                  (fst (consistent triangle))))))))))))
+)
+
+; The second triangle-side marked status agrees with its mesh edge.
+(def spernerTriangleSecondSideIndicatorMatchesMeshEdge
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleVertices :
+        (SpernerTriangleVertexSystem triangleCount vertexCount))
+        (pi (triangleEdges :
+          (SpernerTriangleEdgeSystem triangleCount edgeCount))
+          (pi (endpoints :
+            (SpernerEdgeEndpointSystem edgeCount vertexCount))
+            (pi (consistent : (SpernerTriangleEdgeConsistency
+              vertexCount triangleCount edgeCount triangleVertices
+              triangleEdges endpoints))
+              (pi (triangle : (Fin triangleCount))
+                (Eq Nat
+                  (SpernerMarkedIndicator
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (triangleVertices triangle) spernerCornerOne))
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (triangleVertices triangle) spernerCornerTwo)))
+                  (SpernerMarkedIndicator
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (endpoints (app (triangleEdges triangle)
+                        spernerCornerOne)) spernerEndpointZero))
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (endpoints (app (triangleEdges triangle)
+                        spernerCornerOne)) spernerEndpointOne)))))))))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleVertices :
+        (SpernerTriangleVertexSystem triangleCount vertexCount))
+        (lam (triangleEdges :
+          (SpernerTriangleEdgeSystem triangleCount edgeCount))
+          (lam (endpoints :
+            (SpernerEdgeEndpointSystem edgeCount vertexCount))
+            (lam (consistent : (SpernerTriangleEdgeConsistency
+              vertexCount triangleCount edgeCount triangleVertices
+              triangleEdges endpoints))
+              (lam (triangle : (Fin triangleCount))
+                (spernerEdgeMarkedIndicatorMatchesVertices
+                  vertexCount edgeCount labels endpoints
+                  (app (triangleEdges triangle) spernerCornerOne)
+                  (app (triangleVertices triangle) spernerCornerOne)
+                  (app (triangleVertices triangle) spernerCornerTwo)
+                  (fst (snd (consistent triangle)))))))))))))
+)
+
+; The third triangle-side marked status agrees with its mesh edge.
+(def spernerTriangleThirdSideIndicatorMatchesMeshEdge
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleVertices :
+        (SpernerTriangleVertexSystem triangleCount vertexCount))
+        (pi (triangleEdges :
+          (SpernerTriangleEdgeSystem triangleCount edgeCount))
+          (pi (endpoints :
+            (SpernerEdgeEndpointSystem edgeCount vertexCount))
+            (pi (consistent : (SpernerTriangleEdgeConsistency
+              vertexCount triangleCount edgeCount triangleVertices
+              triangleEdges endpoints))
+              (pi (triangle : (Fin triangleCount))
+                (Eq Nat
+                  (SpernerMarkedIndicator
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (triangleVertices triangle) spernerCornerTwo))
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (triangleVertices triangle) spernerCornerZero)))
+                  (SpernerMarkedIndicator
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (endpoints (app (triangleEdges triangle)
+                        spernerCornerTwo)) spernerEndpointZero))
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (endpoints (app (triangleEdges triangle)
+                        spernerCornerTwo)) spernerEndpointOne)))))))))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleVertices :
+        (SpernerTriangleVertexSystem triangleCount vertexCount))
+        (lam (triangleEdges :
+          (SpernerTriangleEdgeSystem triangleCount edgeCount))
+          (lam (endpoints :
+            (SpernerEdgeEndpointSystem edgeCount vertexCount))
+            (lam (consistent : (SpernerTriangleEdgeConsistency
+              vertexCount triangleCount edgeCount triangleVertices
+              triangleEdges endpoints))
+              (lam (triangle : (Fin triangleCount))
+                (spernerEdgeMarkedIndicatorMatchesVertices
+                  vertexCount edgeCount labels endpoints
+                  (app (triangleEdges triangle) spernerCornerTwo)
+                  (app (triangleVertices triangle) spernerCornerTwo)
+                  (app (triangleVertices triangle) spernerCornerZero)
+                  (snd (snd (consistent triangle)))))))))))))
+)
+
 ; Count marked edges of an in-range triangle, and use zero past the range.
 (def SpernerTriangleMarkedCountAt
   (pi (vertexCount : Nat) (pi (triangleCount : Nat)
