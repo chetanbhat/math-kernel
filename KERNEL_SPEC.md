@@ -545,6 +545,27 @@ typing premises; they are not standalone proof-verification APIs. The source
 parser/elaborator, arithmetic generator, and any future tactics are
 untrusted producers of terms.
 
+### Finite-index extensionality obligation
+
+The current combinatorics library represents `Fin n` as a dependent pair of a
+natural-number label and a proof that the label is below `n`. Equality in the
+core is intensional. Therefore equal numeric labels do not, by definitional
+equality alone, make two `Fin n` values interchangeable. This matters because
+`FinFunction n A` currently accepts the full proof-carrying index, and a
+function can only be transported between two such inputs after a checked
+identity proof for those indices (or a checked extensionality property).
+`finSuccSplit` returns a newly constructed smaller index; its value equation
+alone does not justify applying an existing finite function as though that
+index were definitionally the original input.
+
+Graph adjacency now uses numeric labels, avoiding proof-witness dependence in
+edge relations. Graph vertex selections still use `FinFunction`, so the
+neighborhood center-extension proof remains blocked on this modeling
+obligation. Resolve it by proving finite-index extensionality from the existing
+Nat equality/order theory, or introduce a canonical finite-index/function
+representation and prove its connection to the current encoding. Do not add
+proof irrelevance as a kernel rule or assume the needed extensionality.
+
 The following remain obligations, not established facts. The independent
 metatheory proves substitution, closed progress, and head-step preservation for
 dependent products/functions plus basic natural-number forms, and proves
