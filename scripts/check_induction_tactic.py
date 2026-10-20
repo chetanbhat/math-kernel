@@ -121,11 +121,11 @@ require("C# rfl expansion", csharp,
         "private static Term? ElabRflProof(", 'Atom("rfl")', 'Atom("Eq")',
         "new Term.Refl(")
 require("Rust recursive intro", rust,
-        "fn elab_intro_proof(", 'head == "intro"', "elab_proof(body, body_type, scope, facts)",
+        "fn elab_intro_proof(", 'head == "intro"', "elab_proof(body, &body_type, scope, facts)",
         "fn elab_proof(", "elab_intro_proof(raw, expected, scope, facts)")
 require("C# recursive intro", csharp,
         "ElabIntroProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
-        'Atom("intro")', "ElabProof(items[1], expectedItems[2], scope, facts)",
+        'Atom("intro")', "ElabProof(proofBody, bodyType, scope, facts)",
         "ElabProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)")
 require("Rust symmetry expansion", rust,
         "fn elab_symm_proof(", 'head == "symm"', "Term::EqRec(",

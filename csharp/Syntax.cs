@@ -2528,13 +2528,39 @@ public static class Syntax
         if (raw is not RawTerm.Seq(var items) || items.Length == 0
             || items[0] is not RawTerm.Atom("intro"))
             return null;
-        if (items.Length != 2)
-            throw new KernelException("usage: (intro BODY)");
+        if (items.Length is not (2 or 3))
+            throw new KernelException("usage: (intro [NAME] BODY)");
+        string? requestedName = null;
+        RawTerm proofBody;
+        if (items.Length == 3)
+        {
+            requestedName = items[1] is RawTerm.Atom(var requested)
+                ? requested
+                : throw new KernelException("intro binder name must be an identifier");
+            proofBody = items[2];
+        }
+        else
+        {
+            proofBody = items[1];
+        }
         if (expected is not RawTerm.Seq(var expectedItems) || expectedItems.Length != 3
             || expectedItems[0] is not RawTerm.Atom(var expectedHead)
             || expectedHead is not ("pi" or "Prop.Forall"))
             throw new KernelException("intro expects a universal Pi goal");
-        var (name, domain, value) = ElabBinder(expectedItems[1], scope);
+        RawTerm binder = expectedItems[1];
+        RawTerm bodyType = expectedItems[2];
+        if (requestedName is not null)
+        {
+            if (binder is not RawTerm.Seq(var binderItems) || binderItems.Length < 3)
+                throw new KernelException("intro expected a named Pi binder");
+            if (binderItems[0] is RawTerm.Atom(var originalName)
+                && originalName != "_" && originalName != requestedName)
+                bodyType = SubstituteRawName(bodyType, originalName, new RawTerm.Atom(requestedName));
+            var renamedBinder = binderItems.ToArray();
+            renamedBinder[0] = new RawTerm.Atom(requestedName);
+            binder = new RawTerm.Seq(renamedBinder);
+        }
+        var (name, domain, value) = ElabBinder(binder, scope);
         if (value is not null)
         {
             scope.RemoveAt(scope.Count - 1);
@@ -2546,7 +2572,7 @@ public static class Syntax
         {
             RawTerm rawDomain = ((RawTerm.Seq)expectedItems[1]).Items[2];
             facts.Add(new LocalFact(name, Kernel.Shift(domain, 0, 1), scope.Count, rawDomain));
-            body = ElabProof(items[1], expectedItems[2], scope, facts);
+            body = ElabProof(proofBody, bodyType, scope, facts);
         }
         finally
         {

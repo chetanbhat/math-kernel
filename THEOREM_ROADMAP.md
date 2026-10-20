@@ -385,9 +385,17 @@ given an explicit proof that the map preserves edges. The matching
 preserves non-edges. Both transfer theorems compose checked finite selections
 and preserve injectivity. This supplies both alternatives needed when Ramsey
 induction is applied inside a selected vertex class. The remaining bridge is
-to define and verify the graph induced on that class, then apply Ramsey
-induction to both classes and use the count partition to show one class is
-large enough.
+to verify the graph induced on that class. `graphSelectionTotalizeSuccessor`
+extends any label to an index in a nonempty finite range by choosing the final
+index when the label is too large, and
+`graphSelectionTotalizeSuccessorValue` proves that in-range labels are
+unchanged. `graphValueSelectionInducedAdjacency` now defines the relation
+pulled back to a selected class, including an empty relation for the zero-size
+case. Both kernels check these definitions and the label-preservation theorem.
+The next proof should show that this induced graph inherits simplicity and
+exactly matches the original adjacency on selected vertices; then Ramsey
+induction can be applied to both classes and the count partition can show one
+class is large enough.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

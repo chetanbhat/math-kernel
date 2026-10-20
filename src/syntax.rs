@@ -3080,16 +3080,25 @@ fn elab_intro_proof(
     scope: &mut Vec<String>,
     facts: &mut Vec<LocalFact>,
 ) -> Option<Result<Term, String>> {
-    let body = match raw {
+    let (requested_name, body) = match raw {
         RawTerm::List(items)
-            if items.len() == 2 && matches!(&items[0], RawTerm::Atom(head) if head == "intro") =>
+            if (items.len() == 2 || items.len() == 3)
+                && matches!(&items[0], RawTerm::Atom(head) if head == "intro") =>
         {
-            &items[1]
+            if items.len() == 3 {
+                let name = match &items[1] {
+                    RawTerm::Atom(name) => name.clone(),
+                    _ => return Some(Err("intro binder name must be an identifier".to_string())),
+                };
+                (Some(name), &items[2])
+            } else {
+                (None, &items[1])
+            }
         }
         RawTerm::List(items)
             if !items.is_empty() && matches!(&items[0], RawTerm::Atom(head) if head == "intro") =>
         {
-            return Some(Err("usage: (intro BODY)".to_string()));
+            return Some(Err("usage: (intro [NAME] BODY)".to_string()));
         }
         _ => return None,
     };
@@ -3103,7 +3112,21 @@ fn elab_intro_proof(
             }
             _ => return Err("intro expects a universal Pi goal".to_string()),
         };
-        let (name, domain, value) = elab_binder(binder, scope, false)?;
+        let mut binder = binder.clone();
+        let mut body_type = body_type.clone();
+        if let Some(requested_name) = requested_name {
+            let parts = match &mut binder {
+                RawTerm::List(parts) if parts.len() >= 3 => parts,
+                _ => return Err("intro expected a named Pi binder".to_string()),
+            };
+            if let RawTerm::Atom(original_name) = &parts[0] {
+                if original_name != "_" && original_name != &requested_name {
+                    body_type = substitute_raw_name(&body_type, original_name, &RawTerm::Atom(requested_name.clone()))?;
+                }
+            }
+            parts[0] = RawTerm::Atom(requested_name);
+        }
+        let (name, domain, value) = elab_binder(&binder, scope, false)?;
         if value.is_some() {
             scope.pop();
             return Err("intro goal binder takes no value".to_string());
@@ -3113,14 +3136,14 @@ fn elab_intro_proof(
             name: name.clone(),
             ty: shift(&domain, 0, 1)?,
             depth: scope.len(),
-            raw_ty: match binder {
+            raw_ty: match &binder {
                 RawTerm::List(items) if items.len() >= 3 => Some(items[2].clone()),
                 _ => None,
             },
             environment: None,
             value: None,
         });
-        let body_term = elab_proof(body, body_type, scope, facts);
+        let body_term = elab_proof(body, &body_type, scope, facts);
         facts.truncate(fact_depth);
         scope.pop();
         Ok(Term::Lam(name, Box::new(domain), Box::new(body_term?)))

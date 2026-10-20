@@ -626,6 +626,64 @@
                     (graphValueSelectionFunction a b outer j) same))))))))))))
 )
 
+; Map any natural label to a vertex of a nonempty finite range.
+; Labels inside the range are unchanged; labels above it map to the final vertex.
+(def graphSelectionTotalizeSuccessor
+  (pi (m : Nat) (pi (label : Nat)
+    (pi (decision : (Sum (Le label m) (Lt m label))) (Fin (succ m)))))
+  (lam (m : Nat) (lam (label : Nat) (lam (decision : (Sum (Le label m) (Lt m label)))
+    (sumRec
+      (lam (_case : (Sum (Le label m) (Lt m label))) (Fin (succ m)))
+      (lam (within : (Le label m))
+        (finIntro (succ m) label (leSucc label m within)))
+      (lam (above : (Lt m label)) (finLast m))
+      decision))))
+)
+
+; On an in-range label, totalization returns that exact label.
+(def graphSelectionTotalizeSuccessorValue
+  (pi (m : Nat) (pi (label : Nat)
+    (pi (decision : (Sum (Le label m) (Lt m label)))
+      (pi (within : (Lt label (succ m)))
+        (Eq Nat
+          (finValue (succ m) (graphSelectionTotalizeSuccessor m label decision))
+          label)))))
+  (intro (intro (intro (intro
+    (cases decision
+      (intro rfl)
+      (intro above
+        (absurd (finNoSuccLeSelf m
+          (leTrans (succ m) label m
+            above (lePred label m within))))))))))
+)
+
+; Pull a graph back along a selected finite vertex map.
+; For arbitrary labels outside Fin m, totalization picks the last vertex.
+; The zero-size case is the empty relation because it has no valid vertices.
+(def graphValueSelectionInducedAdjacency
+  (pi (m : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (selection : (GraphValueSelection m n)) (GraphAdjacency m)))))
+  (lam (m : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (selection : (GraphValueSelection m n))
+    (app (natRec
+      (lam (k : Nat)
+        (pi (chosen : (GraphValueSelection k n)) (GraphAdjacency k)))
+      (lam (chosen : (GraphValueSelection zero n))
+        (lam (i : Nat) (lam (j : Nat) Empty)))
+      (lam (k : Nat)
+        (lam (previous :
+          (pi (chosen : (GraphValueSelection k n)) (GraphAdjacency k)))
+          (lam (chosen : (GraphValueSelection (succ k) n))
+            (lam (i : Nat) (lam (j : Nat)
+              (G
+                (finValue n (graphValueSelectionFunction (succ k) n chosen
+                  (graphSelectionTotalizeSuccessor k i (leOrGt i k))))
+                (finValue n (graphValueSelectionFunction (succ k) n chosen
+                  (graphSelectionTotalizeSuccessor k j (leOrGt j k))))))))))
+      m) selection)
+))))
+)
+
 ; A finite predicate selection is injective and every chosen label satisfies P.
 (def GraphValuePredicateSelection
   (pi (k : Nat) (pi (n : Nat) (pi (P : NatPredicate) (Type 0))))

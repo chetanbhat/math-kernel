@@ -432,6 +432,9 @@
 (def sumFactCasesDependent
   (pi (s : (Sum Nat Nat)) (Eq (Sum Nat Nat) s s))
   (intro (cases s (intro rfl) (intro rfl))))
+(def namedIntroInSumCases
+  (pi (s : (Sum Nat Nat)) Nat)
+  (intro (cases s (intro zero) (intro rightValue rightValue))))
 (def sumCasesGeneralizesDependentFact
   (pi (s : (Sum Nat Nat))
     (pi (h : (Eq (Sum Nat Nat) s s)) (Eq (Eq (Sum Nat Nat) s s) h h)))

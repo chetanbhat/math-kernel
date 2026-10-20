@@ -56,7 +56,10 @@ assumption. Definitions are non-recursive and unfold by delta reduction.
 
 The surface proof form `(intro BODY)` recursively elaborates against an
 expected `Pi`/`Prop.Forall`: it introduces that type's binder, checks `BODY`
-against the codomain, and constructs an ordinary lambda. `(induction BASE
+against the codomain, and constructs an ordinary lambda. `(intro NAME BODY)`
+does the same while naming the introduced local binder `NAME`; dependent
+references to the original goal binder are renamed capture-safely. This lets
+proofs refer to constructor values introduced by dependent cases. `(induction BASE
 STEP)` requires an expected outer `Pi`/`Prop.Forall` over `Nat`. `(cases LEFT
 RIGHT)` handles such Nat goals or an outer `Pi`/`Prop.Forall` over `Sum` or
 `Prop.Or`. Both forms elaborate to the existing recursors. For Nat, the
