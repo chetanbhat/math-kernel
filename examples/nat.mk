@@ -1459,6 +1459,20 @@
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (h : (app (app Lt (app (app add a) c)) (app (app add b) c)))
       (app (app Lt a) b))))))
+(def ltAddLeftCancel
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (h : (app (app Lt (app (app add c) a)) (app (app add c) b)))
+      (app (app Lt a) b)))))
+  (intro (intro (intro (intro
+    (apply ltAddRightCancel a b c
+      (transportData (lam (y : Nat) (app (app Lt (app (app add a) c)) y))
+        (app (app add c) b) (app (app add b) c) (addComm c b)
+        (transportData (lam (x : Nat) (app (app Lt x) (app (app add c) b)))
+          (app (app add c) a) (app (app add a) c) (addComm c a) h))))))))
+(check (intro (intro (intro (intro omega))))
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (h : (app (app Lt (app (app add c) a)) (app (app add c) b)))
+      (app (app Lt a) b))))))
 (check (intro (intro (intro (intro omega))))
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (h : (app (app Lt a) b))

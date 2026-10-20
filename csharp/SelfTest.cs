@@ -1305,6 +1305,8 @@ public static class SelfTest
                 Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Lt a) b)) (app (app Lt (app (app add c) b)) (app (app add c) a))))))\n"));
             ExpectFail("omega_rejects_reversed_strict_additive_cancellation", () =>
                 Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Lt (app (app add a) c)) (app (app add b) c))) (app (app Lt b) a))))))\n"));
+            ExpectFail("omega_rejects_reversed_strict_left_additive_cancellation", () =>
+                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Lt (app (app add c) a)) (app (app add c) b))) (app (app Lt b) a))))))\n"));
             ExpectFail("omega_rejects_reversed_commuted_additive_bound", () =>
                 Syntax.ElaborateSource(nat + "\n(check (intro (intro omega)) (pi (a : Nat) (pi (b : Nat) (app (app Le (app (app add b) a)) a))))\n"));
             ExpectFail("omega_rejects_reverse_zero_bound", () =>

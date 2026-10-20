@@ -1133,6 +1133,7 @@ public static class Syntax
         bool hasLtAddLeftMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "ltAddLeftMono");
         bool hasLtAddRightMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "ltAddRightMono");
         bool hasLtAddRightCancel = facts.Any(fact => fact.Depth == 0 && fact.Name == "ltAddRightCancel");
+        bool hasLtAddLeftCancel = facts.Any(fact => fact.Depth == 0 && fact.Name == "ltAddLeftCancel");
         bool hasLeAddRight = facts.Any(fact => fact.Depth == 0 && fact.Name == "leAddRight");
         bool hasLeOfEq = facts.Any(fact => fact.Depth == 0 && fact.Name == "leOfEq");
         foreach (LocalFact fact in facts.AsEnumerable().Reverse())
@@ -1221,14 +1222,17 @@ public static class Syntax
             if (left is null || right is null
                 || left.Value.Head is not RawTerm.Atom("add")
                 || right.Value.Head is not RawTerm.Atom("add")) continue;
-            if (!RawTermsEqual(left.Value.Right, right.Value.Right) || !hasLtAddRightCancel) continue;
-            RawTerm a = left.Value.Left;
-            RawTerm b = right.Value.Left;
-            RawTerm common = left.Value.Right;
+            bool cancelRight = RawTermsEqual(left.Value.Right, right.Value.Right) && hasLtAddRightCancel;
+            bool cancelLeft = !cancelRight && RawTermsEqual(left.Value.Left, right.Value.Left) && hasLtAddLeftCancel;
+            if (!cancelRight && !cancelLeft) continue;
+            RawTerm a = cancelLeft ? left.Value.Right : left.Value.Left;
+            RawTerm b = cancelLeft ? right.Value.Right : right.Value.Left;
+            RawTerm common = cancelLeft ? left.Value.Left : left.Value.Right;
             if (!additiveCandidates.Any(node => RawTermsEqual(node, a))
                 || !additiveCandidates.Any(node => RawTermsEqual(node, b))) continue;
+            string lemma = cancelLeft ? "ltAddLeftCancel" : "ltAddRightCancel";
             RawTerm proof = new[] { a, b, common, Atom(strictFact.Proof) }
-                .Aggregate(Atom("ltAddRightCancel"), (function, argument) =>
+                .Aggregate(Atom(lemma), (function, argument) =>
                     new RawTerm.Seq([Atom("app"), function, argument]));
             RawTerm derivedFrom = new RawTerm.Seq([Atom("succ"), a]);
             edges.Add((derivedFrom, b, null, proof));

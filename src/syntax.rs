@@ -1569,6 +1569,7 @@ fn elab_omega_proof(
         let has_lt_add_left_mono = facts.iter().any(|fact| fact.depth == 0 && fact.name == "ltAddLeftMono");
         let has_lt_add_right_mono = facts.iter().any(|fact| fact.depth == 0 && fact.name == "ltAddRightMono");
         let has_lt_add_right_cancel = facts.iter().any(|fact| fact.depth == 0 && fact.name == "ltAddRightCancel");
+        let has_lt_add_left_cancel = facts.iter().any(|fact| fact.depth == 0 && fact.name == "ltAddLeftCancel");
         let has_le_of_eq = facts.iter().any(|fact| fact.depth == 0 && fact.name == "leOfEq");
         for fact in facts.iter().rev() {
             if edges.len() >= 64 { break; }
@@ -1648,10 +1649,14 @@ fn elab_omega_proof(
                 (raw_binary_args(from), raw_binary_args(to)) else { continue; };
             if from_op != "add" || to_op != "add" { continue; }
             let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
-            if c != d || !has_lt_add_right_cancel { continue; }
-            if !additive_candidates.contains(&a) || !additive_candidates.contains(&b) { continue; }
-            let proof = [a.clone(), b.clone(), c.clone(), atom(proof_name)].into_iter().fold(atom("ltAddRightCancel"), app);
-            edges.push((RawTerm::List(vec![atom("succ"), a.clone()]), b.clone(), None, Some(proof)));
+            let (lemma, inner_from, inner_to, common) = if c == d && has_lt_add_right_cancel {
+                ("ltAddRightCancel", a, b, c)
+            } else if a == b && has_lt_add_left_cancel {
+                ("ltAddLeftCancel", c, d, a)
+            } else { continue; };
+            if !additive_candidates.contains(&inner_from) || !additive_candidates.contains(&inner_to) { continue; }
+            let proof = [inner_from.clone(), inner_to.clone(), common.clone(), atom(proof_name)].into_iter().fold(atom(lemma), app);
+            edges.push((RawTerm::List(vec![atom("succ"), inner_from.clone()]), inner_to.clone(), None, Some(proof)));
         }
         if has_mul_lt_mono || has_mul_lt_right_mono {
             for (from, to, strict_proof) in &strict_mul_facts {
@@ -5319,6 +5324,8 @@ mod tests {
         assert!(elaborate_source(&false_strict_left_addition).is_err());
         let false_strict_additive_cancellation_reverse = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Lt (app (app add a) c)) (app (app add b) c))) (app (app Lt b) a))))))");
         assert!(elaborate_source(&false_strict_additive_cancellation_reverse).is_err());
+        let false_strict_left_additive_cancellation_reverse = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Lt (app (app add c) a)) (app (app add c) b))) (app (app Lt b) a))))))");
+        assert!(elaborate_source(&false_strict_left_additive_cancellation_reverse).is_err());
         let prime_arithmetic = include_str!("../examples/prime-factorization.mk");
         let false_strict_multiplication = format!("{prime_arithmetic}\n(check (intro (intro (intro (intro (intro omega))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (positive : (Le 1 c)) (pi (h : (Lt a b)) (Lt (mul c b) (mul c a)))))))");
         assert!(elaborate_source(&false_strict_multiplication).is_err());
