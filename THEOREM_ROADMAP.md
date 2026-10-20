@@ -577,7 +577,15 @@ vertices to lie on the selected side, requires consecutive vertices to match
 the listed edge endpoints, disallows repeated edges, and carries a checked
 exactly-one-incidence certificate for every listed edge. These conditions
 make an explicit side path available to a later parity proof; they are not
-yet derived from the finite mesh's edge list. The new
+yet derived from the finite mesh's edge list. `SpernerBoundarySideEdge` now
+states that both endpoints of an edge lie on a selected side, and
+`SpernerBoundaryPathCoversSideEdges` adds a constructive coverage certificate:
+every such edge with exactly one incident triangle side must have a position
+in the path sequence and an equality identifying it with that listed edge.
+`SpernerBoundarySidePath` now carries this certificate as data alongside the
+path laws. This closes the path's edge-coverage contract, but does not yet
+construct such a complete path from an arbitrary finite mesh, nor connect the
+sum of triangle-side indicators to the edge-indexed sum. The new
 `spernerBinaryTransitionStep` and `SpernerBinaryTransitionParity` fold an
 explicit equality decision over successive labels.
 `spernerBinaryTransitionStepTracksNext` and
