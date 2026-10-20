@@ -1210,3 +1210,95 @@
                 ((snd simple)
                   (graphValueSelectionFunction k n (fst (fst independent)) i)
                   center edge)))))))))))
+
+; In the old/old append case, injectivity of the old selection gives input equality.
+(def graphValueAppendInjectiveEarlierEarlier
+  (pi (k : Nat) (pi (n : Nat)
+    (pi (selection : (GraphValueSelection k n))
+      (pi (injective : (FinInjective k n
+        (graphValueSelectionFunction k n selection)))
+        (pi (i : (Fin (succ k))) (pi (j : (Fin (succ k)))
+          (pi (earlierI : (Sigma (a : (Fin k))
+            (Eq Nat (finValue k a) (finValue (succ k) i))))
+            (pi (earlierJ : (Sigma (b : (Fin k))
+              (Eq Nat (finValue k b) (finValue (succ k) j))))
+              (pi (same : (Eq Nat
+                (finValue n (graphValueSelectionFunction k n selection
+                  (fst earlierI)))
+                (finValue n (graphValueSelectionFunction k n selection
+                  (fst earlierJ)))))
+                (Eq Nat (finValue (succ k) i) (finValue (succ k) j)))))))))))
+  (lam (k : Nat) (lam (n : Nat)
+    (lam (selection : (GraphValueSelection k n))
+      (lam (injective : (FinInjective k n
+        (graphValueSelectionFunction k n selection)))
+        (lam (i : (Fin (succ k))) (lam (j : (Fin (succ k)))
+          (lam (earlierI : (Sigma (a : (Fin k))
+            (Eq Nat (finValue k a) (finValue (succ k) i))))
+            (lam (earlierJ : (Sigma (b : (Fin k))
+              (Eq Nat (finValue k b) (finValue (succ k) j))))
+              (lam (same : (Eq Nat
+                (finValue n (graphValueSelectionFunction k n selection
+                  (fst earlierI)))
+                (finValue n (graphValueSelectionFunction k n selection
+                  (fst earlierJ)))))
+                (eqTrans Nat (finValue (succ k) i)
+                  (finValue k (fst earlierJ))
+                  (finValue (succ k) j)
+                  (eqTrans Nat (finValue (succ k) i)
+                    (finValue k (fst earlierI))
+                    (finValue k (fst earlierJ))
+                    (eqSymm Nat (finValue k (fst earlierI))
+                      (finValue (succ k) i) (snd earlierI))
+                    (app (app injective (fst earlierI) (fst earlierJ)) same))
+                  (snd earlierJ))))))))))
+))
+
+; An old selected vertex cannot share its output label with the new center.
+(def graphValueAppendInjectiveEarlierLastImpossible
+  (pi (k : Nat) (pi (n : Nat)
+    (pi (selection : (GraphValueSelection k n))
+      (pi (center : (Fin n))
+        (pi (avoidsCenter : (pi (a : (Fin k))
+          (Not (Eq Nat
+            (finValue n (graphValueSelectionFunction k n selection a))
+            (finValue n center)))))
+          (pi (a : (Fin k))
+            (Not (Eq Nat
+              (finValue n (graphValueSelectionFunction k n selection a))
+              (finValue n center)))))))))
+  (lam (k : Nat) (lam (n : Nat)
+    (lam (selection : (GraphValueSelection k n)) (lam (center : (Fin n))
+      (lam (avoidsCenter : (pi (a : (Fin k))
+        (Not (Eq Nat
+          (finValue n (graphValueSelectionFunction k n selection a))
+          (finValue n center)))))
+        (lam (a : (Fin k)) (avoidsCenter a)))))))
+)
+
+; Equality in the reverse mixed case is refuted by symmetry of equality.
+(def graphValueAppendInjectiveLastEarlierImpossible
+  (pi (k : Nat) (pi (n : Nat)
+    (pi (selection : (GraphValueSelection k n))
+      (pi (center : (Fin n))
+        (pi (avoidsCenter : (pi (a : (Fin k))
+          (Not (Eq Nat
+            (finValue n (graphValueSelectionFunction k n selection a))
+            (finValue n center)))))
+          (pi (a : (Fin k))
+            (Not (Eq Nat
+              (finValue n center)
+              (finValue n (graphValueSelectionFunction k n selection a))))))))))
+  (lam (k : Nat) (lam (n : Nat)
+    (lam (selection : (GraphValueSelection k n)) (lam (center : (Fin n))
+      (lam (avoidsCenter : (pi (a : (Fin k))
+        (Not (Eq Nat
+          (finValue n (graphValueSelectionFunction k n selection a))
+          (finValue n center)))))
+        (lam (a : (Fin k)) (lam (same : (Eq Nat
+          (finValue n center)
+          (finValue n (graphValueSelectionFunction k n selection a))))
+          (avoidsCenter a
+            (eqSymm Nat
+              (finValue n center)
+              (finValue n (graphValueSelectionFunction k n selection a)) same))))))))))
