@@ -562,8 +562,21 @@ vertices to lie on the selected side, requires consecutive vertices to match
 the listed edge endpoints, disallows repeated edges, and carries a checked
 exactly-one-incidence certificate for every listed edge. These conditions
 make an explicit side path available to a later parity proof; they are not
-yet derived from the finite mesh's edge list, and they do not prove transition
-oddness.
+yet derived from the finite mesh's edge list. The new
+`spernerBinaryTransitionStep` and `SpernerBinaryTransitionParity` fold an
+explicit equality decision over successive labels.
+`spernerBinaryTransitionStepTracksNext` and
+`spernerBinaryTransitionParityTracksLabel` prove by induction that, from
+initial state zero, the fold state equals the current label at every prefix.
+`spernerBinaryUnequalLabelsAlternate` proves that distinct binary labels are
+exactly the two opposite-color cases. Together these establish the parity
+state result `spernerBinaryPathTransitionParityIsOdd`: a binary path starting
+at zero and ending at one finishes in state one, with every unequal edge
+flipping that state. This is a checked parity-state argument, rather than a
+separately defined numeric transition count. The pointwise binary labels and
+endpoints are supplied as assumptions; the remaining work is to derive them
+from the chosen boundary side and its corner labels, then connect this path
+parity state to the global mesh incidence count.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

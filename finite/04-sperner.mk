@@ -846,6 +846,175 @@
             previous)))
       n)))
 
+; One path step preserves the previous binary state when labels agree and
+; moves to the next label when they differ.
+(def spernerBinaryTransitionStep
+  (pi (left : Nat) (pi (right : Nat) (pi (previous : Nat)
+    (pi (decision : (Sum (Eq Nat left right) (Not (Eq Nat left right)))) Nat))))
+  (lam (left : Nat) (lam (right : Nat) (lam (previous : Nat) (lam (decision :
+    (Sum (Eq Nat left right) (Not (Eq Nat left right))))
+    (sumRec
+      (lam (_ : (Sum (Eq Nat left right) (Not (Eq Nat left right)))) Nat)
+      (lam (_ : (Eq Nat left right)) previous)
+      (lam (_ : (Not (Eq Nat left right))) right)
+      decision)))))
+)
+
+; The step reaches the next label when its stored state is the current label.
+(def spernerBinaryTransitionStepTracksNext
+  (pi (left : Nat) (pi (right : Nat) (pi (previous : Nat)
+    (pi (decision : (Sum (Eq Nat left right) (Not (Eq Nat left right))))
+      (pi (previousIsLeft : (Eq Nat previous left))
+        (Eq Nat (spernerBinaryTransitionStep left right previous decision)
+          right))))))
+  (lam (left : Nat) (lam (right : Nat) (lam (previous : Nat) (lam (decision :
+    (Sum (Eq Nat left right) (Not (Eq Nat left right))))
+    (lam (previousIsLeft : (Eq Nat previous left))
+      (sumRec
+        (lam (caseDecision : (Sum (Eq Nat left right) (Not (Eq Nat left right))))
+          (Eq Nat
+            (spernerBinaryTransitionStep left right previous caseDecision)
+            right))
+        (lam (same : (Eq Nat left right))
+          (eqTrans Nat previous left right previousIsLeft same))
+        (lam (_ : (Not (Eq Nat left right))) (refl Nat right))
+        decision)))))))
+
+; Accumulate the binary transition state along a finite path.
+(def SpernerBinaryTransitionParity
+  (pi (labels : (pi (position : Nat) Nat)) (pi (pathLength : Nat) Nat))
+  (lam (labels : (pi (position : Nat) Nat)) (lam (pathLength : Nat)
+    (natRec
+      (lam (_ : Nat) Nat)
+      zero
+      (lam (position : Nat) (lam (previous : Nat)
+        (spernerBinaryTransitionStep
+          (labels position) (labels (succ position)) previous
+          (eqDec (labels position) (labels (succ position))))))
+      pathLength))))
+
+; Induction proves that the accumulated state equals the current path label.
+(def spernerBinaryTransitionParityTracksLabel
+  (pi (labels : (pi (position : Nat) Nat))
+    (pi (startsAtZero : (Eq Nat (labels zero) zero))
+      (pi (pathLength : Nat)
+        (Eq Nat (SpernerBinaryTransitionParity labels pathLength)
+          (labels pathLength)))))
+  (lam (labels : (pi (position : Nat) Nat))
+    (lam (startsAtZero : (Eq Nat (labels zero) zero))
+      (lam (pathLength : Nat)
+        (natRec
+          (lam (position : Nat)
+            (Eq Nat
+              (SpernerBinaryTransitionParity labels position)
+              (labels position)))
+          (eqSymm Nat (labels zero) zero startsAtZero)
+          (lam (position : Nat)
+            (lam (previousIsCurrent : (Eq Nat
+              (SpernerBinaryTransitionParity labels position)
+              (labels position)))
+              (spernerBinaryTransitionStepTracksNext
+                (labels position) (labels (succ position))
+                (SpernerBinaryTransitionParity labels position)
+                (eqDec (labels position) (labels (succ position)))
+                previousIsCurrent)))
+          pathLength)))))
+
+; Distinct binary labels are exactly the two possible direction changes.
+(def spernerBinaryUnequalLabelsAlternate
+  (pi (left : Nat) (pi (right : Nat)
+    (pi (leftBinary :
+      (Sum (Eq Nat left zero) (Eq Nat left (succ zero))))
+      (pi (rightBinary :
+        (Sum (Eq Nat right zero) (Eq Nat right (succ zero))))
+        (pi (different : (Not (Eq Nat left right)))
+          (Sum
+            (And (Eq Nat left zero) (Eq Nat right (succ zero)))
+            (And (Eq Nat left (succ zero)) (Eq Nat right zero))))))))
+  (lam (left : Nat) (lam (right : Nat)
+    (lam (leftBinary :
+      (Sum (Eq Nat left zero) (Eq Nat left (succ zero))))
+      (lam (rightBinary :
+        (Sum (Eq Nat right zero) (Eq Nat right (succ zero))))
+        (lam (different : (Not (Eq Nat left right)))
+          (sumRec
+            (lam (_ : (Sum (Eq Nat left zero) (Eq Nat left (succ zero))))
+              (Sum
+                (And (Eq Nat left zero) (Eq Nat right (succ zero)))
+                (And (Eq Nat left (succ zero)) (Eq Nat right zero))))
+            (lam (leftZero : (Eq Nat left zero))
+              (sumRec
+                (lam (_ : (Sum (Eq Nat right zero) (Eq Nat right (succ zero))))
+                  (Sum
+                    (And (Eq Nat left zero) (Eq Nat right (succ zero)))
+                    (And (Eq Nat left (succ zero)) (Eq Nat right zero))))
+                (lam (rightZero : (Eq Nat right zero))
+                  (emptyRec
+                    (Sum
+                      (And (Eq Nat left zero) (Eq Nat right (succ zero)))
+                      (And (Eq Nat left (succ zero)) (Eq Nat right zero)))
+                    (different
+                      (eqTrans Nat left zero right leftZero
+                        (eqSymm Nat right zero rightZero)))))
+                (lam (rightOne : (Eq Nat right (succ zero)))
+                  (inl
+                    (Sum
+                      (And (Eq Nat left zero) (Eq Nat right (succ zero)))
+                      (And (Eq Nat left (succ zero)) (Eq Nat right zero)))
+                    (pair
+                      (And (Eq Nat left zero) (Eq Nat right (succ zero)))
+                      leftZero rightOne)))
+                rightBinary))
+            (lam (leftOne : (Eq Nat left (succ zero)))
+              (sumRec
+                (lam (_ : (Sum (Eq Nat right zero) (Eq Nat right (succ zero))))
+                  (Sum
+                    (And (Eq Nat left zero) (Eq Nat right (succ zero)))
+                    (And (Eq Nat left (succ zero)) (Eq Nat right zero))))
+                (lam (rightZero : (Eq Nat right zero))
+                  (inr
+                    (Sum
+                      (And (Eq Nat left zero) (Eq Nat right (succ zero)))
+                      (And (Eq Nat left (succ zero)) (Eq Nat right zero)))
+                    (pair
+                      (And (Eq Nat left (succ zero)) (Eq Nat right zero))
+                      leftOne rightZero)))
+                (lam (rightOne : (Eq Nat right (succ zero)))
+                  (emptyRec
+                    (Sum
+                      (And (Eq Nat left zero) (Eq Nat right (succ zero)))
+                      (And (Eq Nat left (succ zero)) (Eq Nat right zero)))
+                    (different
+                      (eqTrans Nat left (succ zero) right leftOne
+                        (eqSymm Nat right (succ zero) rightOne)))))
+                rightBinary))
+            leftBinary)))))))
+
+; A binary side path from color zero to color one has odd transition parity.
+(def spernerBinaryPathTransitionParityIsOdd
+  (pi (labels : (pi (position : Nat) Nat))
+    (pi (binary : (pi (position : Nat)
+      (Sum (Eq Nat (labels position) zero)
+        (Eq Nat (labels position) (succ zero)))))
+      (pi (pathLength : Nat)
+        (pi (startsAtZero : (Eq Nat (labels zero) zero))
+          (pi (endsAtOne : (Eq Nat (labels pathLength) (succ zero)))
+            (Eq Nat (SpernerBinaryTransitionParity labels pathLength)
+              (succ zero)))))))
+  (lam (labels : (pi (position : Nat) Nat))
+    (lam (binary : (pi (position : Nat)
+      (Sum (Eq Nat (labels position) zero)
+        (Eq Nat (labels position) (succ zero)))))
+      (lam (pathLength : Nat)
+        (lam (startsAtZero : (Eq Nat (labels zero) zero))
+          (lam (endsAtOne : (Eq Nat (labels pathLength) (succ zero)))
+            (eqTrans Nat
+              (SpernerBinaryTransitionParity labels pathLength)
+              (labels pathLength) (succ zero)
+              (spernerBinaryTransitionParityTracksLabel
+                labels startsAtZero pathLength)
+              endsAtOne)))))))
+
 ; A two-element finite color value is either zero or one.
 (def spernerFinTwoValueCases
   (pi (i : (Fin (succ (succ zero))))
