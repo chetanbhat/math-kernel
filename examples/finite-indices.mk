@@ -9393,6 +9393,98 @@
     (pi (edge : (Fin edgeCount))
       (FinFunction (succ (succ zero)) (Fin vertexCount))))))
 
+; A triangle side is identified by its triangle number and its side slot.
+(def SpernerTriangleSide
+  (pi (triangleCount : Nat) (Type 0))
+  (lam (triangleCount : Nat)
+    (Sigma (triangle : (Fin triangleCount))
+      (Fin (succ (succ (succ zero)))))))
+
+; Compare sides by their numeric indices, not by bound-proof witnesses.
+(def SpernerSameTriangleSide
+  (pi (triangleCount : Nat)
+    (pi (first : (SpernerTriangleSide triangleCount))
+      (pi (second : (SpernerTriangleSide triangleCount)) Prop)))
+  (lam (triangleCount : Nat)
+    (lam (first : (SpernerTriangleSide triangleCount))
+      (lam (second : (SpernerTriangleSide triangleCount))
+        (And
+          (Eq Nat
+            (finValue triangleCount (fst first))
+            (finValue triangleCount (fst second)))
+          (Eq Nat
+            (finValue (succ (succ (succ zero))) (snd first))
+            (finValue (succ (succ (succ zero))) (snd second))))))))
+
+(def SpernerTriangleSideUsesEdge
+  (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (triangleEdges :
+      (SpernerTriangleEdgeSystem triangleCount edgeCount))
+      (pi (side : (SpernerTriangleSide triangleCount))
+        (pi (edge : (Fin edgeCount)) Prop)))))
+  (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (triangleEdges :
+      (SpernerTriangleEdgeSystem triangleCount edgeCount))
+      (lam (side : (SpernerTriangleSide triangleCount))
+        (lam (edge : (Fin edgeCount))
+          (Eq Nat
+            (finValue edgeCount
+              (app (triangleEdges (fst side)) (snd side)))
+            (finValue edgeCount edge))))))))
+
+; Exactly two incidences means two distinct sides, with no third side hidden.
+(def SpernerExactlyTwoIncidences
+  (pi (Side : (Type 0)) (pi (SameSide :
+    (pi (first : Side) (pi (second : Side) Prop)))
+    (pi (UsesEdge : (pi (side : Side) Prop)) (Type 0))))
+  (lam (Side : (Type 0)) (lam (SameSide :
+    (pi (first : Side) (pi (second : Side) Prop)))
+    (lam (UsesEdge : (pi (side : Side) Prop))
+      (Sigma (first : Side)
+        (Sigma (second : Side)
+          (And (Not (SameSide first second))
+            (And (UsesEdge first)
+              (And (UsesEdge second)
+                (pi (other : Side)
+                  (pi (usesOther : (UsesEdge other))
+                    (Or (SameSide other first)
+                      (SameSide other second)))))))))))))
+
+(def SpernerExactlyOneIncidence
+  (pi (Side : (Type 0)) (pi (SameSide :
+    (pi (first : Side) (pi (second : Side) Prop)))
+    (pi (UsesEdge : (pi (side : Side) Prop)) (Type 0))))
+  (lam (Side : (Type 0)) (lam (SameSide :
+    (pi (first : Side) (pi (second : Side) Prop)))
+    (lam (UsesEdge : (pi (side : Side) Prop))
+      (Sigma (onlySide : Side)
+        (And (UsesEdge onlySide)
+          (pi (other : Side)
+            (pi (usesOther : (UsesEdge other))
+              (SameSide other onlySide)))))))))
+
+(def SpernerMeshEdgeIncidenceLaw
+  (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (triangleEdges :
+      (SpernerTriangleEdgeSystem triangleCount edgeCount)) (Type 0))))
+  (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (triangleEdges :
+      (SpernerTriangleEdgeSystem triangleCount edgeCount))
+      (pi (edge : (Fin edgeCount))
+        (Sum
+          (SpernerExactlyOneIncidence
+            (SpernerTriangleSide triangleCount)
+            (SpernerSameTriangleSide triangleCount)
+            (lam (side : (SpernerTriangleSide triangleCount))
+              (SpernerTriangleSideUsesEdge triangleCount edgeCount
+                triangleEdges side edge)))
+          (SpernerExactlyTwoIncidences
+            (SpernerTriangleSide triangleCount)
+            (SpernerSameTriangleSide triangleCount)
+            (lam (side : (SpernerTriangleSide triangleCount))
+              (SpernerTriangleSideUsesEdge triangleCount edgeCount
+                triangleEdges side edge)))))))))
+
 (def spernerEndpointZero
   (Fin (succ (succ zero)))
   (finIntro (succ (succ zero)) zero
@@ -9603,7 +9695,8 @@
       (SpernerTriangleVertexSystem triangleCount vertexCount))
       (Sigma (triangleEdges :
         (SpernerTriangleEdgeSystem triangleCount edgeCount))
-        (SpernerEdgeEndpointSystem edgeCount vertexCount))))))
+        (Sigma (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (SpernerMeshEdgeIncidenceLaw triangleCount edgeCount triangleEdges)))))))
 )
 
 ; Pull a global vertex labeling back to the three corners of every triangle.

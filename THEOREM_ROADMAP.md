@@ -527,8 +527,13 @@ sides matched to the endpoints of the same mesh edge have equal marked
 indicators, accounting for either endpoint order. `spernerSharedEdgeSidesEven`
 combines these results: two triangle sides incident to a shared edge contribute
 an even total. The mesh still needs a checked incidence law showing that each
-interior edge is counted exactly twice. The boundary transition count and the
-global parity proof remain open.
+`SpernerMeshEdgeIncidenceLaw` now states the multiplicity contract: every
+listed edge has exactly one or exactly two incident triangle sides, with
+uniqueness excluding any additional side. `SpernerFiniteMesh` carries this
+contract together with the vertex, edge, and endpoint systems. This classifies
+edge multiplicity but does not identify the one-incidence edges with the
+simplex boundary, or prove the boundary transition count and global parity
+result.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
