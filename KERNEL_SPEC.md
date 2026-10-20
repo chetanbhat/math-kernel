@@ -197,7 +197,9 @@ It can introduce `Le a (add a k)` and `Le a (add k a)` with the checked
 right additive term with the checked `leAddLeftCancel` and `leAddRightCancel`
 theorems, and combines two visible component bounds through the checked
 `leAddMono` and `leMulMono` theorems when both composed endpoints occur among
-the goal or context.
+the goal or context. Closed Nat subterms contribute `norm_num`-checked
+component bounds, allowing those theorems to combine a local order fact with a
+closed numeric gap.
 It lifts visible order facts through up to eight successor layers
 with the checked `leSucc` theorem when matching
 endpoints occur in the goal or context, and cancels matching successor layers

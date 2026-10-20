@@ -1119,11 +1119,20 @@ public static class Syntax
             edges.Add((factLeft, factRight, fact.Name, null));
         }
         int baseEdgeCount = edges.Count;
-        var additiveCandidates = new List<RawTerm> { goalEndpoints.Value.Left, goalEndpoints.Value.Right };
+        var additiveCandidates = new List<RawTerm>();
+        void AddSubterms(RawTerm term)
+        {
+            if (additiveCandidates.Count >= 130) return;
+            if (!additiveCandidates.Any(node => RawTermsEqual(node, term))) additiveCandidates.Add(term);
+            if (term is RawTerm.Seq(var items))
+                foreach (RawTerm item in items) AddSubterms(item);
+        }
+        AddSubterms(goalEndpoints.Value.Left);
+        AddSubterms(goalEndpoints.Value.Right);
         foreach (var edge in edges.Take(baseEdgeCount))
         {
-            if (!additiveCandidates.Any(node => RawTermsEqual(node, edge.From))) additiveCandidates.Add(edge.From);
-            if (!additiveCandidates.Any(node => RawTermsEqual(node, edge.To))) additiveCandidates.Add(edge.To);
+            AddSubterms(edge.From);
+            AddSubterms(edge.To);
         }
         var generatedNodes = new List<RawTerm>(additiveCandidates);
         foreach (string op in new[] { "add", "mul" })
@@ -1147,6 +1156,55 @@ public static class Syntax
                         .Aggregate(Atom(lemma), (function, argument) =>
                             new RawTerm.Seq([Atom("app"), function, argument]));
                     edges.Add((derivedLeft, derivedRight, null, proof));
+                }
+            }
+        }
+        foreach (string op in new[] { "add", "mul" })
+        {
+            string lemma = op == "add" ? "leAddMono" : "leMulMono";
+            var numericCandidates = additiveCandidates
+                .Select(term => (Term: term, Value: NatValue(term)))
+                .Where(item => item.Value is not null)
+                .Select(item => (item.Term, Value: item.Value!.Value)).ToList();
+            for (int edgeIndex = 0; edgeIndex < baseEdgeCount; edgeIndex++)
+            {
+                if (edges.Count >= 1024) break;
+                var edge = edges[edgeIndex];
+                if (edge.Proof is not string proofName) continue;
+                foreach (var numericLeft in numericCandidates)
+                {
+                    foreach (var numericRight in numericCandidates)
+                    {
+                        if (edges.Count >= 1024) break;
+                        if (numericLeft.Value > numericRight.Value) continue;
+                        string gapName = "__omega_component_gap";
+                        while (scope.Contains(gapName) || RawContainsAtom(expected, gapName) || facts.Any(f => f.Name == gapName)) gapName += "_";
+                        RawTerm gapProof = Atom(gapName);
+                        RawTerm gapType = new RawTerm.Seq([Atom("app"),
+                            new RawTerm.Seq([Atom("app"), Atom("Le"), numericLeft.Term]), numericRight.Term]);
+                        var candidates = new[]
+                        {
+                            (LeftFirst: edge.From, LeftSecond: numericLeft.Term, RightFirst: edge.To, RightSecond: numericRight.Term,
+                                ProofArguments: new[] { edge.From, edge.To, numericLeft.Term, numericRight.Term, Atom(proofName), gapProof }),
+                            (LeftFirst: numericLeft.Term, LeftSecond: edge.From, RightFirst: numericRight.Term, RightSecond: edge.To,
+                                ProofArguments: new[] { numericLeft.Term, numericRight.Term, edge.From, edge.To, gapProof, Atom(proofName) })
+                        };
+                        foreach (var candidate in candidates)
+                        {
+                            RawTerm derivedLeft = new RawTerm.Seq([Atom("app"),
+                                new RawTerm.Seq([Atom("app"), Atom(op), candidate.LeftFirst]), candidate.LeftSecond]);
+                            RawTerm derivedRight = new RawTerm.Seq([Atom("app"),
+                                new RawTerm.Seq([Atom("app"), Atom(op), candidate.RightFirst]), candidate.RightSecond]);
+                            if (!additiveCandidates.Any(node => RawTermsEqual(node, derivedLeft))
+                                || !additiveCandidates.Any(node => RawTermsEqual(node, derivedRight))) continue;
+                            RawTerm proof = candidate.ProofArguments.Aggregate(Atom(lemma), (function, argument) =>
+                                new RawTerm.Seq([Atom("app"), function, argument]));
+                            RawTerm binder = new RawTerm.Seq([Atom(gapName), Atom(":"), gapType]);
+                            proof = new RawTerm.Seq([Atom("have"), binder, Atom("norm_num"), proof]);
+                            edges.Add((derivedLeft, derivedRight, null, proof));
+                            if (edges.Count >= 1024) break;
+                        }
+                    }
                 }
             }
         }

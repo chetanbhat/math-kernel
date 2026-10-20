@@ -1553,10 +1553,19 @@ fn elab_omega_proof(
             edges.push((fact_left, fact_right, Some(fact.name.clone()), None));
         }
         let base_edge_count = edges.len();
-        let mut additive_candidates = vec![goal_left.clone(), goal_right.clone()];
+        fn add_subterms(term: &RawTerm, candidates: &mut Vec<RawTerm>) {
+            if candidates.len() >= 130 { return; }
+            if !candidates.contains(term) { candidates.push(term.clone()); }
+            if let RawTerm::List(items) = term {
+                for item in items { add_subterms(item, candidates); }
+            }
+        }
+        let mut additive_candidates = Vec::new();
+        add_subterms(&goal_left, &mut additive_candidates);
+        add_subterms(&goal_right, &mut additive_candidates);
         for (from, to, _, _) in edges.iter().take(base_edge_count) {
-            if !additive_candidates.contains(from) { additive_candidates.push(from.clone()); }
-            if !additive_candidates.contains(to) { additive_candidates.push(to.clone()); }
+            add_subterms(from, &mut additive_candidates);
+            add_subterms(to, &mut additive_candidates);
         }
         let mut generated_nodes = additive_candidates.clone();
         for operator in ["add", "mul"] {
@@ -1576,6 +1585,47 @@ fn elab_omega_proof(
                     let proof = [a.clone(), b.clone(), c, d, atom(&first_name), atom(&second_name)]
                         .into_iter().fold(atom(lemma), app);
                     edges.push((derived_left, derived_right, None, Some(proof)));
+                }
+            }
+        }
+        for operator in ["add", "mul"] {
+            let lemma = if operator == "add" { "leAddMono" } else { "leMulMono" };
+            let numeric_candidates: Vec<_> = additive_candidates.iter()
+                .filter_map(|term| raw_nat_value(term).map(|value| (term.clone(), value))).collect();
+            for edge_index in 0..base_edge_count {
+                if edges.len() >= 1024 { break; }
+                let (from, to, proof_name, _) = edges[edge_index].clone();
+                let Some(proof_name) = proof_name else { continue; };
+                for (numeric_left, left_value) in &numeric_candidates {
+                    for (numeric_right, right_value) in &numeric_candidates {
+                        if edges.len() >= 1024 { break; }
+                        if left_value > right_value { continue; }
+                        let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+                        let mut gap_name = "__omega_component_gap".to_string();
+                        while scope.contains(&gap_name) || raw_contains_atom(expected, &gap_name)
+                            || facts.iter().any(|fact| fact.name == gap_name) { gap_name.push('_'); }
+                        let gap_proof = atom(&gap_name);
+                        let gap_type = RawTerm::List(vec![atom("app"),
+                            RawTerm::List(vec![atom("app"), atom("Le"), numeric_left.clone()]), numeric_right.clone()]);
+                        let candidates = [
+                            (from.clone(), numeric_left.clone(), to.clone(), numeric_right.clone(),
+                                vec![from.clone(), to.clone(), numeric_left.clone(), numeric_right.clone(), atom(&proof_name), gap_proof.clone()]),
+                            (numeric_left.clone(), from.clone(), numeric_right.clone(), to.clone(),
+                                vec![numeric_left.clone(), numeric_right.clone(), from.clone(), to.clone(), gap_proof, atom(&proof_name)]),
+                        ];
+                        for (left_first, left_second, right_first, right_second, proof_args) in candidates {
+                            let derived_left = RawTerm::List(vec![atom("app"),
+                                RawTerm::List(vec![atom("app"), atom(operator), left_first]), left_second]);
+                            let derived_right = RawTerm::List(vec![atom("app"),
+                                RawTerm::List(vec![atom("app"), atom(operator), right_first]), right_second]);
+                            if !additive_candidates.contains(&derived_left) || !additive_candidates.contains(&derived_right) { continue; }
+                            let proof = proof_args.into_iter().fold(atom(lemma), app);
+                            let binder = RawTerm::List(vec![atom(&gap_name), atom(":"), gap_type.clone()]);
+                            let proof = RawTerm::List(vec![atom("have"), binder, atom("norm_num"), proof]);
+                            edges.push((derived_left, derived_right, None, Some(proof)));
+                            if edges.len() >= 1024 { break; }
+                        }
+                    }
                 }
             }
         }
@@ -5041,6 +5091,10 @@ mod tests {
         assert!(elaborate_source(&false_componentwise_addition).is_err());
         let false_componentwise_multiplication = format!("{source}\n(check (intro (intro (intro (intro (intro (intro omega))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (hab : (app (app Le a) b)) (pi (hcd : (app (app Le c) d)) (app (app Le (app (app mul b) d)) (app (app mul a) c))))))))))");
         assert!(elaborate_source(&false_componentwise_multiplication).is_err());
+        let false_mixed_addition = format!("{source}\n(check (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (hab : (app (app Le a) b)) (app (app Le (app (app add b) 5)) (app (app add a) 2)))))");
+        assert!(elaborate_source(&false_mixed_addition).is_err());
+        let false_mixed_multiplication = format!("{source}\n(check (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (hab : (app (app Le a) b)) (app (app Le (app (app mul b) 5)) (app (app mul a) 2)))))");
+        assert!(elaborate_source(&false_mixed_multiplication).is_err());
         let false_commuted_additive_reverse = format!("{source}\n(check (intro (intro omega)) (pi (a : Nat) (pi (b : Nat) (app (app Le (app (app add b) a)) a))))");
         assert!(elaborate_source(&false_commuted_additive_reverse).is_err());
         let false_zero_reverse = format!("{source}\n(check omega (app (app Le 1) 0))");
