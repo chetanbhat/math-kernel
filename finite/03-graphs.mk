@@ -1429,3 +1429,21 @@
                   (finSuccSplit k j))
                 same))))))))))
 )
+
+
+; Distinct appended indices cannot both be the final index.
+(def graphValueAppendLastLastImpossible
+  (pi (k : Nat) (pi (i : (Fin (succ k))) (pi (j : (Fin (succ k)))
+    (pi (lastI : (Eq Nat (finValue (succ k) i) k))
+      (pi (lastJ : (Eq Nat (finValue (succ k) j) k))
+        (pi (different : (Not (Eq Nat
+          (finValue (succ k) i) (finValue (succ k) j)))) Empty))))))
+  (lam (k : Nat) (lam (i : (Fin (succ k))) (lam (j : (Fin (succ k)))
+    (lam (lastI : (Eq Nat (finValue (succ k) i) k))
+      (lam (lastJ : (Eq Nat (finValue (succ k) j) k))
+        (lam (different : (Not (Eq Nat
+          (finValue (succ k) i) (finValue (succ k) j))))
+          (different
+            (eqTrans Nat (finValue (succ k) i) k (finValue (succ k) j)
+              lastI (eqSymm Nat (finValue (succ k) j) k lastJ)))))))))
+)
