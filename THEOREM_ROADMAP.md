@@ -515,7 +515,11 @@ so its meaning does not depend on which bound witnesses were stored in the
 indices. Global vertex labels are represented by natural-number functions,
 then looked up at the numeric value of each bounded mesh vertex. This avoids
 allowing a labeling to depend on proof evidence for the finite bound. The
-incidence contract has not yet been connected to the global count. The
+`spernerVertexLabelsRespectValue` proves that equal finite vertex values receive
+equal colors. `spernerEdgeMarkedIndicatorMatchesVertices` uses that fact to
+show that a triangle side and its corresponding edge have the same marked
+indicator, even when the edge endpoints are listed in reverse order. This
+connects the local marked-edge count to the mesh's edge representation. The
 boundary transition count, the interior-edge pairing argument, and the general
 parity proof of a rainbow triangle remain open.
 

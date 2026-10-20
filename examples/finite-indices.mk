@@ -8329,6 +8329,36 @@
   (lam (color : SpernerColor)
     (finValue (succ (succ (succ zero))) color)))
 
+; Natural-indexed global labels give equal values to equal vertex numbers.
+(def spernerVertexLabelsRespectValue
+  (pi (vertexCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (left : (Fin vertexCount)) (pi (right : (Fin vertexCount))
+        (pi (sameValue : (Eq Nat
+          (finValue vertexCount left) (finValue vertexCount right)))
+          (Eq Nat
+            (spernerColorValue (app labels (finValue vertexCount left)))
+            (spernerColorValue (app labels (finValue vertexCount right)))))))))
+  (lam (vertexCount : Nat) (lam (labels : (SpernerVertexLabeling vertexCount))
+    (lam (left : (Fin vertexCount)) (lam (right : (Fin vertexCount))
+      (lam (sameValue : (Eq Nat
+        (finValue vertexCount left) (finValue vertexCount right)))
+        (congr SpernerColor Nat spernerColorValue
+          (app labels (finValue vertexCount left))
+          (app labels (finValue vertexCount right))
+          (congr Nat SpernerColor labels
+            (finValue vertexCount left)
+            (finValue vertexCount right)
+            sameValue))))))))
+
+(def SpernerVertexColorValue
+  (pi (vertexCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (vertex : (Fin vertexCount)) Nat)))
+  (lam (vertexCount : Nat) (lam (labels : (SpernerVertexLabeling vertexCount))
+    (lam (vertex : (Fin vertexCount))
+      (spernerColorValue (app labels (finValue vertexCount vertex)))))))
+
 (def SpernerValuesDistinct
   (pi (first : Nat) (pi (second : Nat) (pi (third : Nat) Prop)))
   (lam (first : Nat) (lam (second : Nat) (lam (third : Nat)
@@ -8558,6 +8588,50 @@
       decision)))
 )
 
+; Equivalent propositions with checked decisions have the same indicator.
+(def spernerIndicatorIff
+  (pi (P : Prop) (pi (Q : Prop)
+    (pi (pDecision : (Sum P (Not P)))
+      (pi (qDecision : (Sum Q (Not Q)))
+        (pi (pToQ : (pi (p : P) Q))
+          (pi (qToP : (pi (q : Q) P))
+            (Eq Nat (spernerIndicator P pDecision)
+              (spernerIndicator Q qDecision))))))))
+  (lam (P : Prop) (lam (Q : Prop)
+    (lam (pDecision : (Sum P (Not P)))
+      (lam (qDecision : (Sum Q (Not Q)))
+        (lam (pToQ : (pi (p : P) Q))
+          (lam (qToP : (pi (q : Q) P))
+            (sumRec
+              (lam (pCase : (Sum P (Not P)))
+                (Eq Nat (spernerIndicator P pCase)
+                  (spernerIndicator Q qDecision)))
+              (lam (p : P)
+                (sumRec
+                  (lam (qCase : (Sum Q (Not Q)))
+                    (Eq Nat (spernerIndicator P (inl (Sum P (Not P)) p))
+                      (spernerIndicator Q qCase)))
+                  (lam (_ : Q) (refl Nat (succ zero)))
+                  (lam (notQ : (Not Q))
+                    (emptyRec
+                      (Eq Nat (spernerIndicator P (inl (Sum P (Not P)) p))
+                        (spernerIndicator Q (inr (Sum Q (Not Q)) notQ)))
+                      (notQ (pToQ p))))
+                  qDecision))
+              (lam (notP : (Not P))
+                (sumRec
+                  (lam (qCase : (Sum Q (Not Q)))
+                    (Eq Nat (spernerIndicator P (inr (Sum P (Not P)) notP))
+                      (spernerIndicator Q qCase)))
+                  (lam (q : Q)
+                    (emptyRec
+                      (Eq Nat (spernerIndicator P (inr (Sum P (Not P)) notP))
+                        (spernerIndicator Q (inl (Sum Q (Not Q)) q)))
+                      (notP (qToP q))))
+                  (lam (_ : (Not Q)) (refl Nat zero))
+                  qDecision))
+              pDecision))))))))
+
 (def spernerCornerZero
   (Fin (succ (succ (succ zero))))
   (finIntro (succ (succ (succ zero))) zero
@@ -8588,6 +8662,43 @@
     (Or
       (And (Eq Nat left zero) (Eq Nat right (succ zero)))
       (And (Eq Nat left (succ zero)) (Eq Nat right zero))))))
+
+; A marked-edge witness transports along equal endpoint values.
+(def spernerMarkedValues01Transport
+  (pi (left : Nat) (pi (right : Nat) (pi (newLeft : Nat) (pi (newRight : Nat)
+    (pi (sameLeft : (Eq Nat left newLeft))
+      (pi (sameRight : (Eq Nat right newRight))
+        (pi (marked : (SpernerMarkedValues01 left right))
+          (SpernerMarkedValues01 newLeft newRight))))))))
+  (lam (left : Nat) (lam (right : Nat) (lam (newLeft : Nat) (lam (newRight : Nat)
+    (lam (sameLeft : (Eq Nat left newLeft))
+      (lam (sameRight : (Eq Nat right newRight))
+        (lam (marked : (SpernerMarkedValues01 left right))
+          (sumRec
+            (lam (_case : (SpernerMarkedValues01 left right))
+              (SpernerMarkedValues01 newLeft newRight))
+            (lam (zeroOne :
+              (And (Eq Nat left zero) (Eq Nat right (succ zero))))
+              (inl (Or
+                  (And (Eq Nat newLeft zero) (Eq Nat newRight (succ zero)))
+                  (And (Eq Nat newLeft (succ zero)) (Eq Nat newRight zero)))
+                (pair (And (Eq Nat newLeft zero) (Eq Nat newRight (succ zero)))
+                  (eqTrans Nat newLeft left zero
+                    (eqSymm Nat left newLeft sameLeft) (fst zeroOne))
+                  (eqTrans Nat newRight right (succ zero)
+                    (eqSymm Nat right newRight sameRight) (snd zeroOne)))))
+            (lam (oneZero :
+              (And (Eq Nat left (succ zero)) (Eq Nat right zero)))
+              (inr (Or
+                  (And (Eq Nat newLeft zero) (Eq Nat newRight (succ zero)))
+                  (And (Eq Nat newLeft (succ zero)) (Eq Nat newRight zero)))
+                (pair (And (Eq Nat newLeft (succ zero)) (Eq Nat newRight zero))
+                  (eqTrans Nat newLeft left (succ zero)
+                    (eqSymm Nat left newLeft sameLeft) (fst oneZero))
+                  (eqTrans Nat newRight right zero
+                    (eqSymm Nat right newRight sameRight) (snd oneZero)))))
+            marked)))))))))
+
 (def spernerMarkedValuesDecision
   (pi (left : Nat) (pi (right : Nat)
     (Sum (SpernerMarkedValues01 left right)
@@ -8602,6 +8713,85 @@
       (spernerAndDecision
         (Eq Nat left (succ zero)) (Eq Nat right zero)
         (eqDec left (succ zero)) (eqDec right zero))))))
+
+(def SpernerMarkedIndicator
+  (pi (left : Nat) (pi (right : Nat) Nat))
+  (lam (left : Nat) (lam (right : Nat)
+    (spernerIndicator
+      (SpernerMarkedValues01 left right)
+      (spernerMarkedValuesDecision left right)))))
+
+(def spernerMarkedValuesIndicatorCongruence
+  (pi (left : Nat) (pi (right : Nat)
+    (pi (newLeft : Nat) (pi (newRight : Nat)
+      (pi (sameLeft : (Eq Nat left newLeft))
+        (pi (sameRight : (Eq Nat right newRight))
+          (Eq Nat
+            (spernerIndicator
+              (SpernerMarkedValues01 left right)
+              (spernerMarkedValuesDecision left right))
+            (spernerIndicator
+              (SpernerMarkedValues01 newLeft newRight)
+              (spernerMarkedValuesDecision newLeft newRight)))))))))
+  (lam (left : Nat) (lam (right : Nat) (lam (newLeft : Nat) (lam (newRight : Nat)
+    (lam (sameLeft : (Eq Nat left newLeft))
+      (lam (sameRight : (Eq Nat right newRight))
+        (spernerIndicatorIff
+          (SpernerMarkedValues01 left right)
+          (SpernerMarkedValues01 newLeft newRight)
+          (spernerMarkedValuesDecision left right)
+          (spernerMarkedValuesDecision newLeft newRight)
+          (lam (marked : (SpernerMarkedValues01 left right))
+            (spernerMarkedValues01Transport left right newLeft newRight
+              sameLeft sameRight marked))
+          (lam (marked : (SpernerMarkedValues01 newLeft newRight))
+            (spernerMarkedValues01Transport newLeft newRight left right
+              (eqSymm Nat left newLeft sameLeft)
+              (eqSymm Nat right newRight sameRight) marked))))))))))
+
+(def spernerMarkedValues01Symmetric
+  (pi (left : Nat) (pi (right : Nat)
+    (pi (marked : (SpernerMarkedValues01 left right))
+      (SpernerMarkedValues01 right left))))
+  (lam (left : Nat) (lam (right : Nat)
+    (lam (marked : (SpernerMarkedValues01 left right))
+      (sumRec
+        (lam (_ : (SpernerMarkedValues01 left right))
+          (SpernerMarkedValues01 right left))
+        (lam (zeroOne :
+          (And (Eq Nat left zero) (Eq Nat right (succ zero))))
+          (inr (Or
+              (And (Eq Nat right zero) (Eq Nat left (succ zero)))
+              (And (Eq Nat right (succ zero)) (Eq Nat left zero)))
+            (pair (And (Eq Nat right (succ zero)) (Eq Nat left zero))
+              (snd zeroOne) (fst zeroOne))))
+        (lam (oneZero :
+          (And (Eq Nat left (succ zero)) (Eq Nat right zero)))
+          (inl (Or
+              (And (Eq Nat right zero) (Eq Nat left (succ zero)))
+              (And (Eq Nat right (succ zero)) (Eq Nat left zero)))
+            (pair (And (Eq Nat right zero) (Eq Nat left (succ zero)))
+              (snd oneZero) (fst oneZero))))
+        marked)))))
+
+(def spernerMarkedValuesIndicatorSymmetric
+  (pi (left : Nat) (pi (right : Nat)
+    (Eq Nat
+      (spernerIndicator
+        (SpernerMarkedValues01 left right)
+        (spernerMarkedValuesDecision left right))
+      (spernerIndicator
+        (SpernerMarkedValues01 right left)
+        (spernerMarkedValuesDecision right left)))))
+  (lam (left : Nat) (lam (right : Nat)
+    (spernerIndicatorIff
+      (SpernerMarkedValues01 left right)
+      (SpernerMarkedValues01 right left)
+      (spernerMarkedValuesDecision left right)
+      (spernerMarkedValuesDecision right left)
+      (spernerMarkedValues01Symmetric left right)
+      (spernerMarkedValues01Symmetric right left)))))
+
 (def spernerValuesMarkedEdgeCount
   (pi (first : Nat) (pi (second : Nat) (pi (third : Nat) Nat)))
   (lam (first : Nat) (lam (second : Nat) (lam (third : Nat)
@@ -9219,6 +9409,47 @@
                   (app (triangleEdges triangle) spernerCornerTwo)
                   (app (triangleVertices triangle) spernerCornerTwo)
                   (app (triangleVertices triangle) spernerCornerZero))))))))))))
+
+(def spernerEdgeMarkedIndicatorMatchesVertices
+  (pi (vertexCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+        (pi (edge : (Fin edgeCount))
+          (pi (left : (Fin vertexCount)) (pi (right : (Fin vertexCount))
+            (pi (matching :
+              (SpernerEdgeEndpointsMatch edgeCount vertexCount endpoints edge left right))
+              (Eq Nat (SpernerMarkedIndicator (SpernerVertexColorValue vertexCount labels left) (SpernerVertexColorValue vertexCount labels right)) (SpernerMarkedIndicator (SpernerVertexColorValue vertexCount labels (app (endpoints edge) spernerEndpointZero)) (SpernerVertexColorValue vertexCount labels (app (endpoints edge) spernerEndpointOne))))))))))))
+  (lam (vertexCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+        (lam (edge : (Fin edgeCount))
+          (lam (left : (Fin vertexCount)) (lam (right : (Fin vertexCount))
+            (lam (matching :
+              (SpernerEdgeEndpointsMatch edgeCount vertexCount endpoints edge left right))
+              (sumRec
+                (lam (_ : (SpernerEdgeEndpointsMatch edgeCount vertexCount endpoints edge left right)) (Eq Nat (SpernerMarkedIndicator (SpernerVertexColorValue vertexCount labels left) (SpernerVertexColorValue vertexCount labels right)) (SpernerMarkedIndicator (SpernerVertexColorValue vertexCount labels (app (endpoints edge) spernerEndpointZero)) (SpernerVertexColorValue vertexCount labels (app (endpoints edge) spernerEndpointOne)))))
+                (lam (ordered :
+                  (And
+                    (Eq Nat (finValue vertexCount left) (finValue vertexCount (app (endpoints edge) spernerEndpointZero)))
+                    (Eq Nat (finValue vertexCount right) (finValue vertexCount (app (endpoints edge) spernerEndpointOne)))))
+                  (spernerMarkedValuesIndicatorCongruence
+              (SpernerVertexColorValue vertexCount labels left) (SpernerVertexColorValue vertexCount labels right) (SpernerVertexColorValue vertexCount labels (app (endpoints edge) spernerEndpointZero)) (SpernerVertexColorValue vertexCount labels (app (endpoints edge) spernerEndpointOne))
+              (spernerVertexLabelsRespectValue vertexCount labels left (app (endpoints edge) spernerEndpointZero) (fst ordered))
+              (spernerVertexLabelsRespectValue vertexCount labels right (app (endpoints edge) spernerEndpointOne) (snd ordered))))
+                (lam (reversed :
+                  (And
+                    (Eq Nat (finValue vertexCount left) (finValue vertexCount (app (endpoints edge) spernerEndpointOne)))
+                    (Eq Nat (finValue vertexCount right) (finValue vertexCount (app (endpoints edge) spernerEndpointZero)))))
+                  (eqTrans Nat
+                (SpernerMarkedIndicator (SpernerVertexColorValue vertexCount labels left) (SpernerVertexColorValue vertexCount labels right))
+                (SpernerMarkedIndicator (SpernerVertexColorValue vertexCount labels (app (endpoints edge) spernerEndpointOne)) (SpernerVertexColorValue vertexCount labels (app (endpoints edge) spernerEndpointZero)))
+                (SpernerMarkedIndicator (SpernerVertexColorValue vertexCount labels (app (endpoints edge) spernerEndpointZero)) (SpernerVertexColorValue vertexCount labels (app (endpoints edge) spernerEndpointOne)))
+                (spernerMarkedValuesIndicatorCongruence
+                (SpernerVertexColorValue vertexCount labels left) (SpernerVertexColorValue vertexCount labels right) (SpernerVertexColorValue vertexCount labels (app (endpoints edge) spernerEndpointOne)) (SpernerVertexColorValue vertexCount labels (app (endpoints edge) spernerEndpointZero))
+                (spernerVertexLabelsRespectValue vertexCount labels left (app (endpoints edge) spernerEndpointOne) (fst reversed))
+                (spernerVertexLabelsRespectValue vertexCount labels right (app (endpoints edge) spernerEndpointZero) (snd reversed)))
+                (spernerMarkedValuesIndicatorSymmetric (SpernerVertexColorValue vertexCount labels (app (endpoints edge) spernerEndpointOne)) (SpernerVertexColorValue vertexCount labels (app (endpoints edge) spernerEndpointZero)))))
+                matching))))))))))
 
 ; A finite mesh skeleton records all triangle corners, triangle edge slots,
 ; and edge endpoints. Geometric and incidence laws are separate propositions.
