@@ -2490,6 +2490,36 @@
             (refl Nat zero))))
       count)))
 
+; A finite sum of ones is the number of entries being summed.
+(def spernerFiniteSumOnes
+  (pi (count : Nat)
+    (Eq Nat
+      (SpernerFiniteSum (lam (_ : Nat) (succ zero)) count)
+      count))
+  (lam (count : Nat)
+    (natRec
+      (lam (length : Nat)
+        (Eq Nat
+          (SpernerFiniteSum (lam (_ : Nat) (succ zero)) length)
+          length))
+      (refl Nat zero)
+      (lam (index : Nat)
+        (lam (previous :
+          (Eq Nat
+            (SpernerFiniteSum (lam (_ : Nat) (succ zero)) index)
+            index))
+          (eqTrans Nat
+            (add
+              (SpernerFiniteSum (lam (_ : Nat) (succ zero)) index)
+              (succ zero))
+            (add index (succ zero))
+            (succ index)
+            (addCongLeft
+              (SpernerFiniteSum (lam (_ : Nat) (succ zero)) index)
+              index (succ zero) previous)
+            (refl Nat (succ index)))))
+      count)))
+
 (def spernerFiniteSumEven
   (pi (values : (pi (index : Nat) Nat))
     (pi (eachEven : (pi (index : Nat) (SpernerEven (values index))))

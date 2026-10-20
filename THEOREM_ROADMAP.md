@@ -680,7 +680,10 @@ inside the kernel, that finite sums preserve pointwise addition.
 `spernerFiniteSumFubini` proves that a finite rectangular table has the same
 total when summed by rows first or columns first. Both results are checked by
 Rust and C# and provide the sum reordering machinery for the next incidence
-step.
+step. `spernerFiniteSumOnes` also proves that summing one for every entry
+returns the number of entries, a useful base case for counting selected
+incidences. The next missing arithmetic fact is that a single selected index
+contributes exactly once to a finite sum of equality indicators.
 `SpernerMeshTriangleSideMarkedCountAt` isolates one chosen side position, and
 `spernerMeshTriangleMarkedCountAtIsThreeSideSum` proves that the three
 positions add to the full triangle count. The sequence
