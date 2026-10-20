@@ -8507,6 +8507,71 @@
     (spernerTriangleMarkedEdgeCount spernerIdentityTriangleLabels)
     (succ zero)))
 
+; Natural numbers split into even and odd counts using checked witnesses.
+(def SpernerEven
+  (pi (n : Nat) (Type 0))
+  (lam (n : Nat) (Sigma (half : Nat) (Eq Nat n (add half half))))
+)
+(def SpernerOdd
+  (pi (n : Nat) (Type 0))
+  (lam (n : Nat)
+    (Sigma (half : Nat) (Eq Nat n (succ (add half half)))))
+)
+
+(def spernerDoubleSuccessor
+  (pi (half : Nat)
+    (Eq Nat
+      (add (succ half) (succ half))
+      (succ (succ (add half half)))))
+  (lam (half : Nat)
+    (eqTrans Nat
+      (add (succ half) (succ half))
+      (succ (add half (succ half)))
+      (succ (succ (add half half)))
+      (addSuccLeft half (succ half))
+      (succCong (add half (succ half)) (succ (add half half))
+        (addSuccRight half half))))
+)
+
+(def spernerParityCases
+  (pi (n : Nat) (Sum (SpernerEven n) (SpernerOdd n)))
+  (lam (n : Nat)
+    (natRec
+      (lam (k : Nat) (Sum (SpernerEven k) (SpernerOdd k)))
+      (inl
+        (Sum (SpernerEven zero) (SpernerOdd zero))
+        (pair (SpernerEven zero) zero (refl Nat zero)))
+      (lam (k : Nat)
+        (lam (previous : (Sum (SpernerEven k) (SpernerOdd k)))
+          (sumRec
+            (lam (_ : (Sum (SpernerEven k) (SpernerOdd k)))
+              (Sum (SpernerEven (succ k)) (SpernerOdd (succ k))))
+            (lam (evenWitness : (SpernerEven k))
+              (inr
+                (Sum (SpernerEven (succ k)) (SpernerOdd (succ k)))
+                (pair (SpernerOdd (succ k))
+                  (fst evenWitness)
+                  (succCong k (add (fst evenWitness) (fst evenWitness))
+                    (snd evenWitness)))))
+            (lam (oddWitness : (SpernerOdd k))
+              (inl
+                (Sum (SpernerEven (succ k)) (SpernerOdd (succ k)))
+                (pair (SpernerEven (succ k))
+                  (succ (fst oddWitness))
+                  (eqTrans Nat
+                    (succ k)
+                    (succ (succ (add (fst oddWitness) (fst oddWitness))))
+                    (add (succ (fst oddWitness)) (succ (fst oddWitness)))
+                    (succCong k
+                      (succ (add (fst oddWitness) (fst oddWitness)))
+                      (snd oddWitness))
+                    (eqSymm Nat
+                      (add (succ (fst oddWitness)) (succ (fst oddWitness)))
+                      (succ (succ (add (fst oddWitness) (fst oddWitness))))
+                      (spernerDoubleSuccessor (fst oddWitness)))))))
+            previous)))
+      n)))
+
 ; Boundary incidence records which outer simplex side contains a vertex.
 (def SpernerBoundaryIncidence
   (pi (n : Nat) (Type 0))
