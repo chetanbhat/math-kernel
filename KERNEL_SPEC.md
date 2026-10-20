@@ -224,7 +224,11 @@ proved from the existing non-strict cancellation theorems and equality
 transport, so this adds no kernel rule.
 When checked strict multiplication monotonicity theorems are available,
 `omega` lifts a strict fact through a visible left or right multiplier with a
-local `Le 1 c` positivity bound. It adds `Le c (succ c)` bridges from checked
+local `Le 1 c` positivity bound. When checked strict multiplication
+cancellation theorems are available, it can also cancel a common factor from
+either side of a strict product inequality. These cancellation theorems use
+order trichotomy and checked monotonicity; they do not add a kernel rule. It
+adds `Le c (succ c)` bridges from checked
 `leAddRight` applications so consecutive strict edges can compose.
 Checked monotonicity certificates can introduce bounded intermediate graph
 vertices and then lift those edges through successors. This allows mixed

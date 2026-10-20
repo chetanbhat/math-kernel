@@ -1134,6 +1134,8 @@ public static class Syntax
         bool hasLtAddRightMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "ltAddRightMono");
         bool hasLtAddRightCancel = facts.Any(fact => fact.Depth == 0 && fact.Name == "ltAddRightCancel");
         bool hasLtAddLeftCancel = facts.Any(fact => fact.Depth == 0 && fact.Name == "ltAddLeftCancel");
+        bool hasMulLtCancel = facts.Any(fact => fact.Depth == 0 && fact.Name == "mulLtCancel");
+        bool hasMulLtRightCancel = facts.Any(fact => fact.Depth == 0 && fact.Name == "mulLtRightCancel");
         bool hasLeAddRight = facts.Any(fact => fact.Depth == 0 && fact.Name == "leAddRight");
         bool hasLeOfEq = facts.Any(fact => fact.Depth == 0 && fact.Name == "leOfEq");
         foreach (LocalFact fact in facts.AsEnumerable().Reverse())
@@ -1231,6 +1233,28 @@ public static class Syntax
             if (!additiveCandidates.Any(node => RawTermsEqual(node, a))
                 || !additiveCandidates.Any(node => RawTermsEqual(node, b))) continue;
             string lemma = cancelLeft ? "ltAddLeftCancel" : "ltAddRightCancel";
+            RawTerm proof = new[] { a, b, common, Atom(strictFact.Proof) }
+                .Aggregate(Atom(lemma), (function, argument) =>
+                    new RawTerm.Seq([Atom("app"), function, argument]));
+            RawTerm derivedFrom = new RawTerm.Seq([Atom("succ"), a]);
+            edges.Add((derivedFrom, b, null, proof));
+        }
+        foreach (var strictFact in strictMulFacts)
+        {
+            var left = RawBinaryArgs(strictFact.From);
+            var right = RawBinaryArgs(strictFact.To);
+            if (left is null || right is null
+                || left.Value.Head is not RawTerm.Atom("mul")
+                || right.Value.Head is not RawTerm.Atom("mul")) continue;
+            bool cancelLeft = RawTermsEqual(left.Value.Left, right.Value.Left) && hasMulLtCancel;
+            bool cancelRight = !cancelLeft && RawTermsEqual(left.Value.Right, right.Value.Right) && hasMulLtRightCancel;
+            if (!cancelLeft && !cancelRight) continue;
+            RawTerm a = cancelLeft ? left.Value.Right : left.Value.Left;
+            RawTerm b = cancelLeft ? right.Value.Right : right.Value.Left;
+            RawTerm common = cancelLeft ? left.Value.Left : left.Value.Right;
+            if (!additiveCandidates.Any(node => RawTermsEqual(node, a))
+                || !additiveCandidates.Any(node => RawTermsEqual(node, b))) continue;
+            string lemma = cancelLeft ? "mulLtCancel" : "mulLtRightCancel";
             RawTerm proof = new[] { a, b, common, Atom(strictFact.Proof) }
                 .Aggregate(Atom(lemma), (function, argument) =>
                     new RawTerm.Seq([Atom("app"), function, argument]));

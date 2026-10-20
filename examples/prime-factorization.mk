@@ -1073,6 +1073,34 @@
                   (notLtLe (mul c b) (mul c a) (mulLtMono b a c positive ba) h)))
               (leOrGt a b))))))))
 
+; A strict inequality cannot survive if the smaller terms are reversed after
+; multiplying by the same factor. Trichotomy reduces the goal to a contradiction
+; with monotonicity, or returns the strict branch directly.
+(def mulLtCancel
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (h : (Lt (mul c a) (mul c b))) (Lt a b)))))
+  (lam (a : Nat) (lam (b : Nat) (lam (c : Nat) (lam (h : (Lt (mul c a) (mul c b)))
+    (sumRec (lam (_case : (Sum (Le b a) (Lt a b))) (Lt a b))
+      (lam (ba : (Le b a))
+        (emptyRec (Lt a b) (notLtLe (mul c a) (mul c b) h (mulLeMono b a c ba))))
+      (lam (ab : (Lt a b)) ab)
+      (leOrGt b a)))))))
+(def mulLtRightCancel
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (h : (Lt (mul a c) (mul b c))) (Lt a b)))))
+  (lam (a : Nat) (lam (b : Nat) (lam (c : Nat) (lam (h : (Lt (mul a c) (mul b c)))
+    (mulLtCancel a b c
+      (transportData (lam (y : Nat) (Lt (mul c a) y))
+        (mul b c) (mul c b) (mulComm b c)
+        (transportData (lam (x : Nat) (Lt x (mul b c)))
+          (mul a c) (mul c a) (mulComm a c) h))))))))
+(check (intro (intro (intro (intro omega))))
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (h : (Lt (mul c a) (mul c b))) (Lt a b))))))
+(check (intro (intro (intro (intro omega))))
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (h : (Lt (mul a c) (mul b c))) (Lt a b))))))
+
 ; Cancel a positive multiplier in an equality.
 (def mulCancel
   (pi (a : Nat)
