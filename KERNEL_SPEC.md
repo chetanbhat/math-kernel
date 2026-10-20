@@ -162,14 +162,15 @@ still checked by the ordinary kernel, including definitional conversion.
 The Rust and C# elaborators accept `(norm_num)` for closed Nat equalities,
 `Le`/`Lt` goals, and `Divides` goals whose definition is a Sigma quotient with
 an equality `mul d q = n`. Numeral expressions may use `zero`, `succ`, `add`,
-`mul`, and `pow`, with all evaluated values bounded by 10000. Equality goals
+`mul`, `pow`, and truncated subtraction `sub` (where `a - b` is zero when
+`b > a`), with all evaluated values bounded by 10000. Equality goals
 reduce to `rfl`; successful order goals use the previously declared
 `leAddRight` theorem with a computed Nat witness; successful divisibility
 goals include a computed quotient and multiplication equality. False and
 unsupported goals fail elaboration.
 This bounded evaluator is untrusted certificate construction: it changes no
 kernel rule, and the kernel checks the resulting proof term. Shared examples
-cover addition, multiplication, exponentiation, compound operands, non-strict
+cover addition, multiplication, exponentiation, truncated subtraction, compound operands, non-strict
 and strict order, and divisibility; regressions reject false goals and values
 above the bound.
 The Rust and C# surface elaborators accept `(calc (step MID PROOF)...

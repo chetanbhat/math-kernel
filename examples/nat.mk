@@ -107,6 +107,10 @@
   (lam (n : Nat)
     (natRec (lam (_ : Nat) Nat) zero
       (lam (p : Nat) (lam (r : Nat) p)) n)))
+(def sub (pi (a : Nat) (pi (b : Nat) Nat))
+  (lam (a : Nat) (lam (b : Nat)
+    (natRec (lam (_ : Nat) Nat) a
+      (lam (_ : Nat) (lam (r : Nat) (pred r))) b))))
 (def succInjective
   (pi (a : Nat) (pi (b : Nat)
     (pi (e : (Eq Nat (succ a) (succ b))) (Eq Nat a b))))
@@ -638,7 +642,10 @@
 (check (norm_num) (Eq Nat (app (app add 23) 19) 42))
 (check (norm_num) (Eq Nat (app (app mul 6) 7) 42))
 (check (norm_num) (Eq Nat (app (app pow 2) 5) 32))
+(check (norm_num) (Eq Nat (app (app sub 11) 4) 7))
+(check (norm_num) (Eq Nat (app (app sub 4) 9) 0))
 (check (norm_num) (app (app Le 23) 42))
+(check (norm_num) (app (app Le (app (app sub 4) 9)) 0))
 (check (norm_num) (app (app Divides 3) 12))
 (check (norm_num) (app (app Divides 7) (app (app mul 3) 7)))
 (check (norm_num) (app (app Divides 0) 0))

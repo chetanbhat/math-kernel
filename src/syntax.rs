@@ -1157,6 +1157,7 @@ fn raw_nat_value(raw: &RawTerm) -> Option<u64> {
         let result = match name {
             "add" => a.checked_add(b),
             "mul" => a.checked_mul(b),
+            "sub" => Some(a.saturating_sub(b)),
             "pow" => (0..b).try_fold(1u64, |acc, _| acc.checked_mul(a)),
             _ => None,
         }?;
@@ -1167,7 +1168,7 @@ fn raw_nat_value(raw: &RawTerm) -> Option<u64> {
         RawTerm::Atom(name) => name.parse::<u64>().ok().filter(|n| *n <= NORM_NUM_MAX),
         RawTerm::List(xs) if xs.len() == 2 && matches!(&xs[0], RawTerm::Atom(h) if h == "succ") =>
             raw_nat_value(&xs[1])?.checked_add(1).filter(|n| *n <= NORM_NUM_MAX),
-        RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "add" || h == "mul" || h == "pow") =>
+        RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "add" || h == "mul" || h == "sub" || h == "pow") =>
             operate(match &xs[0] { RawTerm::Atom(h) => h, _ => unreachable!() }, raw_nat_value(&xs[1])?, raw_nat_value(&xs[2])?),
         _ => {
             let mut args = Vec::new();

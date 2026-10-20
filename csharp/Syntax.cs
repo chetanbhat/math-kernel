@@ -766,13 +766,13 @@ public static class Syntax
         }
         string? op = null;
         RawTerm? leftRaw = null, rightRaw = null;
-        if (xs.Length == 3 && xs[0] is RawTerm.Atom(var direct) && direct is "add" or "mul" or "pow")
+        if (xs.Length == 3 && xs[0] is RawTerm.Atom(var direct) && direct is "add" or "mul" or "sub" or "pow")
         { op = direct; leftRaw = xs[1]; rightRaw = xs[2]; }
         else
         {
             var args = new List<RawTerm>();
             RawTerm? headRaw = RawSpine(raw, args);
-            if (headRaw is RawTerm.Atom(var head) && args.Count == 2 && head is "add" or "mul" or "pow")
+            if (headRaw is RawTerm.Atom(var head) && args.Count == 2 && head is "add" or "mul" or "sub" or "pow")
             { op = head; leftRaw = args[0]; rightRaw = args[1]; }
             else if (headRaw is RawTerm.Atom("succ") && args.Count == 1)
             {
@@ -790,6 +790,7 @@ public static class Syntax
             {
                 case "add": result = checked(left.Value + right.Value); break;
                 case "mul": result = checked(left.Value * right.Value); break;
+                case "sub": result = left.Value >= right.Value ? left.Value - right.Value : 0; break;
                 default:
                     result = 1;
                     for (ulong i = 0; i < right.Value; i++) result = checked(result * left.Value);
