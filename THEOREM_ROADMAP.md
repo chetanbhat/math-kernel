@@ -320,8 +320,12 @@ branches. `graphAppendEarlierIndicesDistinct` carries distinctness through two
 earlier-index equations, and `graphValueAppendEarlierEarlierEdge` preserves an
 old clique edge under appending. `graphValueAppendLastLastEdge` closes the
 center/center case because two final indices cannot be distinct. Rust and C#
-check these terms. The packaged extensions and the main Ramsey induction still
-need development.
+check these terms. `graphValueCliqueAppendFromComponents` now packages an
+appended value-respecting selection as a clique when injectivity, center
+separation, and the full appended edge property are supplied. It does not
+derive that edge property from the old clique and center edges; the four-case
+assembly and neighborhood-to-clique extension remain to be proved. The main
+Ramsey induction also remains in development.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

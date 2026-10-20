@@ -1804,3 +1804,57 @@
                 (graphValueAppendLastLastImpossible k i j lastI lastJ different)))))))))
 )
 ))
+
+; Package checked injectivity and edge proofs as a larger clique certificate.
+(def graphValueCliqueAppendFromComponents
+  (pi (k : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (selection : (GraphValueSelection k n)) (pi (center : (Fin n))
+      (pi (injective : (FinInjective k n
+        (graphValueSelectionFunction k n selection)))
+        (pi (avoidsCenter : (pi (a : (Fin k))
+          (Not (Eq Nat
+            (finValue n (graphValueSelectionFunction k n selection a))
+            (finValue n center)))))
+          (pi (edges : (pi (i : (Fin (succ k))) (pi (j : (Fin (succ k)))
+            (pi (different : (Not (Eq Nat
+              (finValue (succ k) i) (finValue (succ k) j))))
+              (G
+                (finValue n (graphValueSelectionFunction (succ k) n
+                  (graphValueSelectionAppend k n selection center) i))
+                (finValue n (graphValueSelectionFunction (succ k) n
+                  (graphValueSelectionAppend k n selection center) j)))))))
+            (GraphValueClique n G (succ k))))))))))
+  (lam (k : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (selection : (GraphValueSelection k n)) (lam (center : (Fin n))
+      (lam (injective : (FinInjective k n
+        (graphValueSelectionFunction k n selection)))
+        (lam (avoidsCenter : (pi (a : (Fin k))
+          (Not (Eq Nat
+            (finValue n (graphValueSelectionFunction k n selection a))
+            (finValue n center)))))
+          (lam (edges : (pi (i : (Fin (succ k))) (pi (j : (Fin (succ k)))
+            (pi (different : (Not (Eq Nat
+              (finValue (succ k) i) (finValue (succ k) j))))
+              (G
+                (finValue n (graphValueSelectionFunction (succ k) n
+                  (graphValueSelectionAppend k n selection center) i))
+                (finValue n (graphValueSelectionFunction (succ k) n
+                  (graphValueSelectionAppend k n selection center) j)))))))
+            (pair (GraphValueClique n G (succ k))
+              (graphValueSelectionAppend k n selection center)
+              (pair
+                (Sigma (appendInjective : (FinInjective (succ k) n
+                  (graphValueSelectionFunction (succ k) n
+                    (graphValueSelectionAppend k n selection center))))
+                  (pi (i : (Fin (succ k))) (pi (j : (Fin (succ k)))
+                    (pi (different : (Not (Eq Nat
+                      (finValue (succ k) i) (finValue (succ k) j))))
+                      (G
+                        (finValue n (graphValueSelectionFunction (succ k) n
+                          (graphValueSelectionAppend k n selection center) i))
+                        (finValue n (graphValueSelectionFunction (succ k) n
+                          (graphValueSelectionAppend k n selection center) j)))))))
+                (graphValueSelectionAppendInjective k n selection center
+                  injective avoidsCenter)
+                edges))))))))))
+)
