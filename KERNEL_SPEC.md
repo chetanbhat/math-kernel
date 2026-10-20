@@ -576,6 +576,69 @@ and eta support, or introduce a canonical finite-index/function representation
 and prove its connection to the current encoding. Do not add proof irrelevance
 as a kernel rule or assume the needed extensionality.
 
+### Proposed dependent-pair eliminator contract (not implemented)
+
+The preferred next core extension is a dependent eliminator for Sigma types.
+This subsection is a design contract only: `SigmaRec` is not currently a
+kernel constructor, and none of the following rules may be treated as
+available in proofs until both executable kernels and the independent Lean
+model implement and validate them.
+
+Use the term shape
+`SigmaRec(S, M, C, p)`, where `S` is the annotated Sigma type, `M` is the
+result family, `C` is the branch, and `p` is the value being eliminated. If
+weak-head reduction of `S` yields `Sigma A B`, the intended typing rule is:
+
+```text
+Γ ⊢ S : Sort(i)                         whnf(S) = Sigma A B
+Γ ⊢ M : Pi (p : S), Sort(j)
+Γ ⊢ C : Pi (a : A), Pi (b : B[a]), M (pair S a b)
+Γ ⊢ p : S
+---------------------------------------------------------------
+Γ ⊢ SigmaRec(S, M, C, p) : M p
+```
+
+The motive's domain must be definitionally equal to `S`; its codomain must
+reduce to a sort in the context extended by that domain. The branch is checked
+against the dependent type shown, including transport of `B` by the first
+component. This rule eliminates a value of `S` into any sort allowed by the
+existing universe rules; it does not add proof irrelevance, cumulativity, or
+an eta conversion rule.
+
+Its only new head computation is:
+
+```text
+SigmaRec(S, M, C, pair S a b)  ↦  C a b
+```
+
+For a neutral target, weak-head reduction preserves the eliminator and the
+normalized target. The four stored fields are in the current context and add
+no binders for shifting or substitution. Definitional equality of two neutral
+`SigmaRec` terms compares all four fields structurally through the existing
+recursive conversion relation. A projection or delta/zeta/beta computation
+that exposes a pair in `p` may enable the same iota step; a non-pair normal
+form must remain neutral.
+
+The independent Lean model must add the constructor to its core term syntax,
+scope and substitution traversals, one-step/reachability semantics, and
+conversion congruence before modeling this rule. It must then prove the
+eliminator's typing and preservation cases, including reductions in each
+stored field and the dependent branch type. Rust/C# tests must cover successful
+dependent elimination, malformed motive and branch rejection, iota reduction,
+neutral-target behavior, and reductions that expose a pair. Port comparison,
+the full Lean build, axiom audit, and the repository verification suite are
+required. These checks establish the rule contract and preservation in the
+Lean model; executable-to-Lean correspondence remains a separate known trust
+obligation and must not be claimed from matching tests alone.
+
+After the eliminator is validated, prove Sigma eta as an ordinary equality
+theorem:
+`Eq S (pair S (fst p) (snd p)) p`. Do not make this equation definitional.
+Use eta plus equality of the `Fin` value fields and uniqueness of their bound
+proofs to derive equality of `Fin` indices, then update finite-function uses
+through checked transport. The final finite-index theorem must be checked by
+both kernels without any new axiom or proof-irrelevance rule.
+
 The following remain obligations, not established facts. The independent
 metatheory proves substitution, closed progress, and head-step preservation for
 dependent products/functions plus basic natural-number forms, and proves
