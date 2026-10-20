@@ -192,9 +192,13 @@ a checked decision/search procedure. The new `FinForallNat` and
 `finForallNatDec` decide whether a pointwise-decidable Nat predicate holds at
 all indices below `n`. The stronger `finForallNatSearch` returns either that
 universal proof or a concrete finite index where the predicate fails. This constructive search result is checked by Rust and C#. `finEqImpDec`
-decides implications between two Nat equalities, and `FinNatPairCondition`
-with `finNatPairConditionDec` applies it to a fixed pair: equal outputs either
-imply equal inputs, or the implication is refuted. Rust and C# check these
-declarations. Next, search over all input pairs and convert a failed
-implication into an explicit collision witness, then use that result to start
-finite graph and Ramsey infrastructure.
+decides implications between two Nat equalities. `finNatPairConditionDec`
+uses it to decide whether equal outputs at a fixed input pair force equal
+inputs, and `finNatPairFailureCollision` turns a refuted implication into a
+pair of equal outputs with unequal inputs. `finNatRowSearch` searches all
+second inputs for one fixed first input. Finally, `finNatAllRowsSearch`
+searches every ordered pair in a finite range and returns either proof that
+every equal-output pair has equal inputs, or an explicit in-range collision.
+Rust and C# check the same generated source, and full repository verification
+passes. The next step is to use this constructive witness with the finite
+pigeonhole theorem, then build finite graph and Ramsey infrastructure.
