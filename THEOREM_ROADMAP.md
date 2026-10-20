@@ -552,7 +552,10 @@ eliminations. `spernerBoundaryCornerOneHasColorOne` and
 Thus a vertex lying on the two sides that meet at each simplex corner is
 forced to have that corner's color. These are local consequences of the
 boundary incidence assumptions; they do not establish that an arbitrary mesh
-has a boundary cycle with those incidences.
+has a boundary cycle with those incidences. With these lemmas, the side rules
+now force the correct label at all three pairwise corner intersections. The
+next step is to represent each outer side as a finite edge-and-vertex path and
+prove the odd transition count along the path from its endpoint colors.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
