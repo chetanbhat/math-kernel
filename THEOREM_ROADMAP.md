@@ -304,10 +304,14 @@ append, restriction, center-exclusion, and graph-edge interfaces. The next
 `graphValueAppendLastLastImpossible` now isolates the final/final edge case:
 if both indices are the new center, the distinct-index premise is contradicted
 by their two final-value equations. Rust and C# check this helper. The next
-step is to assemble the four adjacency cases and package the appended
-selection and its edges into larger value-respecting clique and independent-set
-certificates; the main Ramsey statement and induction proof still need
-migration and development.
+step also has explicit computation equations:
+`graphAppendVertexEarlierEquation` shows that an earlier split selects its old
+vertex, while `graphAppendVertexLastEquation` shows that the final split
+selects the center. Both are checked by Rust and C#. These equations make
+equality transport available when assembling the four adjacency cases and
+packaging larger value-respecting clique and independent-set certificates;
+the main Ramsey statement and induction proof still need migration and
+development.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

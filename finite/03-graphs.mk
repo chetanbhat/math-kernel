@@ -1447,3 +1447,39 @@
             (eqTrans Nat (finValue (succ k) i) k (finValue (succ k) j)
               lastI (eqSymm Nat (finValue (succ k) j) k lastJ)))))))))
 )
+
+; The append map selects the old vertex in an earlier split case.
+(def graphAppendVertexEarlierEquation
+  (pi (k : Nat) (pi (n : Nat)
+    (pi (vertices : (FinFunction k (Fin n))) (pi (center : (Fin n))
+      (pi (i : (Fin (succ k)))
+        (pi (earlier : (Sigma (j : (Fin k))
+          (Eq Nat (finValue k j) (finValue (succ k) i))))
+          (Eq (Fin n)
+            (graphAppendVertexFromSplit k n vertices center i
+              (inl (GraphAppendSplit k i) earlier))
+            (app vertices (fst earlier)))))))))
+  (lam (k : Nat) (lam (n : Nat)
+    (lam (vertices : (FinFunction k (Fin n))) (lam (center : (Fin n))
+      (lam (i : (Fin (succ k)))
+        (lam (earlier : (Sigma (j : (Fin k))
+          (Eq Nat (finValue k j) (finValue (succ k) i))))
+          (refl (Fin n) (app vertices (fst earlier)))))))))
+)
+
+; The append map selects the center in the final split case.
+(def graphAppendVertexLastEquation
+  (pi (k : Nat) (pi (n : Nat)
+    (pi (vertices : (FinFunction k (Fin n))) (pi (center : (Fin n))
+      (pi (i : (Fin (succ k)))
+        (pi (last : (Eq Nat (finValue (succ k) i) k))
+          (Eq (Fin n)
+            (graphAppendVertexFromSplit k n vertices center i
+              (inr (GraphAppendSplit k i) last))
+            center)))))))
+  (lam (k : Nat) (lam (n : Nat)
+    (lam (vertices : (FinFunction k (Fin n))) (lam (center : (Fin n))
+      (lam (i : (Fin (succ k)))
+        (lam (last : (Eq Nat (finValue (succ k) i) k))
+          (refl (Fin n) center)))))))
+)
