@@ -2435,15 +2435,42 @@ public static class Syntax
         string? targetHead = ConclusionHead(target);
         Env env = facts.AsEnumerable().Reverse().FirstOrDefault(fact => fact.Environment is not null)?.Environment ?? new Env();
         Ctx context = ProofSearchContext(scope, facts);
-        foreach (string primitive in new[] { "rfl", "assumption", "contradiction" })
+        Term? TryCandidate(RawTerm candidate)
         {
             try
             {
-                Term proof = ElabProof(new RawTerm.Atom(primitive), expected, new List<string>(scope), new List<LocalFact>(facts));
+                Term proof = ElabProof(candidate, expected, new List<string>(scope), new List<LocalFact>(facts));
                 Typer.Check(env, context, proof, target, Fuel.Fresh());
                 return proof;
             }
-            catch (KernelException) { }
+            catch (KernelException) { return null; }
+        }
+        if (expected is RawTerm.Seq(var piGoal) && piGoal.Length == 3
+            && piGoal[0] is RawTerm.Atom("pi" or "Prop.Forall"))
+        {
+            Term? proof = TryCandidate(new RawTerm.Seq([new RawTerm.Atom("intro"), new RawTerm.Atom("auto")]));
+            if (proof is not null) return proof;
+        }
+        if (expected is RawTerm.Seq(var sumGoal) && sumGoal.Length == 3
+            && sumGoal[0] is RawTerm.Atom("Sum" or "Prop.Or"))
+        {
+            foreach (string branch in new[] { "left", "right" })
+            {
+                Term? proof = TryCandidate(new RawTerm.Seq([new RawTerm.Atom(branch), new RawTerm.Atom("auto")]));
+                if (proof is not null) return proof;
+            }
+        }
+        if (expected is RawTerm.Seq(var pairGoal) && pairGoal.Length == 3
+            && pairGoal[0] is RawTerm.Atom("Sigma" or "Prop.And"))
+        {
+            Term? proof = TryCandidate(new RawTerm.Seq([new RawTerm.Atom("constructor"),
+                new RawTerm.Atom("auto"), new RawTerm.Atom("auto")]));
+            if (proof is not null) return proof;
+        }
+        foreach (string primitive in new[] { "rfl", "assumption", "contradiction" })
+        {
+            Term? proof = TryCandidate(new RawTerm.Atom(primitive));
+            if (proof is not null) return proof;
         }
         int exactCount = 0;
         foreach (LocalFact fact in facts.AsEnumerable().Reverse())
@@ -2474,13 +2501,8 @@ public static class Syntax
             if (targetHead is not null && candidateHead is not null && targetHead != candidateHead) continue;
             tried++;
             RawTerm candidate = new RawTerm.Seq([new RawTerm.Atom("apply"), new RawTerm.Atom(fact.Name)]);
-            try
-            {
-                Term proof = ElabProof(candidate, expected, new List<string>(scope), new List<LocalFact>(facts));
-                Typer.Check(env, context, proof, target, Fuel.Fresh());
-                return proof;
-            }
-            catch (KernelException) { }
+            Term? proof = TryCandidate(candidate);
+            if (proof is not null) return proof;
         }
         throw new KernelException("auto could not find a proof within its bounded search");
     }

@@ -107,8 +107,9 @@ elaboration, and the kernel never sees them again.
   local proof facts with `have`, constructive
   `(by_cases P DECIDER LEFT RIGHT)` over explicit `Sum P (P -> Empty)` decisions,
   and `(by_contra NAME DECIDER PROOF)` with a checked refutation. Bounded
-  `(auto)` search uses local facts and earlier theorems, with every candidate
-  checked by the kernel. The proof language also supports left- and right-side
+  `(auto)` introduces Pi goals, tries Sum/Or branches and And/Sigma components,
+  and searches local facts and earlier theorems; the kernel checks every
+  candidate. The proof language also supports left- and right-side
   equality rewriting inside application and lambda
   endpoints, multi-step `rw` and `rw-rhs` chains by explicit typed steps or
   local equality names, a local-equality `simp` chain that closes through

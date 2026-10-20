@@ -3653,12 +3653,29 @@ fn elab_auto_proof(
         let env = facts.iter().rev().find_map(|fact| fact.environment.as_ref())
             .map(|env| env.borrow().clone()).unwrap_or_default();
         let ctx = proof_search_context(scope, facts);
-        for primitive in ["rfl", "assumption", "contradiction"] {
+        let try_candidate = |candidate: &RawTerm| -> Option<Term> {
             let mut local_scope = scope.clone();
             let mut local_facts = facts.clone();
-            if let Ok(proof) = elab_proof(&RawTerm::Atom(primitive.into()), expected, &mut local_scope, &mut local_facts) {
-                if check(&env, &ctx, &proof, &target, &mut 100_000).is_ok() { return Ok(proof); }
+            let proof = elab_proof(candidate, expected, &mut local_scope, &mut local_facts).ok()?;
+            check(&env, &ctx, &proof, &target, &mut 100_000).ok()?;
+            Some(proof)
+        };
+        if matches!(expected, RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "pi" || h == "Prop.Forall")) {
+            let candidate = RawTerm::List(vec![RawTerm::Atom("intro".into()), RawTerm::Atom("auto".into())]);
+            if let Some(proof) = try_candidate(&candidate) { return Ok(proof); }
+        }
+        if matches!(expected, RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "Sum" || h == "Prop.Or")) {
+            for branch in ["left", "right"] {
+                let candidate = RawTerm::List(vec![RawTerm::Atom(branch.into()), RawTerm::Atom("auto".into())]);
+                if let Some(proof) = try_candidate(&candidate) { return Ok(proof); }
             }
+        }
+        if matches!(expected, RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "Sigma" || h == "Prop.And")) {
+            let candidate = RawTerm::List(vec![RawTerm::Atom("constructor".into()), RawTerm::Atom("auto".into()), RawTerm::Atom("auto".into())]);
+            if let Some(proof) = try_candidate(&candidate) { return Ok(proof); }
+        }
+        for primitive in ["rfl", "assumption", "contradiction"] {
+            if let Some(proof) = try_candidate(&RawTerm::Atom(primitive.into())) { return Ok(proof); }
         }
         for (exact_count, fact) in facts.iter().rev().enumerate() {
             if exact_count >= 4096 { break; }
@@ -3681,11 +3698,7 @@ fn elab_auto_proof(
             if target_head.as_deref().zip(conclusion_head(&fact.ty)).is_some_and(|(target, candidate)| target != candidate) { continue; }
             tried += 1;
             let candidate = RawTerm::List(vec![RawTerm::Atom("apply".into()), RawTerm::Atom(fact.name.clone())]);
-            let mut local_scope = scope.clone();
-            let mut local_facts = facts.clone();
-            if let Ok(proof) = elab_proof(&candidate, expected, &mut local_scope, &mut local_facts) {
-                if check(&env, &ctx, &proof, &target, &mut 100_000).is_ok() { return Ok(proof); }
-            }
+            if let Some(proof) = try_candidate(&candidate) { return Ok(proof); }
         }
         Err("auto could not find a proof within its bounded search".into())
     })())

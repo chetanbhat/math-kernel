@@ -261,11 +261,13 @@ require("C# explicit theorem application", csharp,
         'var globalFacts = new List<LocalFact>()')
 require("Rust bounded automatic theorem search", rust,
         "fn elab_auto_proof(", 'name == "auto"', 'Atom("apply".into())',
-        "exact_count >= 4096", "tried >= 64", "elab_proof(&candidate",
+        'h == "Prop.Forall"', '"left", "right"', 'h == "Prop.And"',
+        "exact_count >= 4096", "tried >= 64", "try_candidate(&candidate",
         'check(&env, &ctx, &proof, &target', '"auto could not find a proof within its bounded search"')
 require("C# bounded automatic theorem search", csharp,
         "ElabAutoProof(RawTerm raw", 'Atom("auto")', 'Atom("apply")',
-        "exactCount++ >= 4096", "tried >= 64", "ElabProof(candidate",
+        'Atom("pi" or "Prop.Forall")', 'new[] { "left", "right" }', '"Prop.And"',
+        "exactCount++ >= 4096", "tried >= 64", "TryCandidate(candidate)",
         "Typer.Check(env, context, proof, target", '"auto could not find a proof within its bounded search"')
 require("Rust equality rewriting", rust,
         "fn elab_rewrite_proof(", 'h == "rewrite-rhs"', "replace_rewrite_raw(",
@@ -385,6 +387,9 @@ require("Shared local Nat induction regression", logic_example,
         "succCong")
 require("Shared bounded auto regression", logic_example,
         "(check (auto) Nat)", "(def trueEvidence Prop.True", "(check (auto) Prop.True)",
+        "(check (auto) (Prop.Or Prop.True Prop.False))",
+        "(check (auto) (Prop.And Prop.True Prop.True))",
+        "(check (auto) (pi (h : Prop.True) Prop.True))",
         "(def autoUsesLocalFact", "(intro (intro (auto)))")
 require("Arithmetic proof uses local Nat induction", example,
         "(def addZeroLeft", "(intro", "(induction n",
