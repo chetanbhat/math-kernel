@@ -7224,3 +7224,37 @@
               above)))))))
 )
 )
+
+; Select every earlier label adjacent to the chosen center.
+(def graphCenterNeighborSelection
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (center : (Fin (succ m)))
+      (pi (decision : (GraphAdjacencyDecision (succ m) G))
+        (GraphValuePredicateSelection
+          (graphCenterNeighborCount m G center decision m) m
+          (GraphCenterNeighborPredicate m G center))))))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (center : (Fin (succ m)))
+      (lam (decision : (GraphAdjacencyDecision (succ m) G))
+        (graphValuePredicateSelectionPrefix
+          (GraphCenterNeighborPredicate m G center)
+          (graphCenterNeighborPredicateDecision m G center decision) m))))))
+
+; Select every earlier label that is not adjacent to the chosen center.
+(def graphCenterNonedgeSelection
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (center : (Fin (succ m)))
+      (pi (decision : (GraphAdjacencyDecision (succ m) G))
+        (GraphValuePredicateSelection
+          (graphCenterNonedgeCount m G center decision m) m
+          (lam (label : Nat)
+            (Not (GraphCenterNeighborPredicate m G center label))))))))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (center : (Fin (succ m)))
+      (lam (decision : (GraphAdjacencyDecision (succ m) G))
+        (graphValuePredicateSelectionPrefix
+          (lam (label : Nat)
+            (Not (GraphCenterNeighborPredicate m G center label)))
+          (natPredicateComplementDecision
+            (GraphCenterNeighborPredicate m G center)
+            (graphCenterNeighborPredicateDecision m G center decision)) m))))))
