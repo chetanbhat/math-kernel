@@ -3548,6 +3548,54 @@
                           (app (app (app (snd (snd clique)) i) j) different)))))))))))))))))
 )
 
+; Map an independent set through an injective, nonedge-preserving finite vertex selection.
+(def graphValueIndependentMap
+  (pi (m : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (H : (GraphAdjacency m)) (pi (r : Nat)
+      (pi (independent : (GraphValueIndependentSet m H r))
+        (pi (selection : (GraphValueSelection m n))
+          (pi (selectionInjective : (FinInjective m n
+            (graphValueSelectionFunction m n selection)))
+            (pi (mapsNonedges : (pi (a : (Fin m)) (pi (b : (Fin m))
+              (pi (nonedge : (Not (H (finValue m a) (finValue m b))))
+                (Not (G
+                  (finValue n (graphValueSelectionFunction m n selection a))
+                  (finValue n (graphValueSelectionFunction m n selection b))))))))
+              (GraphValueIndependentSet n G r))))))))))
+  (lam (m : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (H : (GraphAdjacency m)) (lam (r : Nat)
+      (lam (independent : (GraphValueIndependentSet m H r))
+        (lam (selection : (GraphValueSelection m n))
+          (lam (selectionInjective : (FinInjective m n
+            (graphValueSelectionFunction m n selection)))
+            (lam (mapsNonedges : (pi (a : (Fin m)) (pi (b : (Fin m))
+              (pi (nonedge : (Not (H (finValue m a) (finValue m b))))
+                (Not (G
+                  (finValue n (graphValueSelectionFunction m n selection a))
+                  (finValue n (graphValueSelectionFunction m n selection b))))))))
+              (let (mapped : (GraphValueSelection r n) :=
+                (graphValueSelectionCompose r m n (fst independent) selection))
+                (pair (GraphValueIndependentSet n G r)
+                  mapped
+                  (pair
+                    (Sigma (injective : (FinInjective r n
+                      (graphValueSelectionFunction r n mapped)))
+                      (pi (i : (Fin r)) (pi (j : (Fin r))
+                        (pi (different : (Not (Eq Nat
+                          (finValue r i) (finValue r j))))
+                          (Not (G
+                            (finValue n (graphValueSelectionFunction r n mapped i))
+                            (finValue n (graphValueSelectionFunction r n mapped j))))))))
+                    (graphValueSelectionComposeInjective r m n (fst independent) selection
+                      (fst (snd independent)) selectionInjective)
+                    (lam (i : (Fin r)) (lam (j : (Fin r))
+                      (lam (different : (Not (Eq Nat (finValue r i) (finValue r j))))
+                        (mapsNonedges
+                          (graphValueSelectionFunction r m (fst independent) i)
+                          (graphValueSelectionFunction r m (fst independent) j)
+                          (app (app (app (snd (snd independent)) i) j) different)))))))))))))))))
+)
+
 ; Vertex membership is separate from pairwise adjacency in a neighborhood.
 (def GraphNeighborhoodVertex
   (pi (n : Nat) (pi (G : (GraphAdjacency n))
