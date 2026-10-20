@@ -436,24 +436,18 @@ same one-of-three case for each label. Its proof carries the total at every
 step; `natPredicatePartition3CountsTotal` exposes the checked result that the
 three counts add up to the prefix length. The arithmetic helper
 `addSuccRight` handles a count increase in the right-hand parts of that total.
-The next bridge is to prove each stored count agrees with
-`natPredicatePrefixCount` for its projected class decision. A direct prefix
-induction does not reduce both sides together: the certificate and the
-projected decisions each eliminate `partition k` independently, and an
-ordinary (nondependent) case split does not rewrite those nested computations.
-The count step should therefore be exposed as a function of one explicit
-three-way choice. `natPredicatePartition3CountStep` now exposes that shared
-transition, and `natPredicatePartition3CountStepTotal` proves each choice
-increases the sum by one. Prove, by dependent elimination of that choice, that
-each field update agrees with the corresponding predicate-counter update;
-the first-field equation and its prefix-induction theorem,
-`natPredicatePartition3FirstStepMatchesPrefix` and
-`natPredicatePartition3FirstCountMatchesPrefix`, now check. The corresponding
-results for the second and third fields remain to be proved; then use all
-three shared-choice equations in the prefix induction. This is the
-remaining bridge needed to make the size equation directly usable with the
-selected-class Ramsey arguments; the recurrence and induction on both target
-sizes remain to be proved.
+`natPredicatePartition3CountStep` exposes the update as a function of one
+explicit three-way choice, while `natPredicatePartition3CountStepTotal`
+proves each choice increases the sum by one. Dependent elimination of that
+shared choice proves the field updates agree with the ordinary predicate
+counters. The step and prefix-count theorems for all three fields now check,
+including `natPredicatePartition3FirstCountMatchesPrefix`,
+`natPredicatePartition3SecondCountMatchesPrefix`, and
+`natPredicatePartition3ThirdCountMatchesPrefix`. The theorem
+`natPredicatePartition3PrefixCountsTotal` restates the certificate equation
+using the three ordinary class counters. This completes the counting bridge
+for the current partition representation; the Ramsey recurrence and induction
+on both target sizes remain to be proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
