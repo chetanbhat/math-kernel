@@ -539,10 +539,17 @@ def order_algebra():
     emit('mulLeMono',nnn+[('h',le(a,b))],le(mul(c,a),mul(c,b)),
       app('pair',le(mul(c,a),mul(c,b)),mul(c,d),e),'Multiplication preserves non-strict order.')
     # 1<=b implies a<=a*b.
-    d=app('fst','positive'); lhs=add(a,mul(a,d)); mid=mul(a,add('1',d)); rhs=mul(a,b)
-    e=trans(lhs,mid,rhs,ring(lhs,mid),app('mulCongRight',add('1',d),b,a,app('snd','positive')))
-    emit('leMulPositive',nn+[('positive',le('1',b))],le(a,mul(a,b)),
-      app('pair',le(a,mul(a,b)),mul(a,d),e),'A positive multiplier gives a<=a*b.')
+    out.append('''; A positive multiplier gives a<=a*b, with ring normalizing
+; the witness equality before the checked congruence step.
+(def leMulPositive
+  (pi (a : Nat) (pi (b : Nat) (pi (positive : (Le 1 b)) (Le a (mul a b)))))
+  (intro (intro (intro
+    (change (Prop.Exists (k : Nat) (Eq Nat (add a k) (mul a b)))
+      (exists (mul a (fst positive))
+        (trans (mul a (add 1 (fst positive))) ring
+          (mulCongRight (add 1 (fst positive)) b a (snd positive)))))))))
+
+''')
     # 1<=c and a<b: expand b=(a+1)+d and c=1+r.
     d=app('fst','ab'); r=app('fst','positive')
     difference=add(r,mul(c,d)); lhs=add(succ(mul(c,a)),difference)

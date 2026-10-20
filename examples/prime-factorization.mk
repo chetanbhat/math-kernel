@@ -1074,114 +1074,21 @@
                 (mulAddRight c a (fst h)))
               (mulCongRight (add a (fst h)) b c (snd h)))))))))
 
-; A positive multiplier gives a<=a*b.
+; A positive multiplier gives a<=a*b, with ring normalizing
+; the witness equality before the checked congruence step.
 (def leMulPositive
   (pi (a : Nat) (pi (b : Nat) (pi (positive : (Le 1 b)) (Le a (mul a b)))))
-  (lam (a : Nat)
-    (lam (b : Nat)
-      (lam (positive : (Le 1 b))
-        (pair
-          (Le a (mul a b))
-          (mul a (fst positive))
-          (eqTrans
-            Nat
-            (add a (mul a (fst positive)))
-            (mul a (add 1 (fst positive)))
-            (mul a b)
-            (eqTrans
-              Nat
-              (add a (mul a (fst positive)))
-              (add (mul (fst positive) a) a)
+  (intro
+    (intro
+      (intro
+        (change
+          (Prop.Exists (k : Nat) (Eq Nat (add a k) (mul a b)))
+          (exists
+            (mul a (fst positive))
+            (trans
               (mul a (add 1 (fst positive)))
-              (eqTrans
-                Nat
-                (add a (mul a (fst positive)))
-                (add a (mul a (fst positive)))
-                (add (mul (fst positive) a) a)
-                (addCongLeft a a (mul a (fst positive)) (refl Nat a))
-                (eqTrans
-                  Nat
-                  (add a (mul a (fst positive)))
-                  (add a (mul (fst positive) a))
-                  (add (mul (fst positive) a) a)
-                  (addCongRight
-                    (mul a (fst positive))
-                    (mul (fst positive) a)
-                    a
-                    (eqTrans
-                      Nat
-                      (mul a (fst positive))
-                      (mul a (fst positive))
-                      (mul (fst positive) a)
-                      (mulCongLeft a a (fst positive) (refl Nat a))
-                      (eqTrans
-                        Nat
-                        (mul a (fst positive))
-                        (mul a (fst positive))
-                        (mul (fst positive) a)
-                        (mulCongRight (fst positive) (fst positive) a (refl Nat (fst positive)))
-                        (mulComm a (fst positive)))))
-                  (addComm a (mul (fst positive) a))))
-              (eqSymm
-                Nat
-                (mul a (add 1 (fst positive)))
-                (add (mul (fst positive) a) a)
-                (eqTrans
-                  Nat
-                  (mul a (add 1 (fst positive)))
-                  (mul a (add 1 (fst positive)))
-                  (add (mul (fst positive) a) a)
-                  (mulCongLeft a a (add 1 (fst positive)) (refl Nat a))
-                  (eqTrans
-                    Nat
-                    (mul a (add 1 (fst positive)))
-                    (mul a (add 1 (fst positive)))
-                    (add (mul (fst positive) a) a)
-                    (mulCongRight
-                      (add 1 (fst positive))
-                      (add 1 (fst positive))
-                      a
-                      (eqTrans
-                        Nat
-                        (add 1 (fst positive))
-                        (add 1 (fst positive))
-                        (add 1 (fst positive))
-                        (addCongLeft 1 1 (fst positive) (refl Nat 1))
-                        (eqTrans
-                          Nat
-                          (add 1 (fst positive))
-                          (add 1 (fst positive))
-                          (add 1 (fst positive))
-                          (addCongRight
-                            (fst positive)
-                            (fst positive)
-                            1
-                            (refl Nat (fst positive)))
-                          (refl Nat (add 1 (fst positive))))))
-                    (eqTrans
-                      Nat
-                      (mul a (add 1 (fst positive)))
-                      (add (mul a 1) (mul a (fst positive)))
-                      (add (mul (fst positive) a) a)
-                      (mulAddRight a 1 (fst positive))
-                      (eqTrans
-                        Nat
-                        (add (mul a 1) (mul a (fst positive)))
-                        (add a (mul a (fst positive)))
-                        (add (mul (fst positive) a) a)
-                        (addCongLeft (mul a 1) a (mul a (fst positive)) (mulOneRight a))
-                        (eqTrans
-                          Nat
-                          (add a (mul a (fst positive)))
-                          (add a (mul (fst positive) a))
-                          (add (mul (fst positive) a) a)
-                          (addCongRight
-                            (mul a (fst positive))
-                            (mul (fst positive) a)
-                            a
-                            (mulComm a (fst positive)))
-                          (addComm a (mul (fst positive) a)))))))))
-            (mulCongRight (add 1 (fst positive)) b a (snd positive))))))))
+              ring
+              (mulCongRight (add 1 (fst positive)) b a (snd positive)))))))))
 
 ; A positive multiplier preserves strict order.
 (def mulLtMono
