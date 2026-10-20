@@ -189,6 +189,9 @@ require("Strict multiplication proof composes two ring certificates", mul_lt_mon
         "(add (fst positive) (mul c (fst ab)))", "congr", "ring", "mulCongRight")
 if mul_lt_mono.count("ring") < 2:
     errors.append("Strict multiplication theorem needs two ring subproofs")
+lt_add_positive = prime_factorization.split("(def ltAddPositive", 1)[1].split("(def mulLeMono", 1)[0]
+require("Strict additive theorem constructs its witness with ring", lt_add_positive,
+        "exists", "fst positive", "ring", "addCongRight")
 require("Rust strong-induction application sugar", rust,
         "fn elab_strong_induction_proof(", 'h == "strong_induction"',
         'let strong_name = if is_prop', '"strongInductionProp"', '"strongInduction"',

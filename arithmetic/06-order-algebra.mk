@@ -96,129 +96,17 @@
 ; Adding a positive number strictly increases a number.
 (def ltAddPositive
   (pi (a : Nat) (pi (b : Nat) (pi (positive : (Le 1 b)) (Lt a (add a b)))))
-  (lam (a : Nat)
-    (lam (b : Nat)
-      (lam (positive : (Le 1 b))
-        (pair
-          (Lt a (add a b))
-          (fst positive)
-          (eqTrans
-            Nat
-            (add (succ a) (fst positive))
-            (add a (add 1 (fst positive)))
-            (add a b)
-            (eqTrans
-              Nat
-              (add (succ a) (fst positive))
-              (add 1 (add (fst positive) a))
+  (intro
+    (intro
+      (intro
+        (change
+          (Prop.Exists (k : Nat) (Eq Nat (add (succ a) k) (add a b)))
+          (exists
+            (fst positive)
+            (trans
               (add a (add 1 (fst positive)))
-              (eqTrans
-                Nat
-                (add (succ a) (fst positive))
-                (add (add 1 a) (fst positive))
-                (add 1 (add (fst positive) a))
-                (addCongLeft
-                  (succ a)
-                  (add 1 a)
-                  (fst positive)
-                  (eqTrans
-                    Nat
-                    (succ a)
-                    (add a 1)
-                    (add 1 a)
-                    (addCongLeft a a 1 (refl Nat a))
-                    (addComm a 1)))
-                (eqTrans
-                  Nat
-                  (add (add 1 a) (fst positive))
-                  (add (add 1 a) (fst positive))
-                  (add 1 (add (fst positive) a))
-                  (addCongRight
-                    (fst positive)
-                    (fst positive)
-                    (add 1 a)
-                    (refl Nat (fst positive)))
-                  (eqTrans
-                    Nat
-                    (add (add 1 a) (fst positive))
-                    (add 1 (add a (fst positive)))
-                    (add 1 (add (fst positive) a))
-                    (addAssoc 1 a (fst positive))
-                    (eqTrans
-                      Nat
-                      (add 1 (add a (fst positive)))
-                      (add 1 (add (fst positive) a))
-                      (add 1 (add (fst positive) a))
-                      (addCongRight
-                        (add a (fst positive))
-                        (add (fst positive) a)
-                        1
-                        (addComm a (fst positive)))
-                      (refl Nat (add 1 (add (fst positive) a)))))))
-              (eqSymm
-                Nat
-                (add a (add 1 (fst positive)))
-                (add 1 (add (fst positive) a))
-                (eqTrans
-                  Nat
-                  (add a (add 1 (fst positive)))
-                  (add a (add 1 (fst positive)))
-                  (add 1 (add (fst positive) a))
-                  (addCongLeft a a (add 1 (fst positive)) (refl Nat a))
-                  (eqTrans
-                    Nat
-                    (add a (add 1 (fst positive)))
-                    (add a (add 1 (fst positive)))
-                    (add 1 (add (fst positive) a))
-                    (addCongRight
-                      (add 1 (fst positive))
-                      (add 1 (fst positive))
-                      a
-                      (eqTrans
-                        Nat
-                        (add 1 (fst positive))
-                        (add 1 (fst positive))
-                        (add 1 (fst positive))
-                        (addCongLeft 1 1 (fst positive) (refl Nat 1))
-                        (eqTrans
-                          Nat
-                          (add 1 (fst positive))
-                          (add 1 (fst positive))
-                          (add 1 (fst positive))
-                          (addCongRight
-                            (fst positive)
-                            (fst positive)
-                            1
-                            (refl Nat (fst positive)))
-                          (refl Nat (add 1 (fst positive))))))
-                    (eqTrans
-                      Nat
-                      (add a (add 1 (fst positive)))
-                      (add 1 (add a (fst positive)))
-                      (add 1 (add (fst positive) a))
-                      (eqTrans
-                        Nat
-                        (add a (add 1 (fst positive)))
-                        (add (add a 1) (fst positive))
-                        (add 1 (add a (fst positive)))
-                        (eqSymm
-                          Nat
-                          (add (add a 1) (fst positive))
-                          (add a (add 1 (fst positive)))
-                          (addAssoc a 1 (fst positive)))
-                        (eqTrans
-                          Nat
-                          (add (add a 1) (fst positive))
-                          (add (add 1 a) (fst positive))
-                          (add 1 (add a (fst positive)))
-                          (addCongLeft (add a 1) (add 1 a) (fst positive) (addComm a 1))
-                          (addAssoc 1 a (fst positive))))
-                      (addCongRight
-                        (add a (fst positive))
-                        (add (fst positive) a)
-                        1
-                        (addComm a (fst positive))))))))
-            (addCongRight (add 1 (fst positive)) b a (snd positive))))))))
+              ring
+              (addCongRight (add 1 (fst positive)) b a (snd positive)))))))))
 
 ; Multiplication preserves non-strict order.
 (def mulLeMono

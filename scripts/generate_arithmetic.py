@@ -529,10 +529,16 @@ def order_algebra():
       app('pair',le(a,b),d,app('addCancelLeft',c,add(a,d),b,e)),'Cancel a common addend in an order comparison.')
     # k < d+k when d is positive, using its predecessor witness.
     r=app('fst','positive'); positive_e=app('snd','positive')
-    lhs=add(succ(a),r); mid=add(a,add('1',r)); rhs=add(a,b)
-    e=trans(lhs,mid,rhs,ring(lhs,mid),app('addCongRight',add('1',r),b,a,positive_e))
-    emit('ltAddPositive',nn+[('positive',le('1',b))],lt(a,add(a,b)),
-      app('pair',lt(a,add(a,b)),r,e),'Adding a positive number strictly increases a number.')
+    out.append('''; Adding a positive number strictly increases a number.
+(def ltAddPositive
+  (pi (a : Nat) (pi (b : Nat) (pi (positive : (Le 1 b)) (Lt a (add a b)))))
+  (intro (intro (intro
+    (change (Prop.Exists (k : Nat) (Eq Nat (add (succ a) k) (add a b)))
+      (exists (fst positive)
+        (trans (add a (add 1 (fst positive))) ring
+          (addCongRight (add 1 (fst positive)) b a (snd positive)))))))))
+
+''')
     d=app('fst','h')
     lhs=add(mul(c,a),mul(c,d)); mid=mul(c,add(a,d)); rhs=mul(c,b)
     e=trans(lhs,mid,rhs,sym(mid,lhs,app('mulAddRight',c,a,d)),app('mulCongRight',add(a,d),b,c,app('snd','h')))
