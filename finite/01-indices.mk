@@ -26,3 +26,23 @@
 (def finZeroEmpty (pi (i : (Fin zero)) Empty)
   (lam (i : (Fin zero))
     (notSuccLeZero (finValue zero i) (finBelow zero i))))
+
+; Any index below n+1 is either below n or is exactly the final index n.
+(def finSuccSplit
+  (pi (n : Nat)
+    (pi (i : (Fin (succ n)))
+      (Sum (Fin n) (Eq Nat (finValue (succ n) i) n))))
+  (lam (n : Nat)
+    (lam (i : (Fin (succ n)))
+      (sumRec
+        (lam (_case : (Sum (Lt (finValue (succ n) i) n)
+                        (Eq Nat (succ (finValue (succ n) i)) (succ n))))
+          (Sum (Fin n) (Eq Nat (finValue (succ n) i) n)))
+        (lam (below : (Lt (finValue (succ n) i) n))
+          (inl (Sum (Fin n) (Eq Nat (finValue (succ n) i) n))
+            (finIntro n (finValue (succ n) i) below)))
+        (lam (last : (Eq Nat (succ (finValue (succ n) i)) (succ n)))
+          (inr (Sum (Fin n) (Eq Nat (finValue (succ n) i) n))
+            (succInjective (finValue (succ n) i) n last)))
+        (leSuccCases (succ (finValue (succ n) i)) n
+          (finBelow (succ n) i))))))
