@@ -1131,6 +1131,24 @@ public static class Syntax
             if (edges.Count >= 1024) break;
             var edge = edges[edgeIndex];
             if (edge.Proof is not string proofName) continue;
+            var from = RawBinaryArgs(edge.From);
+            var to = RawBinaryArgs(edge.To);
+            if (from is null || to is null
+                || from.Value.Head is not RawTerm.Atom("add")
+                || to.Value.Head is not RawTerm.Atom("add")
+                || !RawTermsEqual(from.Value.Right, to.Value.Right)
+                || !additiveCandidates.Any(node => RawTermsEqual(node, from.Value.Left))
+                || !additiveCandidates.Any(node => RawTermsEqual(node, to.Value.Left))) continue;
+            RawTerm proof = new[] { from.Value.Left, to.Value.Left, from.Value.Right, Atom(proofName) }
+                .Aggregate(Atom("leAddRightCancel"), (function, argument) =>
+                    new RawTerm.Seq([Atom("app"), function, argument]));
+            edges.Add((from.Value.Left, to.Value.Left, null, proof));
+        }
+        for (int edgeIndex = 0; edgeIndex < baseEdgeCount; edgeIndex++)
+        {
+            if (edges.Count >= 1024) break;
+            var edge = edges[edgeIndex];
+            if (edge.Proof is not string proofName) continue;
             RawTerm probeFrom = edge.From, probeTo = edge.To;
             int successorDepth = 0;
             for (int layer = 1; layer <= 8; layer++)

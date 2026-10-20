@@ -593,6 +593,27 @@
   (lam (a : Nat)
     (lam (b : Nat)
       (Prop.Exists (k : Nat) (Eq Nat (app (app add a) k) b)))))
+(def leAddRightCancel
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (h : (app (app Le (app (app add a) c)) (app (app add b) c)))
+      (app (app Le a) b)))))
+  (intro (intro (intro (intro
+    (obtain (k : Nat)
+      (hk : (Eq Nat (app (app add (app (app add a) c)) k) (app (app add b) c))) h
+      (have (hcommon : (Eq Nat (app (app add c) (app (app add a) k)) (app (app add c) b)))
+          (calc
+            (step (app (app add (app (app add a) k)) c)
+              (symm (apply addComm (app (app add a) k) c)))
+            (step (app (app add a) (app (app add k) c)) (apply addAssoc a k c))
+            (step (app (app add a) (app (app add c) k))
+              (apply congr Nat Nat (lam (z : Nat) (app (app add a) z))
+                (app (app add k) c) (app (app add c) k) (app (app addComm k) c)))
+            (step (app (app add (app (app add a) c)) k)
+              (symm (apply addAssoc a c k)))
+            (step (app (app add b) c) hk)
+            (done (apply addComm b c)))
+        (change (Prop.Exists (k : Nat) (Eq Nat (app (app add a) k) b))
+          (exists k (apply addCancelLeft c (app (app add a) k) b hcommon))))))))))
 (def leRefl
   (pi (n : Nat) (app (app Le n) n))
   (intro
@@ -684,6 +705,10 @@
     (app (app Le a) (app (app add b) a)))))
 (check (intro (intro omega))
   (pi (n : Nat) (pi (hn : (app (app Le 4) n)) (app (app Le 2) n))))
+(check (intro (intro (intro (intro omega))))
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (h : (app (app Le (app (app add a) c)) (app (app add b) c)))
+      (app (app Le a) b))))))
 (check (intro (intro (intro omega)))
   (pi (n : Nat)
     (pi (h1 : (app (app Le n) 4))

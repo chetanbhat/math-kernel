@@ -101,7 +101,7 @@ elaboration, and the kernel never sees them again.
   explicit transitivity theorem, bounded `(omega)` composition of Nat order
   facts, closed numeric gaps, reflexivity, zero/additive lower bounds,
   successor monotonicity, and
-  addition/multiplication monotonicity (including
+  common-addend cancellation plus addition/multiplication monotonicity (including
   equality from two order bounds),
   and bounded `(norm_num)` certificates for
   closed Nat equality, order, and quotient-based divisibility goals over
