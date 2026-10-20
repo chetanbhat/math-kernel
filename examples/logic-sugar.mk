@@ -228,6 +228,9 @@
 (def simpByContradiction
   (pi (h : Empty) Nat)
   (intro (simp)))
+(def simpClosesByAuto
+  (pi (P : Prop) (pi (h : P) (Prop.And P P)))
+  (intro (intro (simp))))
 (def simpUsesLocalRewrite
   (pi (P : (pi (n : Nat) Prop))
     (pi (x : Nat) (pi (y : Nat) (pi (hxy : (Eq Nat x y))

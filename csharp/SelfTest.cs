@@ -235,6 +235,8 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (intro (intro (simp))) (pi (P : Prop) (pi (h : P) P)))"));
         ExpectOk("simp_closes_by_contradiction", () =>
             Syntax.ElaborateSource("(check (intro (simp)) (pi (h : Empty) Nat))"));
+        ExpectOk("simp_falls_back_to_bounded_auto", () =>
+            Syntax.ElaborateSource("(check (intro (intro (simp))) (pi (P : Prop) (pi (h : P) (Prop.And P P))))"));
         ExpectFail("simp_rejects_non_equality_goal", () =>
             Syntax.ElaborateSource("(check (simp) Nat)"));
         ExpectOk("unit_cases_uses_kernel_unitrec", () =>
