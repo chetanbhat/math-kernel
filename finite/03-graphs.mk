@@ -574,6 +574,58 @@
       (app (app (app (snd selection) i) j) same)))))))
 )
 
+; Compose two finite vertex selections while preserving value-respect.
+(def graphValueSelectionCompose
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (outer : (GraphValueSelection a b))
+      (pi (inner : (GraphValueSelection b c))
+        (GraphValueSelection a c))))))
+  (lam (a : Nat) (lam (b : Nat) (lam (c : Nat)
+    (lam (outer : (GraphValueSelection a b))
+      (lam (inner : (GraphValueSelection b c))
+        (pair (GraphValueSelection a c)
+          (lam (i : (Fin a))
+            (graphValueSelectionFunction b c inner
+              (graphValueSelectionFunction a b outer i)))
+          (lam (i : (Fin a)) (lam (j : (Fin a))
+            (lam (same : (Eq Nat (finValue a i) (finValue a j)))
+              (graphValueSelectionRespectsValues b c inner
+                (graphValueSelectionFunction a b outer i)
+                (graphValueSelectionFunction a b outer j)
+                (graphValueSelectionRespectsValues a b outer i j same)))))))))))
+)
+
+; If both component selections are injective, their composition is injective.
+(def graphValueSelectionComposeInjective
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (outer : (GraphValueSelection a b))
+      (pi (inner : (GraphValueSelection b c))
+        (pi (outerInjective : (FinInjective a b
+          (graphValueSelectionFunction a b outer)))
+          (pi (innerInjective : (FinInjective b c
+            (graphValueSelectionFunction b c inner)))
+            (FinInjective a c
+              (graphValueSelectionFunction a c
+                (graphValueSelectionCompose a b c outer inner))))))))))
+  (lam (a : Nat) (lam (b : Nat) (lam (c : Nat)
+    (lam (outer : (GraphValueSelection a b))
+      (lam (inner : (GraphValueSelection b c))
+        (lam (outerInjective : (FinInjective a b
+          (graphValueSelectionFunction a b outer)))
+          (lam (innerInjective : (FinInjective b c
+            (graphValueSelectionFunction b c inner)))
+            (lam (i : (Fin a)) (lam (j : (Fin a))
+              (lam (same : (Eq Nat
+                (finValue c (graphValueSelectionFunction a c
+                  (graphValueSelectionCompose a b c outer inner) i))
+                (finValue c (graphValueSelectionFunction a c
+                  (graphValueSelectionCompose a b c outer inner) j))))
+                (outerInjective i j
+                  (innerInjective
+                    (graphValueSelectionFunction a b outer i)
+                    (graphValueSelectionFunction a b outer j) same))))))))))))
+)
+
 ; A finite predicate selection is injective and every chosen label satisfies P.
 (def GraphValuePredicateSelection
   (pi (k : Nat) (pi (n : Nat) (pi (P : NatPredicate) (Type 0))))

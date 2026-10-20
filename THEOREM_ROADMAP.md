@@ -375,9 +375,13 @@ selection of exactly the predicate count and its complement count, bridging
 decidable predicate and every prefix bound, it constructs an injective
 selection containing exactly as many labels as `natPredicatePrefixCount`.
 Applying it to the complementary predicate gives the second class selection.
-The remaining bridge is to apply the Ramsey induction to those two selected
-subgraphs and use the count partition to show one selected class is large
-enough.
+`graphValueSelectionCompose` now composes two finite vertex selections while
+preserving value-respect, and `graphValueSelectionComposeInjective` proves the
+composition remains injective when both maps are injective. These lemmas will
+lift a clique or independent set found inside a selected class back to the
+original graph. The remaining bridge is to define and verify the graph
+induced on the selected class, then apply Ramsey induction to both classes and
+use the count partition to show one class is large enough.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
