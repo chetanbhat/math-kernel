@@ -1399,6 +1399,10 @@
 (check (app (app (app (app ltAddRightMono 1) 3) 4)
         (app (app leAddRight 2) 1))
   (app (app Lt (app (app add 1) 4)) (app (app add 3) 4)))
+(check (intro (intro (intro (intro omega))))
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (h : (app (app Lt a) b))
+      (app (app Lt (app (app add a) c)) (app (app add b) c)))))))
 
 (check (app addZeroLeft 5) (Eq Nat (app (app add zero) 5) 5))
 

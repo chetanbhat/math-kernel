@@ -1536,6 +1536,7 @@ fn elab_omega_proof(
         // Edges are either visible hypotheses or closed numeric inequalities.
         // Numeric edges are materialized below as local `have` proofs.
         let mut edges: Vec<(RawTerm, RawTerm, Option<String>, Option<RawTerm>)> = Vec::new();
+        let mut strict_add_facts = Vec::new();
         for fact in facts.iter().rev() {
             if edges.len() >= 64 { break; }
             let visible = if fact.depth == 0 {
@@ -1549,6 +1550,11 @@ fn elab_omega_proof(
             };
             if !visible { continue; }
             let Some(fact_raw) = fact.raw_ty.as_ref() else { continue; };
+            if let Some((RawTerm::Atom(head), left, right)) = raw_binary_args(fact_raw) {
+                if head == "Lt" {
+                    strict_add_facts.push((left.clone(), right.clone(), fact.name.clone()));
+                }
+            }
             let Some((fact_left, fact_right)) = order_endpoints(fact_raw) else { continue; };
             edges.push((fact_left, fact_right, Some(fact.name.clone()), None));
         }
@@ -1568,6 +1574,20 @@ fn elab_omega_proof(
             add_subterms(to, &mut additive_candidates);
         }
         let mut generated_nodes = additive_candidates.clone();
+        for (from, to, proof_name) in &strict_add_facts {
+            if edges.len() >= 1024 { break; }
+            for common in &additive_candidates {
+                let add = |left: RawTerm, right: RawTerm| RawTerm::List(vec![atom("app"),
+                    RawTerm::List(vec![atom("app"), atom("add"), left]), right]);
+                let derived_from = RawTerm::List(vec![atom("succ"), add(from.clone(), common.clone())]);
+                let derived_to = add(to.clone(), common.clone());
+                if !additive_candidates.contains(&derived_from) || !additive_candidates.contains(&derived_to) { continue; }
+                let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+                let proof = [from.clone(), to.clone(), common.clone(), atom(proof_name)]
+                    .into_iter().fold(atom("ltAddRightMono"), app);
+                edges.push((derived_from, derived_to, None, Some(proof)));
+            }
+        }
         for operator in ["add", "mul"] {
             let lemma = if operator == "add" { "leAddMono" } else { "leMulMono" };
             for first_index in 0..base_edge_count {
@@ -5095,6 +5115,8 @@ mod tests {
         assert!(elaborate_source(&false_mixed_addition).is_err());
         let false_mixed_multiplication = format!("{source}\n(check (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (hab : (app (app Le a) b)) (app (app Le (app (app mul b) 5)) (app (app mul a) 2)))))");
         assert!(elaborate_source(&false_mixed_multiplication).is_err());
+        let false_strict_addition = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Lt a) b)) (app (app Lt (app (app add b) c)) (app (app add a) c))))))");
+        assert!(elaborate_source(&false_strict_addition).is_err());
         let false_commuted_additive_reverse = format!("{source}\n(check (intro (intro omega)) (pi (a : Nat) (pi (b : Nat) (app (app Le (app (app add b) a)) a))))");
         assert!(elaborate_source(&false_commuted_additive_reverse).is_err());
         let false_zero_reverse = format!("{source}\n(check omega (app (app Le 1) 0))");

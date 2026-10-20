@@ -1104,6 +1104,7 @@ public static class Syntax
             return ElabProof(reflexive, expected, new List<string>(scope), new List<LocalFact>(facts));
         }
         var edges = new List<(RawTerm From, RawTerm To, string? Proof, RawTerm? ProofTerm)>();
+        var strictAddFacts = new List<(RawTerm From, RawTerm To, string Proof)>();
         foreach (LocalFact fact in facts.AsEnumerable().Reverse())
         {
             if (edges.Count >= 64) break;
@@ -1113,6 +1114,9 @@ public static class Syntax
                     && !scope.Skip(fact.Depth).Contains(fact.Name)
                     && (fact.RawType is null || !scope.Skip(fact.Depth).Any(name => RawContainsFreeAtom(fact.RawType, name)));
             if (!visible || fact.RawType is null) continue;
+            var rawRelation = RawBinaryArgs(fact.RawType);
+            if (rawRelation is not null && rawRelation.Value.Head is RawTerm.Atom("Lt"))
+                strictAddFacts.Add((rawRelation.Value.Left, rawRelation.Value.Right, fact.Name));
             var endpoints = OrderEndpoints(fact.RawType);
             if (endpoints is null) continue;
             RawTerm factLeft = endpoints.Value.Left, factRight = endpoints.Value.Right;
@@ -1135,6 +1139,23 @@ public static class Syntax
             AddSubterms(edge.To);
         }
         var generatedNodes = new List<RawTerm>(additiveCandidates);
+        foreach (var strictFact in strictAddFacts)
+        {
+            if (edges.Count >= 1024) break;
+            foreach (RawTerm common in additiveCandidates)
+            {
+                RawTerm Add(RawTerm left, RawTerm right) => new RawTerm.Seq([Atom("app"),
+                    new RawTerm.Seq([Atom("app"), Atom("add"), left]), right]);
+                RawTerm derivedFrom = new RawTerm.Seq([Atom("succ"), Add(strictFact.From, common)]);
+                RawTerm derivedTo = Add(strictFact.To, common);
+                if (!additiveCandidates.Any(node => RawTermsEqual(node, derivedFrom))
+                    || !additiveCandidates.Any(node => RawTermsEqual(node, derivedTo))) continue;
+                RawTerm proof = new[] { strictFact.From, strictFact.To, common, Atom(strictFact.Proof) }
+                    .Aggregate(Atom("ltAddRightMono"), (function, argument) =>
+                        new RawTerm.Seq([Atom("app"), function, argument]));
+                edges.Add((derivedFrom, derivedTo, null, proof));
+            }
+        }
         foreach (string op in new[] { "add", "mul" })
         {
             string lemma = op == "add" ? "leAddMono" : "leMulMono";
