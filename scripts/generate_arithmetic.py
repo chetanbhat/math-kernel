@@ -615,6 +615,12 @@ def division_library():
     (Sigma (q : Nat) (Sigma (r : Nat)
       (And (Eq Nat (add (mul d q) r) n) (Lt r d)))))))
 
+; The successor step's polynomial rearrangement is checked by the shared ring tactic.
+(def divisionSuccessorArithmetic
+  (pi (d : Nat) (pi (q : Nat) (pi (r : Nat)
+    (Eq Nat (add (mul d (succ q)) r) (add d (add (mul d q) r))))))
+  (intro (intro (intro (ring)))))
+
 ''')
     # Euclidean division by positive d, using strong induction on the dividend.
     d,n,k='d','n','k'
@@ -622,7 +628,7 @@ def division_library():
     prev_eq=app('fst',app('snd',app('snd','previous')))
     prev_bound=app('snd',app('snd',app('snd','previous')))
     lhs=add(mul(d,succ(q)),r); mid=add(d,add(mul(d,q),r)); mid2=add(d,k)
-    e=trans(lhs,mid,n,ring(lhs,mid),
+    e=trans(lhs,mid,n,app('divisionSuccessorArithmetic',d,q,r),
       trans(mid,mid2,n,app('addCongRight',add(mul(d,q),r),k,d,prev_eq),app('snd','dn')))
     result=app('pair',dm(d,n),succ(q),app('pair',app('Sigma','(r : Nat)',app('And',eq(add(mul(d,succ(q)),'r'),n),lt('r',d))),r,
       app('pair',app('And',eq(lhs,n),lt(r,d)),e,prev_bound)))
