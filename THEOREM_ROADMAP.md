@@ -379,9 +379,12 @@ Applying it to the complementary predicate gives the second class selection.
 preserving value-respect, and `graphValueSelectionComposeInjective` proves the
 composition remains injective when both maps are injective. These lemmas will
 lift a clique or independent set found inside a selected class back to the
-original graph. The remaining bridge is to define and verify the graph
-induced on the selected class, then apply Ramsey induction to both classes and
-use the count partition to show one class is large enough.
+original graph. `graphValueCliqueMap` packages this composition for cliques,
+given an explicit proof that the map preserves edges. The matching theorem
+for independent sets still needs a non-edge preservation premise. The
+remaining bridge is to define and verify the graph induced on the selected
+class, then apply Ramsey induction to both classes and use the count partition
+to show one class is large enough.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
