@@ -1904,3 +1904,199 @@
                 (transport P n (finValue (succ n) i)
                   (eqSymm Nat (finValue (succ n) i) n atLast) last))
               (finSuccSplit n i))))))))
+
+
+; ===== finite/02-pigeonhole.mk =====
+
+; A function between finite indices is injective when equal outputs imply equal inputs.
+(def FinInjective
+  (pi (n : Nat) (pi (m : Nat)
+    (pi (f : (FinFunction n (Fin m))) Prop)))
+  (lam (n : Nat) (lam (m : Nat) (lam (f : (FinFunction n (Fin m)))
+    (pi (i : (Fin n)) (pi (j : (Fin n))
+      (pi (same : (Eq Nat
+        (finValue m (f i)) (finValue m (f j))))
+        (Eq Nat (finValue n i) (finValue n j)))))))))
+
+; A function is surjective when every target has a preimage.
+(def FinSurjective
+  (pi (n : Nat) (pi (m : Nat)
+    (pi (f : (FinFunction n (Fin m))) (Type 0))))
+  (lam (n : Nat) (lam (m : Nat) (lam (f : (FinFunction n (Fin m)))
+    (pi (j : (Fin m))
+      (Sigma (i : (Fin n))
+        (Eq Nat (finValue m (f i)) (finValue m j))))))))
+
+; An injective function cannot map an earlier index to the image of the last.
+(def finInjectiveAvoidsLastImage
+  (pi (n : Nat)
+    (pi (f : (FinFunction (succ n) (Fin (succ n))))
+      (pi (injective : (FinInjective (succ n) (succ n) f))
+        (pi (i : (Fin n))
+          (Not (Eq Nat
+            (finValue (succ n) (f (finWeaken n i)))
+            (finValue (succ n) (f (finLast n)))))))))
+  (lam (n : Nat) (lam (f : (FinFunction (succ n) (Fin (succ n))))
+    (lam (injective : (FinInjective (succ n) (succ n) f))
+      (lam (i : (Fin n))
+        (lam (same : (Eq Nat
+          (finValue (succ n) (f (finWeaken n i)))
+          (finValue (succ n) (f (finLast n)))))
+          (finWeakenNotLast n i
+            (injective (finWeaken n i) (finLast n) same))))))))
+
+; Restrict an endofunction to all but its last input and delete its last output.
+(def finDeleteRestrict
+  (pi (n : Nat)
+    (pi (f : (FinFunction (succ n) (Fin (succ n))))
+      (pi (injective : (FinInjective (succ n) (succ n) f))
+        (FinFunction n (Fin n)))))
+  (lam (n : Nat) (lam (f : (FinFunction (succ n) (Fin (succ n))))
+    (lam (injective : (FinInjective (succ n) (succ n) f))
+      (lam (i : (Fin n))
+        (finDeleteIndex n (f (finLast n)) (f (finWeaken n i))
+          (finInjectiveAvoidsLastImage n f injective i)))))))
+
+; Deleting the selected output preserves injectivity on the remaining inputs.
+(def finDeleteRestrictInjective
+  (pi (n : Nat)
+    (pi (f : (FinFunction (succ n) (Fin (succ n))))
+      (pi (injective : (FinInjective (succ n) (succ n) f))
+        (FinInjective n n (finDeleteRestrict n f injective)))))
+  (lam (n : Nat) (lam (f : (FinFunction (succ n) (Fin (succ n))))
+    (lam (injective : (FinInjective (succ n) (succ n) f))
+      (lam (i : (Fin n)) (lam (j : (Fin n))
+        (lam (same : (Eq Nat
+          (finValue n ((finDeleteRestrict n f injective) i))
+          (finValue n ((finDeleteRestrict n f injective) j))))
+          (finWeakenInjective n i j
+            (injective (finWeaken n i) (finWeaken n j)
+              (finDeleteIndexInjective n (f (finLast n))
+                (f (finWeaken n i)) (f (finWeaken n j))
+                (finInjectiveAvoidsLastImage n f injective i)
+                (finInjectiveAvoidsLastImage n f injective j)
+                same))))))))) )
+
+; Surjectivity after deletion lifts to a preimage of any nondeleted target.
+(def finDeleteRestrictPreimage
+  (pi (n : Nat)
+    (pi (f : (FinFunction (succ n) (Fin (succ n))))
+      (pi (injective : (FinInjective (succ n) (succ n) f))
+        (pi (restrictedSurjective :
+          (FinSurjective n n (finDeleteRestrict n f injective)))
+          (pi (j : (Fin (succ n)))
+            (pi (different : (Not (Eq Nat
+              (finValue (succ n) j)
+              (finValue (succ n) (f (finLast n))))))
+              (Sigma (i : (Fin (succ n)))
+                (Eq Nat (finValue (succ n) (f i))
+                  (finValue (succ n) j)))))))))
+  (lam (n : Nat) (lam (f : (FinFunction (succ n) (Fin (succ n))))
+    (lam (injective : (FinInjective (succ n) (succ n) f))
+      (lam (restrictedSurjective :
+        (FinSurjective n n (finDeleteRestrict n f injective)))
+        (lam (j : (Fin (succ n)))
+          (lam (different : (Not (Eq Nat
+            (finValue (succ n) j)
+            (finValue (succ n) (f (finLast n))))))
+            (let (deleted : (Fin n) :=
+              (finDeleteIndex n (f (finLast n)) j different))
+              (let (preimage :
+                (Sigma (i : (Fin n))
+                  (Eq Nat
+                    (finValue n ((finDeleteRestrict n f injective) i))
+                    (finValue n deleted))) :=
+                (restrictedSurjective deleted))
+                (pair
+                  (Sigma (i : (Fin (succ n)))
+                    (Eq Nat (finValue (succ n) (f i))
+                      (finValue (succ n) j)))
+                  (finWeaken n (fst preimage))
+                  (finDeleteIndexInjective n (f (finLast n))
+                    (f (finWeaken n (fst preimage))) j
+                    (finInjectiveAvoidsLastImage n f injective (fst preimage))
+                    different (snd preimage))))))))))) )
+
+; On a finite set, an injective self-map is also surjective.
+(def finInjectiveSurjective
+  (pi (n : Nat)
+    (pi (f : (FinFunction n (Fin n)))
+      (pi (injective : (FinInjective n n f))
+        (pi (j : (Fin n))
+          (Sigma (i : (Fin n))
+            (Eq Nat (finValue n (f i)) (finValue n j)))))))
+  (induction
+    (intro (intro (intro (absurd (finZeroEmpty j)))) )
+    (intro (intro (intro (intro (intro
+      (sumRec
+        (lam (_comparison :
+          (Sum
+            (Eq Nat (finValue (succ n) j)
+              (finValue (succ n) (f (finLast n))))
+            (Sum
+              (Lt (finValue (succ n) j)
+                (finValue (succ n) (f (finLast n))))
+              (Lt (finValue (succ n) (f (finLast n)))
+                (finValue (succ n) j)))))
+          (Sigma (i : (Fin (succ n)))
+            (Eq Nat (finValue (succ n) (f i))
+              (finValue (succ n) j))))
+        (lam (same : (Eq Nat (finValue (succ n) j)
+          (finValue (succ n) (f (finLast n)))))
+          (pair
+            (Sigma (i : (Fin (succ n)))
+              (Eq Nat (finValue (succ n) (f i))
+                (finValue (succ n) j)))
+            (finLast n)
+            (eqSymm Nat
+              (finValue (succ n) j)
+              (finValue (succ n) (f (finLast n))) same)))
+        (lam (strict :
+          (Sum
+            (Lt (finValue (succ n) j)
+              (finValue (succ n) (f (finLast n))))
+            (Lt (finValue (succ n) (f (finLast n)))
+              (finValue (succ n) j))))
+          (sumRec
+            (lam (_order :
+              (Sum
+                (Lt (finValue (succ n) j)
+                  (finValue (succ n) (f (finLast n))))
+                (Lt (finValue (succ n) (f (finLast n)))
+                  (finValue (succ n) j))))
+            (Sigma (i : (Fin (succ n)))
+              (Eq Nat (finValue (succ n) (f i))
+                (finValue (succ n) j))))
+            (lam (below :
+              (Lt (finValue (succ n) j)
+                (finValue (succ n) (f (finLast n)))))
+              (finDeleteRestrictPreimage n f injective
+                (ih (finDeleteRestrict n f injective)
+                  (finDeleteRestrictInjective n f injective))
+                j
+                (lam (same : (Eq Nat
+                  (finValue (succ n) j)
+                  (finValue (succ n) (f (finLast n)))))
+                  (finLtNe
+                    (finValue (succ n) j)
+                    (finValue (succ n) (f (finLast n)))
+                    below same))))
+            (lam (above :
+              (Lt (finValue (succ n) (f (finLast n)))
+                (finValue (succ n) j)))
+              (finDeleteRestrictPreimage n f injective
+                (ih (finDeleteRestrict n f injective)
+                  (finDeleteRestrictInjective n f injective))
+                j
+                (lam (same : (Eq Nat
+                  (finValue (succ n) j)
+                  (finValue (succ n) (f (finLast n)))))
+                  (finLtNe
+                    (finValue (succ n) (f (finLast n)))
+                    (finValue (succ n) j)
+                    above
+                    (eqSymm Nat
+                      (finValue (succ n) j)
+                      (finValue (succ n) (f (finLast n))) same)))))
+            strict))
+        (finValueTrichotomy (succ n) j (f (finLast n)))))))))))

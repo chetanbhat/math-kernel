@@ -14,6 +14,7 @@ SOURCES = [
     ROOT / "arithmetic/03-order.mk",
     ROOT / "arithmetic/04-induction.mk",
     ROOT / "finite/01-indices.mk",
+    ROOT / "finite/02-pigeonhole.mk",
 ]
 OUTPUT = ROOT / "examples/finite-indices.mk"
 

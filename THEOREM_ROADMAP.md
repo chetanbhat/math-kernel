@@ -165,5 +165,12 @@ Together these show that deleting one index gives a bijection from all other
 indices onto the smaller finite range. The proofs and shared generated example
 are checked by Rust and C#, and the complete verification script passes,
 including its Lean metatheory build and axiom audit. This supplies the central
-finite-index step needed for a pigeonhole theorem. The next step is to prove
-and apply finite pigeonhole to functions between these encoded finite sets.
+finite-index step needed for pigeonhole arguments. The new `FinInjective` and
+`FinSurjective` predicates describe one-to-one and onto maps. For an injective
+self-map of `Fin n`, `finDeleteRestrict` removes the final input and its image;
+`finDeleteRestrictInjective` proves the reduced map stays injective, and
+`finDeleteRestrictPreimage` lifts its preimages back. Induction then proves
+`finInjectiveSurjective`: every injective self-map of a finite range is onto.
+This is checked by both kernels. The next step is to derive the full pigeonhole
+principle for maps between different finite sizes and apply it to the Ramsey
+and Arrow foundations.
