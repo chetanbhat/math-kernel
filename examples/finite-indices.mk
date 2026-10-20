@@ -4112,6 +4112,45 @@
 )
 )
 
+; A deliberately generous finite Ramsey bound.  Each recursive step adds two
+; spare vertices so the neighbor/non-neighbor pigeonhole split is strict.
+(def finiteRamseyBound
+  (pi (r : Nat) (pi (s : Nat) Nat))
+  (lam (r : Nat) (lam (s : Nat)
+    (app
+      (natRec
+        (lam (i : Nat) (pi (j : Nat) Nat))
+        (lam (j : Nat) (succ zero))
+        (lam (i : Nat)
+          (lam (previousRow : (pi (j : Nat) Nat))
+            (lam (j : Nat)
+              (natRec
+                (lam (k : Nat) Nat)
+                (succ zero)
+                (lam (k : Nat)
+                  (lam (previousValue : Nat)
+                    (add (succ (succ zero))
+                      (add (previousRow (succ k)) previousValue))))
+                j))))
+        r)
+      s)))
+)
+
+; The recursive bound equation is definitional computation of the two Nat recursors.
+(def finiteRamseyBoundStep
+  (pi (r : Nat) (pi (s : Nat)
+    (Eq Nat
+      (finiteRamseyBound (succ r) (succ s))
+      (add (succ (succ zero))
+        (add (finiteRamseyBound r (succ s))
+          (finiteRamseyBound (succ r) s))))))
+  (lam (r : Nat) (lam (s : Nat)
+    (refl Nat
+      (add (succ (succ zero))
+        (add (finiteRamseyBound r (succ s))
+          (finiteRamseyBound (succ r) s))))))
+)
+
 
 ; The finite Ramsey theorem statement for positive clique and independent sizes.
 (def FiniteRamseyStatement
