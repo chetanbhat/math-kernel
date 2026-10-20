@@ -320,12 +320,19 @@ branches. `graphAppendEarlierIndicesDistinct` carries distinctness through two
 earlier-index equations, and `graphValueAppendEarlierEarlierEdge` preserves an
 old clique edge under appending. `graphValueAppendLastLastEdge` closes the
 center/center case because two final indices cannot be distinct. Rust and C#
-check these terms. `graphValueCliqueAppendFromComponents` now packages an
-appended value-respecting selection as a clique when injectivity, center
-separation, and the full appended edge property are supplied. It does not
-derive that edge property from the old clique and center edges; the four-case
-assembly and neighborhood-to-clique extension remain to be proved. The main
-Ramsey induction also remains in development.
+check these terms. `GraphAppendAdjacencyGoal` records the edge property for two
+explicit index splits. `graphValueAppendEdgesEarlierFirst` and
+`graphValueAppendEdgesLastFirst` prove the second-index cases after fixing the
+first index as earlier or final. `graphValueAppendEdgesFromSplits` combines
+those proofs and checks all four cases: old/old, old/center, center/old, and
+center/center. Finally, `graphValueCliqueAppendFromCenterEdges` uses that
+assembly to extend an existing clique when the new center is distinct from all
+selected vertices and both directions of every center edge are supplied.
+`graphValueCliqueAppendFromComponents` remains a lower-level packaging
+constructor. Rust and C# check these terms generated from the same source. The
+remaining Ramsey step is to produce a sufficiently large clique among the
+neighbors or an independent set among the non-neighbors, then establish the
+inductive numerical bound and the general theorem.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

@@ -4426,6 +4426,161 @@
 )
 ))
 
+; The adjacency goal represented by two explicit append-split cases.
+(def GraphAppendAdjacencyGoal
+  (pi (k : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (selection : (GraphValueSelection k n)) (pi (center : (Fin n))
+      (pi (i : (Fin (succ k))) (pi (j : (Fin (succ k)))
+        (pi (splitI : (GraphAppendSplit k i))
+          (pi (splitJ : (GraphAppendSplit k j)) Prop)))))))))
+  (lam (k : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (selection : (GraphValueSelection k n)) (lam (center : (Fin n))
+      (lam (i : (Fin (succ k))) (lam (j : (Fin (succ k)))
+        (lam (splitI : (GraphAppendSplit k i))
+          (lam (splitJ : (GraphAppendSplit k j))
+            (G
+              (graphAppendVertexLabel k n
+                (graphValueSelectionFunction k n selection) center i splitI)
+              (graphAppendVertexLabel k n
+                (graphValueSelectionFunction k n selection) center j splitJ))))))))))
+))
+
+; Handle an earlier first index, splitting only the second index.
+(def graphValueAppendEdgesEarlierFirst
+  (pi (k : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (selection : (GraphValueSelection k n)) (pi (center : (Fin n))
+      (pi (i : (Fin (succ k))) (pi (j : (Fin (succ k)))
+        (pi (earlierI : (Sigma (a : (Fin k))
+          (Eq Nat (finValue k a) (finValue (succ k) i))))
+          (pi (different : (Not (Eq Nat
+            (finValue (succ k) i) (finValue (succ k) j))))
+            (pi (oldEdges : (pi (a : (Fin k)) (pi (b : (Fin k))
+              (pi (separate : (Not (Eq Nat (finValue k a) (finValue k b))))
+                (G (finValue n (graphValueSelectionFunction k n selection a))
+                   (finValue n (graphValueSelectionFunction k n selection b)))))))
+              (pi (oldToCenter : (pi (a : (Fin k))
+                (G (finValue n (graphValueSelectionFunction k n selection a))
+                   (finValue n center))))
+                (GraphAppendAdjacencyGoal k n G selection center i j
+                  (inl (GraphAppendSplit k i) earlierI)
+                  (finSuccSplit k j)))))))))))))
+  (lam (k : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (selection : (GraphValueSelection k n)) (lam (center : (Fin n))
+      (lam (i : (Fin (succ k))) (lam (j : (Fin (succ k)))
+        (lam (earlierI : (Sigma (a : (Fin k))
+          (Eq Nat (finValue k a) (finValue (succ k) i))))
+          (lam (different : (Not (Eq Nat
+            (finValue (succ k) i) (finValue (succ k) j))))
+            (lam (oldEdges : (pi (a : (Fin k)) (pi (b : (Fin k))
+              (pi (separate : (Not (Eq Nat (finValue k a) (finValue k b))))
+                (G (finValue n (graphValueSelectionFunction k n selection a))
+                   (finValue n (graphValueSelectionFunction k n selection b)))))))
+              (lam (oldToCenter : (pi (a : (Fin k))
+                (G (finValue n (graphValueSelectionFunction k n selection a))
+                   (finValue n center))))
+                (sumRec
+                  (lam (splitJ : (GraphAppendSplit k j))
+                    (GraphAppendAdjacencyGoal k n G selection center i j
+                      (inl (GraphAppendSplit k i) earlierI) splitJ))
+                  (lam (earlierJ : (Sigma (b : (Fin k))
+                    (Eq Nat (finValue k b) (finValue (succ k) j))))
+                    (graphValueAppendEarlierEarlierEdge k n G selection center
+                      i j earlierI earlierJ different oldEdges))
+                  (lam (lastJ : (Eq Nat (finValue (succ k) j) k))
+                    (graphValueAppendEarlierLastEdge k n G selection center
+                      i j earlierI lastJ oldToCenter))
+                  (finSuccSplit k j)))))))))))))
+)
+
+; Handle a final first index, splitting only the second index.
+(def graphValueAppendEdgesLastFirst
+  (pi (k : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (selection : (GraphValueSelection k n)) (pi (center : (Fin n))
+      (pi (i : (Fin (succ k))) (pi (j : (Fin (succ k)))
+        (pi (lastI : (Eq Nat (finValue (succ k) i) k))
+          (pi (different : (Not (Eq Nat
+            (finValue (succ k) i) (finValue (succ k) j))))
+            (pi (centerToOld : (pi (a : (Fin k))
+              (G (finValue n center)
+                 (finValue n (graphValueSelectionFunction k n selection a)))))
+              (GraphAppendAdjacencyGoal k n G selection center i j
+                (inr (GraphAppendSplit k i) lastI)
+                (finSuccSplit k j))))))))))))
+  (lam (k : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (selection : (GraphValueSelection k n)) (lam (center : (Fin n))
+      (lam (i : (Fin (succ k))) (lam (j : (Fin (succ k)))
+        (lam (lastI : (Eq Nat (finValue (succ k) i) k))
+          (lam (different : (Not (Eq Nat
+            (finValue (succ k) i) (finValue (succ k) j))))
+            (lam (centerToOld : (pi (a : (Fin k))
+              (G (finValue n center)
+                 (finValue n (graphValueSelectionFunction k n selection a)))))
+              (sumRec
+                (lam (splitJ : (GraphAppendSplit k j))
+                  (GraphAppendAdjacencyGoal k n G selection center i j
+                    (inr (GraphAppendSplit k i) lastI) splitJ))
+                (lam (earlierJ : (Sigma (b : (Fin k))
+                  (Eq Nat (finValue k b) (finValue (succ k) j))))
+                  (graphValueAppendLastEarlierEdge k n G selection center
+                    i j lastI earlierJ centerToOld))
+                (lam (lastJ : (Eq Nat (finValue (succ k) j) k))
+                  (emptyRec
+                    (GraphAppendAdjacencyGoal k n G selection center i j
+                      (inr (GraphAppendSplit k i) lastI)
+                      (inr (GraphAppendSplit k j) lastJ))
+                    (graphValueAppendLastLastImpossible k i j lastI lastJ
+                      different)))
+                (finSuccSplit k j))))))))))
+)))
+
+; Combine both index splits into the full appended adjacency proof.
+(def graphValueAppendEdgesFromSplits
+  (pi (k : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (selection : (GraphValueSelection k n)) (pi (center : (Fin n))
+      (pi (oldEdges : (pi (a : (Fin k)) (pi (b : (Fin k))
+        (pi (different : (Not (Eq Nat (finValue k a) (finValue k b))))
+          (G (finValue n (graphValueSelectionFunction k n selection a))
+             (finValue n (graphValueSelectionFunction k n selection b)))))))
+        (pi (oldToCenter : (pi (a : (Fin k))
+          (G (finValue n (graphValueSelectionFunction k n selection a))
+             (finValue n center))))
+          (pi (centerToOld : (pi (a : (Fin k))
+            (G (finValue n center)
+               (finValue n (graphValueSelectionFunction k n selection a)))))
+            (pi (i : (Fin (succ k))) (pi (j : (Fin (succ k)))
+              (pi (different : (Not (Eq Nat
+                (finValue (succ k) i) (finValue (succ k) j))))
+                (GraphAppendAdjacencyGoal k n G selection center i j
+                  (finSuccSplit k i) (finSuccSplit k j)))))))))))))
+  (lam (k : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (selection : (GraphValueSelection k n)) (lam (center : (Fin n))
+      (lam (oldEdges : (pi (a : (Fin k)) (pi (b : (Fin k))
+        (pi (different : (Not (Eq Nat (finValue k a) (finValue k b))))
+          (G (finValue n (graphValueSelectionFunction k n selection a))
+             (finValue n (graphValueSelectionFunction k n selection b)))))))
+        (lam (oldToCenter : (pi (a : (Fin k))
+          (G (finValue n (graphValueSelectionFunction k n selection a))
+             (finValue n center))))
+          (lam (centerToOld : (pi (a : (Fin k))
+            (G (finValue n center)
+               (finValue n (graphValueSelectionFunction k n selection a)))))
+            (lam (i : (Fin (succ k))) (lam (j : (Fin (succ k)))
+              (lam (different : (Not (Eq Nat
+                (finValue (succ k) i) (finValue (succ k) j))))
+                (sumRec
+                  (lam (splitI : (GraphAppendSplit k i))
+                    (GraphAppendAdjacencyGoal k n G selection center i j
+                      splitI (finSuccSplit k j)))
+                  (lam (earlierI : (Sigma (a : (Fin k))
+                    (Eq Nat (finValue k a) (finValue (succ k) i))))
+                    (graphValueAppendEdgesEarlierFirst k n G selection center
+                      i j earlierI different oldEdges oldToCenter))
+                  (lam (lastI : (Eq Nat (finValue (succ k) i) k))
+                    (graphValueAppendEdgesLastFirst k n G selection center
+                      i j lastI different centerToOld))
+                  (finSuccSplit k i)))))))))))))
+)
+
 ; Package checked injectivity and edge proofs as a larger clique certificate.
 (def graphValueCliqueAppendFromComponents
   (pi (k : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
@@ -4479,3 +4634,35 @@
                   injective avoidsCenter)
                 edges))))))))))
 )
+
+; Extend an old clique by a center adjacent to every selected vertex.
+(def graphValueCliqueAppendFromCenterEdges
+  (pi (k : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (clique : (GraphValueClique n G k)) (pi (center : (Fin n))
+      (pi (avoidsCenter : (pi (a : (Fin k))
+        (Not (Eq Nat
+          (finValue n (graphValueSelectionFunction k n (fst clique) a))
+          (finValue n center)))))
+        (pi (oldToCenter : (pi (a : (Fin k))
+          (G (finValue n (graphValueSelectionFunction k n (fst clique) a))
+             (finValue n center))))
+          (pi (centerToOld : (pi (a : (Fin k))
+            (G (finValue n center)
+               (finValue n (graphValueSelectionFunction k n (fst clique) a)))))
+            (GraphValueClique n G (succ k))))))))))
+  (lam (k : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (clique : (GraphValueClique n G k)) (lam (center : (Fin n))
+      (lam (avoidsCenter : (pi (a : (Fin k))
+        (Not (Eq Nat
+          (finValue n (graphValueSelectionFunction k n (fst clique) a))
+          (finValue n center)))))
+        (lam (oldToCenter : (pi (a : (Fin k))
+          (G (finValue n (graphValueSelectionFunction k n (fst clique) a))
+             (finValue n center))))
+          (lam (centerToOld : (pi (a : (Fin k))
+            (G (finValue n center)
+               (finValue n (graphValueSelectionFunction k n (fst clique) a)))))
+            (graphValueCliqueAppendFromComponents k n G (fst clique) center
+              (fst (snd clique)) avoidsCenter
+              (graphValueAppendEdgesFromSplits k n G (fst clique) center
+                (snd (snd clique)) oldToCenter centerToOld)))))))))))
