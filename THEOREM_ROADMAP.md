@@ -675,9 +675,16 @@ across all triangles. This proves equality between the all-triangle count and
 the sum over all triangle-side mesh slots. The next step is to regroup those
 side slots by edge and apply the one-versus-two incidence law. The supporting
 arithmetic lemmas `spernerAddPairShuffle` and `spernerFiniteSumAdd` now prove,
-inside the kernel, that finite sums preserve pointwise addition; this will let
-the side-slot total split into three separate finite sums before regrouping.
-The edge regrouping and general Sperner theorem are still not proved.
+inside the kernel, that finite sums preserve pointwise addition.
+`SpernerMeshTriangleSideMarkedCountAt` isolates one chosen side position, and
+`spernerMeshTriangleMarkedCountAtIsThreeSideSum` proves that the three
+positions add to the full triangle count. The sequence
+`SpernerMeshTriangleSideMarkedCountSequence` and theorem
+`spernerMeshSideTotalEqualsThreeSlotSums` now split the aggregate triangle-side
+total into three separate finite sums, one per side position. This is still
+only a position-based split: the proof has not yet regrouped contributions by
+mesh edge or applied the one-versus-two incidence law. The edge regrouping and
+general Sperner theorem are still not proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

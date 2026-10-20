@@ -4348,6 +4348,106 @@
               (lam (_ : (Lt triangleCount (succ index))) zero)
               decision))))))))))
 
+; Count the marked indicator on one chosen side slot of a triangle.
+(def SpernerMeshTriangleSideMarkedCountAt
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleEdges :
+        (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (pi (endpoints :
+          (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (pi (side : (Fin (succ (succ (succ zero)))))
+            (pi (index : Nat)
+              (pi (decision : (Sum (Le (succ index) triangleCount)
+                (Lt triangleCount (succ index)))) Nat)))))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleEdges :
+        (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (lam (endpoints :
+          (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (lam (side : (Fin (succ (succ (succ zero)))))
+            (lam (index : Nat) (lam (decision :
+              (Sum (Le (succ index) triangleCount)
+                (Lt triangleCount (succ index))))
+              (sumRec
+                (lam (_ : (Sum (Le (succ index) triangleCount)
+                  (Lt triangleCount (succ index)))) Nat)
+                (lam (bound : (Le (succ index) triangleCount))
+                  (SpernerMarkedIndicator
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (endpoints
+                        (app (triangleEdges
+                          (finIntro triangleCount index bound)) side))
+                        spernerEndpointZero))
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (endpoints
+                        (app (triangleEdges
+                          (finIntro triangleCount index bound)) side))
+                        spernerEndpointOne))))
+                (lam (_ : (Lt triangleCount (succ index))) zero)
+                decision)))))))))))
+
+; A triangle's mesh count is the sum of its three bounded side-slot counts.
+(def spernerMeshTriangleMarkedCountAtIsThreeSideSum
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleEdges :
+        (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (pi (endpoints :
+          (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (pi (index : Nat)
+            (pi (decision : (Sum (Le (succ index) triangleCount)
+              (Lt triangleCount (succ index))))
+              (Eq Nat
+                (SpernerMeshTriangleMarkedCountAt vertexCount triangleCount
+                  edgeCount labels triangleEdges endpoints index decision)
+                (add
+                  (SpernerMeshTriangleSideMarkedCountAt vertexCount triangleCount
+                    edgeCount labels triangleEdges endpoints spernerCornerZero
+                    index decision)
+                  (add
+                    (SpernerMeshTriangleSideMarkedCountAt vertexCount triangleCount
+                      edgeCount labels triangleEdges endpoints spernerCornerOne
+                      index decision)
+                    (SpernerMeshTriangleSideMarkedCountAt vertexCount triangleCount
+                      edgeCount labels triangleEdges endpoints spernerCornerTwo
+                      index decision))))))))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleEdges :
+        (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (lam (endpoints :
+          (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (lam (index : Nat) (lam (decision :
+            (Sum (Le (succ index) triangleCount)
+              (Lt triangleCount (succ index))))
+            (sumRec
+              (lam (caseDecision : (Sum (Le (succ index) triangleCount)
+                (Lt triangleCount (succ index))))
+                (Eq Nat
+                  (SpernerMeshTriangleMarkedCountAt vertexCount triangleCount
+                    edgeCount labels triangleEdges endpoints index caseDecision)
+                  (add
+                    (SpernerMeshTriangleSideMarkedCountAt vertexCount triangleCount
+                      edgeCount labels triangleEdges endpoints spernerCornerZero
+                      index caseDecision)
+                    (add
+                      (SpernerMeshTriangleSideMarkedCountAt vertexCount triangleCount
+                        edgeCount labels triangleEdges endpoints spernerCornerOne
+                        index caseDecision)
+                      (SpernerMeshTriangleSideMarkedCountAt vertexCount triangleCount
+                        edgeCount labels triangleEdges endpoints spernerCornerTwo
+                        index caseDecision)))))
+              (lam (bound : (Le (succ index) triangleCount))
+                (refl Nat
+                  (SpernerMeshTriangleEdgeMarkedCount vertexCount triangleCount
+                    edgeCount labels triangleEdges endpoints
+                    (finIntro triangleCount index bound))))
+              (lam (_ : (Lt triangleCount (succ index)))
+                (refl Nat zero))
+              decision))))))))))
+
 ; At the same finite-index decision, triangle and mesh-side counts agree.
 (def spernerTriangleMarkedCountAtEqualsMeshSideCountAt
   (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
@@ -4434,6 +4534,207 @@
             (SpernerMeshTriangleMarkedCountAt vertexCount triangleCount
               edgeCount labels triangleEdges endpoints index
               (leOrGt (succ index) triangleCount))))))))))
+
+; Sum one fixed side slot over all triangle indices.
+(def SpernerMeshTriangleSideMarkedCountSequence
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleEdges :
+        (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (pi (endpoints :
+          (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (pi (side : (Fin (succ (succ (succ zero)))))
+            (pi (index : Nat) Nat))))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleEdges :
+        (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (lam (endpoints :
+          (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (lam (side : (Fin (succ (succ (succ zero)))))
+            (lam (index : Nat)
+              (SpernerMeshTriangleSideMarkedCountAt vertexCount triangleCount
+                edgeCount labels triangleEdges endpoints side index
+                (leOrGt (succ index) triangleCount)))))))))))
+
+; Split the all-side total into the three separate triangle-side slot sums.
+(def spernerMeshSideTotalEqualsThreeSlotSums
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleEdges :
+        (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (pi (endpoints :
+          (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (Eq Nat
+            (SpernerFiniteSum
+              (SpernerMeshTriangleMarkedCountSequence vertexCount triangleCount
+                edgeCount labels triangleEdges endpoints)
+              triangleCount)
+            (add
+              (SpernerFiniteSum
+                (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                  triangleCount edgeCount labels triangleEdges endpoints
+                  spernerCornerZero)
+                triangleCount)
+              (add
+                (SpernerFiniteSum
+                  (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                    triangleCount edgeCount labels triangleEdges endpoints
+                    spernerCornerOne)
+                  triangleCount)
+                (SpernerFiniteSum
+                  (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                    triangleCount edgeCount labels triangleEdges endpoints
+                    spernerCornerTwo)
+                  triangleCount))))))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleEdges :
+        (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (lam (endpoints :
+          (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (eqTrans Nat
+            (SpernerFiniteSum
+              (SpernerMeshTriangleMarkedCountSequence vertexCount triangleCount
+                edgeCount labels triangleEdges endpoints)
+              triangleCount)
+            (add
+              (SpernerFiniteSum
+                (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                  triangleCount edgeCount labels triangleEdges endpoints
+                  spernerCornerZero)
+                triangleCount)
+              (SpernerFiniteSum
+                (lam (index : Nat)
+                  (add
+                    (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                      triangleCount edgeCount labels triangleEdges endpoints
+                      spernerCornerOne index)
+                    (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                      triangleCount edgeCount labels triangleEdges endpoints
+                      spernerCornerTwo index)))
+                triangleCount))
+            (add
+              (SpernerFiniteSum
+                (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                  triangleCount edgeCount labels triangleEdges endpoints
+                  spernerCornerZero)
+                triangleCount)
+              (add
+                (SpernerFiniteSum
+                  (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                    triangleCount edgeCount labels triangleEdges endpoints
+                    spernerCornerOne)
+                  triangleCount)
+                (SpernerFiniteSum
+                  (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                    triangleCount edgeCount labels triangleEdges endpoints
+                    spernerCornerTwo)
+                  triangleCount)))
+            (eqTrans Nat
+              (SpernerFiniteSum
+                (SpernerMeshTriangleMarkedCountSequence vertexCount triangleCount
+                  edgeCount labels triangleEdges endpoints)
+                triangleCount)
+              (SpernerFiniteSum
+                (lam (index : Nat)
+                  (add
+                    (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                      triangleCount edgeCount labels triangleEdges endpoints
+                      spernerCornerZero index)
+                    (add
+                      (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                        triangleCount edgeCount labels triangleEdges endpoints
+                        spernerCornerOne index)
+                      (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                        triangleCount edgeCount labels triangleEdges endpoints
+                        spernerCornerTwo index))))
+                triangleCount)
+              (add
+                (SpernerFiniteSum
+                  (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                    triangleCount edgeCount labels triangleEdges endpoints
+                    spernerCornerZero)
+                  triangleCount)
+                (SpernerFiniteSum
+                  (lam (index : Nat)
+                    (add
+                      (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                        triangleCount edgeCount labels triangleEdges endpoints
+                        spernerCornerOne index)
+                      (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                        triangleCount edgeCount labels triangleEdges endpoints
+                        spernerCornerTwo index)))
+                  triangleCount))
+              (spernerFiniteSumCongruence
+                (SpernerMeshTriangleMarkedCountSequence vertexCount triangleCount
+                  edgeCount labels triangleEdges endpoints)
+                (lam (index : Nat)
+                  (add
+                    (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                      triangleCount edgeCount labels triangleEdges endpoints
+                      spernerCornerZero index)
+                    (add
+                      (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                        triangleCount edgeCount labels triangleEdges endpoints
+                        spernerCornerOne index)
+                      (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                        triangleCount edgeCount labels triangleEdges endpoints
+                        spernerCornerTwo index))))
+                (lam (index : Nat)
+                  (spernerMeshTriangleMarkedCountAtIsThreeSideSum
+                    vertexCount triangleCount edgeCount labels triangleEdges
+                    endpoints index (leOrGt (succ index) triangleCount)))
+                triangleCount)
+              (spernerFiniteSumAdd
+                (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                  triangleCount edgeCount labels triangleEdges endpoints
+                  spernerCornerZero)
+                (lam (index : Nat)
+                  (add
+                    (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                      triangleCount edgeCount labels triangleEdges endpoints
+                      spernerCornerOne index)
+                    (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                      triangleCount edgeCount labels triangleEdges endpoints
+                      spernerCornerTwo index)))
+                triangleCount))
+            (addCongRight
+              (SpernerFiniteSum
+                (lam (index : Nat)
+                  (add
+                    (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                      triangleCount edgeCount labels triangleEdges endpoints
+                      spernerCornerOne index)
+                    (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                      triangleCount edgeCount labels triangleEdges endpoints
+                      spernerCornerTwo index)))
+                triangleCount)
+              (add
+                (SpernerFiniteSum
+                  (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                    triangleCount edgeCount labels triangleEdges endpoints
+                    spernerCornerOne)
+                  triangleCount)
+                (SpernerFiniteSum
+                  (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                    triangleCount edgeCount labels triangleEdges endpoints
+                    spernerCornerTwo)
+                  triangleCount))
+              (SpernerFiniteSum
+                (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                  triangleCount edgeCount labels triangleEdges endpoints
+                  spernerCornerZero)
+                triangleCount)
+              (spernerFiniteSumAdd
+                (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                  triangleCount edgeCount labels triangleEdges endpoints
+                  spernerCornerOne)
+                (SpernerMeshTriangleSideMarkedCountSequence vertexCount
+                  triangleCount edgeCount labels triangleEdges endpoints
+                  spernerCornerTwo)
+                triangleCount))))))))
+))
 
 ; The total triangle count equals its total sum over triangle-side mesh slots.
 (def spernerTotalTriangleCountEqualsTotalMeshSideCount
