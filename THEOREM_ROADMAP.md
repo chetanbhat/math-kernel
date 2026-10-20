@@ -514,9 +514,15 @@ count zero contributes zero, count two contributes two, and count one would
 force a rainbow. This is the local parity fact needed when summing over all
 triangles. The new `spernerEvenAdd` and `spernerFiniteSumEven` prove that a
 finite sum of even natural numbers remains even, with the arithmetic
-rearrangement checked in the kernel. These reusable results prepare the
-global contradiction; the mesh-wide sum still needs to be defined and related
-to edge incidences. Mesh incidence consistency now has an explicit contract in
+rearrangement checked in the kernel. `SpernerTriangleMarkedCountAt` and
+`SpernerTriangleMarkedCountSequence` define the count over in-range triangles,
+using zero outside the finite range. The new
+`spernerTriangleMarkedCountsEvenIfNoRainbow` and
+`spernerNoRainbowImpliesTotalTriangleCountEven` prove that if every small
+triangle is non-rainbow, the total number of triangle-side marked-edge
+incidences is even. The sum still needs to be related to edge incidences so
+interior edges pair off and the boundary contributes the odd count. Mesh
+incidence consistency now has an explicit contract in
 `SpernerTriangleEdgeConsistency`:
 the three edge slots of each triangle must join its three corresponding corner
 pairs, with endpoint order ignored. The contract compares finite-index values,

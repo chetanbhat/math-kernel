@@ -2223,6 +2223,131 @@
 )
 )
 
+; Count marked edges of an in-range triangle, and use zero past the range.
+(def SpernerTriangleMarkedCountAt
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleVertices :
+        (SpernerTriangleVertexSystem triangleCount vertexCount))
+        (pi (index : Nat)
+          (pi (decision : (Sum (Le (succ index) triangleCount)
+            (Lt triangleCount (succ index)))) Nat))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleVertices :
+        (SpernerTriangleVertexSystem triangleCount vertexCount))
+        (lam (index : Nat) (lam (decision :
+          (Sum (Le (succ index) triangleCount)
+            (Lt triangleCount (succ index))))
+          (sumRec
+            (lam (_ : (Sum (Le (succ index) triangleCount)
+              (Lt triangleCount (succ index)))) Nat)
+            (lam (bound : (Le (succ index) triangleCount))
+              (spernerTriangleMarkedEdgeCount
+                (SpernerInducedTriangleLabels vertexCount triangleCount
+                  labels triangleVertices
+                  (finIntro triangleCount index bound))))
+            (lam (_ : (Lt triangleCount (succ index))) zero)
+            decision))))))))
+
+(def SpernerTriangleMarkedCountSequence
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleVertices :
+        (SpernerTriangleVertexSystem triangleCount vertexCount))
+        (pi (index : Nat) Nat)))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleVertices :
+        (SpernerTriangleVertexSystem triangleCount vertexCount))
+        (lam (index : Nat)
+          (sumRec
+            (lam (_ : (Sum (Le (succ index) triangleCount)
+              (Lt triangleCount (succ index)))) Nat)
+            (lam (bound : (Le (succ index) triangleCount))
+              (SpernerTriangleMarkedCountAt vertexCount triangleCount
+                labels triangleVertices index
+                (inl (Sum (Le (succ index) triangleCount)
+                  (Lt triangleCount (succ index))) bound)))
+            (lam (outOfRange : (Lt triangleCount (succ index)))
+              (SpernerTriangleMarkedCountAt vertexCount triangleCount
+                labels triangleVertices index
+                (inr (Sum (Le (succ index) triangleCount)
+                  (Lt triangleCount (succ index))) outOfRange)))
+            (leOrGt (succ index) triangleCount))))))))
+
+; If no triangle is rainbow, every entry of this sequence is even.
+(def spernerTriangleMarkedCountsEvenIfNoRainbow
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleVertices :
+        (SpernerTriangleVertexSystem triangleCount vertexCount))
+        (pi (noRainbow : (pi (triangle : (Fin triangleCount))
+          (Not (SpernerRainbow
+            (SpernerInducedTriangleLabels vertexCount triangleCount
+              labels triangleVertices triangle)))))
+          (pi (index : Nat)
+            (SpernerEven
+              (SpernerTriangleMarkedCountAt vertexCount triangleCount
+                labels triangleVertices index
+                (leOrGt (succ index) triangleCount)))))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleVertices :
+        (SpernerTriangleVertexSystem triangleCount vertexCount))
+        (lam (noRainbow : (pi (triangle : (Fin triangleCount))
+          (Not (SpernerRainbow
+            (SpernerInducedTriangleLabels vertexCount triangleCount
+              labels triangleVertices triangle)))))
+          (lam (index : Nat)
+            (sumRec
+              (lam (caseDecision : (Sum (Le (succ index) triangleCount)
+                (Lt triangleCount (succ index))))
+                (SpernerEven
+                  (SpernerTriangleMarkedCountAt vertexCount triangleCount
+                    labels triangleVertices index caseDecision)))
+              (lam (bound : (Le (succ index) triangleCount))
+                (spernerNonRainbowTriangleMarkedCountEven
+                  (SpernerInducedTriangleLabels vertexCount triangleCount
+                    labels triangleVertices
+                    (finIntro triangleCount index bound))
+                  (noRainbow
+                    (finIntro triangleCount index bound))))
+              (lam (_ : (Lt triangleCount (succ index)))
+                (pair (SpernerEven zero) zero (refl Nat zero)))
+              (leOrGt (succ index) triangleCount))))))))
+)
+
+; No rainbow triangle would make the sum of all triangle counts even.
+(def spernerNoRainbowImpliesTotalTriangleCountEven
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleVertices :
+        (SpernerTriangleVertexSystem triangleCount vertexCount))
+        (pi (noRainbow : (pi (triangle : (Fin triangleCount))
+          (Not (SpernerRainbow
+            (SpernerInducedTriangleLabels vertexCount triangleCount
+              labels triangleVertices triangle)))))
+          (SpernerEven
+            (SpernerFiniteSum
+              (SpernerTriangleMarkedCountSequence vertexCount triangleCount
+                labels triangleVertices)
+              triangleCount)))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleVertices :
+        (SpernerTriangleVertexSystem triangleCount vertexCount))
+        (lam (noRainbow : (pi (triangle : (Fin triangleCount))
+          (Not (SpernerRainbow
+            (SpernerInducedTriangleLabels vertexCount triangleCount
+              labels triangleVertices triangle)))))
+          (spernerFiniteSumEven
+            (SpernerTriangleMarkedCountSequence vertexCount triangleCount
+              labels triangleVertices)
+            (spernerTriangleMarkedCountsEvenIfNoRainbow
+              vertexCount triangleCount labels triangleVertices noRainbow)
+            triangleCount)))))))
+
 (def SpernerMeshHasRainbowTriangle
   (pi (vertexCount : Nat) (pi (triangleCount : Nat)
     (pi (labels : (SpernerVertexLabeling vertexCount))
