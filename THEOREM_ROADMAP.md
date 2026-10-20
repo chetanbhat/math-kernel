@@ -474,7 +474,11 @@ check these definitions. The marked edge test and count for one triangle are
 also defined using explicit equality decisions. This is still the data and
 counting layer. `SpernerEven` and `SpernerOdd` encode parity with
 explicit witnesses, and `spernerParityCases` proves by induction that every
-natural count has one of these forms. `spernerFinTwoValueCases` now proves
+natural count has one of these forms. The new
+`spernerEvenOddEquationImpossible` proves by induction that twice one natural
+number cannot equal one plus twice another. `spernerEvenOddImpossible` uses it
+to show the even and odd witnesses cannot both describe the same count.
+`spernerFinTwoValueCases` now proves
 from `finSuccSplit` and `finOneValue` that every index below two has value
 zero or one. `spernerColorValueCases` lifts this result to the actual color
 type and proves that every color is zero, one, or two. Rust and C# check both

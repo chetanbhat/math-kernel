@@ -9128,6 +9128,99 @@
         (addSuccRight half half))))
 )
 
+; An equation cannot make an even number equal an odd number. The proof
+; inducts on the even half and, in the successor case, removes one successor
+; from both sides before applying the induction hypothesis.
+(def spernerEvenOddEquationImpossible
+  (pi (evenHalf : Nat)
+    (pi (oddHalf : Nat)
+      (pi (equation : (Eq Nat
+        (add evenHalf evenHalf) (succ (add oddHalf oddHalf)))) Empty)))
+  (lam (evenHalf : Nat)
+    (natRec
+      (lam (a : Nat)
+        (pi (oddHalf : Nat)
+          (pi (equation : (Eq Nat
+            (add a a) (succ (add oddHalf oddHalf)))) Empty)))
+      (lam (oddHalf : Nat)
+        (lam (equation : (Eq Nat zero (succ (add oddHalf oddHalf))))
+          (zeroNotSucc (add oddHalf oddHalf) equation)))
+      (lam (a : Nat)
+        (lam (ih : (pi (oddHalf : Nat)
+          (pi (equation : (Eq Nat
+            (add a a) (succ (add oddHalf oddHalf)))) Empty)))
+          (lam (oddHalf : Nat)
+            (lam (equation : (Eq Nat
+              (add (succ a) (succ a)) (succ (add oddHalf oddHalf))))
+              (let (twiceCancel : (Eq Nat (succ (add a a))
+                    (add oddHalf oddHalf)) :=
+                (succInjective
+                  (succ (add a a)) (add oddHalf oddHalf)
+                  (eqTrans Nat
+                    (succ (succ (add a a)))
+                    (add (succ a) (succ a))
+                    (succ (add oddHalf oddHalf))
+                    (eqSymm Nat
+                      (add (succ a) (succ a))
+                      (succ (succ (add a a)))
+                      (spernerDoubleSuccessor a))
+                    equation)))
+                (sumRec
+                  (lam (_ : (Sum (Eq Nat oddHalf zero)
+                    (Sigma (nextHalf : Nat)
+                      (Eq Nat oddHalf (succ nextHalf))))) Empty)
+                  (lam (atZero : (Eq Nat oddHalf zero))
+                    (succNotZero (add a a)
+                      (eqTrans Nat
+                        (succ (add a a))
+                        (add oddHalf oddHalf) (add zero zero)
+                        twiceCancel
+                        (congr Nat Nat
+                          (lam (number : Nat) (add number number))
+                          oddHalf zero atZero))))
+                  (lam (atSuccessor :
+                    (Sigma (nextHalf : Nat)
+                      (Eq Nat oddHalf (succ nextHalf))))
+                    (ih (fst atSuccessor)
+                      (succInjective (add a a)
+                        (succ (add (fst atSuccessor) (fst atSuccessor)))
+                        (eqTrans Nat
+                          (succ (add a a))
+                          (add oddHalf oddHalf)
+                          (succ (succ
+                            (add (fst atSuccessor) (fst atSuccessor))))
+                          twiceCancel
+                          (eqTrans Nat
+                            (add oddHalf oddHalf)
+                            (add (succ (fst atSuccessor))
+                              (succ (fst atSuccessor)))
+                            (succ (succ
+                              (add (fst atSuccessor) (fst atSuccessor))))
+                            (congr Nat Nat
+                              (lam (number : Nat) (add number number))
+                              oddHalf (succ (fst atSuccessor))
+                              (snd atSuccessor))
+                            (spernerDoubleSuccessor (fst atSuccessor)))))))
+                  (natCases oddHalf)))))))
+      evenHalf))
+)
+
+(def spernerEvenOddImpossible
+  (pi (n : Nat) (pi (evenWitness : (SpernerEven n))
+    (pi (oddWitness : (SpernerOdd n)) Empty)))
+  (lam (n : Nat) (lam (evenWitness : (SpernerEven n))
+    (lam (oddWitness : (SpernerOdd n))
+      (spernerEvenOddEquationImpossible
+        (fst evenWitness) (fst oddWitness)
+        (eqTrans Nat
+          (add (fst evenWitness) (fst evenWitness)) n
+          (succ (add (fst oddWitness) (fst oddWitness)))
+          (eqSymm Nat n
+            (add (fst evenWitness) (fst evenWitness))
+            (snd evenWitness))
+          (snd oddWitness))))))
+)
+
 (def spernerParityCases
   (pi (n : Nat) (Sum (SpernerEven n) (SpernerOdd n)))
   (lam (n : Nat)
