@@ -1723,6 +1723,141 @@
                 rightBinary))
             leftBinary)))))))
 
+(def spernerNotEqualDecisionFromEqualityDecision
+  (pi (left : Nat) (pi (right : Nat)
+    (pi (decision : (Sum (Eq Nat left right) (Not (Eq Nat left right))))
+      (Sum (Not (Eq Nat left right))
+        (Not (Not (Eq Nat left right)))))))
+  (lam (left : Nat) (lam (right : Nat)
+    (lam (decision : (Sum (Eq Nat left right) (Not (Eq Nat left right))))
+      (sumRec
+      (lam (_ : (Sum (Eq Nat left right) (Not (Eq Nat left right))))
+        (Sum (Not (Eq Nat left right))
+          (Not (Not (Eq Nat left right)))))
+      (lam (same : (Eq Nat left right))
+        (inr (Sum (Not (Eq Nat left right))
+          (Not (Not (Eq Nat left right))))
+          (lam (different : (Not (Eq Nat left right)))
+            (different same))))
+      (lam (different : (Not (Eq Nat left right)))
+        (inl (Sum (Not (Eq Nat left right))
+          (Not (Not (Eq Nat left right)))) different))
+      decision))))
+)
+
+(def spernerNotEqualDecision
+  (pi (left : Nat) (pi (right : Nat)
+    (Sum (Not (Eq Nat left right))
+      (Not (Not (Eq Nat left right))))))
+  (lam (left : Nat) (lam (right : Nat)
+    (spernerNotEqualDecisionFromEqualityDecision
+      left right (eqDec left right))))
+)
+
+(def spernerTransitionIndicatorAsNotEqualityIndicator
+  (pi (left : Nat) (pi (right : Nat)
+    (Eq Nat
+      (spernerTransitionIndicator left right (eqDec left right))
+      (spernerIndicator (Not (Eq Nat left right))
+        (spernerNotEqualDecision left right)))))
+  (lam (left : Nat) (lam (right : Nat)
+    (sumRec
+      (lam (decision : (Sum (Eq Nat left right) (Not (Eq Nat left right))))
+        (Eq Nat
+          (spernerTransitionIndicator left right decision)
+          (spernerIndicator (Not (Eq Nat left right))
+            (spernerNotEqualDecisionFromEqualityDecision
+              left right decision))))
+      (lam (_ : (Eq Nat left right)) (refl Nat zero))
+      (lam (_ : (Not (Eq Nat left right))) (refl Nat (succ zero)))
+      (eqDec left right))))
+)
+
+(def spernerMarkedIndicatorEqualsTransitionForBinaryValues
+  (pi (left : Nat) (pi (right : Nat)
+    (pi (leftBinary : (SpernerBinaryValue left))
+      (pi (rightBinary : (SpernerBinaryValue right))
+        (Eq Nat
+          (SpernerMarkedIndicator left right)
+          (spernerTransitionIndicator left right (eqDec left right)))))))
+  (lam (left : Nat) (lam (right : Nat)
+    (lam (leftBinary : (SpernerBinaryValue left))
+      (lam (rightBinary : (SpernerBinaryValue right))
+        (eqTrans Nat
+          (SpernerMarkedIndicator left right)
+          (spernerIndicator (Not (Eq Nat left right))
+            (spernerNotEqualDecision left right))
+          (spernerTransitionIndicator left right (eqDec left right))
+          (spernerIndicatorIff
+            (SpernerMarkedValues01 left right)
+            (Not (Eq Nat left right))
+            (spernerMarkedValuesDecision left right)
+            (spernerNotEqualDecision left right)
+            (lam (marked : (SpernerMarkedValues01 left right))
+              (lam (same : (Eq Nat left right))
+                (sumRec
+                  (lam (_ : (SpernerMarkedValues01 left right)) Empty)
+                  (lam (zeroOne :
+                    (And (Eq Nat left zero) (Eq Nat right (succ zero))))
+                    (spernerZeroOneEqualitiesImpossible
+                      left (fst zeroOne)
+                      (eqTrans Nat left right (succ zero) same
+                        (snd zeroOne))))
+                  (lam (oneZero :
+                    (And (Eq Nat left (succ zero)) (Eq Nat right zero)))
+                    (spernerOneZeroEqualitiesImpossible
+                      left (fst oneZero)
+                      (eqTrans Nat left right zero same
+                        (snd oneZero))))
+                  marked)))
+            (lam (different : (Not (Eq Nat left right)))
+              (sumRec
+                (lam (_ : (Sum
+                  (Eq Nat left zero) (Eq Nat left (succ zero))))
+                  (SpernerMarkedValues01 left right))
+                (lam (leftZero : (Eq Nat left zero))
+                  (sumRec
+                    (lam (_ : (Sum
+                      (Eq Nat right zero) (Eq Nat right (succ zero))))
+                      (SpernerMarkedValues01 left right))
+                    (lam (rightZero : (Eq Nat right zero))
+                      (emptyRec (SpernerMarkedValues01 left right)
+                        (different
+                          (eqTrans Nat left zero right leftZero
+                            (eqSymm Nat right zero rightZero)))))
+                    (lam (rightOne : (Eq Nat right (succ zero)))
+                      (inl (Or
+                        (And (Eq Nat left zero) (Eq Nat right (succ zero)))
+                        (And (Eq Nat left (succ zero)) (Eq Nat right zero)))
+                        (pair (And (Eq Nat left zero)
+                          (Eq Nat right (succ zero))) leftZero rightOne)))
+                    rightBinary))
+                (lam (leftOne : (Eq Nat left (succ zero)))
+                  (sumRec
+                    (lam (_ : (Sum
+                      (Eq Nat right zero) (Eq Nat right (succ zero))))
+                      (SpernerMarkedValues01 left right))
+                    (lam (rightZero : (Eq Nat right zero))
+                      (inr (Or
+                        (And (Eq Nat left zero) (Eq Nat right (succ zero)))
+                        (And (Eq Nat left (succ zero)) (Eq Nat right zero)))
+                        (pair (And (Eq Nat left (succ zero))
+                          (Eq Nat right zero)) leftOne rightZero)))
+                    (lam (rightOne : (Eq Nat right (succ zero)))
+                      (emptyRec (SpernerMarkedValues01 left right)
+                        (different
+                          (eqTrans Nat left (succ zero) right leftOne
+                            (eqSymm Nat right (succ zero) rightOne)))))
+                    rightBinary))
+                leftBinary)))
+          (eqSymm Nat
+            (spernerTransitionIndicator left right (eqDec left right))
+            (spernerIndicator (Not (Eq Nat left right))
+              (spernerNotEqualDecision left right))
+            (spernerTransitionIndicatorAsNotEqualityIndicator
+              left right)))))))
+)
+
 ; A binary side path from color zero to color one has odd transition parity.
 (def spernerCountParityTracksBinaryLabel
   (pi (labels : (pi (position : Nat) Nat))
@@ -3259,6 +3394,137 @@
                       (vertices (succ (finValue pathLength position)))
                       (edgeLaw position))))))))))))
 ))
+
+(def spernerBoundaryPathEdgeMatchesTransitionIndicator
+  (pi (vertexCount : Nat) (pi (edgeCount : Nat) (pi (triangleCount : Nat)
+    (pi (pathLength : Nat)
+      (pi (labels : (SpernerVertexLabeling vertexCount))
+        (pi (triangleEdges :
+          (SpernerTriangleEdgeSystem triangleCount edgeCount))
+          (pi (endpoints :
+            (SpernerEdgeEndpointSystem edgeCount vertexCount))
+            (pi (vertices : (pi (position : Nat) (Fin vertexCount)))
+              (pi (edges : (pi (position : Nat) (Fin edgeCount)))
+                (pi (edgeLaw : (SpernerBoundaryPathEdgeLaw triangleCount
+                  edgeCount vertexCount pathLength triangleEdges endpoints
+                  vertices edges))
+                  (pi (binaryPrefix :
+                    (SpernerBinaryPrefix
+                      (SpernerBoundaryPathColorSequence
+                        vertexCount labels vertices)
+                      pathLength))
+                    (pi (position : (Fin pathLength))
+                      (Eq Nat
+                        (SpernerMarkedIndicator
+                          (SpernerVertexColorValue vertexCount labels
+                            (app (endpoints
+                              (edges (finValue pathLength position)))
+                              spernerEndpointZero))
+                          (SpernerVertexColorValue vertexCount labels
+                            (app (endpoints
+                              (edges (finValue pathLength position)))
+                              spernerEndpointOne)))
+                        (spernerTransitionIndicator
+                          (SpernerBoundaryPathColorSequence
+                            vertexCount labels vertices
+                            (finValue pathLength position))
+                          (SpernerBoundaryPathColorSequence
+                            vertexCount labels vertices
+                            (succ (finValue pathLength position)))
+                          (eqDec
+                            (SpernerBoundaryPathColorSequence
+                              vertexCount labels vertices
+                              (finValue pathLength position))
+                            (SpernerBoundaryPathColorSequence
+                              vertexCount labels vertices
+                              (succ (finValue pathLength position))))))))))))))))))
+  (lam (vertexCount : Nat) (lam (edgeCount : Nat) (lam (triangleCount : Nat)
+    (lam (pathLength : Nat)
+      (lam (labels : (SpernerVertexLabeling vertexCount))
+        (lam (triangleEdges :
+          (SpernerTriangleEdgeSystem triangleCount edgeCount))
+          (lam (endpoints :
+            (SpernerEdgeEndpointSystem edgeCount vertexCount))
+            (lam (vertices : (pi (position : Nat) (Fin vertexCount)))
+              (lam (edges : (pi (position : Nat) (Fin edgeCount)))
+                (lam (edgeLaw : (SpernerBoundaryPathEdgeLaw triangleCount
+                  edgeCount vertexCount pathLength triangleEdges endpoints
+                  vertices edges))
+                  (lam (binaryPrefix :
+                    (SpernerBinaryPrefix
+                      (SpernerBoundaryPathColorSequence
+                        vertexCount labels vertices)
+                      pathLength))
+                    (lam (position : (Fin pathLength))
+                      (eqTrans Nat
+                        (SpernerMarkedIndicator
+                          (SpernerVertexColorValue vertexCount labels
+                            (app (endpoints
+                              (edges (finValue pathLength position)))
+                              spernerEndpointZero))
+                          (SpernerVertexColorValue vertexCount labels
+                            (app (endpoints
+                              (edges (finValue pathLength position)))
+                              spernerEndpointOne)))
+                        (SpernerMarkedIndicator
+                          (SpernerBoundaryPathColorSequence
+                            vertexCount labels vertices
+                            (finValue pathLength position))
+                          (SpernerBoundaryPathColorSequence
+                            vertexCount labels vertices
+                            (succ (finValue pathLength position))))
+                        (spernerTransitionIndicator
+                          (SpernerBoundaryPathColorSequence
+                            vertexCount labels vertices
+                            (finValue pathLength position))
+                          (SpernerBoundaryPathColorSequence
+                            vertexCount labels vertices
+                            (succ (finValue pathLength position)))
+                          (eqDec
+                            (SpernerBoundaryPathColorSequence
+                              vertexCount labels vertices
+                              (finValue pathLength position))
+                            (SpernerBoundaryPathColorSequence
+                              vertexCount labels vertices
+                              (succ (finValue pathLength position)))))
+                        (eqSymm Nat
+                          (SpernerMarkedIndicator
+                            (SpernerBoundaryPathColorSequence
+                              vertexCount labels vertices
+                              (finValue pathLength position))
+                            (SpernerBoundaryPathColorSequence
+                              vertexCount labels vertices
+                              (succ (finValue pathLength position))))
+                          (SpernerMarkedIndicator
+                            (SpernerVertexColorValue vertexCount labels
+                              (app (endpoints
+                                (edges (finValue pathLength position)))
+                                spernerEndpointZero))
+                            (SpernerVertexColorValue vertexCount labels
+                              (app (endpoints
+                                (edges (finValue pathLength position)))
+                                spernerEndpointOne)))
+                          (spernerBoundaryPathEdgeIndicatorMatchesVertices
+                            vertexCount edgeCount triangleCount pathLength
+                            labels triangleEdges endpoints vertices edges
+                            edgeLaw position))
+                        (spernerMarkedIndicatorEqualsTransitionForBinaryValues
+                          (SpernerBoundaryPathColorSequence
+                            vertexCount labels vertices
+                            (finValue pathLength position))
+                          (SpernerBoundaryPathColorSequence
+                            vertexCount labels vertices
+                            (succ (finValue pathLength position)))
+                          (binaryPrefix
+                            (finValue pathLength position)
+                            (leTrans (finValue pathLength position)
+                              (succ (finValue pathLength position)) pathLength
+                              (leSelfSucc (finValue pathLength position))
+                              (finBelow pathLength position)))
+                          (binaryPrefix
+                            (succ (finValue pathLength position))
+                            (finBelow pathLength position))))))))))))))))
+)
 
 (def spernerSharedEdgeSidesHaveSameIndicator
   (pi (vertexCount : Nat) (pi (edgeCount : Nat)
