@@ -561,13 +561,20 @@ identity proof for those indices (or a checked extensionality property).
 alone does not justify applying an existing finite function as though that
 index were definitionally the original input.
 
+The arithmetic library now proves `natEqualityProofsUnique` by encoding Nat
+equalities into a recursive code and decoding them, so this part does not rely
+on a proof-irrelevance rule. That does not yet identify whole `Fin` pairs. The
+current core gives Sigma projections but has no dependent Sigma eliminator or
+eta law, so component equalities alone do not currently provide a checked
+identity between arbitrary pair values.
+
 Graph adjacency now uses numeric labels, avoiding proof-witness dependence in
 edge relations. Graph vertex selections still use `FinFunction`, so the
 neighborhood center-extension proof remains blocked on this modeling
-obligation. Resolve it by proving finite-index extensionality from the existing
-Nat equality/order theory, or introduce a canonical finite-index/function
-representation and prove its connection to the current encoding. Do not add
-proof irrelevance as a kernel rule or assume the needed extensionality.
+obligation. Resolve it by adding and independently validating Sigma elimination
+and eta support, or introduce a canonical finite-index/function representation
+and prove its connection to the current encoding. Do not add proof irrelevance
+as a kernel rule or assume the needed extensionality.
 
 The following remain obligations, not established facts. The independent
 metatheory proves substitution, closed progress, and head-step preservation for

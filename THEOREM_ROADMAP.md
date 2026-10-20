@@ -724,12 +724,16 @@ boundary-edge contributions give the already-proved odd boundary count. The
 general Sperner theorem is still not proved.
 
 The next proof obligation is to make equality of finite indices usable by
-dependent mesh functions. `eqTransportData` and `eqDependentCongruence` in
-`arithmetic/01-foundations.mk` provide generic checked transport and congruence
-for values whose types depend on an index. The stronger fact that two `Fin`
-values with the same natural-number value are equal is still open: `Fin` stores
-its bound proof, so that result must be proved from the existing equality and
-order definitions rather than assumed as proof irrelevance.
+dependent mesh functions. `eqTransportData` and `eqDependentCongruence` provide
+generic checked transport and congruence for values whose types depend on an
+index. `natEqualityProofsUnique` is now proved by encoding natural-number
+equalities into a recursively defined code and decoding them back; this derives
+uniqueness of Nat equality proofs without a proof-irrelevance rule. The whole
+`Fin` equality is still open: `Fin` stores its bound proof in a Sigma pair, and
+the current core has no Sigma eliminator or eta law to turn equality of the pair
+components into equality of arbitrary pairs. The next foundation step is a
+checked Sigma elimination/eta principle or a canonical finite-index encoding
+with a proved connection to the current `Fin` representation.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
