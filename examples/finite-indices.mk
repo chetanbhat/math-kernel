@@ -2677,16 +2677,136 @@
             (pDecision i)))))))
 )
 
+; The three exclusive cases for a finite three-class partition.
+(def NatPredicatePartition3First
+  (pi (P : NatPredicate) (pi (Q : NatPredicate) (pi (R : NatPredicate)
+    (pi (i : Nat) Prop))))
+  (lam (P : NatPredicate) (lam (Q : NatPredicate) (lam (R : NatPredicate)
+    (lam (i : Nat)
+      (And (P i) (And (Not (Q i)) (Not (R i))))))))
+)
+(def NatPredicatePartition3Second
+  (pi (P : NatPredicate) (pi (Q : NatPredicate) (pi (R : NatPredicate)
+    (pi (i : Nat) Prop))))
+  (lam (P : NatPredicate) (lam (Q : NatPredicate) (lam (R : NatPredicate)
+    (lam (i : Nat)
+      (And (Q i) (And (Not (P i)) (Not (R i))))))))
+)
+(def NatPredicatePartition3Third
+  (pi (P : NatPredicate) (pi (Q : NatPredicate) (pi (R : NatPredicate)
+    (pi (i : Nat) Prop))))
+  (lam (P : NatPredicate) (lam (Q : NatPredicate) (lam (R : NatPredicate)
+    (lam (i : Nat)
+      (And (R i) (And (Not (P i)) (Not (Q i))))))))
+)
+
 ; Evidence that exactly one of three decidable classes contains each label.
 (def NatPredicatePartition3
   (pi (P : NatPredicate) (pi (Q : NatPredicate) (pi (R : NatPredicate) Prop)))
   (lam (P : NatPredicate) (lam (Q : NatPredicate) (lam (R : NatPredicate)
     (pi (i : Nat)
       (Sum
-        (And (P i) (And (Not (Q i)) (Not (R i))))
+        (NatPredicatePartition3First P Q R i)
         (Sum
-          (And (Q i) (And (Not (P i)) (Not (R i))))
-          (And (R i) (And (Not (P i)) (Not (Q i))))))))))
+          (NatPredicatePartition3Second P Q R i)
+          (NatPredicatePartition3Third P Q R i)))))))
+)
+
+; Project membership and non-membership for the first class.
+(def natPredicatePartition3PDecision
+  (pi (P : NatPredicate) (pi (Q : NatPredicate) (pi (R : NatPredicate)
+    (pi (partition : (NatPredicatePartition3 P Q R))
+      (NatPredicateDecision P)))))
+  (lam (P : NatPredicate) (lam (Q : NatPredicate) (lam (R : NatPredicate)
+    (lam (partition : (NatPredicatePartition3 P Q R))
+      (lam (i : Nat)
+        (sumRec
+          (lam (_choice : (Sum
+            (NatPredicatePartition3First P Q R i)
+            (Sum
+              (NatPredicatePartition3Second P Q R i)
+              (NatPredicatePartition3Third P Q R i))))
+            (Sum (P i) (Not (P i))))
+          (lam (first : (NatPredicatePartition3First P Q R i))
+            (inl (Sum (P i) (Not (P i))) (fst first)))
+          (lam (rest : (Sum
+            (NatPredicatePartition3Second P Q R i)
+            (NatPredicatePartition3Third P Q R i)))
+            (sumRec
+              (lam (_rest : (Sum
+                (NatPredicatePartition3Second P Q R i)
+                (NatPredicatePartition3Third P Q R i)))
+                (Sum (P i) (Not (P i))))
+              (lam (second : (NatPredicatePartition3Second P Q R i))
+                (inr (Sum (P i) (Not (P i))) (fst (snd second))))
+              (lam (third : (NatPredicatePartition3Third P Q R i))
+                (inr (Sum (P i) (Not (P i))) (fst (snd third))))
+              rest))
+          (partition i)))))))
+)
+
+(def natPredicatePartition3QDecision
+  (pi (P : NatPredicate) (pi (Q : NatPredicate) (pi (R : NatPredicate)
+    (pi (partition : (NatPredicatePartition3 P Q R))
+      (NatPredicateDecision Q)))))
+  (lam (P : NatPredicate) (lam (Q : NatPredicate) (lam (R : NatPredicate)
+    (lam (partition : (NatPredicatePartition3 P Q R))
+      (lam (i : Nat)
+        (sumRec
+          (lam (_choice : (Sum
+            (NatPredicatePartition3First P Q R i)
+            (Sum
+              (NatPredicatePartition3Second P Q R i)
+              (NatPredicatePartition3Third P Q R i))))
+            (Sum (Q i) (Not (Q i))))
+          (lam (first : (NatPredicatePartition3First P Q R i))
+            (inr (Sum (Q i) (Not (Q i))) (fst (snd first))))
+          (lam (rest : (Sum
+            (NatPredicatePartition3Second P Q R i)
+            (NatPredicatePartition3Third P Q R i)))
+            (sumRec
+              (lam (_rest : (Sum
+                (NatPredicatePartition3Second P Q R i)
+                (NatPredicatePartition3Third P Q R i)))
+                (Sum (Q i) (Not (Q i))))
+              (lam (second : (NatPredicatePartition3Second P Q R i))
+                (inl (Sum (Q i) (Not (Q i))) (fst second)))
+              (lam (third : (NatPredicatePartition3Third P Q R i))
+                (inr (Sum (Q i) (Not (Q i))) (snd (snd third))))
+              rest))
+          (partition i)))))))
+)
+
+(def natPredicatePartition3RDecision
+  (pi (P : NatPredicate) (pi (Q : NatPredicate) (pi (R : NatPredicate)
+    (pi (partition : (NatPredicatePartition3 P Q R))
+      (NatPredicateDecision R)))))
+  (lam (P : NatPredicate) (lam (Q : NatPredicate) (lam (R : NatPredicate)
+    (lam (partition : (NatPredicatePartition3 P Q R))
+      (lam (i : Nat)
+        (sumRec
+          (lam (_choice : (Sum
+            (NatPredicatePartition3First P Q R i)
+            (Sum
+              (NatPredicatePartition3Second P Q R i)
+              (NatPredicatePartition3Third P Q R i))))
+            (Sum (R i) (Not (R i))))
+          (lam (first : (NatPredicatePartition3First P Q R i))
+            (inr (Sum (R i) (Not (R i))) (snd (snd first))))
+          (lam (rest : (Sum
+            (NatPredicatePartition3Second P Q R i)
+            (NatPredicatePartition3Third P Q R i)))
+            (sumRec
+              (lam (_rest : (Sum
+                (NatPredicatePartition3Second P Q R i)
+                (NatPredicatePartition3Third P Q R i)))
+                (Sum (R i) (Not (R i))))
+              (lam (second : (NatPredicatePartition3Second P Q R i))
+                (inr (Sum (R i) (Not (R i))) (snd (snd second))))
+              (lam (third : (NatPredicatePartition3Third P Q R i))
+                (inl (Sum (R i) (Not (R i))) (fst third)))
+              rest))
+          (partition i)))))))
 )
 
 ; Decide whether a label satisfies the complementary predicate.
