@@ -461,3 +461,8 @@
   (pi (P : (pi (n : Nat) Prop)) (pi (x : Nat) (pi (y : Nat)
     (pi (hxy : (Eq Nat x y)) (pi (h : (app P x)) (app P y))))))
   (intro (intro (intro (intro (intro (simp_all)))))))
+(def simpAllUsesUpdatedHypothesis
+  (pi (P : (pi (n : Nat) Prop)) (pi (Q : Prop) (pi (x : Nat) (pi (y : Nat)
+    (pi (hxy : (Eq Nat x y))
+      (pi (h : (app P x)) (pi (next : (pi (py : (app P y)) Q)) Q)))))))
+  (intro (intro (intro (intro (intro (intro (intro (simp_all)))))))))

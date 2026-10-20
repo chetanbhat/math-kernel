@@ -535,7 +535,7 @@ require("Shared rewrite-in-hypothesis regression", logic_example,
 require("Shared simplify-in-hypothesis regression", logic_example,
         "simpInHypothesis", "simpInHypothesisReverse", "(simp-in hx assumption)")
 require("Shared simp-all regression", logic_example,
-        "simpAllRewritesLocalHypotheses", "(simp_all)")
+        "simpAllRewritesLocalHypotheses", "simpAllUsesUpdatedHypothesis", "(simp_all)")
 require("Shared checked simp regressions", logic_example,
         "simpRewriteChain", "simpRewriteByAssumption", "simpByAssumption",
         "simpUsesLocalRewrite", "simpRepeatsContextPasses", "simpReversesEqualityWhenNeeded",
