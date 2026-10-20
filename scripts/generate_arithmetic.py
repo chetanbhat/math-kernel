@@ -479,8 +479,14 @@ def ring_checks():
     cases=[(add('a',succ('b')),succ(add('b','a'))),
            (mul(add('a','b'),add('c','d')),add(add(mul('a','c'),mul('a','d')),add(mul('b','c'),mul('b','d')))),
            (mul('2','a'),add('a','a'))]
-    return ''.join(theorem('ringExample'+str(i),[(x,'Nat') for x in 'abcd'],eq(a,b),ring(a,b),
-      'An automatically expanded semiring proof, checked by the kernel.') for i,(a,b) in enumerate(cases))
+    out=[]
+    args=[(x,'Nat') for x in 'abcd']
+    for i,(lhs,rhs) in enumerate(cases):
+        proof='ring'
+        for _ in args: proof=f'(intro {proof})'
+        out.append(f'; Exercises the Rust/C# bounded ring certificate elaborator.\n'
+          f'(def ringExample{i}\n  {pi(args,eq(lhs,rhs))}\n  {proof})\n\n')
+    return ''.join(out)
 
 
 
