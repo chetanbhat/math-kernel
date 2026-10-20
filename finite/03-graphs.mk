@@ -314,3 +314,25 @@
                     (graphIndependentRestrictVertices n G k r bound independent j)))))))
             (graphIndependentRestrictInjective n G k r bound independent)
             (graphIndependentRestrictNonadjacent n G k r bound independent))))))))))
+
+
+; Every index below one has value zero.
+(def finOneValue
+  (pi (i : (Fin (succ zero)))
+    (Eq Nat (finValue (succ zero) i) zero))
+  (lam (i : (Fin (succ zero)))
+    (sumRec
+      (lam (split :
+        (Sum
+          (Sigma (j : (Fin zero))
+            (Eq Nat (finValue zero j) (finValue (succ zero) i)))
+          (Eq Nat (finValue (succ zero) i) zero)))
+        (Eq Nat (finValue (succ zero) i) zero))
+      (lam (below :
+        (Sigma (j : (Fin zero))
+          (Eq Nat (finValue zero j) (finValue (succ zero) i))))
+        (emptyRec
+          (Eq Nat (finValue (succ zero) i) zero)
+          (finZeroEmpty (fst below))))
+      (lam (last : (Eq Nat (finValue (succ zero) i) zero)) last)
+      (finSuccSplit zero i))))
