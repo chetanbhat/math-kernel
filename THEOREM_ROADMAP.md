@@ -714,9 +714,14 @@ positions add to the full triangle count. The sequence
 `SpernerMeshTriangleSideMarkedCountSequence` and theorem
 `spernerMeshSideTotalEqualsThreeSlotSums` now split the aggregate triangle-side
 total into three separate finite sums, one per side position. The local
-per-triangle side-to-edge count is proved. The aggregate sum has not yet been
-regrouped across all triangles by mesh edge or connected to the one-versus-two
-incidence law. The general Sperner theorem is still not proved.
+per-triangle side-to-edge count is proved. The rectangular table
+`SpernerMeshTriangleEdgeContributionTableAt` and theorem
+`spernerMeshTotalTriangleMarkedCountEqualsEdgeContributionTotal` now regroup
+the complete aggregate by mesh edge, using the checked finite-sum row and
+column interchange theorem. The remaining step is to use each edge's one-or-two
+incidence certificate to show that interior-edge contributions are even while
+boundary-edge contributions give the already-proved odd boundary count. The
+general Sperner theorem is still not proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

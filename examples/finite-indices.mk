@@ -13841,6 +13841,151 @@
                 edgeCount labels triangleEdges endpoints side index
                 (leOrGt (succ index) triangleCount)))))))))))
 
+; A rectangular table used to regroup triangle-side contributions by edge.
+(def SpernerMeshTriangleEdgeContributionTableAt
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleEdges : (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (pi (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (pi (triangleIndex : Nat)
+            (pi (decision : (Sum (Le (succ triangleIndex) triangleCount)
+              (Lt triangleCount (succ triangleIndex))))
+              (pi (edgeIndex : Nat) Nat)))))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleEdges : (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (lam (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (lam (triangleIndex : Nat) (lam (decision :
+            (Sum (Le (succ triangleIndex) triangleCount)
+              (Lt triangleCount (succ triangleIndex))))
+            (lam (edgeIndex : Nat)
+            (sumRec
+              (lam (_ : (Sum (Le (succ triangleIndex) triangleCount)
+                (Lt triangleCount (succ triangleIndex)))) Nat)
+              (lam (bound : (Le (succ triangleIndex) triangleCount))
+                (SpernerMeshTriangleEdgeContributionAt vertexCount triangleCount
+                  edgeCount labels triangleEdges endpoints
+                  (finIntro triangleCount triangleIndex bound) edgeIndex))
+              (lam (_ : (Lt triangleCount (succ triangleIndex))) zero)
+              decision)))))))))))
+
+; Summing a row gives its triangle's marked count; invalid rows are zero.
+(def spernerMeshTriangleEdgeContributionTableRowSum
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleEdges : (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (pi (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (pi (triangleIndex : Nat)
+            (pi (decision : (Sum (Le (succ triangleIndex) triangleCount)
+              (Lt triangleCount (succ triangleIndex))))
+              (Eq Nat
+                (SpernerFiniteSum
+                  (lam (edgeIndex : Nat)
+                    (SpernerMeshTriangleEdgeContributionTableAt vertexCount
+                      triangleCount edgeCount labels triangleEdges endpoints
+                      triangleIndex decision edgeIndex)) edgeCount)
+                (SpernerMeshTriangleMarkedCountAt vertexCount triangleCount
+                  edgeCount labels triangleEdges endpoints triangleIndex
+                  decision))))))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleEdges : (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (lam (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (lam (triangleIndex : Nat) (lam (decision :
+            (Sum (Le (succ triangleIndex) triangleCount)
+              (Lt triangleCount (succ triangleIndex))))
+            (sumRec
+              (lam (which : (Sum (Le (succ triangleIndex) triangleCount)
+                (Lt triangleCount (succ triangleIndex))))
+                (Eq Nat
+                  (SpernerFiniteSum
+                    (lam (edgeIndex : Nat)
+                      (SpernerMeshTriangleEdgeContributionTableAt vertexCount
+                        triangleCount edgeCount labels triangleEdges endpoints
+                        triangleIndex which edgeIndex)) edgeCount)
+                  (SpernerMeshTriangleMarkedCountAt vertexCount triangleCount
+                    edgeCount labels triangleEdges endpoints triangleIndex which)))
+              (lam (bound : (Le (succ triangleIndex) triangleCount))
+                (spernerMeshTriangleEdgeContributionSum vertexCount triangleCount
+                  edgeCount labels triangleEdges endpoints
+                  (finIntro triangleCount triangleIndex bound)))
+              (lam (_ : (Lt triangleCount (succ triangleIndex)))
+                (spernerFiniteSumZero edgeCount))
+              decision))))))))))
+
+; The total triangle count is the same rectangular sum with its axes swapped.
+(def spernerMeshTotalTriangleMarkedCountEqualsEdgeContributionTotal
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleEdges : (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (pi (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (Eq Nat
+            (SpernerFiniteSum
+              (SpernerMeshTriangleMarkedCountSequence vertexCount triangleCount
+                edgeCount labels triangleEdges endpoints) triangleCount)
+            (SpernerFiniteSum
+              (lam (edgeIndex : Nat)
+                (SpernerFiniteSum
+                  (lam (triangleIndex : Nat)
+                    (SpernerMeshTriangleEdgeContributionTableAt vertexCount
+                      triangleCount edgeCount labels triangleEdges endpoints
+                      triangleIndex (leOrGt (succ triangleIndex) triangleCount) edgeIndex)) triangleCount))
+              edgeCount))))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleEdges : (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (lam (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (eqTrans Nat
+            (SpernerFiniteSum
+              (SpernerMeshTriangleMarkedCountSequence vertexCount triangleCount
+                edgeCount labels triangleEdges endpoints) triangleCount)
+            (SpernerFiniteSum
+              (lam (triangleIndex : Nat)
+                (SpernerFiniteSum
+                  (lam (edgeIndex : Nat)
+                    (SpernerMeshTriangleEdgeContributionTableAt vertexCount
+                      triangleCount edgeCount labels triangleEdges endpoints
+                      triangleIndex (leOrGt (succ triangleIndex) triangleCount) edgeIndex)) edgeCount)) triangleCount)
+            (SpernerFiniteSum
+              (lam (edgeIndex : Nat)
+                (SpernerFiniteSum
+                  (lam (triangleIndex : Nat)
+                    (SpernerMeshTriangleEdgeContributionTableAt vertexCount
+                      triangleCount edgeCount labels triangleEdges endpoints
+                      triangleIndex (leOrGt (succ triangleIndex) triangleCount) edgeIndex)) triangleCount)) edgeCount)
+            (spernerFiniteSumCongruence
+              (SpernerMeshTriangleMarkedCountSequence vertexCount triangleCount
+                edgeCount labels triangleEdges endpoints)
+              (lam (triangleIndex : Nat)
+                (SpernerFiniteSum
+                  (lam (edgeIndex : Nat)
+                    (SpernerMeshTriangleEdgeContributionTableAt vertexCount
+                      triangleCount edgeCount labels triangleEdges endpoints
+                      triangleIndex (leOrGt (succ triangleIndex) triangleCount) edgeIndex)) edgeCount))
+              (lam (triangleIndex : Nat)
+                (eqSymm Nat
+                  (SpernerFiniteSum
+                    (lam (edgeIndex : Nat)
+                      (SpernerMeshTriangleEdgeContributionTableAt vertexCount
+                        triangleCount edgeCount labels triangleEdges endpoints
+                        triangleIndex
+                        (leOrGt (succ triangleIndex) triangleCount) edgeIndex))
+                    edgeCount)
+                  (SpernerMeshTriangleMarkedCountAt vertexCount triangleCount
+                    edgeCount labels triangleEdges endpoints triangleIndex
+                    (leOrGt (succ triangleIndex) triangleCount))
+                  (spernerMeshTriangleEdgeContributionTableRowSum vertexCount
+                    triangleCount edgeCount labels triangleEdges endpoints
+                    triangleIndex (leOrGt (succ triangleIndex) triangleCount))))
+              triangleCount)
+            (spernerFiniteSumFubini
+              (lam (triangleIndex : Nat)
+                (lam (edgeIndex : Nat)
+                  (SpernerMeshTriangleEdgeContributionTableAt vertexCount
+                    triangleCount edgeCount labels triangleEdges endpoints
+                    triangleIndex (leOrGt (succ triangleIndex) triangleCount) edgeIndex))) triangleCount edgeCount)))))))))
+
+
 ; Split the all-side total into the three separate triangle-side slot sums.
 (def spernerMeshSideTotalEqualsThreeSlotSums
   (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
