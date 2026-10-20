@@ -512,7 +512,11 @@ triangle is rainbow exactly when its marked-edge count is one. The new
 prove that every non-rainbow triangle contributes an even marked-edge count:
 count zero contributes zero, count two contributes two, and count one would
 force a rainbow. This is the local parity fact needed when summing over all
-triangles. Mesh incidence consistency now has an explicit contract in
+triangles. The new `spernerEvenAdd` and `spernerFiniteSumEven` prove that a
+finite sum of even natural numbers remains even, with the arithmetic
+rearrangement checked in the kernel. These reusable results prepare the
+global contradiction; the mesh-wide sum still needs to be defined and related
+to edge incidences. Mesh incidence consistency now has an explicit contract in
 `SpernerTriangleEdgeConsistency`:
 the three edge slots of each triangle must join its three corresponding corner
 pairs, with endpoint order ignored. The contract compares finite-index values,

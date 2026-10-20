@@ -9555,6 +9555,99 @@
             tail))
         (spernerTriangleMarkedEdgeCountCases labels)))))
 
+; Reordering the four addends preserves the sum of two even counts.
+(def spernerDoubleAddEvenParts
+  (pi (leftHalf : Nat) (pi (rightHalf : Nat)
+    (Eq Nat
+      (add (add leftHalf leftHalf) (add rightHalf rightHalf))
+      (add (add leftHalf rightHalf) (add leftHalf rightHalf)))))
+  (lam (leftHalf : Nat) (lam (rightHalf : Nat)
+    (eqTrans Nat
+      (add (add leftHalf leftHalf) (add rightHalf rightHalf))
+      (add (add (add leftHalf leftHalf) rightHalf) rightHalf)
+      (add (add leftHalf rightHalf) (add leftHalf rightHalf))
+      (eqSymm Nat
+        (add (add (add leftHalf leftHalf) rightHalf) rightHalf)
+        (add (add leftHalf leftHalf) (add rightHalf rightHalf))
+        (addAssoc (add leftHalf leftHalf) rightHalf rightHalf))
+      (eqTrans Nat
+        (add (add (add leftHalf leftHalf) rightHalf) rightHalf)
+        (add (add (add leftHalf rightHalf) leftHalf) rightHalf)
+        (add (add leftHalf rightHalf) (add leftHalf rightHalf))
+        (addCongLeft
+          (add (add leftHalf leftHalf) rightHalf)
+          (add (add leftHalf rightHalf) leftHalf)
+          rightHalf
+          (addSwap leftHalf leftHalf rightHalf))
+        (addAssoc (add leftHalf rightHalf) leftHalf rightHalf)))))
+)
+
+(def spernerEvenAdd
+  (pi (leftCount : Nat) (pi (rightCount : Nat)
+    (pi (leftEven : (SpernerEven leftCount))
+      (pi (rightEven : (SpernerEven rightCount))
+        (SpernerEven (add leftCount rightCount))))))
+  (lam (leftCount : Nat) (lam (rightCount : Nat)
+    (lam (leftEven : (SpernerEven leftCount))
+      (lam (rightEven : (SpernerEven rightCount))
+        (pair (SpernerEven (add leftCount rightCount))
+          (add (fst leftEven) (fst rightEven))
+          (eqTrans Nat
+            (add leftCount rightCount)
+            (add (add (fst leftEven) (fst leftEven)) rightCount)
+            (add
+              (add (fst leftEven) (fst rightEven))
+              (add (fst leftEven) (fst rightEven)))
+            (addCongLeft leftCount
+              (add (fst leftEven) (fst leftEven)) rightCount
+              (snd leftEven))
+            (eqTrans Nat
+              (add
+                (add (fst leftEven) (fst leftEven)) rightCount)
+              (add
+                (add (fst leftEven) (fst leftEven))
+                (add (fst rightEven) (fst rightEven)))
+              (add
+                (add (fst leftEven) (fst rightEven))
+                (add (fst leftEven) (fst rightEven)))
+              (addCongRight rightCount
+                (add (fst rightEven) (fst rightEven))
+                (add (fst leftEven) (fst leftEven))
+                (snd rightEven))
+              (spernerDoubleAddEvenParts
+                (fst leftEven) (fst rightEven)))))))))
+)
+
+(def SpernerFiniteSum
+  (pi (values : (pi (index : Nat) Nat)) (pi (count : Nat) Nat))
+  (lam (values : (pi (index : Nat) Nat)) (lam (count : Nat)
+    (natRec
+      (lam (_ : Nat) Nat)
+      zero
+      (lam (index : Nat) (lam (previous : Nat)
+        (add previous (values index))))
+      count)))
+)
+
+; A finite sum of even values is even.
+(def spernerFiniteSumEven
+  (pi (values : (pi (index : Nat) Nat))
+    (pi (eachEven : (pi (index : Nat) (SpernerEven (values index))))
+      (pi (count : Nat) (SpernerEven (SpernerFiniteSum values count)))))
+  (lam (values : (pi (index : Nat) Nat))
+    (lam (eachEven : (pi (index : Nat) (SpernerEven (values index))))
+      (lam (count : Nat)
+        (natRec
+          (lam (length : Nat) (SpernerEven (SpernerFiniteSum values length)))
+          (pair (SpernerEven zero) zero (refl Nat zero))
+          (lam (index : Nat) (lam (previousEven :
+            (SpernerEven (SpernerFiniteSum values index)))
+            (spernerEvenAdd
+              (SpernerFiniteSum values index) (values index)
+              previousEven (eachEven index))))
+          count))))
+)
+
 (def spernerIdentityTriangleRainbow
   (SpernerRainbow spernerIdentityTriangleLabels)
   (spernerTriangleCountOneImpliesDistinctValues
