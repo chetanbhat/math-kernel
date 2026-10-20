@@ -3705,6 +3705,84 @@
 )
 )
 
+; The marked-edge count along the boundary path inherits odd transition parity.
+(def spernerBoundaryPathMarkedEdgeSumOdd
+  (pi (vertexCount : Nat) (pi (edgeCount : Nat) (pi (triangleCount : Nat)
+    (pi (pathLength : Nat)
+      (pi (labels : (SpernerVertexLabeling vertexCount))
+        (pi (triangleEdges :
+          (SpernerTriangleEdgeSystem triangleCount edgeCount))
+          (pi (endpoints :
+            (SpernerEdgeEndpointSystem edgeCount vertexCount))
+            (pi (vertices : (pi (position : Nat) (Fin vertexCount)))
+              (pi (edges : (pi (position : Nat) (Fin edgeCount)))
+                (pi (edgeLaw : (SpernerBoundaryPathEdgeLaw triangleCount
+                  edgeCount vertexCount pathLength triangleEdges endpoints
+                  vertices edges))
+                  (pi (binaryPrefix :
+                    (SpernerBinaryPrefix
+                      (SpernerBoundaryPathColorSequence
+                        vertexCount labels vertices)
+                      pathLength))
+                    (pi (transitionOdd :
+                      (SpernerOdd
+                        (SpernerTransitionCount
+                          (SpernerBoundaryPathColorSequence
+                            vertexCount labels vertices)
+                          pathLength)))
+                      (SpernerOdd
+                        (SpernerFiniteSum
+                          (SpernerBoundaryPathMarkedEdgeSequence
+                            vertexCount edgeCount labels endpoints edges)
+                          pathLength))))))))))))))
+  (lam (vertexCount : Nat) (lam (edgeCount : Nat) (lam (triangleCount : Nat)
+    (lam (pathLength : Nat)
+      (lam (labels : (SpernerVertexLabeling vertexCount))
+        (lam (triangleEdges :
+          (SpernerTriangleEdgeSystem triangleCount edgeCount))
+          (lam (endpoints :
+            (SpernerEdgeEndpointSystem edgeCount vertexCount))
+            (lam (vertices : (pi (position : Nat) (Fin vertexCount)))
+              (lam (edges : (pi (position : Nat) (Fin edgeCount)))
+                (lam (edgeLaw : (SpernerBoundaryPathEdgeLaw triangleCount
+                  edgeCount vertexCount pathLength triangleEdges endpoints
+                  vertices edges))
+                  (lam (binaryPrefix :
+                    (SpernerBinaryPrefix
+                      (SpernerBoundaryPathColorSequence
+                        vertexCount labels vertices)
+                      pathLength))
+                    (lam (transitionOdd :
+                      (SpernerOdd
+                        (SpernerTransitionCount
+                          (SpernerBoundaryPathColorSequence
+                            vertexCount labels vertices)
+                          pathLength)))
+                      (spernerOddTransport
+                        (SpernerTransitionCount
+                          (SpernerBoundaryPathColorSequence
+                            vertexCount labels vertices)
+                          pathLength)
+                        (SpernerFiniteSum
+                          (SpernerBoundaryPathMarkedEdgeSequence
+                            vertexCount edgeCount labels endpoints edges)
+                          pathLength)
+                        (eqSymm Nat
+                          (SpernerFiniteSum
+                            (SpernerBoundaryPathMarkedEdgeSequence
+                              vertexCount edgeCount labels endpoints edges)
+                            pathLength)
+                          (SpernerTransitionCount
+                            (SpernerBoundaryPathColorSequence
+                              vertexCount labels vertices)
+                            pathLength)
+                          (spernerBoundaryPathMarkedEdgeSumEqualsTransitionCount
+                            vertexCount edgeCount triangleCount pathLength
+                            labels triangleEdges endpoints vertices edges
+                            edgeLaw binaryPrefix))
+                        transitionOdd)))))))))))))
+)
+
 (def spernerSharedEdgeSidesHaveSameIndicator
   (pi (vertexCount : Nat) (pi (edgeCount : Nat)
     (pi (labels : (SpernerVertexLabeling vertexCount))
