@@ -724,6 +724,69 @@
       (spernerColorValue (app labels spernerCornerTwo))))
 )
 
+; A proved proposition has indicator one for any correct decision.
+(def spernerIndicatorTrue
+  (pi (P : Prop) (pi (decision : (Sum P (Not P)))
+    (pi (proof : P)
+      (Eq Nat (spernerIndicator P decision) (succ zero)))))
+  (lam (P : Prop) (lam (decision : (Sum P (Not P)))
+    (lam (proof : P)
+      (sumRec
+        (lam (caseDecision : (Sum P (Not P)))
+          (Eq Nat (spernerIndicator P caseDecision) (succ zero)))
+        (lam (_ : P) (refl Nat (succ zero)))
+        (lam (refutation : (Not P))
+          (emptyRec
+            (Eq Nat
+              (spernerIndicator P (inr (Sum P (Not P)) refutation))
+              (succ zero))
+            (refutation proof)))
+        decision))))
+)
+
+; A proved refutation makes the indicator zero for any correct decision.
+(def spernerIndicatorFalse
+  (pi (P : Prop) (pi (decision : (Sum P (Not P)))
+    (pi (refutation : (Not P))
+      (Eq Nat (spernerIndicator P decision) zero))))
+  (lam (P : Prop) (lam (decision : (Sum P (Not P)))
+    (lam (refutation : (Not P))
+      (sumRec
+        (lam (caseDecision : (Sum P (Not P)))
+          (Eq Nat (spernerIndicator P caseDecision) zero))
+        (lam (proof : P)
+          (emptyRec
+            (Eq Nat
+              (spernerIndicator P (inl (Sum P (Not P)) proof)) zero)
+            (refutation proof)))
+        (lam (_ : (Not P)) (refl Nat zero))
+        decision))))
+)
+
+; The equality indicator is one when its two numbers are equal.
+(def spernerEqIndicatorTrue
+  (pi (left : Nat) (pi (right : Nat)
+    (pi (same : (Eq Nat left right))
+      (Eq Nat
+        (spernerIndicator (Eq Nat left right) (eqDec left right))
+        (succ zero)))))
+  (lam (left : Nat) (lam (right : Nat) (lam (same : (Eq Nat left right))
+    (spernerIndicatorTrue
+      (Eq Nat left right) (eqDec left right) same))))
+)
+
+; The equality indicator is zero when its two numbers are unequal.
+(def spernerEqIndicatorFalse
+  (pi (left : Nat) (pi (right : Nat)
+    (pi (different : (Not (Eq Nat left right)))
+      (Eq Nat
+        (spernerIndicator (Eq Nat left right) (eqDec left right)) zero))))
+  (lam (left : Nat) (lam (right : Nat)
+    (lam (different : (Not (Eq Nat left right)))
+      (spernerIndicatorFalse
+        (Eq Nat left right) (eqDec left right) different))))
+)
+
 ; The identity labeling gives a checked concrete rainbow triangle with one
 ; marked edge, illustrating the local count used in the parity argument.
 (def spernerIdentityTriangleLabels SpernerTriangleLabels

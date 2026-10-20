@@ -682,7 +682,11 @@ total when summed by rows first or columns first. Both results are checked by
 Rust and C# and provide the sum reordering machinery for the next incidence
 step. `spernerFiniteSumOnes` also proves that summing one for every entry
 returns the number of entries, a useful base case for counting selected
-incidences. The next missing arithmetic fact is that a single selected index
+incidences. `spernerIndicatorTrue` and `spernerIndicatorFalse` show that a
+checked proof or refutation forces a decidable indicator to one or zero;
+`spernerEqIndicatorTrue` and `spernerEqIndicatorFalse` specialize this to the
+kernel's natural-number equality decider. These facts are checked in Rust and
+C#. The next missing arithmetic fact is that a single selected index
 contributes exactly once to a finite sum of equality indicators.
 `SpernerMeshTriangleSideMarkedCountAt` isolates one chosen side position, and
 `spernerMeshTriangleMarkedCountAtIsThreeSideSum` proves that the three
