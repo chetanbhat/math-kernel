@@ -361,11 +361,13 @@ finite selection whose vertices satisfy a natural-number predicate.
 `graphValuePredicateSelectionWeaken` proves that such a selection remains valid
 when the available vertex range grows by one: each old selected label is
 carried forward, injectivity is preserved, and predicate membership is
-transported across the finite-index weakening. The complementary append case
-is still needed to add the newly available vertex when it satisfies the
-predicate. Once these two cases are available, induction can build a selection
-of exactly the predicate count and its complement count, which is the bridge
-from `natPredicatePrefixCountsPartition` to the Ramsey neighborhood size split.
+transported across the finite-index weakening. `graphValueSelectionAppendPredicate`
+proves the predicate part of the complementary append case: when a new center
+satisfies the predicate, it and every old chosen vertex do too. The remaining
+packaging step is to combine this fact with `graphValueSelectionAppendInjective`
+as a `GraphValuePredicateSelection`; then induction can build a selection of
+exactly the predicate count and its complement count. That is the bridge from
+`natPredicatePrefixCountsPartition` to the Ramsey neighborhood size split.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
