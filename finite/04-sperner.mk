@@ -1023,6 +1023,43 @@
       decision))))
 )
 
+; Every path edge contributes exactly zero or one to the transition count.
+(def spernerTransitionIndicatorCases
+  (pi (left : Nat) (pi (right : Nat)
+    (pi (decision : (Sum (Eq Nat left right) (Not (Eq Nat left right))))
+      (Sum
+        (Eq Nat (spernerTransitionIndicator left right decision) zero)
+        (Eq Nat (spernerTransitionIndicator left right decision) (succ zero))))))
+  (lam (left : Nat) (lam (right : Nat) (lam (decision :
+    (Sum (Eq Nat left right) (Not (Eq Nat left right))))
+    (sumRec
+      (lam (caseDecision : (Sum (Eq Nat left right) (Not (Eq Nat left right))))
+        (Sum
+          (Eq Nat (spernerTransitionIndicator left right caseDecision) zero)
+          (Eq Nat (spernerTransitionIndicator left right caseDecision) (succ zero))))
+      (lam (same : (Eq Nat left right))
+        (inl
+          (Sum
+            (Eq Nat (spernerTransitionIndicator left right
+              (inl (Sum (Eq Nat left right) (Not (Eq Nat left right)))
+                same)) zero)
+            (Eq Nat (spernerTransitionIndicator left right
+              (inl (Sum (Eq Nat left right) (Not (Eq Nat left right)))
+                same)) (succ zero)))
+          (refl Nat zero)))
+      (lam (different : (Not (Eq Nat left right)))
+        (inr
+          (Sum
+            (Eq Nat (spernerTransitionIndicator left right
+              (inr (Sum (Eq Nat left right) (Not (Eq Nat left right)))
+                different)) zero)
+            (Eq Nat (spernerTransitionIndicator left right
+              (inr (Sum (Eq Nat left right) (Not (Eq Nat left right)))
+                different)) (succ zero)))
+          (refl Nat (succ zero))))
+      decision))))
+)
+
 (def SpernerTransitionCount
   (pi (labels : (pi (position : Nat) Nat)) (pi (pathLength : Nat) Nat))
   (lam (labels : (pi (position : Nat) Nat)) (lam (pathLength : Nat)
