@@ -276,11 +276,14 @@ value-respecting selection on the enlarged finite index type, and
 the selected center. `graphValueCliqueRestrict` and
 `graphValueIndependentRestrict` now restrict value-respecting clique and
 independent-set certificates to any smaller initial index range, preserving
-injectivity and the pairwise edge or non-edge property. Rust and C# check the
-complete append and restriction interfaces. The current Ramsey theorem still
-uses the earlier selection types; migration, neighborhood membership
-propagation, and center-extension proofs for the value-respecting interface
-remain ahead.
+injectivity and the pairwise edge or non-edge property. The neighborhood
+clique and non-neighborhood independent-set interfaces now use those
+value-respecting certificates, and
+`graphNeighborhoodCliqueRestrict` /
+`graphNonNeighborhoodIndependentRestrict` preserve per-index membership when
+restricting them. Rust and C# check the append, restriction, and membership
+interfaces. The main Ramsey statement and its eventual induction proof still
+need to be migrated and developed; center-extension proofs remain ahead.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
