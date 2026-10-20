@@ -491,6 +491,12 @@ the checked fact that zero is not one. The count is now factored through
 `spernerValuesMarkedEdgeCountCongruence` proves that replacing those values by
 equal numerals preserves the count. This creates a checked bridge from the
 three-color cases to concrete edge-count calculations.
+`spernerValuesMarkedEdgeCountCases` checks all 27 triples of values in
+`{0,1,2}` and proves the local count is exactly 0, 1, or 2. The
+`spernerTriangleMarkedEdgeCountCases` theorem applies that result to every
+small triangle. This establishes that no small triangle contributes three
+marked edges; the next step is to prove that a triangle contributes an odd
+count exactly when its three labels are distinct.
 Mesh incidence consistency, the
 boundary transition count, the interior-edge pairing argument, and the general
 parity proof of a rainbow triangle remain open.
