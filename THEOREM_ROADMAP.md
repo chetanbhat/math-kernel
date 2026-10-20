@@ -288,8 +288,12 @@ the non-neighborhood certificate. `graphNeighborhoodCliqueOriginalEdges`
 extracts the original-graph edges among selected neighbors, while
 `graphNeighborhoodCliqueCenterEdge` and
 `graphNeighborhoodCliqueSelectedCenterEdge` provide both orientations of the
-center edges. These facts supply the membership, separation, and edge
-premises for extending a clique by its center. Rust and C# check the append,
+center edges. For the independent-set branch,
+`graphNonNeighborhoodIndependentNoCenterEdge` excludes an edge from the
+center to a selected vertex, and
+`graphNonNeighborhoodIndependentNoSelectedCenterEdge` derives the reverse
+exclusion from graph symmetry. These facts provide the membership, separation,
+and edge premises for both center extensions. Rust and C# check the append,
 restriction, and graph-edge interfaces. The main Ramsey statement and its
 induction proof still need to be migrated and developed; packaging all these
 facts into the append certificates remains ahead.

@@ -3790,3 +3790,44 @@
           (graphValueSelectionFunction k n (fst (fst clique)) i)
           (graphNeighborhoodCliqueCenterEdge n G center k clique i)))))))
 )))
+
+; A non-neighborhood witness has no edge from the center to a selected vertex.
+(def graphNonNeighborhoodIndependentNoCenterEdge
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (center : (Fin n))
+    (pi (k : Nat)
+      (pi (independent : (GraphNonNeighborhoodIndependent n G center k))
+        (pi (i : (Fin k))
+          (Not (G (finValue n center)
+            (finValue n (graphValueSelectionFunction k n
+              (fst (fst independent)) i))))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (center : (Fin n))
+    (lam (k : Nat)
+      (lam (independent : (GraphNonNeighborhoodIndependent n G center k))
+        (lam (i : (Fin k)) (fst (app (snd independent) i)))))))
+))
+
+; Graph symmetry also rules out an edge from a selected vertex back to center.
+(def graphNonNeighborhoodIndependentNoSelectedCenterEdge
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G)) (pi (center : (Fin n))
+      (pi (k : Nat)
+        (pi (independent : (GraphNonNeighborhoodIndependent n G center k))
+          (pi (i : (Fin k))
+            (Not (G
+              (finValue n (graphValueSelectionFunction k n
+                (fst (fst independent)) i))
+              (finValue n center))))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (simple : (GraphSimple n G)) (lam (center : (Fin n))
+      (lam (k : Nat)
+        (lam (independent : (GraphNonNeighborhoodIndependent n G center k))
+          (lam (i : (Fin k))
+            (lam (edge : (G
+              (finValue n (graphValueSelectionFunction k n
+                (fst (fst independent)) i))
+              (finValue n center)))
+              (graphNonNeighborhoodIndependentNoCenterEdge n G center k
+                independent i
+                ((snd simple)
+                  (graphValueSelectionFunction k n (fst (fst independent)) i)
+                  center edge)))))))))))
