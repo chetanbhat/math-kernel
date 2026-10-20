@@ -4233,6 +4233,88 @@
             (lam (_ : (Lt triangleCount (succ index))) zero)
             decision))))))))
 
+; Bounded mesh triangle count, with zero for an out-of-range index.
+(def SpernerMeshTriangleMarkedCountAt
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleEdges :
+        (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (pi (endpoints :
+          (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (pi (index : Nat)
+            (pi (decision : (Sum (Le (succ index) triangleCount)
+              (Lt triangleCount (succ index)))) Nat))))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleEdges :
+        (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (lam (endpoints :
+          (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (lam (index : Nat) (lam (decision :
+            (Sum (Le (succ index) triangleCount)
+              (Lt triangleCount (succ index))))
+            (sumRec
+              (lam (_ : (Sum (Le (succ index) triangleCount)
+                (Lt triangleCount (succ index)))) Nat)
+              (lam (bound : (Le (succ index) triangleCount))
+                (SpernerMeshTriangleEdgeMarkedCount vertexCount triangleCount
+                  edgeCount labels triangleEdges endpoints
+                  (finIntro triangleCount index bound)))
+              (lam (_ : (Lt triangleCount (succ index))) zero)
+              decision))))))))))
+
+; At the same finite-index decision, triangle and mesh-side counts agree.
+(def spernerTriangleMarkedCountAtEqualsMeshSideCountAt
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleVertices :
+        (SpernerTriangleVertexSystem triangleCount vertexCount))
+        (pi (triangleEdges :
+          (SpernerTriangleEdgeSystem triangleCount edgeCount))
+          (pi (endpoints :
+            (SpernerEdgeEndpointSystem edgeCount vertexCount))
+            (pi (consistent : (SpernerTriangleEdgeConsistency
+              vertexCount triangleCount edgeCount triangleVertices
+              triangleEdges endpoints))
+              (pi (index : Nat)
+                (pi (decision : (Sum (Le (succ index) triangleCount)
+                  (Lt triangleCount (succ index))))
+                  (Eq Nat
+                    (SpernerTriangleMarkedCountAt vertexCount triangleCount
+                      labels triangleVertices index decision)
+                    (SpernerMeshTriangleMarkedCountAt vertexCount triangleCount
+                      edgeCount labels triangleEdges endpoints index decision))))))))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleVertices :
+        (SpernerTriangleVertexSystem triangleCount vertexCount))
+        (lam (triangleEdges :
+          (SpernerTriangleEdgeSystem triangleCount edgeCount))
+          (lam (endpoints :
+            (SpernerEdgeEndpointSystem edgeCount vertexCount))
+            (lam (consistent : (SpernerTriangleEdgeConsistency
+              vertexCount triangleCount edgeCount triangleVertices
+              triangleEdges endpoints))
+              (lam (index : Nat)
+                (lam (decision : (Sum (Le (succ index) triangleCount)
+                  (Lt triangleCount (succ index))))
+                  (sumRec
+                    (lam (caseDecision : (Sum (Le (succ index) triangleCount)
+                      (Lt triangleCount (succ index))))
+                      (Eq Nat
+                        (SpernerTriangleMarkedCountAt vertexCount triangleCount
+                          labels triangleVertices index caseDecision)
+                        (SpernerMeshTriangleMarkedCountAt vertexCount triangleCount
+                          edgeCount labels triangleEdges endpoints index caseDecision)))
+                    (lam (bound : (Le (succ index) triangleCount))
+                      (spernerTriangleMarkedCountEqualsMeshEdgeCount
+                        vertexCount triangleCount edgeCount labels
+                        triangleVertices triangleEdges endpoints consistent
+                        (finIntro triangleCount index bound)))
+                    (lam (_ : (Lt triangleCount (succ index)))
+                      (refl Nat zero))
+                    decision))))))))))))
+
 (def SpernerTriangleMarkedCountSequence
   (pi (vertexCount : Nat) (pi (triangleCount : Nat)
     (pi (labels : (SpernerVertexLabeling vertexCount))

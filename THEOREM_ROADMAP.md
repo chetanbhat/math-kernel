@@ -665,6 +665,13 @@ corner two to corner zero. `spernerThreeTermSumCongruence` combines these
 three local equalities, and `SpernerMeshTriangleEdgeMarkedCount` defines their
 mesh-side sum. `spernerTriangleMarkedCountEqualsMeshEdgeCount` proves for each
 triangle that its marked count equals the sum over its three mesh-edge slots.
+`SpernerMeshTriangleMarkedCountAt` extends this edge-slot sum to the same
+bounded-index representation used for triangle counts.
+`spernerTriangleMarkedCountAtEqualsMeshSideCountAt` proves equality for an
+explicit in-range/out-of-range decision. The finite-sum sequences still choose
+their decisions internally, so this pointwise lemma is not yet the total-sum
+identity. The next step is to expose and align those decisions, then regroup
+side contributions by edge and apply the one-versus-two incidence law.
 The remaining bridge is to sum across all triangles, group those side
 contributions by mesh edge, and use one-versus-two incidence to isolate the
 boundary contribution. The general Sperner theorem is still not proved.
