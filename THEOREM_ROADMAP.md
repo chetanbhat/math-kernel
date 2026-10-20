@@ -521,10 +521,14 @@ show that a triangle side and its corresponding edge have the same marked
 indicator, even when the edge endpoints are listed in reverse order. This
 connects the local marked-edge count to the mesh's edge representation. The
 `spernerEdgePairContributionEven` and its marked-edge specialization
-`spernerMarkedEdgePairEven` show that two incidences of one edge contribute an
-even count. The mesh still needs a checked incidence law showing that each
-interior edge is counted exactly twice. The boundary transition count, the
-interior-edge pairing argument, and the general parity proof remain open.
+`spernerMarkedEdgePairEven` show that two identical contributions are even.
+`spernerSharedEdgeSidesHaveSameIndicator` then proves that any two triangle
+sides matched to the endpoints of the same mesh edge have equal marked
+indicators, accounting for either endpoint order. `spernerSharedEdgeSidesEven`
+combines these results: two triangle sides incident to a shared edge contribute
+an even total. The mesh still needs a checked incidence law showing that each
+interior edge is counted exactly twice. The boundary transition count and the
+global parity proof remain open.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

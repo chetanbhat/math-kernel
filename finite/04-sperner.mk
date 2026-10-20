@@ -761,6 +761,36 @@
     (spernerEdgePairContributionEven
       (SpernerMarkedIndicator left right))))
 )
+(def spernerEqualContributionsEven
+  (pi (first : Nat) (pi (second : Nat)
+    (pi (same : (Eq Nat first second))
+      (SpernerEven (add first second)))))
+  (lam (first : Nat) (lam (second : Nat) (lam (same : (Eq Nat first second))
+    (pair (SpernerEven (add first second)) first
+      (eqTrans Nat (add first second) (add first first) (add first first)
+        (eqSymm Nat (add first first) (add first second)
+          (addCongRight first second first same))
+        (refl Nat (add first first)))))))
+)
+(def spernerEqualMarkedIndicatorsEven
+  (pi (firstLeft : Nat) (pi (firstRight : Nat)
+    (pi (secondLeft : Nat) (pi (secondRight : Nat)
+      (pi (same : (Eq Nat
+        (SpernerMarkedIndicator firstLeft firstRight)
+        (SpernerMarkedIndicator secondLeft secondRight)))
+        (SpernerEven
+          (add (SpernerMarkedIndicator firstLeft firstRight)
+            (SpernerMarkedIndicator secondLeft secondRight))))))))
+  (lam (firstLeft : Nat) (lam (firstRight : Nat)
+    (lam (secondLeft : Nat) (lam (secondRight : Nat)
+      (lam (same : (Eq Nat
+        (SpernerMarkedIndicator firstLeft firstRight)
+        (SpernerMarkedIndicator secondLeft secondRight)))
+        (spernerEqualContributionsEven
+          (SpernerMarkedIndicator firstLeft firstRight)
+          (SpernerMarkedIndicator secondLeft secondRight)
+          same))))))
+)
 
 (def spernerDoubleSuccessor
   (pi (half : Nat)
@@ -1147,6 +1177,101 @@
                 (spernerVertexLabelsRespectValue vertexCount labels right (app (endpoints edge) spernerEndpointZero) (snd reversed)))
                 (spernerMarkedValuesIndicatorSymmetric (SpernerVertexColorValue vertexCount labels (app (endpoints edge) spernerEndpointOne)) (SpernerVertexColorValue vertexCount labels (app (endpoints edge) spernerEndpointZero)))))
                 matching))))))))))
+
+(def spernerSharedEdgeSidesHaveSameIndicator
+  (pi (vertexCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+        (pi (edge : (Fin edgeCount))
+          (pi (firstLeft : (Fin vertexCount))
+            (pi (firstRight : (Fin vertexCount))
+              (pi (firstMatch : (SpernerEdgeEndpointsMatch edgeCount vertexCount endpoints edge firstLeft firstRight))
+                (pi (secondLeft : (Fin vertexCount))
+                  (pi (secondRight : (Fin vertexCount))
+                    (pi (secondMatch : (SpernerEdgeEndpointsMatch edgeCount vertexCount endpoints edge secondLeft secondRight))
+                      (Eq Nat
+                        (SpernerMarkedIndicator
+                          (SpernerVertexColorValue vertexCount labels firstLeft)
+                          (SpernerVertexColorValue vertexCount labels firstRight))
+                        (SpernerMarkedIndicator
+                          (SpernerVertexColorValue vertexCount labels secondLeft)
+                          (SpernerVertexColorValue vertexCount labels secondRight))))))))))))))
+  (lam (vertexCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+        (lam (edge : (Fin edgeCount))
+          (lam (firstLeft : (Fin vertexCount))
+            (lam (firstRight : (Fin vertexCount))
+              (lam (firstMatch : (SpernerEdgeEndpointsMatch edgeCount vertexCount endpoints edge firstLeft firstRight))
+                (lam (secondLeft : (Fin vertexCount))
+                  (lam (secondRight : (Fin vertexCount))
+                    (lam (secondMatch : (SpernerEdgeEndpointsMatch edgeCount vertexCount endpoints edge secondLeft secondRight))
+                      (eqTrans Nat
+                        (SpernerMarkedIndicator
+                          (SpernerVertexColorValue vertexCount labels firstLeft)
+                          (SpernerVertexColorValue vertexCount labels firstRight))
+                        (SpernerMarkedIndicator
+                          (SpernerVertexColorValue vertexCount labels
+                            (app (endpoints edge) spernerEndpointZero))
+                          (SpernerVertexColorValue vertexCount labels
+                            (app (endpoints edge) spernerEndpointOne)))
+                        (SpernerMarkedIndicator
+                          (SpernerVertexColorValue vertexCount labels secondLeft)
+                          (SpernerVertexColorValue vertexCount labels secondRight))
+                        (spernerEdgeMarkedIndicatorMatchesVertices
+                          vertexCount edgeCount labels endpoints edge
+                          firstLeft firstRight firstMatch)
+                        (eqSymm Nat
+                          (SpernerMarkedIndicator
+                            (SpernerVertexColorValue vertexCount labels secondLeft)
+                            (SpernerVertexColorValue vertexCount labels secondRight))
+                          (SpernerMarkedIndicator
+                            (SpernerVertexColorValue vertexCount labels
+                              (app (endpoints edge) spernerEndpointZero))
+                            (SpernerVertexColorValue vertexCount labels
+                              (app (endpoints edge) spernerEndpointOne)))
+                          (spernerEdgeMarkedIndicatorMatchesVertices
+                            vertexCount edgeCount labels endpoints edge
+                            secondLeft secondRight secondMatch)))))))))))))))
+
+(def spernerSharedEdgeSidesEven
+  (pi (vertexCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+        (pi (edge : (Fin edgeCount))
+          (pi (firstLeft : (Fin vertexCount))
+            (pi (firstRight : (Fin vertexCount))
+              (pi (firstMatch : (SpernerEdgeEndpointsMatch edgeCount vertexCount endpoints edge firstLeft firstRight))
+                (pi (secondLeft : (Fin vertexCount))
+                  (pi (secondRight : (Fin vertexCount))
+                    (pi (secondMatch : (SpernerEdgeEndpointsMatch edgeCount vertexCount endpoints edge secondLeft secondRight))
+                      (SpernerEven
+                        (add
+                          (SpernerMarkedIndicator
+                            (SpernerVertexColorValue vertexCount labels firstLeft)
+                            (SpernerVertexColorValue vertexCount labels firstRight))
+                          (SpernerMarkedIndicator
+                            (SpernerVertexColorValue vertexCount labels secondLeft)
+                            (SpernerVertexColorValue vertexCount labels secondRight)))))))))))))))
+  (lam (vertexCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+        (lam (edge : (Fin edgeCount))
+          (lam (firstLeft : (Fin vertexCount))
+            (lam (firstRight : (Fin vertexCount))
+              (lam (firstMatch : (SpernerEdgeEndpointsMatch edgeCount vertexCount endpoints edge firstLeft firstRight))
+                (lam (secondLeft : (Fin vertexCount))
+                  (lam (secondRight : (Fin vertexCount))
+                    (lam (secondMatch : (SpernerEdgeEndpointsMatch edgeCount vertexCount endpoints edge secondLeft secondRight))
+                      (spernerEqualMarkedIndicatorsEven
+                        (SpernerVertexColorValue vertexCount labels firstLeft)
+                        (SpernerVertexColorValue vertexCount labels firstRight)
+                        (SpernerVertexColorValue vertexCount labels secondLeft)
+                        (SpernerVertexColorValue vertexCount labels secondRight)
+                        (spernerSharedEdgeSidesHaveSameIndicator
+                          vertexCount edgeCount labels endpoints edge
+                          firstLeft firstRight firstMatch
+                          secondLeft secondRight secondMatch))))))))))))))
 
 ; A finite mesh skeleton records all triangle corners, triangle edge slots,
 ; and edge endpoints. Geometric and incidence laws are separate propositions.
