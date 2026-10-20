@@ -3323,3 +3323,32 @@
                   (eqSymm Nat (finValue k (finEmbed r k bound j))
                     (finValue r j) (finEmbedValue r k bound j))))))))))))))
 )
+
+; Case data for an index in Fin (k+1).
+(def GraphAppendSplit
+  (pi (k : Nat) (pi (i : (Fin (succ k))) (Type 0)))
+  (lam (k : Nat) (lam (i : (Fin (succ k)))
+    (Sum
+      (Sigma (j : (Fin k))
+        (Eq Nat (finValue k j) (finValue (succ k) i)))
+      (Eq Nat (finValue (succ k) i) k))))
+)
+
+; Select an earlier vertex or the appended center from explicit split data.
+(def graphAppendVertexFromSplit
+  (pi (k : Nat) (pi (n : Nat)
+    (pi (vertices : (FinFunction k (Fin n)))
+      (pi (center : (Fin n)) (pi (i : (Fin (succ k)))
+        (pi (split : (GraphAppendSplit k i)) (Fin n)))))))
+  (lam (k : Nat) (lam (n : Nat) (lam (vertices : (FinFunction k (Fin n)))
+    (lam (center : (Fin n)) (lam (i : (Fin (succ k)))
+      (lam (split : (GraphAppendSplit k i))
+        (sumRec
+          (lam (_ : (GraphAppendSplit k i)) (Fin n))
+          (lam (earlier :
+            (Sigma (j : (Fin k))
+              (Eq Nat (finValue k j) (finValue (succ k) i))))
+            (app vertices (fst earlier)))
+          (lam (last : (Eq Nat (finValue (succ k) i) k)) center)
+          split)))))))
+)
