@@ -693,7 +693,11 @@ C#. `spernerLtNotEqual` turns strict order into a checked refutation of
 equality, and `spernerEqIndicatorRightCongruence` shows an equality indicator
 does not change when its selected value is replaced by an equal value. These
 support the finite-range induction. The single-selected-index sum theorem is
-still the next missing arithmetic fact.
+now proved as `spernerFiniteSumEqIndicatorInRange`: when a selected value is in
+the finite range, its equality indicators sum to exactly one. The proof splits
+the range after the selected value, uses the successor-prefix result for the
+one matching position, and proves every later position contributes zero.
+Rust, C#, and the full verification gate accept this theorem.
 `SpernerMeshTriangleSideMarkedCountAt` isolates one chosen side position, and
 `spernerMeshTriangleMarkedCountAtIsThreeSideSum` proves that the three
 positions add to the full triangle count. The sequence

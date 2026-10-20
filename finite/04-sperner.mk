@@ -2906,6 +2906,262 @@
           sameBelowCount)))))
 )
 
+; No index below n equals n, so its equality indicators sum to zero.
+(def spernerFiniteSumEqIndicatorPrefixZero
+  (pi (count : Nat)
+    (Eq Nat
+      (SpernerFiniteSum
+        (lam (index : Nat)
+          (spernerIndicator (Eq Nat index count) (eqDec index count)))
+        count)
+      zero))
+  (lam (count : Nat)
+    (eqTrans Nat
+      (SpernerFiniteSum
+        (lam (index : Nat)
+          (spernerIndicator (Eq Nat index count) (eqDec index count)))
+        count)
+      (SpernerFiniteSum (lam (_ : Nat) zero) count)
+      zero
+      (spernerFiniteSumCongruenceBelowCount
+        (lam (index : Nat)
+          (spernerIndicator (Eq Nat index count) (eqDec index count)))
+        (lam (_ : Nat) zero)
+        count
+        (lam (index : Nat) (lam (below : (Lt index count))
+          (spernerIndicatorFalse
+            (Eq Nat index count) (eqDec index count)
+            (lam (same : (Eq Nat index count))
+              (spernerLtNotEqual index count below same))))))
+      (spernerFiniteSumZero count)))
+)
+
+; Adding the equality indicator at n turns the prefix total from zero to one.
+(def spernerFiniteSumEqIndicatorAtSuccessor
+  (pi (count : Nat)
+    (Eq Nat
+      (SpernerFiniteSum
+        (lam (index : Nat)
+          (spernerIndicator (Eq Nat index count) (eqDec index count)))
+        (succ count))
+      (succ zero)))
+  (lam (count : Nat)
+    (eqTrans Nat
+      (SpernerFiniteSum
+        (lam (index : Nat)
+          (spernerIndicator (Eq Nat index count) (eqDec index count)))
+        (succ count))
+      (add
+        (SpernerFiniteSum
+          (lam (index : Nat)
+            (spernerIndicator (Eq Nat index count) (eqDec index count)))
+          count)
+        (spernerIndicator (Eq Nat count count) (eqDec count count)))
+      (succ zero)
+      (refl Nat
+        (add
+          (SpernerFiniteSum
+            (lam (index : Nat)
+              (spernerIndicator (Eq Nat index count) (eqDec index count)))
+            count)
+          (spernerIndicator (Eq Nat count count) (eqDec count count))))
+      (eqTrans Nat
+        (add
+          (SpernerFiniteSum
+            (lam (index : Nat)
+              (spernerIndicator (Eq Nat index count) (eqDec index count)))
+            count)
+          (spernerIndicator (Eq Nat count count) (eqDec count count)))
+        (add zero
+          (spernerIndicator (Eq Nat count count) (eqDec count count)))
+        (succ zero)
+        (addCongLeft
+          (SpernerFiniteSum
+            (lam (index : Nat)
+              (spernerIndicator (Eq Nat index count) (eqDec index count)))
+            count)
+          zero
+          (spernerIndicator (Eq Nat count count) (eqDec count count))
+          (spernerFiniteSumEqIndicatorPrefixZero count))
+        (eqTrans Nat
+          (add zero
+            (spernerIndicator (Eq Nat count count) (eqDec count count)))
+          (add zero (succ zero))
+          (succ zero)
+          (addCongRight
+            (spernerIndicator (Eq Nat count count) (eqDec count count))
+            (succ zero) zero
+            (spernerEqIndicatorTrue count count (refl Nat count)))
+          (refl Nat (succ zero))))))
+)
+
+; In any finite range containing n, the equality indicator for n sums to one.
+(def spernerFiniteSumEqIndicatorInRange
+  (pi (selected : Nat) (pi (count : Nat)
+    (pi (bound : (Le (succ selected) count))
+      (Eq Nat
+        (SpernerFiniteSum
+          (lam (index : Nat)
+            (spernerIndicator (Eq Nat index selected)
+              (eqDec index selected)))
+          count)
+        (succ zero)))))
+  (lam (selected : Nat) (lam (count : Nat)
+    (lam (bound : (Le (succ selected) count))
+      (let (tail : Nat := (fst bound))
+        (let (countAsAppend :
+          (Eq Nat (add (succ selected) tail) count) :=
+          (snd bound))
+          (let (tailContributionZero :
+            (Eq Nat
+              (SpernerFiniteSum
+                (lam (offset : Nat)
+                  (spernerIndicator
+                    (Eq Nat (add (succ selected) offset) selected)
+                    (eqDec (add (succ selected) offset) selected)))
+                tail)
+              zero) :=
+            (eqTrans Nat
+              (SpernerFiniteSum
+                (lam (offset : Nat)
+                  (spernerIndicator
+                    (Eq Nat (add (succ selected) offset) selected)
+                    (eqDec (add (succ selected) offset) selected)))
+                tail)
+              (SpernerFiniteSum (lam (_ : Nat) zero) tail)
+              zero
+              (spernerFiniteSumCongruence
+                (lam (offset : Nat)
+                  (spernerIndicator
+                    (Eq Nat (add (succ selected) offset) selected)
+                    (eqDec (add (succ selected) offset) selected)))
+                (lam (_ : Nat) zero)
+                (lam (offset : Nat)
+                  (spernerIndicatorFalse
+                    (Eq Nat (add (succ selected) offset) selected)
+                    (eqDec (add (succ selected) offset) selected)
+                    (lam (same : (Eq Nat
+                      (add (succ selected) offset) selected))
+                      (spernerLtNotEqual selected
+                        (add (succ selected) offset)
+                        (pair (Lt selected (add (succ selected) offset))
+                          offset
+                          (refl Nat (add (succ selected) offset)))
+                        (eqSymm Nat (add (succ selected) offset)
+                          selected same)))))
+                tail)
+              (spernerFiniteSumZero tail)))
+            (eqTrans Nat
+              (SpernerFiniteSum
+                (lam (index : Nat)
+                  (spernerIndicator (Eq Nat index selected)
+                    (eqDec index selected)))
+                count)
+              (SpernerFiniteSum
+                (lam (index : Nat)
+                  (spernerIndicator (Eq Nat index selected)
+                    (eqDec index selected)))
+                (add (succ selected) tail))
+              (succ zero)
+              (eqSymm Nat
+                (SpernerFiniteSum
+                  (lam (index : Nat)
+                    (spernerIndicator (Eq Nat index selected)
+                      (eqDec index selected)))
+                  (add (succ selected) tail))
+                (SpernerFiniteSum
+                  (lam (index : Nat)
+                    (spernerIndicator (Eq Nat index selected)
+                      (eqDec index selected)))
+                  count)
+                (congr Nat Nat
+                  (lam (range : Nat)
+                    (SpernerFiniteSum
+                      (lam (index : Nat)
+                        (spernerIndicator (Eq Nat index selected)
+                          (eqDec index selected)))
+                      range))
+                  (add (succ selected) tail) count countAsAppend))
+              (eqTrans Nat
+                (SpernerFiniteSum
+                  (lam (index : Nat)
+                    (spernerIndicator (Eq Nat index selected)
+                      (eqDec index selected)))
+                  (add (succ selected) tail))
+                (add
+                  (SpernerFiniteSum
+                    (lam (index : Nat)
+                      (spernerIndicator (Eq Nat index selected)
+                        (eqDec index selected)))
+                    (succ selected))
+                  (SpernerFiniteSum
+                    (lam (offset : Nat)
+                      (spernerIndicator
+                        (Eq Nat (add (succ selected) offset) selected)
+                        (eqDec (add (succ selected) offset) selected)))
+                    tail))
+                (succ zero)
+                (spernerFiniteSumAppend
+                  (lam (index : Nat)
+                    (spernerIndicator (Eq Nat index selected)
+                      (eqDec index selected)))
+                  (succ selected) tail)
+                (eqTrans Nat
+                  (add
+                    (SpernerFiniteSum
+                      (lam (index : Nat)
+                        (spernerIndicator (Eq Nat index selected)
+                          (eqDec index selected)))
+                      (succ selected))
+                    (SpernerFiniteSum
+                      (lam (offset : Nat)
+                        (spernerIndicator
+                          (Eq Nat (add (succ selected) offset) selected)
+                          (eqDec (add (succ selected) offset) selected)))
+                      tail))
+                  (add (succ zero)
+                    (SpernerFiniteSum
+                      (lam (offset : Nat)
+                        (spernerIndicator
+                          (Eq Nat (add (succ selected) offset) selected)
+                          (eqDec (add (succ selected) offset) selected)))
+                      tail))
+                  (succ zero)
+                  (addCongLeft
+                    (SpernerFiniteSum
+                      (lam (index : Nat)
+                        (spernerIndicator (Eq Nat index selected)
+                          (eqDec index selected)))
+                      (succ selected))
+                    (succ zero)
+                    (SpernerFiniteSum
+                      (lam (offset : Nat)
+                        (spernerIndicator
+                          (Eq Nat (add (succ selected) offset) selected)
+                          (eqDec (add (succ selected) offset) selected)))
+                      tail)
+                    (spernerFiniteSumEqIndicatorAtSuccessor selected))
+                  (eqTrans Nat
+                    (add (succ zero)
+                      (SpernerFiniteSum
+                        (lam (offset : Nat)
+                          (spernerIndicator
+                            (Eq Nat (add (succ selected) offset) selected)
+                            (eqDec (add (succ selected) offset) selected)))
+                        tail))
+                    (add (succ zero) zero)
+                    (succ zero)
+                    (addCongRight
+                      (SpernerFiniteSum
+                        (lam (offset : Nat)
+                          (spernerIndicator
+                            (Eq Nat (add (succ selected) offset) selected)
+                            (eqDec (add (succ selected) offset) selected)))
+                        tail)
+                      zero (succ zero) tailContributionZero)
+                    (refl Nat (succ zero))))))))))
+)))
+
 ; Replacing three summands by equal values preserves their nested sum.
 (def spernerThreeTermSumCongruence
   (pi (firstZero : Nat) (pi (firstOne : Nat) (pi (firstTwo : Nat)
