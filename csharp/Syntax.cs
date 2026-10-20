@@ -1060,7 +1060,72 @@ public static class Syntax
         if (goal is null || goal.Value.Head is not RawTerm.Atom("Le"))
             throw new KernelException("omega supports Nat Le goals with one closed numeric gap");
         RawTerm Atom(string name) => new RawTerm.Atom(name);
+        var edges = new List<(RawTerm From, RawTerm To, string Proof)>();
         foreach (LocalFact fact in facts.AsEnumerable().Reverse())
+        {
+            if (edges.Count >= 64) break;
+            bool visible = fact.Depth == 0
+                ? !scope.Contains(fact.Name)
+                : fact.Depth <= scope.Count && scope[fact.Depth - 1] == fact.Name
+                    && !scope.Skip(fact.Depth).Contains(fact.Name)
+                    && (fact.RawType is null || !scope.Skip(fact.Depth).Any(name => RawContainsFreeAtom(fact.RawType, name)));
+            if (!visible || fact.RawType is null) continue;
+            var relation = RawBinaryArgs(fact.RawType);
+            if (relation is null || relation.Value.Head is not RawTerm.Atom("Le")) continue;
+            edges.Add((relation.Value.Left, relation.Value.Right, fact.Name));
+        }
+        var nodes = new List<RawTerm> { goal.Value.Left, goal.Value.Right };
+        foreach (var edge in edges)
+        {
+            if (!nodes.Contains(edge.From)) nodes.Add(edge.From);
+            if (!nodes.Contains(edge.To)) nodes.Add(edge.To);
+        }
+        int start = nodes.FindIndex(node => node.Equals(goal.Value.Left));
+        int finish = nodes.FindIndex(node => node.Equals(goal.Value.Right));
+        var visited = new bool[nodes.Count];
+        int?[] previousNode = new int?[nodes.Count];
+        int?[] previousEdge = new int?[nodes.Count];
+        var queue = new List<int> { start };
+        visited[start] = true;
+        for (int cursor = 0; cursor < queue.Count && !visited[finish]; cursor++)
+        {
+            int current = queue[cursor];
+            for (int edgeIndex = 0; edgeIndex < edges.Count; edgeIndex++)
+            {
+                if (!edges[edgeIndex].From.Equals(nodes[current])) continue;
+                int next = nodes.FindIndex(node => node.Equals(edges[edgeIndex].To));
+                if (next < 0 || visited[next]) continue;
+                visited[next] = true;
+                previousNode[next] = current;
+                previousEdge[next] = edgeIndex;
+                queue.Add(next);
+            }
+        }
+        if (visited[finish] && finish != start)
+        {
+            var path = new List<int>();
+            int current = finish;
+            while (current != start && previousNode[current] is int prior && previousEdge[current] is int edgeIndex)
+            {
+                path.Add(edgeIndex);
+                current = prior;
+            }
+            path.Reverse();
+            if (path.Count > 0)
+            {
+                RawTerm proof = Atom(edges[path[^1]].Proof);
+                for (int pathIndex = path.Count - 2; pathIndex >= 0; pathIndex--)
+                {
+                    var edge = edges[path[pathIndex]];
+                    RawTerm[] arguments = [edge.From, edge.To, goal.Value.Right, Atom(edge.Proof), proof];
+                    proof = arguments.Aggregate<RawTerm, RawTerm>(Atom("leTrans"),
+                        (function, argument) => new RawTerm.Seq([Atom("app"), function, argument]));
+                }
+                try { return ElabProof(proof, expected, new List<string>(scope), new List<LocalFact>(facts)); }
+                catch (KernelException) { }
+            }
+        }
+        foreach (LocalFact fact in facts.AsEnumerable().Reverse().Take(64))
         {
             if (fact.RawType is null) continue;
             var premise = RawBinaryArgs(fact.RawType);

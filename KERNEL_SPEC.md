@@ -182,12 +182,12 @@ reduce to `rfl`; successful order goals use the previously declared
 `leAddRight` theorem with a computed Nat witness; successful divisibility
 goals include a computed quotient and multiplication equality. False and
 unsupported goals fail elaboration.
-The Rust and C# elaborators also accept `(omega)` for a Nat `Le` goal when a
-visible `Le` fact shares one endpoint with the goal and the remaining gap is
-closed numeric arithmetic. It composes that fact with `leTrans` and a
-`norm_num` certificate. This is a one-step bounded fragment of Presburger
-reasoning, not a complete `omega` procedure; all generated terms are checked
-by the ordinary kernel.
+The Rust and C# elaborators also accept `(omega)` for Nat `Le` goals. It first
+searches up to 64 visible local facts for a path of `Le` hypotheses and composes it with checked
+`leTrans` applications. If that fails, it can compose one visible fact with a
+closed numeric gap certified by `norm_num`. This is a bounded fragment of
+Presburger reasoning, not a complete `omega` procedure; all generated terms
+are checked by the ordinary kernel.
 This bounded evaluator is untrusted certificate construction: it changes no
 kernel rule, and the kernel checks the resulting proof term. Shared examples
 cover addition, multiplication, exponentiation, truncated subtraction, compound operands, non-strict

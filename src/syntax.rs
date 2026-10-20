@@ -1488,7 +1488,73 @@ fn elab_omega_proof(
             return Err("omega supports Nat Le goals with one closed numeric gap".into());
         }
         let atom = |name: &str| RawTerm::Atom(name.into());
+        let mut edges: Vec<(RawTerm, RawTerm, String)> = Vec::new();
         for fact in facts.iter().rev() {
+            if edges.len() >= 64 { break; }
+            let visible = if fact.depth == 0 {
+                !scope.iter().any(|name| name == &fact.name)
+            } else {
+                fact.depth <= scope.len()
+                    && scope[fact.depth - 1] == fact.name
+                    && !scope[fact.depth..].iter().any(|name| name == &fact.name)
+                    && fact.raw_ty.as_ref().is_none_or(|ty|
+                        !scope[fact.depth..].iter().any(|name| raw_contains_free_atom(ty, name)))
+            };
+            if !visible { continue; }
+            let Some(fact_raw) = fact.raw_ty.as_ref() else { continue; };
+            let Some((fact_head, fact_left, fact_right)) = raw_binary_args(fact_raw) else { continue; };
+            if matches!(fact_head, RawTerm::Atom(h) if h == "Le") {
+                edges.push((fact_left.clone(), fact_right.clone(), fact.name.clone()));
+            }
+        }
+        let mut nodes = vec![goal_left.clone(), goal_right.clone()];
+        for (from, to, _) in &edges {
+            if !nodes.contains(from) { nodes.push(from.clone()); }
+            if !nodes.contains(to) { nodes.push(to.clone()); }
+        }
+        let start = nodes.iter().position(|node| node == goal_left).unwrap();
+        let finish = nodes.iter().position(|node| node == goal_right).unwrap();
+        let mut previous: Vec<Option<(usize, usize)>> = vec![None; nodes.len()];
+        let mut visited = vec![false; nodes.len()];
+        let mut queue = vec![start];
+        visited[start] = true;
+        let mut cursor = 0;
+        while cursor < queue.len() && !visited[finish] {
+            let current = queue[cursor];
+            cursor += 1;
+            for (edge_index, (from, to, _)) in edges.iter().enumerate() {
+                if from != &nodes[current] { continue; }
+                let Some(next) = nodes.iter().position(|node| node == to) else { continue; };
+                if !visited[next] {
+                    visited[next] = true;
+                    previous[next] = Some((current, edge_index));
+                    queue.push(next);
+                }
+            }
+        }
+        if visited[finish] && finish != start {
+            let mut path = Vec::new();
+            let mut current = finish;
+            while current != start {
+                let Some((prior, edge_index)) = previous[current] else { break; };
+                path.push(edge_index);
+                current = prior;
+            }
+            path.reverse();
+            if !path.is_empty() {
+                let mut proof = atom(&edges[*path.last().unwrap()].2);
+                for edge_index in path[..path.len() - 1].iter().rev() {
+                    let (from, mid, name) = &edges[*edge_index];
+                    let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+                    let apply = |f: RawTerm, args: Vec<RawTerm>| args.into_iter().fold(f, app);
+                    proof = apply(atom("leTrans"), vec![from.clone(), mid.clone(), goal_right.clone(), atom(name), proof]);
+                }
+                if let Ok(term) = elab_proof(&proof, expected, &mut scope.clone(), &mut facts.clone()) {
+                    return Ok(term);
+                }
+            }
+        }
+        for fact in facts.iter().rev().take(64) {
             let Some(fact_raw) = fact.raw_ty.as_ref() else { continue; };
             let Some((fact_head, fact_left, fact_right)) = raw_binary_args(fact_raw) else { continue; };
             if !matches!(fact_head, RawTerm::Atom(h) if h == "Le") { continue; }
