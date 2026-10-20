@@ -461,9 +461,11 @@ value-respecting zero-size witnesses for the recursive induction base cases.
 target size. `graphValueRamseySuccessorRow` performs the induction over the
 independent target size for a successor clique target; its checked transport
 uses the recursive bound equation and an explicit proof that adding two on the
-left increments a natural number twice. The outer induction over clique sizes
-and the final
-`FiniteRamseyStatement` theorem remain to be proved.
+left increments a natural number twice. `graphValueRamseyBound` carries out
+the outer induction over clique sizes, and `finiteRamseyTheorem` supplies the
+recursive bound as `N` and proves `FiniteRamseyStatement`. The graph input
+includes explicit decisions for adjacency, matching the constructive finite
+graph interface.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

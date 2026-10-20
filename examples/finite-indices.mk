@@ -8280,3 +8280,38 @@
         s)))
 )
 )
+
+; The outer induction combines the zero row and every successor row.
+(def graphValueRamseyBound
+  (pi (r : Nat) (pi (s : Nat) (GraphValueRamseyAtBound r s)))
+  (lam (r : Nat) (lam (s : Nat)
+    (app
+      (natRec
+        (lam (i : Nat) (pi (j : Nat) (GraphValueRamseyAtBound i j)))
+        graphValueRamseyZeroRow
+        (lam (i : Nat)
+          (lam (previousRow : (pi (j : Nat) (GraphValueRamseyAtBound i j)))
+            (graphValueRamseySuccessorRow i previousRow)))
+        r)
+      s)))
+)
+
+; The finite Ramsey theorem with the recursive bound as its witness N.
+(def finiteRamseyTheorem
+  (pi (r : Nat) (pi (s : Nat) (FiniteRamseyStatement r s)))
+  (lam (r : Nat) (lam (s : Nat)
+    (lam (rPositive : (Lt zero r))
+      (lam (sPositive : (Lt zero s))
+        (pair (Sigma (N : Nat)
+          (pi (G : (GraphAdjacency N))
+            (pi (simple : (GraphSimple N G))
+              (pi (decision : (GraphAdjacencyDecision N G))
+                (GraphRamseyConclusion N G simple r s)))))
+          (finiteRamseyBound r s)
+          (lam (G : (GraphAdjacency (finiteRamseyBound r s)))
+            (lam (simple : (GraphSimple (finiteRamseyBound r s) G))
+              (lam (decision : (GraphAdjacencyDecision (finiteRamseyBound r s) G))
+                (graphValueRamseyForget
+                  (finiteRamseyBound r s) G simple r s
+                  (graphValueRamseyBound r s G simple decision))))))))))
+)
