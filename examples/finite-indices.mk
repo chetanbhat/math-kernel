@@ -2968,3 +2968,107 @@
       (finOneValue i)
       (eqSymm Nat (finValue (succ zero) j) zero (finOneValue j)))))
 )
+
+; The constant vertex choice supplies the one-index function.
+(def graphCliqueOneVertices
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (v : (Fin n))
+    (FinFunction (succ zero) (Fin n)))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (v : (Fin n))
+    (lam (i : (Fin (succ zero))) v))))
+)
+
+; The one-index constant choice is injective because its domain has one value.
+(def graphCliqueOneInjective
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (v : (Fin n))
+    (FinInjective (succ zero) n (graphCliqueOneVertices n G v)))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (v : (Fin n))
+    (lam (i : (Fin (succ zero))) (lam (j : (Fin (succ zero)))
+      (lam (same : (Eq Nat
+        (finValue n (graphCliqueOneVertices n G v i))
+        (finValue n (graphCliqueOneVertices n G v j))))
+        (finOneEqual i j)))))))
+)
+
+; Distinct indices cannot occur among the one chosen vertex.
+(def graphCliqueOneEdges
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (v : (Fin n))
+    (pi (i : (Fin (succ zero))) (pi (j : (Fin (succ zero)))
+      (pi (different : (Not (Eq Nat
+        (finValue (succ zero) i) (finValue (succ zero) j))))
+        (G (graphCliqueOneVertices n G v i)
+           (graphCliqueOneVertices n G v j))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (v : (Fin n))
+    (lam (i : (Fin (succ zero))) (lam (j : (Fin (succ zero)))
+      (lam (different : (Not (Eq Nat
+        (finValue (succ zero) i) (finValue (succ zero) j))))
+        (emptyRec (G v v) (different (finOneEqual i j))))))))))
+
+; The one-vertex injection and clique condition packaged together.
+(def GraphCliqueOneCertificate
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (v : (Fin n)) (Prop))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (v : (Fin n))
+    (Sigma (injective :
+      (FinInjective (succ zero) n (graphCliqueOneVertices n G v)))
+      (pi (i : (Fin (succ zero))) (pi (j : (Fin (succ zero)))
+        (pi (different : (Not (Eq Nat
+          (finValue (succ zero) i) (finValue (succ zero) j))))
+          (G (graphCliqueOneVertices n G v i)
+             (graphCliqueOneVertices n G v j)))))))))
+)
+
+(def graphCliqueOne
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (v : (Fin n))
+    (GraphClique n G (succ zero)))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (v : (Fin n))
+    (pair (GraphClique n G (succ zero))
+      (graphCliqueOneVertices n G v)
+      (pair (GraphCliqueOneCertificate n G v)
+        (graphCliqueOneInjective n G v)
+        (graphCliqueOneEdges n G v))))))
+)
+
+; A chosen vertex forms an independent set on one index.
+(def graphIndependentOne
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (v : (Fin n))
+    (GraphIndependentSet n G (succ zero)))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (v : (Fin n))
+    (pair (GraphIndependentSet n G (succ zero))
+      (graphCliqueOneVertices n G v)
+      (pair
+        (Sigma (injective :
+          (FinInjective (succ zero) n (graphCliqueOneVertices n G v)))
+          (pi (i : (Fin (succ zero))) (pi (j : (Fin (succ zero)))
+            (pi (different : (Not (Eq Nat
+              (finValue (succ zero) i) (finValue (succ zero) j))))
+              (Not (G (graphCliqueOneVertices n G v i)
+                      (graphCliqueOneVertices n G v j)))))))
+        (graphCliqueOneInjective n G v)
+        (lam (i : (Fin (succ zero))) (lam (j : (Fin (succ zero)))
+          (lam (different : (Not (Eq Nat
+            (finValue (succ zero) i) (finValue (succ zero) j))))
+            (emptyRec (Not (G v v)) (different (finOneEqual i j))))))))))
+))
+
+; A chosen vertex proves the Ramsey conclusion when the clique target is one.
+(def graphRamseyOneClique
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G)) (pi (s : Nat) (pi (v : (Fin n))
+      (GraphRamseyConclusion n G simple (succ zero) s))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (simple : (GraphSimple n G)) (lam (s : Nat) (lam (v : (Fin n))
+      (inl (Sum (GraphClique n G (succ zero))
+                (GraphIndependentSet n G s))
+        (graphCliqueOne n G v)))))))
+)
+
+; A chosen vertex proves the Ramsey conclusion when the independent target is one.
+(def graphRamseyOneIndependent
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G)) (pi (r : Nat) (pi (v : (Fin n))
+      (GraphRamseyConclusion n G simple r (succ zero)))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (simple : (GraphSimple n G)) (lam (r : Nat) (lam (v : (Fin n))
+      (inr (Sum (GraphClique n G r)
+                (GraphIndependentSet n G (succ zero)))
+        (graphIndependentOne n G v)))))))
+)

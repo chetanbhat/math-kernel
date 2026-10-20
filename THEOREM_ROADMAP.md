@@ -233,9 +233,13 @@ and `graphIndependentRestrict` prove the matching restriction theorem for
 independent sets. `finOneValue` proves that every index below one has numeric value zero, by
 splitting an index below `0+1` into the impossible below-zero case or the final
 value zero. `finOneEqual` derives that any two such indices have equal values.
-Rust and C# check both proofs. They are finite-index facts for future size-one
-graph witnesses; graph-neighborhood
-lemmas and the positive-parameter Ramsey induction remain outstanding.
+Rust and C# check both proofs. `graphCliqueOneVertices`,
+`graphCliqueOneInjective`, and `graphCliqueOneEdges` construct an injective
+one-vertex clique from any chosen graph vertex; `graphCliqueOne` packages it.
+`graphIndependentOne` gives the matching independent set, and
+`graphRamseyOneClique` / `graphRamseyOneIndependent` prove the disjunction
+whenever a vertex is supplied and either target size is one. The positive
+parameter Ramsey induction and its neighborhood lemmas remain outstanding.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
