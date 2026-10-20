@@ -1054,6 +1054,62 @@
 )
 )
 
+; The side opposite color two therefore uses only colors zero and one.
+; This is the first boundary fact needed for the transition parity count.
+(def spernerBoundarySideOppositeTwoUsesZeroOrOne
+  (pi (n : Nat)
+    (pi (labels : (SpernerVertexLabeling n))
+      (pi (boundary : (SpernerBoundaryIncidence n))
+        (pi (proper : (SpernerProperBoundaryLabeling n labels boundary))
+          (pi (vertex : (Fin n))
+            (pi (onSide : (boundary vertex spernerCornerTwo))
+              (Sum
+                (Eq Nat (spernerColorValue (app labels (finValue n vertex))) zero)
+                (Eq Nat (spernerColorValue (app labels (finValue n vertex))) (succ zero)))))))))
+  (lam (n : Nat) (lam (labels : (SpernerVertexLabeling n))
+    (lam (boundary : (SpernerBoundaryIncidence n))
+      (lam (proper : (SpernerProperBoundaryLabeling n labels boundary))
+        (lam (vertex : (Fin n)) (lam (onSide : (boundary vertex spernerCornerTwo))
+          (sumRec
+            (lam (_cases : (SpernerValueCases
+              (spernerColorValue (app labels (finValue n vertex)))))
+              (Sum
+                (Eq Nat (spernerColorValue (app labels (finValue n vertex))) zero)
+                (Eq Nat (spernerColorValue (app labels (finValue n vertex))) (succ zero))))
+            (lam (isZero : (Eq Nat
+              (spernerColorValue (app labels (finValue n vertex))) zero))
+              (inl
+                (Sum
+                  (Eq Nat (spernerColorValue (app labels (finValue n vertex))) zero)
+                  (Eq Nat (spernerColorValue (app labels (finValue n vertex))) (succ zero)))
+                isZero))
+            (lam (tail : (Sum
+              (Eq Nat (spernerColorValue (app labels (finValue n vertex))) (succ zero))
+              (Eq Nat (spernerColorValue (app labels (finValue n vertex))) (succ (succ zero)))))
+              (sumRec
+                (lam (_tail : (Sum
+                  (Eq Nat (spernerColorValue (app labels (finValue n vertex))) (succ zero))
+                  (Eq Nat (spernerColorValue (app labels (finValue n vertex))) (succ (succ zero)))))
+                  (Sum
+                    (Eq Nat (spernerColorValue (app labels (finValue n vertex))) zero)
+                    (Eq Nat (spernerColorValue (app labels (finValue n vertex))) (succ zero))))
+                (lam (isOne : (Eq Nat
+                  (spernerColorValue (app labels (finValue n vertex))) (succ zero)))
+                  (inr
+                    (Sum
+                      (Eq Nat (spernerColorValue (app labels (finValue n vertex))) zero)
+                      (Eq Nat (spernerColorValue (app labels (finValue n vertex))) (succ zero)))
+                    isOne))
+                (lam (isTwo : (Eq Nat
+                  (spernerColorValue (app labels (finValue n vertex))) (succ (succ zero))))
+                  (emptyRec
+                    (Sum
+                      (Eq Nat (spernerColorValue (app labels (finValue n vertex))) zero)
+                      (Eq Nat (spernerColorValue (app labels (finValue n vertex))) (succ zero)))
+                    (((proper vertex spernerCornerTwo) onSide) isTwo)))
+                tail))
+            (spernerColorValueCases (app labels (finValue n vertex)))))))))))
+
 ; A finite incidence system: each triangle has three vertex and edge slots;
 ; each edge has two endpoint slots. The parity theorem will add incidence laws.
 (def SpernerTriangleVertexSystem

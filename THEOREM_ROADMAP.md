@@ -533,7 +533,13 @@ uniqueness excluding any additional side. `SpernerFiniteMesh` carries this
 contract together with the vertex, edge, and endpoint systems. This classifies
 edge multiplicity but does not identify the one-incidence edges with the
 simplex boundary, or prove the boundary transition count and global parity
-result.
+result. `spernerBoundarySideOppositeTwoUsesZeroOrOne` now derives one local
+boundary consequence from the stated proper-labeling condition: vertices on
+the side opposite color two can only have colors zero or one. It uses the
+checked three-color classification and eliminates color two with the boundary
+exclusion rule. This is groundwork for counting color transitions along that
+side; it does not yet prove the transition count is odd or establish Sperner's
+global conclusion.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
