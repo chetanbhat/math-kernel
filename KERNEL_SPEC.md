@@ -197,8 +197,9 @@ The tactic cannot add axioms or bypass checking: every proof
 still goes through ordinary elaboration and the kernel. Regression cases
 cover commutativity, distributive expansion, numeral coefficients, small
 closed powers, expanded cubic binomial and power-of-product identities in the
-generated arithmetic example, the power bound, and a false polynomial
-identity.
+generated arithmetic example, and use `ring` as one checked subproof in the
+generated strict-to-nonstrict order theorem. They also cover the power bound
+and a false polynomial identity.
 The Rust and C# surface elaborators accept `(calc (step MID PROOF)...
 (done PROOF))`, lowering an equality chain to nested checked transitivity.
 For a binary relation, `(calc (via TRANSITIVITY)... )` accepts the same step

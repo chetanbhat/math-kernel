@@ -10,110 +10,16 @@
   (pi (a : Nat) (pi (b : Nat) (Le b (add a b))))
   (lam (a : Nat) (lam (b : Nat) (pair (Le b (add a b)) a (addComm b a)))))
 
-; Strict order implies non-strict order.
+; Strict order implies non-strict order, using the checked ring tactic
+; for the additive witness rearrangement.
 (def ltToLe
   (pi (a : Nat) (pi (b : Nat) (pi (h : (Lt a b)) (Le a b))))
-  (lam (a : Nat)
-    (lam (b : Nat)
-      (lam (h : (Lt a b))
-        (pair
-          (Le a b)
-          (succ (fst h))
-          (eqTrans
-            Nat
-            (add a (succ (fst h)))
-            (add (succ a) (fst h))
-            b
-            (eqTrans
-              Nat
-              (add a (succ (fst h)))
-              (add 1 (add (fst h) a))
-              (add (succ a) (fst h))
-              (eqTrans
-                Nat
-                (add a (succ (fst h)))
-                (add a (succ (fst h)))
-                (add 1 (add (fst h) a))
-                (addCongLeft a a (succ (fst h)) (refl Nat a))
-                (eqTrans
-                  Nat
-                  (add a (succ (fst h)))
-                  (add a (add 1 (fst h)))
-                  (add 1 (add (fst h) a))
-                  (addCongRight
-                    (succ (fst h))
-                    (add 1 (fst h))
-                    a
-                    (eqTrans
-                      Nat
-                      (succ (fst h))
-                      (add (fst h) 1)
-                      (add 1 (fst h))
-                      (addCongLeft (fst h) (fst h) 1 (refl Nat (fst h)))
-                      (addComm (fst h) 1)))
-                  (eqTrans
-                    Nat
-                    (add a (add 1 (fst h)))
-                    (add 1 (add a (fst h)))
-                    (add 1 (add (fst h) a))
-                    (eqTrans
-                      Nat
-                      (add a (add 1 (fst h)))
-                      (add (add a 1) (fst h))
-                      (add 1 (add a (fst h)))
-                      (eqSymm
-                        Nat
-                        (add (add a 1) (fst h))
-                        (add a (add 1 (fst h)))
-                        (addAssoc a 1 (fst h)))
-                      (eqTrans
-                        Nat
-                        (add (add a 1) (fst h))
-                        (add (add 1 a) (fst h))
-                        (add 1 (add a (fst h)))
-                        (addCongLeft (add a 1) (add 1 a) (fst h) (addComm a 1))
-                        (addAssoc 1 a (fst h))))
-                    (addCongRight (add a (fst h)) (add (fst h) a) 1 (addComm a (fst h))))))
-              (eqSymm
-                Nat
-                (add (succ a) (fst h))
-                (add 1 (add (fst h) a))
-                (eqTrans
-                  Nat
-                  (add (succ a) (fst h))
-                  (add (add 1 a) (fst h))
-                  (add 1 (add (fst h) a))
-                  (addCongLeft
-                    (succ a)
-                    (add 1 a)
-                    (fst h)
-                    (eqTrans
-                      Nat
-                      (succ a)
-                      (add a 1)
-                      (add 1 a)
-                      (addCongLeft a a 1 (refl Nat a))
-                      (addComm a 1)))
-                  (eqTrans
-                    Nat
-                    (add (add 1 a) (fst h))
-                    (add (add 1 a) (fst h))
-                    (add 1 (add (fst h) a))
-                    (addCongRight (fst h) (fst h) (add 1 a) (refl Nat (fst h)))
-                    (eqTrans
-                      Nat
-                      (add (add 1 a) (fst h))
-                      (add 1 (add a (fst h)))
-                      (add 1 (add (fst h) a))
-                      (addAssoc 1 a (fst h))
-                      (eqTrans
-                        Nat
-                        (add 1 (add a (fst h)))
-                        (add 1 (add (fst h) a))
-                        (add 1 (add (fst h) a))
-                        (addCongRight (add a (fst h)) (add (fst h) a) 1 (addComm a (fst h)))
-                        (refl Nat (add 1 (add (fst h) a)))))))))
-            (snd h)))))))
+  (intro
+    (intro
+      (intro
+        (change
+          (Prop.Exists (k : Nat) (Eq Nat (add a k) b))
+          (exists (succ (fst h)) (trans (add (succ a) (fst h)) ring (snd h))))))))
 
 ; a < a+1.
 (def ltSuccSelf (pi (a : Nat) (Lt a (succ a))) (lam (a : Nat) (leRefl (succ a))))

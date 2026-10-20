@@ -177,6 +177,10 @@ require("Generated arithmetic examples use the paired ring tactic",
 require("Generated arithmetic powers exercise polynomial normalization",
         (ROOT / "examples/prime-factorization.mk").read_text(),
         "ringPowerBinomialCube", "ringPowerProductCube")
+prime_factorization = (ROOT / "examples/prime-factorization.mk").read_text()
+lt_to_le = prime_factorization.split("(def ltToLe", 1)[1].split("(def ltSuccSelf", 1)[0]
+require("Arithmetic theorem composes ring with its witness proof", lt_to_le,
+        "(trans (add (succ a) (fst h)) ring (snd h))")
 require("Rust strong-induction application sugar", rust,
         "fn elab_strong_induction_proof(", 'h == "strong_induction"',
         'let strong_name = if is_prop', '"strongInductionProp"', '"strongInduction"',

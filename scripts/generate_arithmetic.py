@@ -501,9 +501,16 @@ def order_algebra():
     nnn=nn+[(c,'Nat')]
     emit('leAddRight',nn,le(a,add(a,b)),app('pair',le(a,add(a,b)),b,refl(add(a,b))),'a <= a+b.')
     emit('leAddLeft',nn,le(b,add(a,b)),app('pair',le(b,add(a,b)),a,app('addComm',b,a)),'b <= a+b.')
-    d=app('fst','h')
-    e=trans(add(a,succ(d)),add(succ(a),d),b,ring(add(a,succ(d)),add(succ(a),d)),app('snd','h'))
-    emit('ltToLe',nn+[('h',lt(a,b))],le(a,b),app('pair',le(a,b),succ(d),e),'Strict order implies non-strict order.')
+    out.append('''; Strict order implies non-strict order, using the checked ring tactic
+; for the additive witness rearrangement.
+(def ltToLe
+  (pi (a : Nat) (pi (b : Nat) (pi (h : (Lt a b)) (Le a b))))
+  (intro (intro (intro
+    (change (Prop.Exists (k : Nat) (Eq Nat (add a k) b))
+      (exists (succ (fst h))
+        (trans (add (succ a) (fst h)) ring (snd h))))))))
+
+''')
     emit('ltSuccSelf',[(a,'Nat')],lt(a,succ(a)),app('leRefl',succ(a)),'a < a+1.')
     emit('ltLeTrans',nn+[(c,'Nat'),('ab',lt(a,b)),('bc',le(b,c))],lt(a,c),
       app('leTrans',succ(a),b,c,'ab','bc'),'Compose a strict and a non-strict comparison.')
