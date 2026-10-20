@@ -2778,6 +2778,69 @@
                   columns)))))
         rows)))))
 
+; Split a finite sum into a prefix and the following interval.
+(def spernerFiniteSumAppend
+  (pi (values : (pi (index : Nat) Nat))
+    (pi (start : Nat) (pi (length : Nat)
+      (Eq Nat
+        (SpernerFiniteSum values (add start length))
+        (add
+          (SpernerFiniteSum values start)
+          (SpernerFiniteSum
+            (lam (offset : Nat) (values (add start offset))) length))))))
+  (lam (values : (pi (index : Nat) Nat))
+    (lam (start : Nat) (lam (length : Nat)
+      (natRec
+        (lam (partLength : Nat)
+          (Eq Nat
+            (SpernerFiniteSum values (add start partLength))
+            (add
+              (SpernerFiniteSum values start)
+              (SpernerFiniteSum
+                (lam (offset : Nat) (values (add start offset))) partLength))))
+        (refl Nat (SpernerFiniteSum values start))
+        (lam (offset : Nat)
+          (lam (previous :
+            (Eq Nat
+              (SpernerFiniteSum values (add start offset))
+              (add
+                (SpernerFiniteSum values start)
+                (SpernerFiniteSum
+                  (lam (position : Nat) (values (add start position)))
+                  offset))))
+            (eqTrans Nat
+              (add
+                (SpernerFiniteSum values (add start offset))
+                (values (add start offset)))
+              (add
+                (add (SpernerFiniteSum values start)
+                  (SpernerFiniteSum
+                    (lam (position : Nat)
+                      (values (add start position))) offset))
+                (values (add start offset)))
+              (add
+                (SpernerFiniteSum values start)
+                (add
+                  (SpernerFiniteSum
+                    (lam (position : Nat)
+                      (values (add start position))) offset)
+                  (values (add start offset))))
+              (addCongLeft
+                (SpernerFiniteSum values (add start offset))
+                (add
+                  (SpernerFiniteSum values start)
+                  (SpernerFiniteSum
+                    (lam (position : Nat)
+                      (values (add start position))) offset))
+                (values (add start offset)) previous)
+              (addAssoc
+                (SpernerFiniteSum values start)
+                (SpernerFiniteSum
+                  (lam (position : Nat)
+                    (values (add start position))) offset)
+                (values (add start offset))))))
+        length)))))
+
 (def spernerFiniteSumCongruenceBelowCount
   (pi (left : (pi (index : Nat) Nat))
     (pi (right : (pi (index : Nat) Nat))

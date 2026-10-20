@@ -680,7 +680,10 @@ inside the kernel, that finite sums preserve pointwise addition.
 `spernerFiniteSumFubini` proves that a finite rectangular table has the same
 total when summed by rows first or columns first. Both results are checked by
 Rust and C# and provide the sum reordering machinery for the next incidence
-step. `spernerFiniteSumOnes` also proves that summing one for every entry
+step. `spernerFiniteSumAppend` splits a finite sum into a prefix and the
+following interval, so an induction can isolate its selected index at a
+prefix boundary. Rust and C# check this theorem too.
+`spernerFiniteSumOnes` also proves that summing one for every entry
 returns the number of entries, a useful base case for counting selected
 incidences. `spernerIndicatorTrue` and `spernerIndicatorFalse` show that a
 checked proof or refutation forces a decidable indicator to one or zero;
