@@ -556,6 +556,14 @@ has a boundary cycle with those incidences. With these lemmas, the side rules
 now force the correct label at all three pairwise corner intersections. The
 next step is to represent each outer side as a finite edge-and-vertex path and
 prove the odd transition count along the path from its endpoint colors.
+`SpernerBoundarySidePath` now defines such a path contract: it names the two
+endpoint corners, supplies finite vertex and edge sequences, requires the
+vertices to lie on the selected side, requires consecutive vertices to match
+the listed edge endpoints, disallows repeated edges, and carries a checked
+exactly-one-incidence certificate for every listed edge. These conditions
+make an explicit side path available to a later parity proof; they are not
+yet derived from the finite mesh's edge list, and they do not prove transition
+oddness.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

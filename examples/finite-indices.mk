@@ -9738,6 +9738,138 @@
               (Eq Nat (finValue vertexCount right)
                 (finValue vertexCount (app (endpoints edge) spernerEndpointZero))))))))))))
 
+; A boundary-side walk starts and ends at its prescribed simplex corners.
+(def SpernerBoundaryPathEndpointLaw
+  (pi (vertexCount : Nat) (pi (pathLength : Nat)
+    (pi (vertices : (pi (position : Nat) (Fin vertexCount)))
+      (pi (start : (Fin vertexCount)) (pi (finish : (Fin vertexCount)) Prop)))))
+  (lam (vertexCount : Nat) (lam (pathLength : Nat)
+    (lam (vertices : (pi (position : Nat) (Fin vertexCount)))
+      (lam (start : (Fin vertexCount)) (lam (finish : (Fin vertexCount))
+        (And
+          (Eq Nat (finValue vertexCount (vertices zero))
+            (finValue vertexCount start))
+          (Eq Nat (finValue vertexCount (vertices pathLength))
+            (finValue vertexCount finish))))))))
+)
+
+; Every listed path vertex belongs to the selected boundary side.
+(def SpernerBoundaryPathVertexLaw
+  (pi (vertexCount : Nat) (pi (pathLength : Nat)
+    (pi (vertices : (pi (position : Nat) (Fin vertexCount)))
+      (pi (boundary : (SpernerBoundaryIncidence vertexCount))
+        (pi (missingColor : SpernerColor) Prop)))))
+  (lam (vertexCount : Nat) (lam (pathLength : Nat)
+    (lam (vertices : (pi (position : Nat) (Fin vertexCount)))
+      (lam (boundary : (SpernerBoundaryIncidence vertexCount))
+        (lam (missingColor : SpernerColor)
+          (pi (position : (Fin (succ pathLength)))
+            (boundary
+              (vertices (finValue (succ pathLength) position))
+              missingColor)))))))
+)
+
+; Each consecutive vertex pair is joined by its listed edge.
+(def SpernerBoundaryPathEdgeLaw
+  (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (vertexCount : Nat) (pi (pathLength : Nat)
+      (pi (triangleEdges :
+        (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (pi (endpoints :
+          (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (pi (vertices : (pi (position : Nat) (Fin vertexCount)))
+            (pi (edges : (pi (position : Nat) (Fin edgeCount))) Prop))))))))
+  (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (vertexCount : Nat) (lam (pathLength : Nat)
+      (lam (triangleEdges :
+        (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (lam (endpoints :
+          (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (lam (vertices : (pi (position : Nat) (Fin vertexCount)))
+            (lam (edges : (pi (position : Nat) (Fin edgeCount)))
+              (pi (position : (Fin pathLength))
+                (SpernerEdgeEndpointsMatch edgeCount vertexCount endpoints
+                  (edges (finValue pathLength position))
+                  (vertices (finValue pathLength position))
+                  (vertices (succ (finValue pathLength position))))))))))))
+))
+
+; Every listed path edge has a certificate that it has exactly one incident
+; triangle side in the mesh.
+(def SpernerBoundaryPathEdgeIncidenceCertificates
+  (pi (triangleCount : Nat) (pi (edgeCount : Nat) (pi (pathLength : Nat)
+    (pi (triangleEdges :
+      (SpernerTriangleEdgeSystem triangleCount edgeCount))
+      (pi (edges : (pi (position : Nat) (Fin edgeCount))) (Type 0))))))
+  (lam (triangleCount : Nat) (lam (edgeCount : Nat) (lam (pathLength : Nat)
+    (lam (triangleEdges :
+      (SpernerTriangleEdgeSystem triangleCount edgeCount))
+      (lam (edges : (pi (position : Nat) (Fin edgeCount)))
+        (pi (position : (Fin pathLength))
+          (SpernerExactlyOneIncidence
+            (SpernerTriangleSide triangleCount)
+            (SpernerSameTriangleSide triangleCount)
+            (lam (side : (SpernerTriangleSide triangleCount))
+              (SpernerTriangleSideUsesEdge triangleCount edgeCount
+                triangleEdges side
+                (edges (finValue pathLength position))))))))))
+))
+
+; A side path lists distinct boundary edges from one fixed corner to another.
+; Its finite sequence and the edge/vertex incidence laws are explicit data.
+(def SpernerBoundaryPathEdgesDistinct
+  (pi (edgeCount : Nat) (pi (pathLength : Nat)
+    (pi (edges : (pi (position : Nat) (Fin edgeCount))) Prop)))
+  (lam (edgeCount : Nat) (lam (pathLength : Nat)
+    (lam (edges : (pi (position : Nat) (Fin edgeCount)))
+      (pi (first : (Fin pathLength))
+        (pi (second : (Fin pathLength))
+          (pi (different : (Not (Eq Nat
+            (finValue pathLength first) (finValue pathLength second))))
+            (Not (Eq Nat
+              (finValue edgeCount (edges (finValue pathLength first)))
+              (finValue edgeCount (edges (finValue pathLength second)))))))))))
+)
+
+(def SpernerBoundarySidePath
+  (pi (triangleCount : Nat) (pi (edgeCount : Nat) (pi (vertexCount : Nat)
+    (pi (pathLength : Nat)
+      (pi (boundary : (SpernerBoundaryIncidence vertexCount))
+        (pi (missingColor : SpernerColor)
+          (pi (start : (Fin vertexCount)) (pi (finish : (Fin vertexCount))
+            (pi (triangleEdges :
+              (SpernerTriangleEdgeSystem triangleCount edgeCount))
+              (pi (endpoints :
+                (SpernerEdgeEndpointSystem edgeCount vertexCount))
+                (Type 0)))))))))))
+  (lam (triangleCount : Nat) (lam (edgeCount : Nat) (lam (vertexCount : Nat)
+    (lam (pathLength : Nat)
+      (lam (boundary : (SpernerBoundaryIncidence vertexCount))
+        (lam (missingColor : SpernerColor)
+          (lam (start : (Fin vertexCount)) (lam (finish : (Fin vertexCount))
+            (lam (triangleEdges :
+              (SpernerTriangleEdgeSystem triangleCount edgeCount))
+              (lam (endpoints :
+                (SpernerEdgeEndpointSystem edgeCount vertexCount))
+                (Sigma (vertices : (pi (position : Nat) (Fin vertexCount)))
+                  (Sigma (edges : (pi (position : Nat) (Fin edgeCount)))
+                    (Sigma (incidences :
+                      (SpernerBoundaryPathEdgeIncidenceCertificates
+                        triangleCount edgeCount pathLength triangleEdges edges))
+                      (And
+                        (SpernerBoundaryPathEndpointLaw vertexCount pathLength
+                          vertices start finish)
+                        (And
+                          (SpernerBoundaryPathVertexLaw vertexCount pathLength
+                            vertices boundary missingColor)
+                          (And
+                            (SpernerBoundaryPathEdgesDistinct edgeCount
+                              pathLength edges)
+                            (SpernerBoundaryPathEdgeLaw triangleCount edgeCount
+                              vertexCount pathLength triangleEdges endpoints
+                              vertices edges))))))))))))))))
+))
+
 ; Each triangle side must connect the corresponding pair of triangle corners.
 (def SpernerTriangleEdgeConsistency
   (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
