@@ -190,8 +190,9 @@ local facts and closed numeric comparisons between their endpoints for a path.
 It also lifts a visible fact `Le b c` through checked `leAddLeftMono`,
 `leMulRightMono`, and `leMulLeftMono` theorem applications when corresponding
 addition or multiplication terms occur among the goal or context endpoints.
-It can introduce `Le a (add a k)` with the checked `leAddRight` theorem and
-closes reflexive `Le` and normalized `Lt` goals directly.
+It can introduce `Le a (add a k)` and `Le a (add k a)` with the checked
+`leAddRight` and `leAddComm` theorems, and closes reflexive `Le` and normalized
+`Lt` goals directly.
 Numeric edges are introduced as local propositions proved by `norm_num`, and
 the path is composed with checked `leTrans` applications. The graph is bounded
 to 130 vertices and 4096 edges. This is a bounded fragment of

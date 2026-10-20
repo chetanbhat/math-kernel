@@ -1172,9 +1172,15 @@ public static class Syntax
         {
             var addition = RawBinaryArgs(to);
             if (addition is null || addition.Value.Head is not RawTerm.Atom("add")
-                || !RawTermsEqual(addition.Value.Left, from) || edges.Count >= 1024) continue;
-            RawTerm proof = new RawTerm.Seq([Atom("app"),
-                new RawTerm.Seq([Atom("app"), Atom("leAddRight"), from]), addition.Value.Right]);
+                || edges.Count >= 1024) continue;
+            RawTerm proof;
+            if (RawTermsEqual(addition.Value.Left, from))
+                proof = new RawTerm.Seq([Atom("app"),
+                    new RawTerm.Seq([Atom("app"), Atom("leAddRight"), from]), addition.Value.Right]);
+            else if (RawTermsEqual(addition.Value.Right, from))
+                proof = new RawTerm.Seq([Atom("app"),
+                    new RawTerm.Seq([Atom("app"), Atom("leAddComm"), from]), addition.Value.Left]);
+            else continue;
             edges.Add((from, to, null, proof));
         }
         var nodes = new List<RawTerm> { goalEndpoints.Value.Left, goalEndpoints.Value.Right };

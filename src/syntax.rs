@@ -1583,10 +1583,14 @@ fn elab_omega_proof(
         }
         for from in &additive_candidates {
             for to in &additive_candidates {
-                let Some((RawTerm::Atom(head), left, amount)) = raw_binary_args(to) else { continue; };
-                if head != "add" || left != from || edges.len() >= 1024 { continue; }
+                let Some((RawTerm::Atom(head), left, right)) = raw_binary_args(to) else { continue; };
+                if head != "add" || edges.len() >= 1024 { continue; }
                 let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
-                let proof = app(app(atom("leAddRight"), from.clone()), amount.clone());
+                let proof = if left == from {
+                    app(app(atom("leAddRight"), from.clone()), right.clone())
+                } else if right == from {
+                    app(app(atom("leAddComm"), from.clone()), left.clone())
+                } else { continue; };
                 edges.push((from.clone(), to.clone(), None, Some(proof)));
             }
         }
@@ -4898,6 +4902,8 @@ mod tests {
         assert!(elaborate_source(&false_multiplication).is_err());
         let false_additive_reverse = format!("{source}\n(check (intro (intro omega)) (pi (a : Nat) (pi (k : Nat) (app (app Le (app (app add a) k)) a))))");
         assert!(elaborate_source(&false_additive_reverse).is_err());
+        let false_commuted_additive_reverse = format!("{source}\n(check (intro (intro omega)) (pi (a : Nat) (pi (b : Nat) (app (app Le (app (app add b) a)) a))))");
+        assert!(elaborate_source(&false_commuted_additive_reverse).is_err());
     }
 
     #[test]
