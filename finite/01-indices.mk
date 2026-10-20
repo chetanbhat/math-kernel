@@ -31,18 +31,65 @@
 (def finSuccSplit
   (pi (n : Nat)
     (pi (i : (Fin (succ n)))
-      (Sum (Fin n) (Eq Nat (finValue (succ n) i) n))))
+      (Sum
+        (Sigma (j : (Fin n))
+          (Eq Nat (finValue n j) (finValue (succ n) i)))
+        (Eq Nat (finValue (succ n) i) n))))
   (lam (n : Nat)
     (lam (i : (Fin (succ n)))
       (sumRec
         (lam (_case : (Sum (Lt (finValue (succ n) i) n)
                         (Eq Nat (succ (finValue (succ n) i)) (succ n))))
-          (Sum (Fin n) (Eq Nat (finValue (succ n) i) n)))
+          (Sum
+            (Sigma (j : (Fin n))
+              (Eq Nat (finValue n j) (finValue (succ n) i)))
+            (Eq Nat (finValue (succ n) i) n)))
         (lam (below : (Lt (finValue (succ n) i) n))
-          (inl (Sum (Fin n) (Eq Nat (finValue (succ n) i) n))
-            (finIntro n (finValue (succ n) i) below)))
+          (inl
+            (Sum
+              (Sigma (j : (Fin n))
+                (Eq Nat (finValue n j) (finValue (succ n) i)))
+              (Eq Nat (finValue (succ n) i) n))
+            (pair
+              (Sigma (j : (Fin n))
+                (Eq Nat (finValue n j) (finValue (succ n) i)))
+              (finIntro n (finValue (succ n) i) below)
+              (refl Nat (finValue (succ n) i)))))
         (lam (last : (Eq Nat (succ (finValue (succ n) i)) (succ n)))
-          (inr (Sum (Fin n) (Eq Nat (finValue (succ n) i) n))
+          (inr
+            (Sum
+              (Sigma (j : (Fin n))
+                (Eq Nat (finValue n j) (finValue (succ n) i)))
+              (Eq Nat (finValue (succ n) i) n))
             (succInjective (finValue (succ n) i) n last)))
         (leSuccCases (succ (finValue (succ n) i)) n
           (finBelow (succ n) i))))))
+
+; Extend a property over all indices below n by checking its value at n.
+(def finSuccAll
+  (pi (n : Nat)
+    (pi (P : (pi (k : Nat) Prop))
+      (pi (old : (pi (i : (Fin n)) (P (finValue n i))))
+        (pi (last : (P n))
+          (pi (i : (Fin (succ n))) (P (finValue (succ n) i)))))))
+  (lam (n : Nat)
+    (lam (P : (pi (k : Nat) Prop))
+      (lam (old : (pi (i : (Fin n)) (P (finValue n i))))
+        (lam (last : (P n))
+          (lam (i : (Fin (succ n)))
+            (sumRec
+              (lam (_case :
+                (Sum
+                  (Sigma (j : (Fin n))
+                    (Eq Nat (finValue n j) (finValue (succ n) i)))
+                  (Eq Nat (finValue (succ n) i) n)))
+                (P (finValue (succ n) i)))
+              (lam (prior :
+                (Sigma (j : (Fin n))
+                  (Eq Nat (finValue n j) (finValue (succ n) i))))
+                (transport P (finValue n (fst prior))
+                  (finValue (succ n) i) (snd prior) (old (fst prior))))
+              (lam (atLast : (Eq Nat (finValue (succ n) i) n))
+                (transport P n (finValue (succ n) i)
+                  (eqSymm Nat (finValue (succ n) i) n atLast) last))
+              (finSuccSplit n i))))))))
