@@ -314,10 +314,11 @@ packaging larger value-respecting clique and independent-set certificates.
 `graphAppendVertexLastLabelEquation` expose those equalities at the natural
 number labels used by graph adjacency. The generic
 `graphAdjacencyTransportLeft` / `graphAdjacencyTransportRight` lemmas transport
-edges across equal endpoint labels, and `graphValueAppendEarlierLastEdge`
-checks the earlier/center adjacency branch. Rust and C# check these terms. The
-other three adjacency branches, the packaged extensions, and the main Ramsey
-induction still need development.
+edges across equal endpoint labels. `graphValueAppendEarlierLastEdge` and
+`graphValueAppendLastEarlierEdge` check both mixed old/center adjacency
+branches. Rust and C# check these terms. The old/old and center/center edge
+cases, the packaged extensions, and the main Ramsey induction still need
+development.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
