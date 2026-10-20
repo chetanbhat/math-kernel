@@ -136,10 +136,14 @@ and `finDropLastMap` applies that operation to every output of a finite
 function that avoids the final codomain value. `finDeleteIndex` now maps an
 arbitrary index other than a selected index into the smaller range: values
 below the selected one stay in place, and values above it shift down by one.
-The reusable branch operations `finDeleteBelow` and `finDeleteAbove` now make
-those two cases independently available from their order evidence. Both Rust
-and C# check the same generated proof source containing them. The general
+The reusable branch operations `finDeleteBelow` and `finDeleteAbove` make
+those two cases independently available from their order evidence. Their
+value facts are now explicit too: `finDeleteBelowValue` proves that a value
+before the removed position is unchanged, while `finDeleteAboveData` returns
+the shifted index with an equation proving that adding one recovers the
+original value; `finDeleteAboveValue` exposes that equation. Rust and C# check
+the same generated proof source containing these results. The general
 deletion map is not yet proved injective or onto, so it is not yet sufficient
-for the pigeonhole theorem. The next step is to prove that the branch
-operations preserve enough value information to establish injectivity and
-surjectivity.
+for the pigeonhole theorem. The next step is to connect these branch facts to
+the arbitrary deletion map, then prove the required one-to-one and onto
+properties.

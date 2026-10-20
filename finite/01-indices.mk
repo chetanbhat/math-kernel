@@ -334,11 +334,23 @@
           (lePred (finValue (succ n) y) n
             (finBelow (succ n) y)))))))))
 
-; Deletion shifts an index known to lie after the removed position down by one.
-(def finDeleteAbove
+; The earlier branch keeps the original numerical value exactly.
+(def finDeleteBelowValue
+  (pi (n : Nat) (pi (y : (Fin (succ n))) (pi (x : (Fin (succ n)))
+    (pi (below : (Lt (finValue (succ n) x) (finValue (succ n) y)))
+      (Eq Nat (finValue n (finDeleteBelow n y x below))
+        (finValue (succ n) x))))))
+  (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (x : (Fin (succ n)))
+    (lam (below : (Lt (finValue (succ n) x) (finValue (succ n) y)))
+      (refl Nat (finValue (succ n) x)))))))
+
+; Deletion shifts an index known to lie after the removed position and
+; retains the equation explaining that shift.
+(def finDeleteAboveData
   (pi (n : Nat) (pi (y : (Fin (succ n))) (pi (x : (Fin (succ n)))
     (pi (above : (Lt (finValue (succ n) y) (finValue (succ n) x)))
-      (Fin n)))))
+      (Sigma (z : (Fin n))
+        (Eq Nat (succ (finValue n z)) (finValue (succ n) x)))))))
   (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (x : (Fin (succ n)))
     (lam (above : (Lt (finValue (succ n) y) (finValue (succ n) x)))
       (sumRec
@@ -347,19 +359,49 @@
             (Eq Nat (finValue (succ n) x) zero)
             (Sigma (p : Nat)
               (Eq Nat (finValue (succ n) x) (succ p)))))
-          (Fin n))
+          (Sigma (z : (Fin n))
+            (Eq Nat (succ (finValue n z)) (finValue (succ n) x))))
         (lam (xZero : (Eq Nat (finValue (succ n) x) zero))
-          (emptyRec (Fin n)
+          (emptyRec
+            (Sigma (z : (Fin n))
+              (Eq Nat (succ (finValue n z)) (finValue (succ n) x)))
             (notSuccLeZero (finValue (succ n) y)
               (transportData
                 (lam (v : Nat) (Le (succ (finValue (succ n) y)) v))
                 (finValue (succ n) x) zero xZero above))))
         (lam (xSucc :
           (Sigma (p : Nat) (Eq Nat (finValue (succ n) x) (succ p))))
-          (finIntro n (fst xSucc)
-            (finSuccPredBound n (finValue (succ n) x)
-              (fst xSucc) (snd xSucc) (finBelow (succ n) x))))
+          (let (z : (Fin n) :=
+            (finIntro n (fst xSucc)
+              (finSuccPredBound n (finValue (succ n) x)
+                (fst xSucc) (snd xSucc) (finBelow (succ n) x))))
+            (pair
+              (Sigma (z : (Fin n))
+                (Eq Nat (succ (finValue n z)) (finValue (succ n) x)))
+              z
+              (eqSymm Nat (finValue (succ n) x) (succ (fst xSucc))
+                (snd xSucc)))))
         (natCases (finValue (succ n) x))))))))
+
+; Project the smaller index from the proof-carrying above branch.
+(def finDeleteAbove
+  (pi (n : Nat) (pi (y : (Fin (succ n))) (pi (x : (Fin (succ n)))
+    (pi (above : (Lt (finValue (succ n) y) (finValue (succ n) x)))
+      (Fin n)))))
+  (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (x : (Fin (succ n)))
+    (lam (above : (Lt (finValue (succ n) y) (finValue (succ n) x)))
+      (fst (finDeleteAboveData n y x above)))))))
+
+; The above branch certifies that shifting down and then adding one recovers x.
+(def finDeleteAboveValue
+  (pi (n : Nat) (pi (y : (Fin (succ n))) (pi (x : (Fin (succ n)))
+    (pi (above : (Lt (finValue (succ n) y) (finValue (succ n) x)))
+      (Eq Nat
+        (succ (finValue n (finDeleteAbove n y x above)))
+        (finValue (succ n) x))))))
+  (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (x : (Fin (succ n)))
+    (lam (above : (Lt (finValue (succ n) y) (finValue (succ n) x)))
+      (snd (finDeleteAboveData n y x above)))))))
 
 ; Remove an arbitrary index: keep values below it and shift larger values down.
 (def finDeleteIndex
