@@ -244,13 +244,15 @@ one-vertex clique from any chosen graph vertex; `graphCliqueOne` packages it.
 whenever a vertex is supplied and either target size is one.
 `graphRamseyPositiveOneClique` and `graphRamseyPositiveOneIndependent` remove
 the supplied-vertex condition by constructing index zero from a positive
-vertex-count proof. `GraphNeighborhoodAdjacency` now defines the graph induced by vertices
-adjacent to a selected center. `graphNeighborhoodSimple` proves that this
-induced graph remains simple, and `graphNeighborhoodAvoidsCenter` proves that
-no neighbor has the center's numeric label, using irreflexivity and equality
-transport. Constructing extended clique and independent witnesses from these
-neighborhoods, then proving the positive-parameter Ramsey induction, remains
-outstanding.
+vertex-count proof. `GraphNeighborhoodAdjacency` gives pairwise edges among vertices adjacent to
+a selected center. `graphNeighborhoodSimple` proves the relation remains
+simple, and `graphNeighborhoodAvoidsCenter` proves that a neighbor cannot have
+the center's label. The types `GraphNeighborhoodClique` and
+`GraphNonNeighborhoodIndependent` now carry separate evidence that every
+selected vertex belongs to the relevant neighborhood. This membership evidence
+is necessary because a singleton selection has no distinct pair from which to
+infer membership. The Ramsey induction still needs to construct and propagate
+these subset witnesses, then extend the appropriate witness by the center.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

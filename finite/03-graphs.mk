@@ -541,3 +541,48 @@
               (eqSymm Nat (finValue n center) (finValue n neighbor) same)
               edge)))))))))
 )
+
+; Vertex membership is separate from pairwise adjacency in a neighborhood.
+(def GraphNeighborhoodVertex
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (center : (Fin n)) (pi (vertex : (Fin n)) Prop))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (center : (Fin n)) (lam (vertex : (Fin n))
+      (G (finValue n center) (finValue n vertex))))))
+)
+
+; A neighborhood clique carries membership evidence for each selected vertex.
+(def GraphNeighborhoodClique
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (center : (Fin n)) (pi (k : Nat) (Type 0)))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (center : (Fin n)) (lam (k : Nat)
+      (Sigma (clique :
+        (GraphClique n (GraphNeighborhoodAdjacency n G center) k))
+        (pi (i : (Fin k))
+          (GraphNeighborhoodVertex n G center
+            (app (fst clique) i))))))))
+)
+
+; A non-neighbor is neither adjacent to the center nor the center itself.
+(def GraphNonNeighborhoodVertex
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (center : (Fin n)) (pi (vertex : (Fin n)) Prop))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (center : (Fin n)) (lam (vertex : (Fin n))
+      (And
+        (Not (G (finValue n center) (finValue n vertex)))
+        (Not (Eq Nat (finValue n center) (finValue n vertex))))))))
+)
+
+; An independent set in the non-neighborhood carries membership at every index.
+(def GraphNonNeighborhoodIndependent
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (center : (Fin n)) (pi (k : Nat) (Type 0)))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (center : (Fin n)) (lam (k : Nat)
+      (Sigma (independent : (GraphIndependentSet n G k))
+        (pi (i : (Fin k))
+          (GraphNonNeighborhoodVertex n G center
+            (app (fst independent) i))))))))
+)
