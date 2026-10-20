@@ -2149,6 +2149,58 @@
                 (spernerMarkedValuesIndicatorSymmetric (SpernerVertexColorValue vertexCount labels (app (endpoints edge) spernerEndpointOne)) (SpernerVertexColorValue vertexCount labels (app (endpoints edge) spernerEndpointZero)))))
                 matching))))))))))
 
+; Each listed side edge has the same marked status as the corresponding step
+; between its two consecutive path vertices.
+(def spernerBoundaryPathEdgeIndicatorMatchesVertices
+  (pi (vertexCount : Nat) (pi (edgeCount : Nat) (pi (triangleCount : Nat)
+    (pi (pathLength : Nat)
+      (pi (labels : (SpernerVertexLabeling vertexCount))
+        (pi (triangleEdges :
+          (SpernerTriangleEdgeSystem triangleCount edgeCount))
+          (pi (endpoints :
+            (SpernerEdgeEndpointSystem edgeCount vertexCount))
+            (pi (vertices : (pi (position : Nat) (Fin vertexCount)))
+              (pi (edges : (pi (position : Nat) (Fin edgeCount)))
+                (pi (edgeLaw : (SpernerBoundaryPathEdgeLaw triangleCount
+                  edgeCount vertexCount pathLength triangleEdges endpoints
+                  vertices edges))
+                  (pi (position : (Fin pathLength))
+                    (Eq Nat
+                      (SpernerMarkedIndicator
+                        (SpernerVertexColorValue vertexCount labels
+                          (vertices (finValue pathLength position)))
+                        (SpernerVertexColorValue vertexCount labels
+                          (vertices (succ (finValue pathLength position)))))
+                      (SpernerMarkedIndicator
+                        (SpernerVertexColorValue vertexCount labels
+                          (app (endpoints
+                            (edges (finValue pathLength position)))
+                            spernerEndpointZero))
+                        (SpernerVertexColorValue vertexCount labels
+                          (app (endpoints
+                            (edges (finValue pathLength position)))
+                            spernerEndpointOne)))))))))))))))
+  (lam (vertexCount : Nat) (lam (edgeCount : Nat) (lam (triangleCount : Nat)
+    (lam (pathLength : Nat)
+      (lam (labels : (SpernerVertexLabeling vertexCount))
+        (lam (triangleEdges :
+          (SpernerTriangleEdgeSystem triangleCount edgeCount))
+          (lam (endpoints :
+            (SpernerEdgeEndpointSystem edgeCount vertexCount))
+            (lam (vertices : (pi (position : Nat) (Fin vertexCount)))
+              (lam (edges : (pi (position : Nat) (Fin edgeCount)))
+                (lam (edgeLaw : (SpernerBoundaryPathEdgeLaw triangleCount
+                  edgeCount vertexCount pathLength triangleEdges endpoints
+                  vertices edges))
+                  (lam (position : (Fin pathLength))
+                    (spernerEdgeMarkedIndicatorMatchesVertices
+                      vertexCount edgeCount labels endpoints
+                      (edges (finValue pathLength position))
+                      (vertices (finValue pathLength position))
+                      (vertices (succ (finValue pathLength position)))
+                      (edgeLaw position))))))))))))
+))
+
 (def spernerSharedEdgeSidesHaveSameIndicator
   (pi (vertexCount : Nat) (pi (edgeCount : Nat)
     (pi (labels : (SpernerVertexLabeling vertexCount))

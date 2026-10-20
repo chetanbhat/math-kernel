@@ -605,8 +605,12 @@ incidences at each corner. The combined theorem
 `spernerBoundaryPathHasOddTransitionParity` now proves the side's parity state
 directly from those binary-label and endpoint contracts. It still takes a
 boundary path and its corner side incidences as inputs; these have not yet
-been constructed from the mesh edge list. The global step that relates the
-odd boundary contribution to the total marked-edge count also remains.
+been constructed from the mesh edge list. The new
+`spernerBoundaryPathEdgeIndicatorMatchesVertices` proves, position by
+position, that a listed boundary edge has the same marked status as the color
+transition between the two consecutive vertices in the path. This aligns the
+path and edge views locally; the numeric boundary transition sum and the global
+rearrangement from triangle-side incidences to edge incidences are still open.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
