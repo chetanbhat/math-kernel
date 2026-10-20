@@ -1086,3 +1086,38 @@
           (lam (i : (Fin r))
             (app (snd independent) (finEmbed r k bound i))))))))))
 ))
+
+
+; A selected neighbor in a simple graph cannot be the center.
+(def graphNeighborhoodCliqueAvoidsCenter
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G)) (pi (center : (Fin n))
+      (pi (k : Nat) (pi (clique : (GraphNeighborhoodClique n G center k))
+        (pi (i : (Fin k))
+          (Not (Eq Nat (finValue n center)
+            (finValue n (graphValueSelectionFunction k n (fst (fst clique)) i)))))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (simple : (GraphSimple n G)) (lam (center : (Fin n))
+      (lam (k : Nat) (lam (clique : (GraphNeighborhoodClique n G center k))
+        (lam (i : (Fin k))
+          (graphNeighborhoodAvoidsCenter n G simple center
+            (graphValueSelectionFunction k n (fst (fst clique)) i)
+            (app (snd clique) i))))))))
+))
+
+; A selected non-neighbor is explicitly different from the center.
+(def graphNonNeighborhoodIndependentAvoidsCenter
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (center : (Fin n))
+      (pi (k : Nat)
+        (pi (independent : (GraphNonNeighborhoodIndependent n G center k))
+          (pi (i : (Fin k))
+            (Not (Eq Nat (finValue n center)
+              (finValue n (graphValueSelectionFunction k n
+                (fst (fst independent)) i))))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (center : (Fin n))
+    (lam (k : Nat)
+      (lam (independent : (GraphNonNeighborhoodIndependent n G center k))
+        (lam (i : (Fin k))
+          (snd (app (snd independent) i)))))))
+))

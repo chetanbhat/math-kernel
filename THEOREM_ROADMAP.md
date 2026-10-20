@@ -281,9 +281,14 @@ clique and non-neighborhood independent-set interfaces now use those
 value-respecting certificates, and
 `graphNeighborhoodCliqueRestrict` /
 `graphNonNeighborhoodIndependentRestrict` preserve per-index membership when
-restricting them. Rust and C# check the append, restriction, and membership
-interfaces. The main Ramsey statement and its eventual induction proof still
-need to be migrated and developed; center-extension proofs remain ahead.
+restricting them. `graphNeighborhoodCliqueAvoidsCenter` derives that no selected
+neighbor is the center in a simple graph;
+`graphNonNeighborhoodIndependentAvoidsCenter` extracts the same exclusion from
+the non-neighborhood certificate. These are the premises needed to prove
+injectivity after appending the center. Rust and C# check the append,
+restriction, and center-exclusion interfaces. The main Ramsey statement and
+its induction proof still need to be migrated and developed; the actual
+center-extension proofs remain ahead.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
