@@ -1806,7 +1806,8 @@ fn elab_omega_proof(
             RawTerm::List(items) if items.len() == 2 && items[0] == atom("succ") => Some(items[1].clone()),
             _ => None,
         };
-        for edge_index in 0..base_edge_count {
+        let predecessor_source_count = edges.len();
+        for edge_index in 0..predecessor_source_count {
             if edges.len() >= 1024 { break; }
             let (from, to, proof_name, _) = edges[edge_index].clone();
             let Some(proof_name) = proof_name else { continue; };
@@ -1837,6 +1838,36 @@ fn elab_omega_proof(
                 previous_to = pred_to;
                 previous_proof = proof;
             }
+        }
+        // Successor cancellation can expose a common summand that the earlier
+        // additive-cancellation pass could not see. Close that interaction too.
+        loop {
+            let source_count = edges.len();
+            for edge_index in 0..source_count {
+                if edges.len() >= 1024 { break; }
+                let (from, to, proof_name, proof_term) = edges[edge_index].clone();
+                let Some(base_proof) = proof_term.or_else(|| proof_name.map(|name| atom(&name))) else { continue; };
+                let (Some((RawTerm::Atom(from_op), from_left, from_right)),
+                    Some((RawTerm::Atom(to_op), to_left, to_right))) =
+                    (raw_binary_args(&from), raw_binary_args(&to)) else { continue; };
+                if from_op == "add" && to_op == "add" && from_right == to_right
+                    && additive_candidates.contains(from_left) && additive_candidates.contains(to_left)
+                    && !edges.iter().any(|(edge_from, edge_to, _, _)| edge_from == from_left && edge_to == to_left) {
+                    let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+                    let proof = [from_left.clone(), to_left.clone(), from_right.clone(), base_proof.clone()]
+                        .into_iter().fold(atom("leAddRightCancel"), app);
+                    edges.push((from_left.clone(), to_left.clone(), None, Some(proof)));
+                }
+                if from_op == "add" && to_op == "add" && from_left == to_left
+                    && additive_candidates.contains(from_right) && additive_candidates.contains(to_right)
+                    && !edges.iter().any(|(edge_from, edge_to, _, _)| edge_from == from_right && edge_to == to_right) {
+                    let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+                    let proof = [from_right.clone(), to_right.clone(), from_left.clone(), base_proof]
+                        .into_iter().fold(atom("leAddLeftCancel"), app);
+                    edges.push((from_right.clone(), to_right.clone(), None, Some(proof)));
+                }
+            }
+            if edges.len() == source_count || edges.len() >= 1024 { break; }
         }
         let mut zero_candidates: Vec<_> = additive_candidates.iter()
             .filter(|node| raw_nat_value(node) == Some(0)).cloned().collect();
@@ -5259,6 +5290,8 @@ mod tests {
         assert!(elaborate_source(&false_additive_cancellation_reverse).is_err());
         let false_nested_additive_cancellation_reverse = format!("{source}\n(check (intro (intro (intro (intro (intro omega)))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (h : (app (app Le (app (app add (app (app add a) c)) d)) (app (app add (app (app add b) c)) d))) (app (app Le b) a)))))))");
         assert!(elaborate_source(&false_nested_additive_cancellation_reverse).is_err());
+        let false_successor_additive_cancellation_reverse = format!("{source}\n(check (intro (intro (intro (intro omega)))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le (succ (app (app add a) c))) (succ (app (app add b) c))) (app (app Le b) a))))))");
+        assert!(elaborate_source(&false_successor_additive_cancellation_reverse).is_err());
         let false_left_additive_cancellation_reverse = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le (app (app add c) a)) (app (app add c) b))) (app (app Le b) a))))))");
         assert!(elaborate_source(&false_left_additive_cancellation_reverse).is_err());
         let false_componentwise_addition = format!("{source}\n(check (intro (intro (intro (intro (intro (intro omega))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (hab : (app (app Le a) b)) (pi (hcd : (app (app Le c) d) (app (app Le (app (app add b) d)) (app (app add a) c))))))))))");

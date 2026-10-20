@@ -1297,6 +1297,10 @@
   (pi (a : Nat) (pi (b : Nat)
     (pi (h : (app (app Le (succ (succ a))) (succ (succ b))))
       (app (app Le a) b)))))
+(check (intro (intro (intro (intro omega))))
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (h : (app (app Le (succ (app (app add a) c)))
+      (succ (app (app add b) c)))) (app (app Le a) b))))))
 (def notSuccLeZero
   (pi (a : Nat) (pi (h : (app (app Le (succ a)) zero)) Empty))
   (intro (intro
