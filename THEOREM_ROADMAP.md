@@ -628,14 +628,15 @@ whole count cannot exceed the number of path edges. The lemmas
 `spernerTransitionCountSameStep` and `spernerTransitionCountChangedStep` now
 prove that equal labels leave the count unchanged and different labels add one.
 Even and odd witness transport, and the zero-versus-one contradiction lemmas,
-are also available for the endpoint induction. The remaining boundary step is
-available. `SpernerCountParityMatchesLabel` states the induction invariant:
-the current binary label determines whether the accumulated numeric count is
-even or odd. `spernerCountParitySameLabelStep` proves the invariant across an
-edge whose endpoint labels are equal. The changing-label branch and the
-zero-to-one endpoint conclusion remain to be proved, followed by the link from
-the boundary edge sum to triangle-side incidences. Those geometric bridges
-are still open, so the general Sperner theorem is not yet proved.
+are also available for the endpoint induction. `SpernerCountParityMatchesLabel`
+states the invariant: the current binary label determines whether the
+accumulated numeric count is even or odd. `spernerCountParityAtZero` proves
+its base case: the initial zero label has an even count of zero.
+`spernerCountParitySameLabelStep` proves the invariant across an edge whose
+endpoint labels are equal. The two changing-label cases and the zero-to-one
+endpoint conclusion remain to be proved, followed by the link from the
+boundary edge sum to triangle-side incidences. Those geometric bridges are
+still open, so the general Sperner theorem is not yet proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

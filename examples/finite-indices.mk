@@ -9756,6 +9756,21 @@
         (SpernerOdd (SpernerTransitionCount labels pathLength))))))
 )
 
+(def spernerCountParityAtZero
+  (pi (labels : (pi (position : Nat) Nat))
+    (pi (startsAtZero : (Eq Nat (labels zero) zero))
+      (SpernerCountParityMatchesLabel labels zero)))
+  (lam (labels : (pi (position : Nat) Nat))
+    (lam (startsAtZero : (Eq Nat (labels zero) zero))
+      (inl
+        (SpernerCountParityMatchesLabel labels zero)
+        (pair
+          (Sigma (labelIsZero : (Eq Nat (labels zero) zero))
+            (SpernerEven (SpernerTransitionCount labels zero)))
+          startsAtZero
+          (pair (SpernerEven zero) zero (refl Nat zero))))))
+)
+
 (def spernerCountParitySameLabelStep
   (pi (labels : (pi (position : Nat) Nat)) (pi (position : Nat)
     (pi (same : (Eq Nat (labels position) (labels (succ position))))
