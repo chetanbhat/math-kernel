@@ -150,3 +150,26 @@
               (finZeroEmpty i))))))))
 )
 )
+
+
+; At clique target size zero, the Ramsey disjunction holds by the empty clique.
+(def graphRamseyZeroClique
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G)) (pi (s : Nat)
+      (GraphRamseyConclusion n G simple zero s)))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (simple : (GraphSimple n G)) (lam (s : Nat)
+      (inl (Sum (GraphClique n G zero) (GraphIndependentSet n G s))
+        (graphCliqueZero n G))))))
+)
+
+; At independent target size zero, the Ramsey disjunction holds by the empty set.
+(def graphRamseyZeroIndependent
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G)) (pi (r : Nat)
+      (GraphRamseyConclusion n G simple r zero)))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (simple : (GraphSimple n G)) (lam (r : Nat)
+      (inr (Sum (GraphClique n G r) (GraphIndependentSet n G zero))
+        (graphIndependentZero n G))))))
+)
