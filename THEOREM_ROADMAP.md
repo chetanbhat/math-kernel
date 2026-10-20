@@ -668,10 +668,12 @@ triangle that its marked count equals the sum over its three mesh-edge slots.
 `SpernerMeshTriangleMarkedCountAt` extends this edge-slot sum to the same
 bounded-index representation used for triangle counts.
 `spernerTriangleMarkedCountAtEqualsMeshSideCountAt` proves equality for an
-explicit in-range/out-of-range decision. The finite-sum sequences still choose
-their decisions internally, so this pointwise lemma is not yet the total-sum
-identity. The next step is to expose and align those decisions, then regroup
-side contributions by edge and apply the one-versus-two incidence law.
+explicit in-range/out-of-range decision. Both finite-sum sequences now apply
+their count-at functions to the same explicit `leOrGt` decision, and
+`spernerTotalTriangleCountEqualsTotalMeshSideCount` sums the pointwise equality
+across all triangles. This proves equality between the all-triangle count and
+the sum over all triangle-side mesh slots. The next step is to regroup those
+side slots by edge and apply the one-versus-two incidence law.
 The general Sperner theorem is still not proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
