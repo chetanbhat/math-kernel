@@ -469,6 +469,41 @@
             strict))
         (finValueTrichotomy (succ n) x y)))))))
 
+; Expose the before/after case selected by arbitrary-index deletion.
+(def finDeleteIndexOrder
+  (pi (n : Nat) (pi (y : (Fin (succ n))) (pi (x : (Fin (succ n)))
+    (pi (different :
+      (Not (Eq Nat (finValue (succ n) x) (finValue (succ n) y))))
+      (Sum
+        (Lt (finValue (succ n) x) (finValue (succ n) y))
+        (Lt (finValue (succ n) y) (finValue (succ n) x)))))))
+  (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (x : (Fin (succ n)))
+    (lam (different :
+      (Not (Eq Nat (finValue (succ n) x) (finValue (succ n) y))))
+      (sumRec
+        (lam (_comparison :
+          (Sum
+            (Eq Nat (finValue (succ n) x) (finValue (succ n) y))
+            (Sum
+              (Lt (finValue (succ n) x) (finValue (succ n) y))
+              (Lt (finValue (succ n) y) (finValue (succ n) x)))))
+          (Sum
+            (Lt (finValue (succ n) x) (finValue (succ n) y))
+            (Lt (finValue (succ n) y) (finValue (succ n) x))))
+        (lam (same :
+          (Eq Nat (finValue (succ n) x) (finValue (succ n) y)))
+          (emptyRec
+            (Sum
+              (Lt (finValue (succ n) x) (finValue (succ n) y))
+              (Lt (finValue (succ n) y) (finValue (succ n) x)))
+            (different same)))
+        (lam (strict :
+          (Sum
+            (Lt (finValue (succ n) x) (finValue (succ n) y))
+            (Lt (finValue (succ n) y) (finValue (succ n) x))))
+          strict)
+        (finValueTrichotomy (succ n) x y)))))))
+
 ; Extend a property over all indices below n by checking its value at n.
 (def finSuccAll
   (pi (n : Nat)

@@ -144,6 +144,8 @@ the shifted index with an equation proving that adding one recovers the
 original value; `finDeleteAboveValue` exposes that equation. Rust and C# check
 the same generated proof source containing these results. The general
 deletion map is not yet proved injective or onto, so it is not yet sufficient
-for the pigeonhole theorem. The next step is to connect these branch facts to
-the arbitrary deletion map, then prove the required one-to-one and onto
-properties.
+for the pigeonhole theorem. `finDeleteIndexOrder` now exposes the strict
+before/after comparison for any input known to differ from the removed index;
+Rust and C# check this case split in the shared generated example. The next
+step is to connect these branch facts to the arbitrary deletion map, then
+prove the required one-to-one and onto properties.
