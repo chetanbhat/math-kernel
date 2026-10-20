@@ -1669,30 +1669,35 @@ fn elab_omega_proof(
                 }
             }
         }
-        for operator in ["add", "mul"] {
-            let lemma = if operator == "add" { "leAddMono" } else { "leMulMono" };
-            for first_index in 0..base_edge_count {
-                if edges.len() >= 1024 { break; }
-                let (a, b, first_name, first_term) = edges[first_index].clone();
-                let Some(first_proof) = first_term.or_else(|| first_name.map(|name| atom(&name))) else { continue; };
-                for second_index in 0..base_edge_count {
+        loop {
+            let source_count = edges.len();
+            for operator in ["add", "mul"] {
+                let lemma = if operator == "add" { "leAddMono" } else { "leMulMono" };
+                for first_index in 0..source_count {
                     if edges.len() >= 1024 { break; }
-                    let (c, d, second_name, second_term) = edges[second_index].clone();
-                    let Some(second_proof) = second_term.or_else(|| second_name.map(|name| atom(&name))) else { continue; };
-                    for application_syntax in [false, true] {
-                        let binary = |left: RawTerm, right: RawTerm| if application_syntax {
-                            RawTerm::List(vec![atom("app"), RawTerm::List(vec![atom("app"), atom(operator), left]), right])
-                        } else { RawTerm::List(vec![atom(operator), left, right]) };
-                        let derived_left = binary(a.clone(), c.clone());
-                        let derived_right = binary(b.clone(), d.clone());
-                        if !additive_candidates.contains(&derived_left) || !additive_candidates.contains(&derived_right) { continue; }
-                        let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
-                        let proof = [a.clone(), b.clone(), c.clone(), d.clone(), first_proof.clone(), second_proof.clone()]
-                            .into_iter().fold(atom(lemma), app);
-                        edges.push((derived_left, derived_right, None, Some(proof)));
+                    let (a, b, first_name, first_term) = edges[first_index].clone();
+                    let Some(first_proof) = first_term.or_else(|| first_name.map(|name| atom(&name))) else { continue; };
+                    for second_index in 0..source_count {
+                        if edges.len() >= 1024 { break; }
+                        let (c, d, second_name, second_term) = edges[second_index].clone();
+                        let Some(second_proof) = second_term.or_else(|| second_name.map(|name| atom(&name))) else { continue; };
+                        for application_syntax in [false, true] {
+                            let binary = |left: RawTerm, right: RawTerm| if application_syntax {
+                                RawTerm::List(vec![atom("app"), RawTerm::List(vec![atom("app"), atom(operator), left]), right])
+                            } else { RawTerm::List(vec![atom(operator), left, right]) };
+                            let derived_left = binary(a.clone(), c.clone());
+                            let derived_right = binary(b.clone(), d.clone());
+                            if !additive_candidates.contains(&derived_left) || !additive_candidates.contains(&derived_right)
+                                || edges.iter().any(|(from, to, _, _)| from == &derived_left && to == &derived_right) { continue; }
+                            let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+                            let proof = [a.clone(), b.clone(), c.clone(), d.clone(), first_proof.clone(), second_proof.clone()]
+                                .into_iter().fold(atom(lemma), app);
+                            edges.push((derived_left, derived_right, None, Some(proof)));
+                        }
                     }
                 }
             }
+            if edges.len() == source_count || edges.len() >= 1024 { break; }
         }
         for operator in ["add", "mul"] {
             let lemma = if operator == "add" { "leAddMono" } else { "leMulMono" };
@@ -1846,35 +1851,39 @@ fn elab_omega_proof(
             }
         }
         let monotonicity_start = edges.len();
-        for edge_index in 0..base_edge_count {
-            if edges.len() >= 1024 { break; }
-            let (from, to, proof_name, proof_term) = edges[edge_index].clone();
-            let Some(fact_proof) = proof_term.or_else(|| proof_name.map(|name| atom(&name))) else { continue; };
-            for candidate in &additive_candidates {
+        loop {
+            let source_count = edges.len();
+            for edge_index in 0..source_count {
                 if edges.len() >= 1024 { break; }
-                let Some((RawTerm::Atom(operator), left, right)) = raw_binary_args(candidate) else { continue; };
-                let (lemma, proof_args) = if operator == "add" && left == &from {
-                    ("leAddLeftMono", vec![from.clone(), to.clone(), right.clone()])
-                } else if operator == "mul" && left == &from {
-                    ("leMulRightMono", vec![from.clone(), to.clone(), right.clone()])
-                } else if operator == "mul" && right == &from {
-                    ("leMulLeftMono", vec![from.clone(), to.clone(), left.clone()])
-                } else { continue; };
-                let derived_left = candidate.clone();
-                let application_syntax = matches!(candidate, RawTerm::List(items) if items.first() == Some(&atom("app")));
-                let (next_left, next_right) = if left == &from { (to.clone(), right.clone()) } else { (left.clone(), to.clone()) };
-                let derived_right = if application_syntax {
-                    RawTerm::List(vec![atom("app"), RawTerm::List(vec![atom("app"), atom(operator), next_left]), next_right])
-                } else { RawTerm::List(vec![atom(operator), next_left, next_right]) };
-                let needed = usize::from(!generated_nodes.contains(&derived_right));
-                if generated_nodes.len() + needed > 130 { continue; }
-                if !generated_nodes.contains(&derived_right) { generated_nodes.push(derived_right.clone()); }
-                let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
-                let mut proof_args = proof_args;
-                proof_args.push(fact_proof.clone());
-                let proof = proof_args.into_iter().fold(atom(lemma), app);
-                edges.push((derived_left, derived_right, None, Some(proof)));
+                let (from, to, proof_name, proof_term) = edges[edge_index].clone();
+                let Some(fact_proof) = proof_term.or_else(|| proof_name.map(|name| atom(&name))) else { continue; };
+                for candidate in &additive_candidates {
+                    if edges.len() >= 1024 { break; }
+                    let Some((RawTerm::Atom(operator), left, right)) = raw_binary_args(candidate) else { continue; };
+                    let (lemma, proof_args) = if operator == "add" && left == &from {
+                        ("leAddLeftMono", vec![from.clone(), to.clone(), right.clone()])
+                    } else if operator == "mul" && left == &from {
+                        ("leMulRightMono", vec![from.clone(), to.clone(), right.clone()])
+                    } else if operator == "mul" && right == &from {
+                        ("leMulLeftMono", vec![from.clone(), to.clone(), left.clone()])
+                    } else { continue; };
+                    let application_syntax = matches!(candidate, RawTerm::List(items) if items.first() == Some(&atom("app")));
+                    let (next_left, next_right) = if left == &from { (to.clone(), right.clone()) } else { (left.clone(), to.clone()) };
+                    let derived_right = if application_syntax {
+                        RawTerm::List(vec![atom("app"), RawTerm::List(vec![atom("app"), atom(operator), next_left]), next_right])
+                    } else { RawTerm::List(vec![atom(operator), next_left, next_right]) };
+                    if edges.iter().any(|(edge_from, edge_to, _, _)| edge_from == candidate && edge_to == &derived_right) { continue; }
+                    let needed = usize::from(!generated_nodes.contains(&derived_right));
+                    if generated_nodes.len() + needed > 130 { continue; }
+                    if !generated_nodes.contains(&derived_right) { generated_nodes.push(derived_right.clone()); }
+                    let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+                    let mut proof_args = proof_args;
+                    proof_args.push(fact_proof.clone());
+                    let proof = proof_args.into_iter().fold(atom(lemma), app);
+                    edges.push((candidate.clone(), derived_right, None, Some(proof)));
+                }
             }
+            if edges.len() == source_count || edges.len() >= 1024 { break; }
         }
         let monotonicity_end = edges.len();
         for edge_index in monotonicity_start..monotonicity_end {

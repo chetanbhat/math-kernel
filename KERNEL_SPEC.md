@@ -202,7 +202,9 @@ theorems, and combines two visible component bounds through the checked
 `leAddMono` and `leMulMono` theorems when both composed endpoints occur among
 the goal or context. Closed Nat subterms contribute `norm_num`-checked
 component bounds, allowing those theorems to combine a local order fact with a
-closed numeric gap.
+closed numeric gap. These monotonicity steps are closed transitively over the
+bounded visible arithmetic subterms, so a checked edge can be lifted through
+nested additions and multiplications using previously generated checked edges.
 It lifts visible order facts through up to eight successor layers
 with the checked `leSucc` theorem when matching
 endpoints occur in the goal or context, and cancels matching successor layers

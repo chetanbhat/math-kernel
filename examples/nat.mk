@@ -921,6 +921,11 @@
 (check (intro (intro (intro (intro omega))))
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (Eq Nat a b))
     (app (app Le (app (app mul a) c)) (app (app mul b) c)))))))
+(check (intro (intro (intro (intro (intro omega)))))
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (h : (Eq Nat a b))
+    (app (app Le
+      (app (app add (app (app mul a) c)) d))
+      (app (app add (app (app mul b) c)) d))))))))
 (check (intro (intro (intro omega)))
   (pi (a : Nat) (pi (b : Nat)
     (pi (hab : (app (app Le a) b))

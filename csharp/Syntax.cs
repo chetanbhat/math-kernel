@@ -1239,37 +1239,43 @@ public static class Syntax
                     new RawTerm.Seq([Atom("app"), function, argument]));
             edges.Add((derivedFrom, derivedTo, null, proof));
         }
-        foreach (string op in new[] { "add", "mul" })
+        while (true)
         {
-            string lemma = op == "add" ? "leAddMono" : "leMulMono";
-            for (int firstIndex = 0; firstIndex < baseEdgeCount; firstIndex++)
+            int sourceCount = edges.Count;
+            foreach (string op in new[] { "add", "mul" })
             {
-                if (edges.Count >= 1024) break;
-                var first = edges[firstIndex];
-                RawTerm? firstProof = first.ProofTerm ?? (first.Proof is string firstName ? Atom(firstName) : null);
-                if (firstProof is null) continue;
-                for (int secondIndex = 0; secondIndex < baseEdgeCount; secondIndex++)
+                string lemma = op == "add" ? "leAddMono" : "leMulMono";
+                for (int firstIndex = 0; firstIndex < sourceCount; firstIndex++)
                 {
                     if (edges.Count >= 1024) break;
-                    var second = edges[secondIndex];
-                    RawTerm? secondProof = second.ProofTerm ?? (second.Proof is string secondName ? Atom(secondName) : null);
-                    if (secondProof is null) continue;
-                    foreach (bool applicationSyntax in new[] { false, true })
+                    var first = edges[firstIndex];
+                    RawTerm? firstProof = first.ProofTerm ?? (first.Proof is string firstName ? Atom(firstName) : null);
+                    if (firstProof is null) continue;
+                    for (int secondIndex = 0; secondIndex < sourceCount; secondIndex++)
                     {
-                        RawTerm Binary(RawTerm left, RawTerm right) => applicationSyntax
-                            ? new RawTerm.Seq([Atom("app"), new RawTerm.Seq([Atom("app"), Atom(op), left]), right])
-                            : new RawTerm.Seq([Atom(op), left, right]);
-                        RawTerm derivedLeft = Binary(first.From, second.From);
-                        RawTerm derivedRight = Binary(first.To, second.To);
-                        if (!additiveCandidates.Any(node => RawTermsEqual(node, derivedLeft))
-                            || !additiveCandidates.Any(node => RawTermsEqual(node, derivedRight))) continue;
-                        RawTerm proof = new[] { first.From, first.To, second.From, second.To, firstProof, secondProof }
-                            .Aggregate(Atom(lemma), (function, argument) =>
-                                new RawTerm.Seq([Atom("app"), function, argument]));
-                        edges.Add((derivedLeft, derivedRight, null, proof));
+                        if (edges.Count >= 1024) break;
+                        var second = edges[secondIndex];
+                        RawTerm? secondProof = second.ProofTerm ?? (second.Proof is string secondName ? Atom(secondName) : null);
+                        if (secondProof is null) continue;
+                        foreach (bool applicationSyntax in new[] { false, true })
+                        {
+                            RawTerm Binary(RawTerm left, RawTerm right) => applicationSyntax
+                                ? new RawTerm.Seq([Atom("app"), new RawTerm.Seq([Atom("app"), Atom(op), left]), right])
+                                : new RawTerm.Seq([Atom(op), left, right]);
+                            RawTerm derivedLeft = Binary(first.From, second.From);
+                            RawTerm derivedRight = Binary(first.To, second.To);
+                            if (!additiveCandidates.Any(node => RawTermsEqual(node, derivedLeft))
+                                || !additiveCandidates.Any(node => RawTermsEqual(node, derivedRight))
+                                || edges.Any(edge => RawTermsEqual(edge.From, derivedLeft) && RawTermsEqual(edge.To, derivedRight))) continue;
+                            RawTerm proof = new[] { first.From, first.To, second.From, second.To, firstProof, secondProof }
+                                .Aggregate(Atom(lemma), (function, argument) =>
+                                    new RawTerm.Seq([Atom("app"), function, argument]));
+                            edges.Add((derivedLeft, derivedRight, null, proof));
+                        }
                     }
                 }
             }
+            if (edges.Count == sourceCount || edges.Count >= 1024) break;
         }
         foreach (string op in new[] { "add", "mul" })
         {
@@ -1440,52 +1446,58 @@ public static class Syntax
             }
         }
         int monotonicityStart = edges.Count;
-        for (int edgeIndex = 0; edgeIndex < baseEdgeCount; edgeIndex++)
+        while (true)
         {
-            if (edges.Count >= 1024) break;
-            var edge = edges[edgeIndex];
-            RawTerm? factProof = edge.ProofTerm ?? (edge.Proof is string factName ? Atom(factName) : null);
-            if (factProof is null) continue;
-            foreach (RawTerm candidate in additiveCandidates)
+            int sourceCount = edges.Count;
+            for (int edgeIndex = 0; edgeIndex < sourceCount; edgeIndex++)
             {
                 if (edges.Count >= 1024) break;
-                var addition = RawBinaryArgs(candidate);
-                if (addition is null || addition.Value.Head is not RawTerm.Atom(var op)) continue;
-                string lemma;
-                RawTerm varyingArgument, derivedLeftArgument, derivedRightArgument;
-                if (op == "add" && RawTermsEqual(addition.Value.Left, edge.From))
+                var edge = edges[edgeIndex];
+                RawTerm? factProof = edge.ProofTerm ?? (edge.Proof is string factName ? Atom(factName) : null);
+                if (factProof is null) continue;
+                foreach (RawTerm candidate in additiveCandidates)
                 {
-                    lemma = "leAddLeftMono";
-                    varyingArgument = addition.Value.Right;
-                    derivedLeftArgument = edge.To;
-                    derivedRightArgument = addition.Value.Right;
+                    if (edges.Count >= 1024) break;
+                    var addition = RawBinaryArgs(candidate);
+                    if (addition is null || addition.Value.Head is not RawTerm.Atom(var op)) continue;
+                    string lemma;
+                    RawTerm varyingArgument, derivedLeftArgument, derivedRightArgument;
+                    if (op == "add" && RawTermsEqual(addition.Value.Left, edge.From))
+                    {
+                        lemma = "leAddLeftMono";
+                        varyingArgument = addition.Value.Right;
+                        derivedLeftArgument = edge.To;
+                        derivedRightArgument = addition.Value.Right;
+                    }
+                    else if (op == "mul" && RawTermsEqual(addition.Value.Left, edge.From))
+                    {
+                        lemma = "leMulRightMono";
+                        varyingArgument = addition.Value.Right;
+                        derivedLeftArgument = edge.To;
+                        derivedRightArgument = addition.Value.Right;
+                    }
+                    else if (op == "mul" && RawTermsEqual(addition.Value.Right, edge.From))
+                    {
+                        lemma = "leMulLeftMono";
+                        varyingArgument = addition.Value.Left;
+                        derivedLeftArgument = addition.Value.Left;
+                        derivedRightArgument = edge.To;
+                    }
+                    else continue;
+                    bool applicationSyntax = candidate is RawTerm.Seq(var syntax) && syntax.Length > 0 && syntax[0] is RawTerm.Atom("app");
+                    RawTerm derivedRight = applicationSyntax
+                        ? new RawTerm.Seq([Atom("app"), new RawTerm.Seq([Atom("app"), Atom(op), derivedLeftArgument]), derivedRightArgument])
+                        : new RawTerm.Seq([Atom(op), derivedLeftArgument, derivedRightArgument]);
+                    if (edges.Any(existing => RawTermsEqual(existing.From, candidate) && RawTermsEqual(existing.To, derivedRight))) continue;
+                    if (!generatedNodes.Any(node => RawTermsEqual(node, derivedRight)) && generatedNodes.Count >= 130) continue;
+                    if (!generatedNodes.Any(node => RawTermsEqual(node, derivedRight))) generatedNodes.Add(derivedRight);
+                    RawTerm proof = new[] { edge.From, edge.To, varyingArgument, factProof }
+                        .Aggregate(Atom(lemma), (function, argument) =>
+                            new RawTerm.Seq([Atom("app"), function, argument]));
+                    edges.Add((candidate, derivedRight, null, proof));
                 }
-                else if (op == "mul" && RawTermsEqual(addition.Value.Left, edge.From))
-                {
-                    lemma = "leMulRightMono";
-                    varyingArgument = addition.Value.Right;
-                    derivedLeftArgument = edge.To;
-                    derivedRightArgument = addition.Value.Right;
-                }
-                else if (op == "mul" && RawTermsEqual(addition.Value.Right, edge.From))
-                {
-                    lemma = "leMulLeftMono";
-                    varyingArgument = addition.Value.Left;
-                    derivedLeftArgument = addition.Value.Left;
-                    derivedRightArgument = edge.To;
-                }
-                else continue;
-                bool applicationSyntax = candidate is RawTerm.Seq(var syntax) && syntax.Length > 0 && syntax[0] is RawTerm.Atom("app");
-                RawTerm derivedRight = applicationSyntax
-                    ? new RawTerm.Seq([Atom("app"), new RawTerm.Seq([Atom("app"), Atom(op), derivedLeftArgument]), derivedRightArgument])
-                    : new RawTerm.Seq([Atom(op), derivedLeftArgument, derivedRightArgument]);
-                if (!generatedNodes.Any(node => RawTermsEqual(node, derivedRight)) && generatedNodes.Count >= 130) continue;
-                if (!generatedNodes.Any(node => RawTermsEqual(node, derivedRight))) generatedNodes.Add(derivedRight);
-                RawTerm proof = new[] { edge.From, edge.To, varyingArgument, factProof }
-                    .Aggregate(Atom(lemma), (function, argument) =>
-                        new RawTerm.Seq([Atom("app"), function, argument]));
-                edges.Add((candidate, derivedRight, null, proof));
             }
+            if (edges.Count == sourceCount || edges.Count >= 1024) break;
         }
         int monotonicityEnd = edges.Count;
         for (int edgeIndex = monotonicityStart; edgeIndex < monotonicityEnd; edgeIndex++)
