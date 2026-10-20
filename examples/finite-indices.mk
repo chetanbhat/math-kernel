@@ -9065,6 +9065,24 @@
     (Sigma (half : Nat) (Eq Nat n (succ (add half half)))))
 )
 
+; Two incidences of the same edge contribute an even marked-edge count.
+(def spernerEdgePairContributionEven
+  (pi (contribution : Nat)
+    (SpernerEven (add contribution contribution)))
+  (lam (contribution : Nat)
+    (pair (SpernerEven (add contribution contribution))
+      contribution (refl Nat (add contribution contribution))))
+)
+(def spernerMarkedEdgePairEven
+  (pi (left : Nat) (pi (right : Nat)
+    (SpernerEven
+      (add (SpernerMarkedIndicator left right)
+        (SpernerMarkedIndicator left right)))))
+  (lam (left : Nat) (lam (right : Nat)
+    (spernerEdgePairContributionEven
+      (SpernerMarkedIndicator left right))))
+)
+
 (def spernerDoubleSuccessor
   (pi (half : Nat)
     (Eq Nat
