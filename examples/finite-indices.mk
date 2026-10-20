@@ -9314,19 +9314,19 @@
 ; A binary side path from color zero to color one has odd transition parity.
 (def spernerBinaryPathTransitionParityIsOdd
   (pi (labels : (pi (position : Nat) Nat))
-    (pi (binary : (pi (position : Nat)
-      (Sum (Eq Nat (labels position) zero)
-        (Eq Nat (labels position) (succ zero)))))
-      (pi (pathLength : Nat)
+    (pi (pathLength : Nat)
+      (pi (binary : (pi (position : (Fin (succ pathLength)))
+        (Sum (Eq Nat (labels (finValue (succ pathLength) position)) zero)
+          (Eq Nat (labels (finValue (succ pathLength) position)) (succ zero)))))
         (pi (startsAtZero : (Eq Nat (labels zero) zero))
           (pi (endsAtOne : (Eq Nat (labels pathLength) (succ zero)))
             (Eq Nat (SpernerBinaryTransitionParity labels pathLength)
               (succ zero)))))))
   (lam (labels : (pi (position : Nat) Nat))
-    (lam (binary : (pi (position : Nat)
-      (Sum (Eq Nat (labels position) zero)
-        (Eq Nat (labels position) (succ zero)))))
-      (lam (pathLength : Nat)
+    (lam (pathLength : Nat)
+      (lam (binary : (pi (position : (Fin (succ pathLength)))
+        (Sum (Eq Nat (labels (finValue (succ pathLength) position)) zero)
+          (Eq Nat (labels (finValue (succ pathLength) position)) (succ zero)))))
         (lam (startsAtZero : (Eq Nat (labels zero) zero))
           (lam (endsAtOne : (Eq Nat (labels pathLength) (succ zero)))
             (eqTrans Nat
@@ -10038,6 +10038,43 @@
                               vertexCount pathLength triangleEdges endpoints
                               vertices edges))))))))))))))))
 ))
+
+; Proper labeling makes every vertex on the side opposite color two binary.
+(def spernerBoundaryPathHasBinaryLabels
+  (pi (vertexCount : Nat) (pi (pathLength : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (boundary : (SpernerBoundaryIncidence vertexCount))
+        (pi (proper : (SpernerProperBoundaryLabeling vertexCount labels boundary))
+          (pi (vertices : (pi (position : Nat) (Fin vertexCount)))
+            (pi (onSide : (SpernerBoundaryPathVertexLaw vertexCount pathLength
+              vertices boundary spernerCornerTwo))
+              (pi (position : (Fin (succ pathLength)))
+                (Sum
+                  (Eq Nat
+                    (spernerColorValue
+                      (app labels
+                        (finValue vertexCount
+                          (vertices (finValue (succ pathLength) position)))))
+                    zero)
+                  (Eq Nat
+                    (spernerColorValue
+                      (app labels
+                        (finValue vertexCount
+                          (vertices (finValue (succ pathLength) position)))))
+                    (succ zero)))))))))))
+  (lam (vertexCount : Nat) (lam (pathLength : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (boundary : (SpernerBoundaryIncidence vertexCount))
+        (lam (proper : (SpernerProperBoundaryLabeling vertexCount labels boundary))
+          (lam (vertices : (pi (position : Nat) (Fin vertexCount)))
+            (lam (onSide : (SpernerBoundaryPathVertexLaw vertexCount pathLength
+              vertices boundary spernerCornerTwo))
+              (lam (position : (Fin (succ pathLength)))
+                (spernerBoundarySideOppositeTwoUsesZeroOrOne
+                  vertexCount labels boundary proper
+                  (vertices (finValue (succ pathLength) position))
+                  (onSide position))))))))))
+)
 
 ; Each triangle side must connect the corresponding pair of triangle corners.
 (def SpernerTriangleEdgeConsistency

@@ -573,10 +573,12 @@ exactly the two opposite-color cases. Together these establish the parity
 state result `spernerBinaryPathTransitionParityIsOdd`: a binary path starting
 at zero and ending at one finishes in state one, with every unequal edge
 flipping that state. This is a checked parity-state argument, rather than a
-separately defined numeric transition count. The pointwise binary labels and
-endpoints are supplied as assumptions; the remaining work is to derive them
-from the chosen boundary side and its corner labels, then connect this path
-parity state to the global mesh incidence count.
+separately defined numeric transition count. The new
+`spernerBoundaryPathHasBinaryLabels` derives the pointwise binary condition
+from proper labeling and the path's side-membership law, for every listed
+path vertex. The endpoint colors are still assumptions: the next step is to
+derive them from the corner incidences and path endpoints, then connect this
+path parity state to the global mesh incidence count.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
