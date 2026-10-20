@@ -507,8 +507,13 @@ directly that the triangle is rainbow. The reverse direction is checked too:
 2, uses distinctness to rule out repeated-color cases, and checks the six
 remaining color orders. `spernerTriangleRainbowImpliesCountOne` applies that
 result to any labeled triangle. Together, these lemmas show that a small
-triangle is rainbow exactly when its marked-edge count is one. Mesh incidence
-consistency now has an explicit contract in `SpernerTriangleEdgeConsistency`:
+triangle is rainbow exactly when its marked-edge count is one. The new
+`spernerNonRainbowTriangleMarkedCountEven` uses the 0/1/2 classification to
+prove that every non-rainbow triangle contributes an even marked-edge count:
+count zero contributes zero, count two contributes two, and count one would
+force a rainbow. This is the local parity fact needed when summing over all
+triangles. Mesh incidence consistency now has an explicit contract in
+`SpernerTriangleEdgeConsistency`:
 the three edge slots of each triangle must join its three corresponding corner
 pairs, with endpoint order ignored. The contract compares finite-index values,
 so its meaning does not depend on which bound witnesses were stored in the

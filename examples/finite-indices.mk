@@ -9513,6 +9513,48 @@
         (spernerColorValueCases (app labels spernerCornerTwo))
         rainbow))))
 
+; A small triangle without all three colors has an even marked-edge count.
+(def spernerNonRainbowTriangleMarkedCountEven
+  (pi (labels : SpernerTriangleLabels)
+    (pi (notRainbow : (Not (SpernerRainbow labels)))
+      (SpernerEven (spernerTriangleMarkedEdgeCount labels))))
+  (lam (labels : SpernerTriangleLabels)
+    (lam (notRainbow : (Not (SpernerRainbow labels)))
+      (sumRec
+        (lam (_cases : (SpernerCountValueCases
+          (spernerColorValue (app labels spernerCornerZero))
+          (spernerColorValue (app labels spernerCornerOne))
+          (spernerColorValue (app labels spernerCornerTwo))) )
+          (SpernerEven (spernerTriangleMarkedEdgeCount labels)))
+        (lam (countZero : (Eq Nat
+          (spernerTriangleMarkedEdgeCount labels) zero))
+          (pair (SpernerEven (spernerTriangleMarkedEdgeCount labels))
+            zero countZero))
+        (lam (tail : (Sum
+          (Eq Nat (spernerTriangleMarkedEdgeCount labels) (succ zero))
+          (Eq Nat (spernerTriangleMarkedEdgeCount labels)
+            (succ (succ zero)))))
+          (sumRec
+            (lam (_tail : (Sum
+              (Eq Nat (spernerTriangleMarkedEdgeCount labels) (succ zero))
+              (Eq Nat (spernerTriangleMarkedEdgeCount labels)
+                (succ (succ zero)))))
+              (SpernerEven (spernerTriangleMarkedEdgeCount labels)))
+            (lam (countOne : (Eq Nat
+              (spernerTriangleMarkedEdgeCount labels) (succ zero)))
+              (emptyRec
+                (SpernerEven (spernerTriangleMarkedEdgeCount labels))
+                (notRainbow
+                  (spernerTriangleCountOneImpliesDistinctValues
+                    labels countOne))))
+            (lam (countTwo : (Eq Nat
+              (spernerTriangleMarkedEdgeCount labels)
+              (succ (succ zero))))
+              (pair (SpernerEven (spernerTriangleMarkedEdgeCount labels))
+                (succ zero) countTwo))
+            tail))
+        (spernerTriangleMarkedEdgeCountCases labels)))))
+
 (def spernerIdentityTriangleRainbow
   (SpernerRainbow spernerIdentityTriangleLabels)
   (spernerTriangleCountOneImpliesDistinctValues
