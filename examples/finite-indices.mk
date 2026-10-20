@@ -172,6 +172,25 @@
               (eqSymm Nat (add (succ p) a) (succ (add p a)) (addSuccLeft p a)))))
         b))))
 
+; A successor in the right addend also increments the sum.
+(def addSuccRight
+  (pi (a : Nat) (pi (b : Nat)
+    (Eq Nat (add a (succ b)) (succ (add a b)))))
+  (lam (a : Nat) (lam (b : Nat)
+    (eqTrans Nat
+      (add a (succ b))
+      (succ (add b a))
+      (succ (add a b))
+      (eqTrans Nat
+        (add a (succ b))
+        (add (succ b) a)
+        (succ (add b a))
+        (addComm a (succ b))
+        (addSuccLeft b a))
+      (succCong (add b a) (add a b) (addComm b a)))))
+)
+
+
 ; Equality can be added to on the right.
 (def addCongLeft
   (pi (a : Nat)
@@ -2656,6 +2675,18 @@
               (inr (Sum (And (P i) (Q i)) (Not (And (P i) (Q i))))
                 (lam (both : (And (P i) (Q i))) (noP (fst both)))))
             (pDecision i)))))))
+)
+
+; Evidence that exactly one of three decidable classes contains each label.
+(def NatPredicatePartition3
+  (pi (P : NatPredicate) (pi (Q : NatPredicate) (pi (R : NatPredicate) Prop)))
+  (lam (P : NatPredicate) (lam (Q : NatPredicate) (lam (R : NatPredicate)
+    (pi (i : Nat)
+      (Sum
+        (And (P i) (And (Not (Q i)) (Not (R i))))
+        (Sum
+          (And (Q i) (And (Not (P i)) (Not (R i))))
+          (And (R i) (And (Not (P i)) (Not (Q i))))))))))
 )
 
 ; Decide whether a label satisfies the complementary predicate.

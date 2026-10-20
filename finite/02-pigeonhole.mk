@@ -748,6 +748,18 @@
             (pDecision i)))))))
 )
 
+; Evidence that exactly one of three decidable classes contains each label.
+(def NatPredicatePartition3
+  (pi (P : NatPredicate) (pi (Q : NatPredicate) (pi (R : NatPredicate) Prop)))
+  (lam (P : NatPredicate) (lam (Q : NatPredicate) (lam (R : NatPredicate)
+    (pi (i : Nat)
+      (Sum
+        (And (P i) (And (Not (Q i)) (Not (R i))))
+        (Sum
+          (And (Q i) (And (Not (P i)) (Not (R i))))
+          (And (R i) (And (Not (P i)) (Not (Q i))))))))))
+)
+
 ; Decide whether a label satisfies the complementary predicate.
 (def natPredicateComplementDecisionCase
   (pi (P : NatPredicate) (pi (i : Nat)

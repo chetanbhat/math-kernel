@@ -424,10 +424,16 @@ witness together with evidence that all its vertices came from a chosen class.
 `graphValuePredicateSelectionInducedIndependentMap` transfer recursive
 witnesses back to the full graph while preserving that membership evidence.
 This is the bridge from a recursive result on a selected class to the actual
-neighbor or non-neighbor class in the original graph. The remaining Ramsey
-work is to prove their sizes give the recurrence, use these class-aware
-witnesses with the center-extension lemmas, and finish induction on both
-target sizes.
+neighbor or non-neighbor class in the original graph. `NatPredicatePartition3` now records an exclusive, exhaustive classification
+of each label into one of three decidable classes. This is the shape needed to
+split the graph vertices into neighbors, non-neighbors excluding the center,
+and the center itself. The arithmetic foundation also has `addSuccRight`,
+which proves that incrementing the right side of a natural-number sum
+increments the total; the count recursion uses this when a class count grows.
+These are checked foundations for the size argument, not yet a proof of the
+count split. The remaining Ramsey work is to prove their sizes give the
+recurrence, use these class-aware witnesses with the center-extension lemmas,
+and finish induction on both target sizes.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

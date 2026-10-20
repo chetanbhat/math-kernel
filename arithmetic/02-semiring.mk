@@ -60,6 +60,25 @@
               (eqSymm Nat (add (succ p) a) (succ (add p a)) (addSuccLeft p a)))))
         b))))
 
+; A successor in the right addend also increments the sum.
+(def addSuccRight
+  (pi (a : Nat) (pi (b : Nat)
+    (Eq Nat (add a (succ b)) (succ (add a b)))))
+  (lam (a : Nat) (lam (b : Nat)
+    (eqTrans Nat
+      (add a (succ b))
+      (succ (add b a))
+      (succ (add a b))
+      (eqTrans Nat
+        (add a (succ b))
+        (add (succ b) a)
+        (succ (add b a))
+        (addComm a (succ b))
+        (addSuccLeft b a))
+      (succCong (add b a) (add a b) (addComm b a)))))
+)
+
+
 ; Equality can be added to on the right.
 (def addCongLeft
   (pi (a : Nat)
