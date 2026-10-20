@@ -265,11 +265,17 @@ singleton selections are checked by both kernels, and
 while preserving its respect proof. `GraphAppendSplit` and
 `graphAppendVertexFromSplit` now define the raw finite-index operation that
 chooses an earlier vertex or the new center. `graphValueAppendEarlierEarlier`
-proves that when both inputs select earlier vertices, the output labels remain
-equal whenever the enlarged input labels are equal. The mixed earlier/final
-cases and final/final case are still needed to package the complete value-respect proof. The current graph Ramsey theorem still uses
-the earlier selection types; migration and center-extension proofs for the
-value-respecting interface remain ahead.
+proves the earlier/earlier case. `finEarlierLastValueImpossible` and
+`finLastEarlierValueImpossible` rule out mixed cases: an earlier index is
+strictly below the final index. `graphAppendVertexLabel` describes the output
+label for either an earlier index or the center, and
+`graphValueAppendRespectsFromSplits` checks all four combinations of earlier
+and final inputs. `graphValueSelectionAppend` packages the result as a
+value-respecting selection on the enlarged finite index type. Rust and C# both
+check this complete append construction. The current graph Ramsey theorem
+still uses the earlier selection types; migration, neighborhood membership
+propagation, and the center-extension proofs for the value-respecting
+interface remain ahead.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

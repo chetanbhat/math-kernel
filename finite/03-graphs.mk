@@ -772,3 +772,178 @@
                   (eqSymm Nat (finValue k (fst earlierJ))
                     (finValue (succ k) j) (snd earlierJ))))))))))))))
 )
+
+; A value below k cannot equal the final value k.
+(def finEarlierLastValueImpossible
+  (pi (k : Nat)
+    (pi (i : (Fin (succ k)))
+      (pi (j : (Fin (succ k)))
+        (pi (earlier :
+          (Sigma (a : (Fin k))
+            (Eq Nat (finValue k a) (finValue (succ k) i))))
+          (pi (last : (Eq Nat (finValue (succ k) j) k))
+            (pi (same : (Eq Nat
+              (finValue (succ k) i) (finValue (succ k) j)))
+              Empty))))))
+  (lam (k : Nat)
+    (lam (i : (Fin (succ k)))
+      (lam (j : (Fin (succ k)))
+        (lam (earlier :
+          (Sigma (a : (Fin k))
+            (Eq Nat (finValue k a) (finValue (succ k) i))))
+          (lam (last : (Eq Nat (finValue (succ k) j) k))
+            (lam (same : (Eq Nat
+              (finValue (succ k) i) (finValue (succ k) j)))
+              (ltIrrefl k
+                (transportData (lam (x : Nat) (Lt x k))
+                  (finValue k (fst earlier)) k
+                  (eqTrans Nat (finValue k (fst earlier))
+                    (finValue (succ k) i) k
+                    (snd earlier)
+                    (eqTrans Nat (finValue (succ k) i)
+                      (finValue (succ k) j) k same last))
+                  (finBelow k (fst earlier))))))))))
+)
+
+; The final index cannot share a numeric value with an earlier index.
+(def finLastEarlierValueImpossible
+  (pi (k : Nat)
+    (pi (i : (Fin (succ k)))
+      (pi (j : (Fin (succ k)))
+        (pi (last : (Eq Nat (finValue (succ k) i) k))
+          (pi (earlier :
+            (Sigma (b : (Fin k))
+              (Eq Nat (finValue k b) (finValue (succ k) j))))
+            (pi (same : (Eq Nat (finValue (succ k) i)
+                                    (finValue (succ k) j)))
+              Empty))))))
+  (lam (k : Nat) (lam (i : (Fin (succ k))) (lam (j : (Fin (succ k)))
+    (lam (last : (Eq Nat (finValue (succ k) i) k))
+      (lam (earlier :
+        (Sigma (b : (Fin k))
+          (Eq Nat (finValue k b) (finValue (succ k) j))))
+        (lam (same : (Eq Nat (finValue (succ k) i)
+                                (finValue (succ k) j)))
+          (finEarlierLastValueImpossible k j i earlier last
+            (eqSymm Nat (finValue (succ k) i)
+              (finValue (succ k) j) same))))))))
+)
+
+; Numeric label returned by a split-driven append operation.
+(def graphAppendVertexLabel
+  (pi (k : Nat) (pi (n : Nat)
+    (pi (vertices : (FinFunction k (Fin n)))
+      (pi (center : (Fin n)) (pi (i : (Fin (succ k)))
+        (pi (split : (GraphAppendSplit k i)) Nat))))))
+  (lam (k : Nat) (lam (n : Nat) (lam (vertices : (FinFunction k (Fin n)))
+    (lam (center : (Fin n)) (lam (i : (Fin (succ k)))
+      (lam (split : (GraphAppendSplit k i))
+        (finValue n (graphAppendVertexFromSplit k n vertices center i split))))))))
+)
+
+; The appended labels respect equal numeric input labels in every split case.
+(def graphValueAppendRespectsFromSplits
+  (pi (k : Nat) (pi (n : Nat)
+    (pi (selection : (GraphValueSelection k n)) (pi (center : (Fin n))
+      (pi (i : (Fin (succ k))) (pi (j : (Fin (succ k)))
+        (pi (splitI : (GraphAppendSplit k i))
+          (pi (splitJ : (GraphAppendSplit k j))
+            (pi (same : (Eq Nat (finValue (succ k) i)
+                                    (finValue (succ k) j)))
+              (Eq Nat
+                (graphAppendVertexLabel k n
+                  (graphValueSelectionFunction k n selection)
+                  center i splitI)
+                (graphAppendVertexLabel k n
+                  (graphValueSelectionFunction k n selection)
+                  center j splitJ)))))))))))
+  (lam (k : Nat) (lam (n : Nat)
+    (lam (selection : (GraphValueSelection k n)) (lam (center : (Fin n))
+      (lam (i : (Fin (succ k))) (lam (j : (Fin (succ k)))
+        (lam (splitI : (GraphAppendSplit k i))
+          (lam (splitJ : (GraphAppendSplit k j))
+            (lam (same : (Eq Nat (finValue (succ k) i)
+                                    (finValue (succ k) j)))
+              (app (sumRec
+                (lam (si : (GraphAppendSplit k i))
+                  (pi (sj : (GraphAppendSplit k j))
+                    (Eq Nat
+                      (graphAppendVertexLabel k n
+                        (graphValueSelectionFunction k n selection)
+                        center i si)
+                      (graphAppendVertexLabel k n
+                        (graphValueSelectionFunction k n selection)
+                        center j sj))))
+                (lam (earlierI :
+                  (Sigma (a : (Fin k))
+                    (Eq Nat (finValue k a) (finValue (succ k) i))))
+                  (lam (sj : (GraphAppendSplit k j))
+                    (sumRec
+                      (lam (sjCase : (GraphAppendSplit k j))
+                        (Eq Nat
+                          (finValue n (app
+                            (graphValueSelectionFunction k n selection)
+                            (fst earlierI)))
+                          (graphAppendVertexLabel k n
+                            (graphValueSelectionFunction k n selection)
+                            center j sjCase)))
+                      (lam (earlierJ :
+                        (Sigma (b : (Fin k))
+                          (Eq Nat (finValue k b) (finValue (succ k) j))))
+                        (graphValueAppendEarlierEarlier k n selection center
+                          i j earlierI earlierJ same))
+                      (lam (lastJ :
+                        (Eq Nat (finValue (succ k) j) k))
+                        (emptyRec
+                          (Eq Nat
+                            (finValue n (app
+                              (graphValueSelectionFunction k n selection)
+                              (fst earlierI)))
+                            (finValue n center))
+                          (finEarlierLastValueImpossible k i j
+                            earlierI lastJ same)))
+                      sj)))
+                (lam (lastI :
+                  (Eq Nat (finValue (succ k) i) k))
+                  (lam (sj : (GraphAppendSplit k j))
+                    (sumRec
+                      (lam (sjCase : (GraphAppendSplit k j))
+                        (Eq Nat (finValue n center)
+                          (graphAppendVertexLabel k n
+                            (graphValueSelectionFunction k n selection)
+                            center j sjCase)))
+                      (lam (earlierJ :
+                        (Sigma (b : (Fin k))
+                          (Eq Nat (finValue k b) (finValue (succ k) j))))
+                        (emptyRec
+                          (Eq Nat (finValue n center)
+                            (finValue n (app
+                              (graphValueSelectionFunction k n selection)
+                              (fst earlierJ))))
+                          (finLastEarlierValueImpossible k i j
+                            lastI earlierJ same)))
+                      (lam (lastJ :
+                        (Eq Nat (finValue (succ k) j) k))
+                        (refl Nat (finValue n center)))
+                      sj)))
+                splitI) splitJ))))))))))
+)
+
+; Append a center while preserving the value-respecting selection contract.
+(def graphValueSelectionAppend
+  (pi (k : Nat) (pi (n : Nat)
+    (pi (selection : (GraphValueSelection k n))
+      (pi (center : (Fin n)) (GraphValueSelection (succ k) n)))))
+  (lam (k : Nat) (lam (n : Nat)
+    (lam (selection : (GraphValueSelection k n)) (lam (center : (Fin n))
+      (pair (GraphValueSelection (succ k) n)
+        (lam (i : (Fin (succ k)))
+          (graphAppendVertexFromSplit k n
+            (graphValueSelectionFunction k n selection) center i
+            (finSuccSplit k i)))
+        (lam (i : (Fin (succ k))) (lam (j : (Fin (succ k)))
+          (lam (same : (Eq Nat (finValue (succ k) i)
+                              (finValue (succ k) j)))
+            (graphValueAppendRespectsFromSplits k n selection center i j
+              (finSuccSplit k i) (finSuccSplit k j) same)))))))))
+)
