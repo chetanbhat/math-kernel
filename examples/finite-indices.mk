@@ -2862,3 +2862,76 @@
                    (graphCliqueRestrictVertices n G k r bound clique j))))))
           (graphCliqueRestrictInjective n G k r bound clique)
           (graphCliqueRestrictEdges n G k r bound clique))))))))))
+
+; Restrict an independent set's vertex choice along a finite initial segment.
+(def graphIndependentRestrictVertices
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (k : Nat) (pi (r : Nat)
+    (pi (bound : (Le r k))
+      (pi (independent : (GraphIndependentSet n G k)) (FinFunction r (Fin n))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (k : Nat) (lam (r : Nat)
+    (lam (bound : (Le r k)) (lam (independent : (GraphIndependentSet n G k))
+      (lam (i : (Fin r))
+        (app (fst independent) (finEmbed r k bound i)))))))))
+)
+
+; The restricted independent-set vertex choice remains injective.
+(def graphIndependentRestrictInjective
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (k : Nat) (pi (r : Nat)
+    (pi (bound : (Le r k)) (pi (independent : (GraphIndependentSet n G k))
+      (FinInjective r n
+        (graphIndependentRestrictVertices n G k r bound independent))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (k : Nat) (lam (r : Nat)
+    (lam (bound : (Le r k)) (lam (independent : (GraphIndependentSet n G k))
+      (lam (i : (Fin r)) (lam (j : (Fin r))
+        (lam (same : (Eq Nat
+          (finValue n (graphIndependentRestrictVertices n G k r bound independent i))
+          (finValue n (graphIndependentRestrictVertices n G k r bound independent j))))
+          (finEmbedInjective r k bound i j
+            (app (app (fst (snd independent)) (finEmbed r k bound i))
+              (finEmbed r k bound j) same))))))))))
+)
+)
+
+; Distinct selected indices remain nonadjacent in the original independent set.
+(def graphIndependentRestrictNonadjacent
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (k : Nat) (pi (r : Nat)
+    (pi (bound : (Le r k)) (pi (independent : (GraphIndependentSet n G k))
+      (pi (i : (Fin r)) (pi (j : (Fin r))
+        (pi (different : (Not (Eq Nat (finValue r i) (finValue r j))))
+          (Not (G (graphIndependentRestrictVertices n G k r bound independent i)
+                  (graphIndependentRestrictVertices n G k r bound independent j))))))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (k : Nat) (lam (r : Nat)
+    (lam (bound : (Le r k)) (lam (independent : (GraphIndependentSet n G k))
+      (lam (i : (Fin r)) (lam (j : (Fin r)) (lam (different :
+        (Not (Eq Nat (finValue r i) (finValue r j))))
+        (app (app (app (snd (snd independent)) (finEmbed r k bound i))
+          (finEmbed r k bound j))
+          (lam (same : (Eq Nat (finValue k (finEmbed r k bound i))
+            (finValue k (finEmbed r k bound j))))
+            (different (finEmbedInjective r k bound i j same)))))))))))
+)
+)
+)
+
+; An independent set on k vertices contains one on every size r <= k.
+(def graphIndependentRestrict
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (k : Nat) (pi (r : Nat)
+    (pi (bound : (Le r k))
+      (pi (independent : (GraphIndependentSet n G k))
+        (GraphIndependentSet n G r)))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (k : Nat) (lam (r : Nat)
+    (lam (bound : (Le r k))
+      (lam (independent : (GraphIndependentSet n G k))
+        (pair (GraphIndependentSet n G r)
+          (graphIndependentRestrictVertices n G k r bound independent)
+          (pair
+            (Sigma (injective :
+              (FinInjective r n
+                (graphIndependentRestrictVertices n G k r bound independent)))
+              (pi (i : (Fin r)) (pi (j : (Fin r))
+                (pi (different : (Not (Eq Nat (finValue r i) (finValue r j))))
+                  (Not (G
+                    (graphIndependentRestrictVertices n G k r bound independent i)
+                    (graphIndependentRestrictVertices n G k r bound independent j)))))))
+            (graphIndependentRestrictInjective n G k r bound independent)
+            (graphIndependentRestrictNonadjacent n G k r bound independent))))))))))

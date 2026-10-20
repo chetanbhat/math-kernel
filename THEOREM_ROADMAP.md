@@ -227,9 +227,11 @@ existing Empty rule. `graphCliqueRestrictVertices` selects the initial
 `Fin r` segment of a clique on `Fin k`; `graphCliqueRestrictInjective` and
 `graphCliqueRestrictEdges` prove that this selection retains distinct vertices
 and adjacency. `graphCliqueRestrict` packages these facts as a smaller clique
-whenever `r ≤ k`. Rust and C# check the whole construction. The corresponding
-independent-set restriction and neighborhood lemmas remain outstanding, as
-does the positive-parameter Ramsey induction.
+whenever `r ≤ k`. `graphIndependentRestrictVertices`,
+`graphIndependentRestrictInjective`, `graphIndependentRestrictNonadjacent`,
+and `graphIndependentRestrict` prove the matching restriction theorem for
+independent sets. Rust and C# check both constructions. Graph-neighborhood
+lemmas and the positive-parameter Ramsey induction remain outstanding.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
