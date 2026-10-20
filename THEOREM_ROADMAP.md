@@ -635,10 +635,15 @@ its base case: the initial zero label has an even count of zero.
 `spernerCountParitySameLabelStep`, `spernerCountParityUpLabelStep`, and
 `spernerCountParityDownLabelStep` prove all three local cases of the invariant:
 an equal label keeps the parity classification, while a zero-to-one or
-one-to-zero change flips it. The next step is to compose these cases by
-induction and prove the zero-to-one endpoint conclusion, followed by the link
-from the boundary edge sum to triangle-side incidences. Those geometric bridges
-are still open, so the general Sperner theorem is not yet proved.
+one-to-zero change flips it. `spernerCountParityTracksBinaryLabel` composes
+the three cases by induction for a natural-indexed binary label sequence, and
+`spernerTransitionCountOddFromBinaryPath` proves that a path starting at zero
+and ending at one has an odd numeric transition count. The current boundary
+path theorem supplies binary labels only through finite indices, so a checked
+bridge from that finite path interface to the natural-indexed induction is
+still needed. The boundary count must then be connected to triangle-side
+incidences; those geometric bridges are open, so the general Sperner theorem
+is not yet proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

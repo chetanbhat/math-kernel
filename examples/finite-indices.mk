@@ -10045,6 +10045,91 @@
             leftBinary)))))))
 
 ; A binary side path from color zero to color one has odd transition parity.
+(def spernerCountParityTracksBinaryLabel
+  (pi (labels : (pi (position : Nat) Nat))
+    (pi (binary : (SpernerBinarySequence labels))
+      (pi (startsAtZero : (Eq Nat (labels zero) zero))
+        (pi (pathLength : Nat)
+          (SpernerCountParityMatchesLabel labels pathLength)))))
+  (lam (labels : (pi (position : Nat) Nat))
+    (lam (binary : (SpernerBinarySequence labels))
+      (lam (startsAtZero : (Eq Nat (labels zero) zero))
+        (lam (pathLength : Nat)
+          (natRec
+            (lam (position : Nat)
+              (SpernerCountParityMatchesLabel labels position))
+            (spernerCountParityAtZero labels startsAtZero)
+            (lam (position : Nat)
+              (lam (previous :
+                (SpernerCountParityMatchesLabel labels position))
+                (sumRec
+                  (lam (_ :
+                    (Sum
+                      (Eq Nat (labels position) (labels (succ position)))
+                      (Not (Eq Nat (labels position) (labels (succ position))))))
+                    (SpernerCountParityMatchesLabel labels (succ position)))
+                  (lam (same :
+                    (Eq Nat (labels position) (labels (succ position))))
+                    (spernerCountParitySameLabelStep
+                      labels position same previous))
+                  (lam (different :
+                    (Not (Eq Nat (labels position) (labels (succ position)))))
+                    (sumRec
+                      (lam (_ :
+                        (Sum
+                          (And (Eq Nat (labels position) zero)
+                            (Eq Nat (labels (succ position)) (succ zero)))
+                          (And (Eq Nat (labels position) (succ zero))
+                            (Eq Nat (labels (succ position)) zero))))
+                        (SpernerCountParityMatchesLabel labels (succ position)))
+                      (lam (up :
+                        (And (Eq Nat (labels position) zero)
+                          (Eq Nat (labels (succ position)) (succ zero))))
+                        (spernerCountParityUpLabelStep
+                          labels position up previous))
+                      (lam (down :
+                        (And (Eq Nat (labels position) (succ zero))
+                          (Eq Nat (labels (succ position)) zero)))
+                        (spernerCountParityDownLabelStep
+                          labels position down previous))
+                      (spernerBinaryUnequalLabelsAlternate
+                        (labels position) (labels (succ position))
+                        (binary position) (binary (succ position)) different)))
+                  (eqDec (labels position) (labels (succ position))))))
+            pathLength)))))
+)
+
+(def spernerTransitionCountOddFromBinaryPath
+  (pi (labels : (pi (position : Nat) Nat))
+    (pi (binary : (SpernerBinarySequence labels))
+      (pi (startsAtZero : (Eq Nat (labels zero) zero))
+        (pi (pathLength : Nat)
+          (pi (endsAtOne : (Eq Nat (labels pathLength) (succ zero)))
+            (SpernerOdd (SpernerTransitionCount labels pathLength)))))))
+  (lam (labels : (pi (position : Nat) Nat))
+    (lam (binary : (SpernerBinarySequence labels))
+      (lam (startsAtZero : (Eq Nat (labels zero) zero))
+        (lam (pathLength : Nat)
+          (lam (endsAtOne : (Eq Nat (labels pathLength) (succ zero)))
+            (sumRec
+              (lam (_ : (SpernerCountParityMatchesLabel labels pathLength))
+                (SpernerOdd (SpernerTransitionCount labels pathLength)))
+              (lam (evenCase :
+                (Sigma (labelIsZero : (Eq Nat (labels pathLength) zero))
+                  (SpernerEven (SpernerTransitionCount labels pathLength))))
+                (emptyRec
+                  (SpernerOdd (SpernerTransitionCount labels pathLength))
+                  (spernerZeroOneEqualitiesImpossible
+                    (labels pathLength) (fst evenCase) endsAtOne)))
+              (lam (oddCase :
+                (Sigma (labelIsOne :
+                  (Eq Nat (labels pathLength) (succ zero)))
+                  (SpernerOdd (SpernerTransitionCount labels pathLength))))
+                (snd oddCase))
+              (spernerCountParityTracksBinaryLabel
+                labels binary startsAtZero pathLength)))))))
+)
+
 (def spernerBinaryPathTransitionParityIsOdd
   (pi (labels : (pi (position : Nat) Nat))
     (pi (pathLength : Nat)
