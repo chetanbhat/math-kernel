@@ -1947,6 +1947,8 @@ public static class Syntax
         catch (KernelException) { }
         try { return ElabProof(Expand("rfl"), expected, new List<string>(scope), new List<LocalFact>(facts)); }
         catch (KernelException) { }
+        try { return ElabProof(Expand("contradiction"), expected, new List<string>(scope), new List<LocalFact>(facts)); }
+        catch (KernelException) { }
         {
             RawTerm goal = expected;
             var steps = items[1..].ToList();
@@ -1998,7 +2000,7 @@ public static class Syntax
             }
             if (steps.Count > 0)
             {
-                foreach (string closing in new[] { "assumption", "rfl" })
+                foreach (string closing in new[] { "assumption", "rfl", "contradiction" })
                 {
                     var chain = new List<RawTerm> { new RawTerm.Atom("rw") };
                     chain.AddRange(steps);
@@ -2008,7 +2010,12 @@ public static class Syntax
                 }
             }
         }
-        return ElabProof(Expand("rfl"), expected, new List<string>(scope), new List<LocalFact>(facts));
+        try { return ElabProof(Expand("rfl"), expected, new List<string>(scope), new List<LocalFact>(facts)); }
+        catch (KernelException rflError)
+        {
+            try { return ElabProof(Expand("contradiction"), expected, new List<string>(scope), new List<LocalFact>(facts)); }
+            catch (KernelException) { throw rflError; }
+        }
     }
 
     private static bool TrySimpRewriteGoal(RawTerm goal, RawTerm[] equality, List<string> scope, out RawTerm rewritten)

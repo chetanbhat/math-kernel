@@ -491,6 +491,7 @@ require("Shared checked simp regressions", logic_example,
         "simpRewriteChain", "simpRewriteByAssumption", "simpByAssumption",
         "simpUsesLocalRewrite", "simpRepeatsContextPasses", "simpReversesEqualityWhenNeeded",
         "simpCombinesExplicitAndLocalRewrites",
+        "simpByContradiction",
         "(simp hxy hyz)", "(simp h)",
         "(check (simp) (Eq Nat")
 require("Shared conjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),

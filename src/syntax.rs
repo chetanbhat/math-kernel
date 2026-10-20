@@ -2994,6 +2994,11 @@ fn elab_simp_proof(
         if let Ok(proof) = elab_proof(&expand("rfl"), expected, &mut refl_scope, &mut refl_facts) {
             return Ok(proof);
         }
+        let mut contradiction_scope = scope.clone();
+        let mut contradiction_facts = facts.clone();
+        if let Ok(proof) = elab_proof(&expand("contradiction"), expected, &mut contradiction_scope, &mut contradiction_facts) {
+            return Ok(proof);
+        }
         {
             let mut goal = expected.clone();
             let mut steps = items[1..].to_vec();
@@ -3050,13 +3055,21 @@ fn elab_simp_proof(
                 if let Ok(proof) = elab_proof(&RawTerm::List(chain), expected, &mut scope.clone(), &mut facts.clone()) {
                     return Ok(proof);
                 }
-                let mut chain = vec![RawTerm::Atom("rw".into())];
-                chain.extend(steps);
-                chain.push(RawTerm::Atom("rfl".into()));
-                return elab_proof(&RawTerm::List(chain), expected, &mut scope.clone(), &mut facts.clone());
+                for closing in ["rfl", "contradiction"] {
+                    let mut chain = vec![RawTerm::Atom("rw".into())];
+                    chain.extend(steps.clone());
+                    chain.push(RawTerm::Atom(closing.into()));
+                    if let Ok(proof) = elab_proof(&RawTerm::List(chain), expected, &mut scope.clone(), &mut facts.clone()) {
+                        return Ok(proof);
+                    }
+                }
             }
         }
-        elab_proof(&expand("rfl"), expected, &mut scope.clone(), &mut facts.clone())
+        match elab_proof(&expand("rfl"), expected, &mut scope.clone(), &mut facts.clone()) {
+            ok @ Ok(_) => ok,
+            Err(rfl_error) => elab_proof(&expand("contradiction"), expected, &mut scope.clone(), &mut facts.clone())
+                .or(Err(rfl_error)),
+        }
     })())
 }
 

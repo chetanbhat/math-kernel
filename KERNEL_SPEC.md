@@ -259,12 +259,13 @@ kernel-checked `EqRec`; a malformed step or an unmatched occurrence fails
 elaboration.
 
 The `(simp H...)` form expands each named local equality to a checked rewrite
-step, then tries local assumption search and reflexivity in that order. Bare
+step, then tries local assumption search, reflexivity, and contradiction in
+that order. Bare
 `(simp)` also scans visible local equality facts; with explicit hints it
 continues from those rewrites and uses other applicable local equalities. It
 repeats context scans when a rewrite makes a previously unmatched left
 endpoint applicable, uses each equality at most once to prevent cycles, and
-caps context-fact visits at 4096. Before trying the same closers, it rewrites
+caps context-fact visits at 4096. Before trying those closers, it rewrites
 when either endpoint occurs, preferring the declared direction and otherwise
 constructing a checked symmetry proof for the reverse direction.
 The generated term uses only `EqRec`, local bound variables, and `Refl`; the

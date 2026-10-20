@@ -113,7 +113,7 @@ elaboration, and the kernel never sees them again.
   equality rewriting inside application and lambda
   endpoints, multi-step `rw` and `rw-rhs` chains by explicit typed steps or
   local equality names, a local-equality `simp` chain that closes through
-  checked reflexivity, conjunction split, disjunction introduction, Sum,
+  checked reflexivity or contradiction, conjunction split, disjunction introduction, Sum,
   Unit, Empty, local equality cases, dependent elimination of local Nat, Unit,
   and Sum facts, and dependent induction on a local Nat with its IH. Local
   equality cases lower to `EqRec`; use `casesEq` when the goal overlaps a
