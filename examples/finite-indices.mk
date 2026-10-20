@@ -4431,6 +4431,51 @@
 ))
 
 
+; Append the new final label to a predicate selection and package both laws.
+(def graphValuePredicateSelectionAppendLast
+  (pi (m : Nat) (pi (k : Nat) (pi (P : NatPredicate)
+    (pi (chosen : (GraphValuePredicateSelection m k P))
+      (pi (atLast : (P k))
+        (GraphValuePredicateSelection (succ m) (succ k) P))))))
+  (lam (m : Nat) (lam (k : Nat) (lam (P : NatPredicate)
+    (lam (chosen : (GraphValuePredicateSelection m k P))
+      (lam (atLast : (P k))
+        (let (lifted : (GraphValuePredicateSelection m (succ k) P) :=
+          (graphValuePredicateSelectionWeaken m k P chosen))
+          (let (appended : (GraphValueSelection (succ m) (succ k)) :=
+            (graphValueSelectionAppend m (succ k) (fst lifted) (finLast k)))
+            (pair (GraphValuePredicateSelection (succ m) (succ k) P)
+              appended
+              (pair
+                (Sigma (injective : (FinInjective (succ m) (succ k)
+                  (graphValueSelectionFunction (succ m) (succ k) appended)))
+                  (pi (i : (Fin (succ m)))
+                    (P (finValue (succ k)
+                      (graphValueSelectionFunction (succ m) (succ k) appended i)))))
+                (graphValueSelectionAppendInjective m (succ k) (fst lifted)
+                  (finLast k) (fst (snd lifted))
+                  (lam (i : (Fin m))
+                    (lam (same : (Eq Nat
+                      (finValue (succ k)
+                        (graphValueSelectionFunction m (succ k) (fst lifted) i))
+                      (finValue (succ k) (finLast k))))
+                      (app
+                        (finWeakenNotLast k
+                          (graphValueSelectionFunction m k (fst chosen) i))
+                        (eqTrans Nat
+                          (finValue (succ k)
+                            (graphValueSelectionFunction m (succ k) (fst lifted) i))
+                          (finValue (succ k) (finLast k))
+                          k same (finLastValue k))))))
+                  (graphValueSelectionAppendPredicate m (succ k) P (fst lifted)
+                    (finLast k) (snd (snd lifted))
+                    (transport (lam (x : Nat) (P x)) k
+                      (finValue (succ k) (finLast k))
+                      (eqSymm Nat
+                        (finValue (succ k) (finLast k)) k
+                        (finLastValue k))
+                      atLast))))))))))))
+
 ; Equality of the first endpoint transports an edge along any graph relation.
 (def graphAdjacencyTransportLeft
   (pi (n : Nat) (pi (G : (GraphAdjacency n))

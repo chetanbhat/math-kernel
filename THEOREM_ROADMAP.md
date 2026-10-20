@@ -363,10 +363,13 @@ when the available vertex range grows by one: each old selected label is
 carried forward, injectivity is preserved, and predicate membership is
 transported across the finite-index weakening. `graphValueSelectionAppendPredicate`
 proves the predicate part of the complementary append case: when a new center
-satisfies the predicate, it and every old chosen vertex do too. The remaining
-packaging step is to combine this fact with `graphValueSelectionAppendInjective`
-as a `GraphValuePredicateSelection`; then induction can build a selection of
-exactly the predicate count and its complement count. That is the bridge from
+satisfies the predicate, it and every old chosen vertex do too.
+`graphValuePredicateSelectionAppendLast` combines this fact with
+`graphValueSelectionAppendInjective`: it lifts the old selection, appends the
+new final label, proves it was not already selected, and packages the result
+as a `GraphValuePredicateSelection`. This is the inductive “yes” case; the “no”
+case uses weakening alone. With these pieces, the next theorem can build a
+selection of exactly the predicate count and its complement count, bridging
 `natPredicatePrefixCountsPartition` to the Ramsey neighborhood size split.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
