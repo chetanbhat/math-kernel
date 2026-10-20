@@ -1,5 +1,8 @@
 ; Sperner's lemma uses three colors, represented by the finite type Fin 3.
 (def SpernerColor (Type 0) (Fin (succ (succ (succ zero)))))
+(def SpernerVertexLabeling
+  (pi (vertexCount : Nat) (Type 0))
+  (lam (vertexCount : Nat) (pi (vertex : Nat) SpernerColor)))
 (def spernerColorValue
   (pi (color : SpernerColor) Nat)
   (lam (color : SpernerColor)
@@ -799,16 +802,16 @@
 ; receive color c. Multiple incidences handle the three corners correctly.
 (def SpernerProperBoundaryLabeling
   (pi (n : Nat)
-    (pi (labels : (FinFunction n SpernerColor))
+    (pi (labels : (SpernerVertexLabeling n))
       (pi (boundary : (SpernerBoundaryIncidence n)) Prop)))
-  (lam (n : Nat) (lam (labels : (FinFunction n SpernerColor))
+  (lam (n : Nat) (lam (labels : (SpernerVertexLabeling n))
     (lam (boundary : (SpernerBoundaryIncidence n))
       (pi (vertex : (Fin n))
         (pi (missingColor : SpernerColor)
           (pi (onSide : (boundary vertex missingColor))
             (Not (Eq Nat
               (spernerColorValue
-                (app labels vertex))
+                (app labels (finValue n vertex)))
               (spernerColorValue missingColor))))))))
 )
 )
@@ -911,26 +914,29 @@
 ; Pull a global vertex labeling back to the three corners of every triangle.
 (def SpernerInducedTriangleLabels
   (pi (vertexCount : Nat) (pi (triangleCount : Nat)
-    (pi (labels : (FinFunction vertexCount SpernerColor))
+    (pi (labels : (SpernerVertexLabeling vertexCount))
       (pi (triangleVertices :
         (SpernerTriangleVertexSystem triangleCount vertexCount))
         (pi (triangle : (Fin triangleCount)) SpernerTriangleLabels)))))
   (lam (vertexCount : Nat) (lam (triangleCount : Nat)
-    (lam (labels : (FinFunction vertexCount SpernerColor))
+    (lam (labels : (SpernerVertexLabeling vertexCount))
       (lam (triangleVertices :
         (SpernerTriangleVertexSystem triangleCount vertexCount))
         (lam (triangle : (Fin triangleCount))
           (lam (corner : (Fin (succ (succ (succ zero)))))
-            (app labels (app (triangleVertices triangle) corner))))))))
+            (app labels
+              (finValue vertexCount
+                (app (triangleVertices triangle) corner))))))))
+)
 )
 
 (def SpernerMeshHasRainbowTriangle
   (pi (vertexCount : Nat) (pi (triangleCount : Nat)
-    (pi (labels : (FinFunction vertexCount SpernerColor))
+    (pi (labels : (SpernerVertexLabeling vertexCount))
       (pi (triangleVertices :
         (SpernerTriangleVertexSystem triangleCount vertexCount)) (Type 0)))))
   (lam (vertexCount : Nat) (lam (triangleCount : Nat)
-    (lam (labels : (FinFunction vertexCount SpernerColor))
+    (lam (labels : (SpernerVertexLabeling vertexCount))
       (lam (triangleVertices :
         (SpernerTriangleVertexSystem triangleCount vertexCount))
         (Sigma (triangle : (Fin triangleCount))
