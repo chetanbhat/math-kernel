@@ -218,8 +218,11 @@ adjacent or nonadjacent, respectively. `GraphRamseyConclusion` and
 explicit: for positive `r` and `s`, there is a size `N` that works for every
 simple graph on `Fin N`. These definitions are checked by Rust and C#. They
 are an encoding only. `graphSimpleIrreflexive` and `graphSimpleSymmetric`
-project the stored graph laws as checked reusable lemmas. The Ramsey proof and
-the restriction/neighbor lemmas needed by its induction remain outstanding.
+project the stored graph laws as checked reusable lemmas. `graphCliqueZero`
+and `graphIndependentZero` prove the induction base witnesses for empty target
+sizes in any finite graph. These constructions eliminate impossible indices
+through the existing Empty rule. The positive-parameter Ramsey proof and the
+restriction/neighbor lemmas needed by its induction remain outstanding.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

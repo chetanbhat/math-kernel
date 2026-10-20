@@ -2712,3 +2712,62 @@
   (lam (n : Nat) (lam (G : (GraphAdjacency n))
     (lam (simple : (GraphSimple n G)) (snd simple))))
 )
+
+; The empty finite vertex type always forms a clique.
+(def graphCliqueZero
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (GraphClique n G zero)))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (pair (GraphClique n G zero)
+      (lam (i : (Fin zero))
+        (emptyRec (Fin n) (finZeroEmpty i)))
+      (pair
+        (Sigma (injective :
+          (FinInjective zero n (lam (i : (Fin zero))
+            (emptyRec (Fin n) (finZeroEmpty i)))))
+          (pi (i : (Fin zero)) (pi (j : (Fin zero))
+            (pi (different : (Not (Eq Nat (finValue zero i) (finValue zero j))))
+              (G (emptyRec (Fin n) (finZeroEmpty i))
+                 (emptyRec (Fin n) (finZeroEmpty j)))))))
+        (lam (i : (Fin zero)) (lam (j : (Fin zero))
+          (lam (same : (Eq Nat
+            (finValue n (emptyRec (Fin n) (finZeroEmpty i)))
+            (finValue n (emptyRec (Fin n) (finZeroEmpty j)))))
+            (emptyRec (Eq Nat (finValue zero i) (finValue zero j))
+              (finZeroEmpty i)))))
+        (lam (i : (Fin zero)) (lam (j : (Fin zero))
+          (lam (different : (Not (Eq Nat (finValue zero i) (finValue zero j))))
+            (emptyRec
+              (G (emptyRec (Fin n) (finZeroEmpty i))
+                 (emptyRec (Fin n) (finZeroEmpty j)))
+              (finZeroEmpty i))))))))
+)
+)
+
+(def graphIndependentZero
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (GraphIndependentSet n G zero)))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (pair (GraphIndependentSet n G zero)
+      (lam (i : (Fin zero))
+        (emptyRec (Fin n) (finZeroEmpty i)))
+      (pair
+        (Sigma (injective :
+          (FinInjective zero n (lam (i : (Fin zero))
+            (emptyRec (Fin n) (finZeroEmpty i)))))
+          (pi (i : (Fin zero)) (pi (j : (Fin zero))
+            (pi (different : (Not (Eq Nat (finValue zero i) (finValue zero j))))
+              (Not (G (emptyRec (Fin n) (finZeroEmpty i))
+                 (emptyRec (Fin n) (finZeroEmpty j))))))))
+        (lam (i : (Fin zero)) (lam (j : (Fin zero))
+          (lam (same : (Eq Nat
+            (finValue n (emptyRec (Fin n) (finZeroEmpty i)))
+            (finValue n (emptyRec (Fin n) (finZeroEmpty j)))))
+            (emptyRec (Eq Nat (finValue zero i) (finValue zero j))
+              (finZeroEmpty i)))))
+        (lam (i : (Fin zero)) (lam (j : (Fin zero))
+          (lam (different : (Not (Eq Nat (finValue zero i) (finValue zero j))))
+            (emptyRec
+              (Not (G (emptyRec (Fin n) (finZeroEmpty i))
+                 (emptyRec (Fin n) (finZeroEmpty j))))
+              (finZeroEmpty i))))))))
+)
+)
