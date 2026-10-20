@@ -4001,6 +4001,29 @@
               (finValue n (graphValueSelectionFunction k n vertices j))))))))))))
 )
 
+; A clique or independent set together with evidence that its vertices satisfy P.
+(def GraphValuePredicateClique
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (P : NatPredicate) (pi (k : Nat) (Type 0)))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (P : NatPredicate) (lam (k : Nat)
+      (Sigma (clique : (GraphValueClique n G k))
+        (pi (i : (Fin k))
+          (P (finValue n
+            (graphValueSelectionFunction k n (fst clique) i)))))))))
+)
+
+(def GraphValuePredicateIndependentSet
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (P : NatPredicate) (pi (k : Nat) (Type 0)))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (P : NatPredicate) (lam (k : Nat)
+      (Sigma (independent : (GraphValueIndependentSet n G k))
+        (pi (i : (Fin k))
+          (P (finValue n
+            (graphValueSelectionFunction k n (fst independent) i)))))))))
+)
+
 
 ; Map a clique through an injective, edge-preserving finite vertex selection.
 (def graphValueCliqueMap
@@ -4139,6 +4162,52 @@
             (graphValueSelectionInducedAdjacency m n G selection) r
             independent selection injective
             (graphValueSelectionInducedMapsNonedges m n G selection))))))))))
+
+; Transfer a selected clique and its predicate membership back to the source.
+(def graphValuePredicateSelectionInducedCliqueMap
+  (pi (m : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (P : NatPredicate)
+      (pi (selection : (GraphValuePredicateSelection m n P))
+        (pi (r : Nat)
+          (pi (clique : (GraphValueClique m
+            (graphValueSelectionInducedAdjacency m n G (fst selection)) r))
+            (GraphValuePredicateClique n G P r))))))))
+  (lam (m : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (P : NatPredicate)
+      (lam (selection : (GraphValuePredicateSelection m n P))
+        (lam (r : Nat)
+          (lam (clique : (GraphValueClique m
+            (graphValueSelectionInducedAdjacency m n G (fst selection)) r))
+            (pair (GraphValuePredicateClique n G P r)
+              (graphValueSelectionInducedCliqueMap m n G (fst selection)
+                (fst (snd selection)) r clique)
+              (lam (i : (Fin r))
+                (app (snd (snd selection))
+                  (graphValueSelectionFunction r m (fst clique) i)))))))))))
+)
+
+; Transfer a selected independent set and its predicate membership back too.
+(def graphValuePredicateSelectionInducedIndependentMap
+  (pi (m : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (P : NatPredicate)
+      (pi (selection : (GraphValuePredicateSelection m n P))
+        (pi (r : Nat)
+          (pi (independent : (GraphValueIndependentSet m
+            (graphValueSelectionInducedAdjacency m n G (fst selection)) r))
+            (GraphValuePredicateIndependentSet n G P r))))))))
+  (lam (m : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (P : NatPredicate)
+      (lam (selection : (GraphValuePredicateSelection m n P))
+        (lam (r : Nat)
+          (lam (independent : (GraphValueIndependentSet m
+            (graphValueSelectionInducedAdjacency m n G (fst selection)) r))
+            (pair (GraphValuePredicateIndependentSet n G P r)
+              (graphValueSelectionInducedIndependentMap m n G (fst selection)
+                (fst (snd selection)) r independent)
+              (lam (i : (Fin r))
+                (app (snd (snd selection))
+                  (graphValueSelectionFunction r m (fst independent) i)))))))))))
+)
 
 ; Vertex membership is separate from pairwise adjacency in a neighborhood.
 (def GraphNeighborhoodVertex

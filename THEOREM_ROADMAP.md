@@ -417,9 +417,17 @@ the vertices that are neither adjacent to the chosen center nor equal to it.
 `graphCenterNonNeighborPredicateDecision` proves this class is decidable from
 the graph's edge decisions and natural-number equality. Excluding the center is
 important: it makes every selected vertex safe to add to an independent set.
-The generic prefix selector can now enumerate both classes. The remaining
-Ramsey work is to prove their sizes give the recurrence, combine the recursive
-class results, and finish induction on both target sizes.
+The generic prefix selector can now enumerate both classes.
+`GraphValuePredicateClique` and `GraphValuePredicateIndependentSet` package a
+witness together with evidence that all its vertices came from a chosen class.
+`graphValuePredicateSelectionInducedCliqueMap` and
+`graphValuePredicateSelectionInducedIndependentMap` transfer recursive
+witnesses back to the full graph while preserving that membership evidence.
+This is the bridge from a recursive result on a selected class to the actual
+neighbor or non-neighbor class in the original graph. The remaining Ramsey
+work is to prove their sizes give the recurrence, use these class-aware
+witnesses with the center-extension lemmas, and finish induction on both
+target sizes.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
