@@ -1646,12 +1646,27 @@ fn elab_omega_proof(
                 (a.clone(), b.clone(), c.clone(), "mulLeRightCancel")
             } else { continue; };
             if !additive_candidates.contains(&inner_from) || !additive_candidates.contains(&inner_to) { continue; }
-            let Some((_, positive_proof)) = positive_multipliers.iter().find(|(multiplier, _)| multiplier == &common) else { continue; };
+            let (positive_proof, generated_positive_name) = if let Some((_, name)) =
+                positive_multipliers.iter().find(|(multiplier, _)| multiplier == &common)
+            {
+                (atom(name), None)
+            } else if raw_nat_value(&common).is_some_and(|value| (1..=10_000).contains(&value)) {
+                let mut name = "__omega_positive_numeric".to_string();
+                while scope.contains(&name) || raw_contains_atom(expected, &name)
+                    || facts.iter().any(|fact| fact.name == name) { name.push('_'); }
+                (atom(&name), Some(name))
+            } else { continue; };
             if edges.iter().any(|(edge_from, edge_to, _, _)| edge_from == &inner_from && edge_to == &inner_to) { continue; }
             let Some(source_proof) = proof_term.or_else(|| proof_name.map(|name| atom(&name))) else { continue; };
             let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
-            let proof = [inner_from.clone(), inner_to.clone(), common.clone(), atom(positive_proof), source_proof]
+            let mut proof = [inner_from.clone(), inner_to.clone(), common.clone(), positive_proof, source_proof]
                 .into_iter().fold(atom(lemma), app);
+            if let Some(name) = generated_positive_name {
+                let positive_type = RawTerm::List(vec![atom("app"),
+                    RawTerm::List(vec![atom("app"), atom("Le"), atom("1")]), common]);
+                proof = RawTerm::List(vec![atom("have"), RawTerm::List(vec![atom(&name), atom(":"), positive_type]),
+                    atom("norm_num"), proof]);
+            }
             edges.push((inner_from, inner_to, None, Some(proof)));
         }
         for (from, to, proof_name) in &strict_add_facts {

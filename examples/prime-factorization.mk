@@ -1095,6 +1095,9 @@
     (pi (positive : (Le 1 c))
       (pi (h : (Le (mul a c) (mul b c))) (Le a b)))))))
 
+; Closed numeric factors above zero get their positivity proof from norm_num.
+(check (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (h : (Le (mul 3 a) (mul 3 b))) (Le a b)))))
+
 ; Positive factors can be canceled repeatedly from nested products.
 (check (intro (intro (intro (intro (intro (intro (intro omega))))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (positiveC : (Le 1 c)) (pi (positiveD : (Le 1 d)) (pi (h : (Le (mul c (mul d a)) (mul c (mul d b)))) (Le a b)))))))))
 (check (intro (intro (intro (intro (intro (intro (intro omega))))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (positiveC : (Le 1 c)) (pi (positiveD : (Le 1 d)) (pi (h : (Le (mul (mul a c) d) (mul (mul b c) d))) (Le a b)))))))))

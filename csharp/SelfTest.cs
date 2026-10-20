@@ -1364,6 +1364,8 @@ public static class SelfTest
                 Syntax.ElaborateSource(arithmetic + "\n(check (intro (intro (intro (intro (intro omega)))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (positive : (Le 1 c)) (pi (h : (Le (mul a c) (mul b c))) (Le b a)))))))\n"));
             ExpectFail("omega_nested_product_cancellation_requires_each_factor_positive", () =>
                 Syntax.ElaborateSource(arithmetic + "\n(check (intro (intro (intro (intro (intro (intro omega)))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (positiveC : (Le 1 c)) (pi (h : (Le (mul c (mul d a)) (mul c (mul d b)))) (Le a b)))))))\n"));
+            ExpectFail("omega_does_not_treat_zero_as_a_positive_multiplier", () =>
+                Syntax.ElaborateSource(arithmetic + "\n(check (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (h : (Le (mul 0 a) (mul 0 b))) (Le a b))))\n"));
             ExpectFail("omega_rejects_reversed_mixed_product", () =>
                 Syntax.ElaborateSource(arithmetic + "\n(check (intro (intro (intro (intro (intro (intro (intro omega))))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (hab : (Le a b)) (pi (hcd : (Lt c d)) (pi (positive : (Le 1 b)) (Lt (mul b d) (mul a c)))))))))\n"));
             ExpectFail("omega_rejects_reversed_strict_product", () =>

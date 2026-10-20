@@ -1219,13 +1219,31 @@ public static class Syntax
                 || !additiveCandidates.Any(node => RawTermsEqual(node, b))
                 || edges.Any(existing => RawTermsEqual(existing.From, a) && RawTermsEqual(existing.To, b))) continue;
             var positive = positiveMultipliers.FirstOrDefault(candidate => RawTermsEqual(candidate.Multiplier, common));
-            if (positive.Proof is null) continue;
+            string? generatedPositiveName = null;
+            RawTerm positiveProof;
+            if (positive.Proof is not null)
+                positiveProof = Atom(positive.Proof);
+            else if (NatValue(common) is ulong numericMultiplier && numericMultiplier is >= 1 and <= 10_000)
+            {
+                generatedPositiveName = "__omega_positive_numeric";
+                while (scope.Contains(generatedPositiveName) || RawContainsAtom(expected, generatedPositiveName)
+                    || facts.Any(fact => fact.Name == generatedPositiveName)) generatedPositiveName += "_";
+                positiveProof = Atom(generatedPositiveName);
+            }
+            else continue;
             RawTerm? sourceProof = edge.ProofTerm ?? (edge.Proof is null ? null : Atom(edge.Proof));
             if (sourceProof is null) continue;
             string lemma = cancelLeft ? "mulLeCancel" : "mulLeRightCancel";
-            RawTerm proof = new[] { a, b, common, Atom(positive.Proof), sourceProof }
+            RawTerm proof = new[] { a, b, common, positiveProof, sourceProof }
                 .Aggregate(Atom(lemma), (function, argument) =>
                     new RawTerm.Seq([Atom("app"), function, argument]));
+            if (generatedPositiveName is not null)
+            {
+                RawTerm positiveType = new RawTerm.Seq([Atom("app"),
+                    new RawTerm.Seq([Atom("app"), Atom("Le"), Atom("1")]), common]);
+                proof = new RawTerm.Seq([Atom("have"),
+                    new RawTerm.Seq([Atom(generatedPositiveName), Atom(":"), positiveType]), Atom("norm_num"), proof]);
+            }
             edges.Add((a, b, null, proof));
         }
         foreach (var strictFact in strictAddFacts)
