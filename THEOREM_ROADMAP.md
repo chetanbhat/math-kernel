@@ -191,8 +191,10 @@ constructive double negation into a concrete collision witness still requires
 a checked decision/search procedure. The new `FinForallNat` and
 `finForallNatDec` decide whether a pointwise-decidable Nat predicate holds at
 all indices below `n`. The stronger `finForallNatSearch` returns either that
-universal proof or a concrete finite index where the predicate fails. This
-constructive search result is checked by Rust and C#. Next, use it on pairs of
-numeric input values to decide injectivity and return an explicit collision
-witness when injectivity fails; then apply the finite pigeonhole result to
-Ramsey and Arrow.
+universal proof or a concrete finite index where the predicate fails. This constructive search result is checked by Rust and C#. `finEqImpDec`
+decides implications between two Nat equalities, and `FinNatPairCondition`
+with `finNatPairConditionDec` applies it to a fixed pair: equal outputs either
+imply equal inputs, or the implication is refuted. Rust and C# check these
+declarations. Next, search over all input pairs and convert a failed
+implication into an explicit collision witness, then use that result to start
+finite graph and Ramsey infrastructure.
