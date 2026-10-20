@@ -189,8 +189,10 @@ that when `n < m`, even a proof that no collision exists leads to contradiction.
 The Rust and C# kernels check these definitions and proofs. Turning that
 constructive double negation into a concrete collision witness still requires
 a checked decision/search procedure. The new `FinForallNat` and
-`finForallNatDec` provide one part of that machinery: from a decision for each
-value of a Nat-indexed proposition, induction decides whether it holds at all
-indices below `n`. Rust and C# check the proof. Next, adapt this finite-search
-principle to dependent predicates over `Fin` indices and pairs of inputs, then
-use it to obtain collision witnesses for Ramsey and Arrow.
+`finForallNatDec` decide whether a pointwise-decidable Nat predicate holds at
+all indices below `n`. The stronger `finForallNatSearch` returns either that
+universal proof or a concrete finite index where the predicate fails. This
+constructive search result is checked by Rust and C#. Next, use it on pairs of
+numeric input values to decide injectivity and return an explicit collision
+witness when injectivity fails; then apply the finite pigeonhole result to
+Ramsey and Arrow.

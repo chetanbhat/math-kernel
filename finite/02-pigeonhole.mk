@@ -427,3 +427,68 @@
             ih))
         ))))
 )
+
+; A failed finite universal check returns a finite index witnessing failure.
+(def FinForallNatFailure
+  (pi (P : (pi (k : Nat) Prop)) (pi (n : Nat) (Type 0)))
+  (lam (P : (pi (k : Nat) Prop)) (lam (n : Nat)
+    (Sigma (i : (Fin n)) (Not (P (finValue n i)))))))
+
+(def finForallNatSearch
+  (pi (P : (pi (k : Nat) Prop))
+    (pi (decide : (pi (k : Nat) (Sum (P k) (Not (P k)))))
+      (pi (n : Nat)
+        (Sum (FinForallNat P n) (FinForallNatFailure P n)))))
+  (intro
+    (intro
+      (induction
+        (inl
+          (Sum (FinForallNat P zero) (FinForallNatFailure P zero))
+          (lam (i : (Fin zero))
+            (emptyRec (P (finValue zero i)) (finZeroEmpty i))))
+        (lam (n : Nat) (lam (ih :
+          (Sum (FinForallNat P n) (FinForallNatFailure P n)))
+          (sumRec
+            (lam (_oldSearch :
+              (Sum (FinForallNat P n) (FinForallNatFailure P n)))
+              (Sum (FinForallNat P (succ n))
+                (FinForallNatFailure P (succ n))))
+            (lam (old : (FinForallNat P n))
+              (sumRec
+                (lam (_lastDecision : (Sum (P n) (Not (P n))))
+                  (Sum (FinForallNat P (succ n))
+                    (FinForallNatFailure P (succ n))))
+                (lam (last : (P n))
+                  (inl
+                    (Sum (FinForallNat P (succ n))
+                      (FinForallNatFailure P (succ n)))
+                    (finSuccAll n P old last)))
+                (lam (notLast : (Not (P n)))
+                  (inr
+                    (Sum (FinForallNat P (succ n))
+                      (FinForallNatFailure P (succ n)))
+                    (pair (FinForallNatFailure P (succ n))
+                      (finLast n)
+                      (lam (holds :
+                        (P (finValue (succ n) (finLast n))))
+                        (notLast
+                          (transport P
+                            (finValue (succ n) (finLast n)) n
+                            (finLastValue n) holds))))) )
+                (decide n)))
+            (lam (oldFailure : (FinForallNatFailure P n))
+              (inr
+                (Sum (FinForallNat P (succ n))
+                  (FinForallNatFailure P (succ n)))
+                (pair (FinForallNatFailure P (succ n))
+                  (finWeaken n (fst oldFailure))
+                  (lam (holds :
+                    (P (finValue (succ n) (finWeaken n (fst oldFailure)))))
+                    (app (snd oldFailure)
+                      (transport P
+                        (finValue (succ n) (finWeaken n (fst oldFailure)))
+                        (finValue n (fst oldFailure))
+                        (finWeakenValue n (fst oldFailure)) holds))))) )
+            ih))
+        ))))
+)
