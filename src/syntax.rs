@@ -1573,6 +1573,20 @@ fn elab_omega_proof(
                 .into_iter().fold(atom("leAddRightCancel"), app);
             edges.push((from_left.clone(), to_left.clone(), None, Some(proof)));
         }
+        for edge_index in 0..base_edge_count {
+            if edges.len() >= 1024 { break; }
+            let (from, to, proof_name, _) = edges[edge_index].clone();
+            let Some(proof_name) = proof_name else { continue; };
+            let (Some((RawTerm::Atom(from_op), common_from, from_right)),
+                Some((RawTerm::Atom(to_op), common_to, to_right))) =
+                (raw_binary_args(&from), raw_binary_args(&to)) else { continue; };
+            if from_op != "add" || to_op != "add" || common_from != common_to
+                || !additive_candidates.contains(from_right) || !additive_candidates.contains(to_right) { continue; }
+            let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+            let proof = [from_right.clone(), to_right.clone(), common_from.clone(), atom(&proof_name)]
+                .into_iter().fold(atom("leAddLeftCancel"), app);
+            edges.push((from_right.clone(), to_right.clone(), None, Some(proof)));
+        }
         let successor_edge_limit = if generated_nodes.len() <= 130 { 1024 } else { 0 };
         for edge_index in 0..base_edge_count {
             if edges.len() >= successor_edge_limit { break; }
@@ -5001,6 +5015,8 @@ mod tests {
         assert!(elaborate_source(&false_additive_reverse).is_err());
         let false_additive_cancellation_reverse = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le (app (app add a) c)) (app (app add b) c))) (app (app Le b) a))))))");
         assert!(elaborate_source(&false_additive_cancellation_reverse).is_err());
+        let false_left_additive_cancellation_reverse = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le (app (app add c) a)) (app (app add c) b))) (app (app Le b) a))))))");
+        assert!(elaborate_source(&false_left_additive_cancellation_reverse).is_err());
         let false_commuted_additive_reverse = format!("{source}\n(check (intro (intro omega)) (pi (a : Nat) (pi (b : Nat) (app (app Le (app (app add b) a)) a))))");
         assert!(elaborate_source(&false_commuted_additive_reverse).is_err());
         let false_zero_reverse = format!("{source}\n(check omega (app (app Le 1) 0))");
