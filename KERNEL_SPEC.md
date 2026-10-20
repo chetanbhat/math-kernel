@@ -185,8 +185,9 @@ above the bound. For a disequality, the checked library lemmas `succInjective`,
 matching successors and uses the appropriate zero/successor disjointness lemma;
 to bound generated certificate size it allows at most 256 cancellations.
 The Rust and C# elaborators also accept `(ring)` for `Nat` equality goals
-formed from `zero`, numerals through 256, `succ`, `add`, `mul`, and opaque
-subterms. It flattens sums and products into sorted monomial multisets,
+formed from `zero`, numerals through 256, `succ`, `add`, `mul`, `pow`/`Pow`
+applications with a closed exponent at most 16, and opaque subterms. Larger
+or open powers remain opaque. It flattens sums and products into sorted monomial multisets,
 distributes multiplication, and constructs a transitivity/congruence
 certificate using the checked semiring lemmas `addAssoc`, `addComm`,
 `mulAssoc`, `mulComm`, `mulAddLeft`, `mulAddRight`, and their congruence and
@@ -194,8 +195,8 @@ identity lemmas. A 20,000-step normalization budget, 512-term intermediate
 polynomial cap, and 512-level input-depth cap bound certificate construction.
 The tactic cannot add axioms or bypass checking: every proof
 still goes through ordinary elaboration and the kernel. Regression cases
-cover commutativity, distributive expansion, numeral coefficients, and a
-false polynomial identity.
+cover commutativity, distributive expansion, numeral coefficients, small
+closed powers, the power bound, and a false polynomial identity.
 The Rust and C# surface elaborators accept `(calc (step MID PROOF)...
 (done PROOF))`, lowering an equality chain to nested checked transitivity.
 For a binary relation, `(calc (via TRANSITIVITY)... )` accepts the same step

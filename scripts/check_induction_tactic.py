@@ -163,13 +163,15 @@ require("C# bounded Nat arithmetic certificates", csharp,
         'norm_num disequality certificate exceeds 256 successor cancellations',
         "norm_num found the order goal false")
 require("Rust checked Nat ring certificates", rust,
-        "fn elab_ring_proof(", "fn ring_normalize(", "ring certificate exceeds its normalization budget",
+        "fn elab_ring_proof(", "fn ring_normalize(", 'kind == "pow" || kind == "Pow"',
+        "ring certificate exceeds its normalization budget",
         "ring could not prove the polynomial identity", "ring_tactic_builds_kernel_checked_semiring_certificates")
 require("C# checked Nat ring certificates", csharp,
-        "ElabRingProof(", "RingNormalize(", "ring certificate exceeds its normalization budget",
+        "ElabRingProof(", "RingNormalize(", 'powerName is "pow" or "Pow"',
+        "ring certificate exceeds its normalization budget",
         "ring could not prove the polynomial identity")
 require("C# ring tactic regressions", csharp_tests, "ring_builds_checked_semiring_certificates",
-        "ring_rejects_false_polynomial_identity")
+        "ring_rejects_false_polynomial_identity", "ring_keeps_large_powers_opaque")
 require("Rust strong-induction application sugar", rust,
         "fn elab_strong_induction_proof(", 'h == "strong_induction"',
         'let strong_name = if is_prop', '"strongInductionProp"', '"strongInduction"',

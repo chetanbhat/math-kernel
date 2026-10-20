@@ -269,11 +269,19 @@ public static class SelfTest
                 (def ringTacticNumeral
                   (pi (a : Nat) (Eq Nat (mul 2 a) (add a a)))
                   (intro (ring)))
+                (def ringTacticPower
+                  (pi (a : Nat) (Eq Nat (Pow a 2) (mul a a)))
+                  (intro (ring)))
                 """;
             Syntax.ElaborateSource(arithmetic + "\n" + theorem);
         });
         ExpectFail("ring_rejects_false_polynomial_identity", () =>
             Syntax.ElaborateSource("(check (ring) (Eq Nat (add 1 1) 3))"));
+        ExpectFail("ring_keeps_large_powers_opaque", () =>
+        {
+            string arithmetic = File.ReadAllText(FindRepositoryFile(Path.Combine("examples", "prime-factorization.mk")));
+            Syntax.ElaborateSource(arithmetic + "\n(def ringPowerBound (pi (a : Nat) (Eq Nat (Pow a 17) (mul a a))) (intro (ring)))");
+        });
         ExpectFail("simp_rejects_non_equality_goal", () =>
             Syntax.ElaborateSource("(check (simp) Nat)"));
         ExpectOk("unit_cases_uses_kernel_unitrec", () =>

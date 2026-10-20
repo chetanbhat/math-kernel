@@ -1267,6 +1267,10 @@ fn ring_polynomial(p: &[RingMonomial]) -> RawTerm {
         [head, tail @ ..] => ring_add(ring_product(head), ring_polynomial(tail)),
     }
 }
+fn ring_power(base: RawTerm, exponent: u64) -> RawTerm {
+    if exponent == 0 { RawTerm::Atom("1".into()) }
+    else { ring_mul(base.clone(), ring_power(base, exponent - 1)) }
+}
 fn ring_mono_key(m: &[RawTerm]) -> Vec<String> { m.iter().map(ring_key).collect() }
 
 fn ring_middle_swap(a: RawTerm, b: RawTerm, c: RawTerm, kind: &str) -> RawTerm {
@@ -1400,6 +1404,16 @@ fn ring_normalize(raw: &RawTerm, budget: &mut usize) -> Result<(RingPolynomial, 
         _ => {
             if let Some((head, x, y)) = raw_binary_args(raw) {
                 let RawTerm::Atom(kind) = head else { return Ok((vec![vec![raw.clone()]], ring_refl(raw.clone()))); };
+                if kind == "pow" || kind == "Pow" {
+                    if let Some(exponent) = raw_nat_value(y).filter(|n| *n <= 16) {
+                        let expanded = ring_power(x.clone(), exponent);
+                        let (polynomial, proof) = ring_normalize(&expanded, budget)?;
+                        let normal = ring_polynomial(&polynomial);
+                        return Ok((polynomial, ring_trans(raw.clone(), expanded.clone(), normal,
+                            ring_refl(expanded), proof)));
+                    }
+                    return Ok((vec![vec![raw.clone()]], ring_refl(raw.clone())));
+                }
                 if kind != "add" && kind != "mul" { return Ok((vec![vec![raw.clone()]], ring_refl(raw.clone()))); }
                 let (p, h) = ring_normalize(x, budget)?;
                 let (q, k) = ring_normalize(y, budget)?;
@@ -4212,10 +4226,15 @@ mod tests {
   (intro (intro (intro (intro (ring))))))
 (def ringTacticNumeral
   (pi (a : Nat) (Eq Nat (mul 2 a) (add a a)))
+  (intro (ring)))
+(def ringTacticPower
+  (pi (a : Nat) (Eq Nat (Pow a 2) (mul a a)))
   (intro (ring)))"#);
         elaborate_source(&source).expect("ring output is an ordinary checked equality certificate");
         let false_identity = format!("{}\n(check (ring) (Eq Nat (add 1 1) 3))", include_str!("../examples/prime-factorization.mk"));
         assert!(elaborate_source(&false_identity).unwrap_err().contains("ring could not prove"));
+        let unsupported_power = format!("{}\n(def ringPowerBound (pi (a : Nat) (Eq Nat (Pow a 17) (mul a a))) (intro (ring)))", include_str!("../examples/prime-factorization.mk"));
+        assert!(elaborate_source(&unsupported_power).unwrap_err().contains("ring could not prove"));
     }
 
     #[test]

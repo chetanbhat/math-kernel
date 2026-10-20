@@ -870,6 +870,8 @@ public static class Syntax
         1 => RingProduct(terms[0]),
         _ => RingAdd(RingProduct(terms[0]), RingPolynomial(terms.Skip(1).ToList()))
     };
+    private static RawTerm RingPower(RawTerm basis, ulong exponent) => exponent == 0
+        ? new RawTerm.Atom("1") : RingMul(basis, RingPower(basis, exponent - 1));
     private static RawTerm RingMiddleSwap(RawTerm a, RawTerm b, RawTerm c, string kind)
     {
         string assoc = kind == "add" ? "addAssoc" : "mulAssoc";
@@ -991,6 +993,18 @@ public static class Syntax
             return RingNormalize(RingCall("succ", new RawTerm.Atom((n - 1).ToString(System.Globalization.CultureInfo.InvariantCulture))), ref budget);
         }
         var binary = RawBinaryArgs(raw);
+        if (binary is { } powerParts && powerParts.Head is RawTerm.Atom(var powerName) && powerName is "pow" or "Pow")
+        {
+            ulong? exponent = NatValue(powerParts.Right);
+            if (exponent is <= 16)
+            {
+                RawTerm expanded = RingPower(powerParts.Left, exponent.Value);
+                var (polynomial, proof) = RingNormalize(expanded, ref budget);
+                RawTerm normal = RingPolynomial(polynomial);
+                return (polynomial, RingTrans(raw, expanded, normal, RingRefl(expanded), proof));
+            }
+            return ([new List<RawTerm> { raw }], RingRefl(raw));
+        }
         if (binary is { } parts && parts.Head is RawTerm.Atom(var kind) && kind is "add" or "mul")
         {
             var (p, h) = RingNormalize(parts.Left, ref budget);
