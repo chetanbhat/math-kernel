@@ -1559,6 +1559,23 @@ fn elab_omega_proof(
             if !additive_candidates.contains(to) { additive_candidates.push(to.clone()); }
         }
         let mut generated_nodes = additive_candidates.clone();
+        for first_index in 0..base_edge_count {
+            if edges.len() >= 1024 { break; }
+            let (a, b, first_name, _) = edges[first_index].clone();
+            let Some(first_name) = first_name else { continue; };
+            for second_index in 0..base_edge_count {
+                if edges.len() >= 1024 { break; }
+                let (c, d, second_name, _) = edges[second_index].clone();
+                let Some(second_name) = second_name else { continue; };
+                let derived_left = RawTerm::List(vec![atom("app"), RawTerm::List(vec![atom("app"), atom("add"), a.clone()]), c.clone()]);
+                let derived_right = RawTerm::List(vec![atom("app"), RawTerm::List(vec![atom("app"), atom("add"), b.clone()]), d.clone()]);
+                if !additive_candidates.contains(&derived_left) || !additive_candidates.contains(&derived_right) { continue; }
+                let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+                let proof = [a.clone(), b.clone(), c, d, atom(&first_name), atom(&second_name)]
+                    .into_iter().fold(atom("leAddMono"), app);
+                edges.push((derived_left, derived_right, None, Some(proof)));
+            }
+        }
         for edge_index in 0..base_edge_count {
             if edges.len() >= 1024 { break; }
             let (from, to, proof_name, _) = edges[edge_index].clone();
@@ -5017,6 +5034,8 @@ mod tests {
         assert!(elaborate_source(&false_additive_cancellation_reverse).is_err());
         let false_left_additive_cancellation_reverse = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le (app (app add c) a)) (app (app add c) b))) (app (app Le b) a))))))");
         assert!(elaborate_source(&false_left_additive_cancellation_reverse).is_err());
+        let false_componentwise_addition = format!("{source}\n(check (intro (intro (intro (intro (intro (intro omega))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (hab : (app (app Le a) b)) (pi (hcd : (app (app Le c) d) (app (app Le (app (app add b) d)) (app (app add a) c))))))))))");
+        assert!(elaborate_source(&false_componentwise_addition).is_err());
         let false_commuted_additive_reverse = format!("{source}\n(check (intro (intro omega)) (pi (a : Nat) (pi (b : Nat) (app (app Le (app (app add b) a)) a))))");
         assert!(elaborate_source(&false_commuted_additive_reverse).is_err());
         let false_zero_reverse = format!("{source}\n(check omega (app (app Le 1) 0))");

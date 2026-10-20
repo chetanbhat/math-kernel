@@ -822,6 +822,32 @@
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (h : (app (app Le b) c))
       (app (app Le (app (app add b) a)) (app (app add c) a)))))))
+(def leAddRightMono
+  (pi (a : Nat) (pi (c : Nat) (pi (d : Nat)
+    (pi (h : (app (app Le c) d))
+      (app (app Le (app (app add a) c)) (app (app add a) d))))))
+  (intro (intro (intro (intro
+    (obtain (k : Nat) (hk : (Eq Nat (app (app add c) k) d)) h
+      (change (Prop.Exists (j : Nat)
+          (Eq Nat (app (app add (app (app add a) c)) j) (app (app add a) d)))
+        (exists k
+          (calc
+            (step (app (app add a) (app (app add c) k)) (apply addAssoc a c k))
+            (done (apply congr Nat Nat (lam (z : Nat) (app (app add a) z))
+              (app (app add c) k) d hk)))))))))))
+(def leAddMono
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat)
+    (pi (hab : (app (app Le a) b)) (pi (hcd : (app (app Le c) d))
+      (app (app Le (app (app add a) c)) (app (app add b) d))))))))
+  (intro (intro (intro (intro (intro (intro
+    (app (app (app (app (app leTrans
+      (app (app add a) c)) (app (app add b) c)) (app (app add b) d))
+      (app (app (app (app leAddLeftMono a) b) c) hab))
+      (app (app (app (app leAddRightMono b) c) d) hcd)))))))))
+(check (intro (intro (intro (intro (intro (intro omega))))))
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat)
+    (pi (hab : (app (app Le a) b)) (pi (hcd : (app (app Le c) d))
+      (app (app Le (app (app add a) c)) (app (app add b) d)))))))))
 (def leMulRightMono
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (hab : (app (app Le a) b))
