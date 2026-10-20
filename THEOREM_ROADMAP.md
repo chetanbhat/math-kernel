@@ -723,6 +723,14 @@ incidence certificate to show that interior-edge contributions are even while
 boundary-edge contributions give the already-proved odd boundary count. The
 general Sperner theorem is still not proved.
 
+The next proof obligation is to make equality of finite indices usable by
+dependent mesh functions. `eqTransportData` and `eqDependentCongruence` in
+`arithmetic/01-foundations.mk` provide generic checked transport and congruence
+for values whose types depend on an index. The stronger fact that two `Fin`
+values with the same natural-number value are equal is still open: `Fin` stores
+its bound proof, so that result must be proved from the existing equality and
+order definitions rather than assumed as proof irrelevance.
+
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
 are included in full verification. This provides substantial independent

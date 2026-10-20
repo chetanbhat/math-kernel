@@ -56,6 +56,40 @@
       (eqRec Nat a (lam (n : Nat) (lam (q : (Eq Nat a n)) (P n)))
         h b e)))))))
 
+; Equality transports values in any dependent family over any type.
+(def eqTransportData
+  (pi (A : (Type 0))
+    (pi (P : (pi (x : A) (Type 0)))
+      (pi (x : A) (pi (y : A)
+        (pi (e : (Eq A x y)) (pi (value : (P x)) (P y)))))))
+  (lam (A : (Type 0))
+    (lam (P : (pi (x : A) (Type 0)))
+      (lam (x : A) (lam (y : A)
+        (lam (e : (Eq A x y)) (lam (value : (P x))
+          (eqRec A x
+            (lam (target : A) (lam (_ : (Eq A x target)) (P target)))
+            value y e))))))))
+
+; A dependent function preserves equality after transporting its result.
+(def eqDependentCongruence
+  (pi (A : (Type 0))
+    (pi (P : (pi (x : A) (Type 0)))
+      (pi (f : (pi (x : A) (P x)))
+        (pi (x : A) (pi (y : A) (pi (e : (Eq A x y))
+          (Eq (P y)
+            (eqTransportData A P x y e (f x))
+            (f y))))))))
+  (lam (A : (Type 0))
+    (lam (P : (pi (x : A) (Type 0)))
+      (lam (f : (pi (x : A) (P x)))
+        (lam (x : A) (lam (y : A) (lam (e : (Eq A x y))
+          (eqRec A x
+            (lam (target : A) (lam (path : (Eq A x target))
+              (Eq (P target)
+                (eqTransportData A P x target path (f x))
+                (f target))))
+            (refl (P x) (f x)) y e))))))))
+
 ; A proposition with a closed proof, and the usual logical connectives.
 (def True Prop (Eq Nat zero zero))
 (def true True (refl Nat zero))
