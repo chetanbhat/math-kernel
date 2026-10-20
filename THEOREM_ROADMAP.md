@@ -404,8 +404,10 @@ the witness-transfer interface. `graphValueSelectionInducedCliqueMap` and
 `graphValueSelectionInducedIndependentMap` now take clique or independent-set
 witnesses found in the induced graph and map them back into the original
 graph. Rust and C# check all these results. The remaining Ramsey work is to
-combine the two recursively obtained class results with the finite count
-partition, and then complete induction on both target sizes.
+provide and transfer decisions for graph adjacency so the finite neighbor
+predicate can be enumerated constructively. Then combine the two recursively
+obtained class results with the finite count partition and complete induction
+on both target sizes.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
