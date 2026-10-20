@@ -1483,6 +1483,30 @@ fn elab_omega_proof(
             return Err("usage: (omega)".into());
         }
         let atom = |name: &str| RawTerm::Atom(name.into());
+        if let RawTerm::List(items) = expected {
+            if items.len() == 4 && items[0] == atom("Eq") && items[1] == atom("Nat") {
+                let left = items[2].clone();
+                let right = items[3].clone();
+                let mut ab_name = "__omega_eq_ab".to_string();
+                let mut ba_name = "__omega_eq_ba".to_string();
+                while scope.contains(&ab_name) || raw_contains_atom(expected, &ab_name)
+                    || facts.iter().any(|f| f.name == ab_name) { ab_name.push('_'); }
+                while scope.contains(&ba_name) || raw_contains_atom(expected, &ba_name)
+                    || facts.iter().any(|f| f.name == ba_name) || ba_name == ab_name { ba_name.push('_'); }
+                let relation = |a: RawTerm, b: RawTerm| RawTerm::List(vec![atom("app"),
+                    RawTerm::List(vec![atom("app"), atom("Le"), a]), b]);
+                let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+                let result = [atom("leAntisymm"), left.clone(), right.clone(), atom(&ab_name), atom(&ba_name)]
+                    .into_iter().reduce(app).unwrap();
+                let second = RawTerm::List(vec![atom("have"),
+                    RawTerm::List(vec![atom(&ba_name), atom(":"), relation(right.clone(), left.clone())]),
+                    atom("omega"), result]);
+                let proof = RawTerm::List(vec![atom("have"),
+                    RawTerm::List(vec![atom(&ab_name), atom(":"), relation(left, right)]),
+                    atom("omega"), second]);
+                return elab_proof(&proof, expected, &mut scope.clone(), &mut facts.clone());
+            }
+        }
         let order_endpoints = |ty: &RawTerm| -> Option<(RawTerm, RawTerm)> {
             let (head, left, right) = raw_binary_args(ty)?;
             match head {
@@ -4820,6 +4844,8 @@ mod tests {
         assert!(elaborate_source(&false_goal).is_err());
         let false_strict_goal = format!("{source}\n(check (intro (intro omega)) (pi (n : Nat) (pi (h : (app (app Lt n) 4)) (app (app Lt 5) n))))");
         assert!(elaborate_source(&false_strict_goal).is_err());
+        let false_equality = format!("{source}\n(check (intro (intro omega)) (pi (a : Nat) (pi (h : (app (app Le a) 4)) (Eq Nat a 4))))");
+        assert!(elaborate_source(&false_equality).is_err());
     }
 
     #[test]

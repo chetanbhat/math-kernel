@@ -708,6 +708,10 @@
         (app leRefl 3))
         (app leRefl 3))
   (Eq Nat 3 3))
+(check (intro (intro (intro (intro omega))))
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (hab : (app (app Le a) b))
+      (pi (hba : (app (app Le b) a)) (Eq Nat a b))))))
 (def leZeroEq
   (pi (a : Nat) (pi (h : (app (app Le a) zero)) (Eq Nat a zero)))
   (intro (intro

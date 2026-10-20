@@ -1056,10 +1056,28 @@ public static class Syntax
         if (!invoked) return null;
         if (raw is RawTerm.Seq(var callItems) && callItems.Length != 1)
             throw new KernelException("usage: (omega)");
+        RawTerm Atom(string name) => new RawTerm.Atom(name);
+        if (expected is RawTerm.Seq(var equality) && equality.Length == 4
+            && equality[0] is RawTerm.Atom("Eq") && equality[1] is RawTerm.Atom("Nat"))
+        {
+            RawTerm left = equality[2], right = equality[3];
+            string abName = "__omega_eq_ab", baName = "__omega_eq_ba";
+            while (scope.Contains(abName) || RawContainsAtom(expected, abName) || facts.Any(f => f.Name == abName)) abName += "_";
+            while (scope.Contains(baName) || RawContainsAtom(expected, baName) || facts.Any(f => f.Name == baName) || baName == abName) baName += "_";
+            RawTerm Relation(RawTerm a, RawTerm b) => new RawTerm.Seq([Atom("app"),
+                new RawTerm.Seq([Atom("app"), Atom("Le"), a]), b]);
+            RawTerm App(RawTerm function, RawTerm argument) => new RawTerm.Seq([Atom("app"), function, argument]);
+            RawTerm result = Atom("leAntisymm");
+            foreach (RawTerm argument in new[] { left, right, Atom(abName), Atom(baName) }) result = App(result, argument);
+            RawTerm second = new RawTerm.Seq([Atom("have"),
+                new RawTerm.Seq([Atom(baName), Atom(":"), Relation(right, left)]), Atom("omega"), result]);
+            RawTerm equalityProof = new RawTerm.Seq([Atom("have"),
+                new RawTerm.Seq([Atom(abName), Atom(":"), Relation(left, right)]), Atom("omega"), second]);
+            return ElabProof(equalityProof, expected, new List<string>(scope), new List<LocalFact>(facts));
+        }
         var goal = RawBinaryArgs(expected);
         if (goal is null || goal.Value.Head is not RawTerm.Atom("Le") and not RawTerm.Atom("Lt"))
             throw new KernelException("omega supports Nat Le/Lt goals with one closed numeric gap");
-        RawTerm Atom(string name) => new RawTerm.Atom(name);
         (RawTerm Left, RawTerm Right)? OrderEndpoints(RawTerm type)
         {
             var relation = RawBinaryArgs(type);

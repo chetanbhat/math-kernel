@@ -182,8 +182,10 @@ reduce to `rfl`; successful order goals use the previously declared
 `leAddRight` theorem with a computed Nat witness; successful divisibility
 goals include a computed quotient and multiplication equality. False and
 unsupported goals fail elaboration.
-The Rust and C# elaborators also accept `(omega)` for Nat `Le` and `Lt` goals.
-It normalizes `Lt a b` to `Le (succ a) b`, then searches up to 64 visible
+The Rust and C# elaborators also accept `(omega)` for Nat `Le`, `Lt`, and
+equality goals. Equality is reduced to two order goals and closed with the
+existing checked `leAntisymm` theorem. It normalizes `Lt a b` to
+`Le (succ a) b`, then searches up to 64 visible
 local facts and closed numeric comparisons between their endpoints for a path.
 Numeric edges are introduced as local propositions proved by `norm_num`, and
 the path is composed with checked `leTrans` applications. The graph is bounded

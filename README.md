@@ -98,8 +98,9 @@ elaboration, and the kernel never sees them again.
   `1 + 1 = 2` proved by computation (`rfl` after reduction), plus checked
   `intro`, Nat induction and cases, reflexivity, equality symmetry, and
   transitivity and equality `calc` chains, relational `calc` chains using an
-  explicit transitivity theorem, bounded `(omega)` composition of a local
-  Nat order fact with a closed numeric gap, and bounded `(norm_num)` certificates for
+  explicit transitivity theorem, bounded `(omega)` composition of Nat order
+  facts and closed numeric gaps (including equality from two order bounds),
+  and bounded `(norm_num)` certificates for
   closed Nat equality, order, and quotient-based divisibility goals over
   addition, multiplication, exponentiation, and truncated subtraction. These tactics construct ordinary proof
   terms that the kernel checks. The checked `strongInduction` theorems cover
