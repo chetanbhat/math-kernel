@@ -983,6 +983,57 @@
           (finBelow (succ m) vertex)))))))
 )
 
+; The non-neighborhood excludes the center as well as its neighbors. This is
+; the class whose vertices can safely be added to an independent set.
+(def GraphCenterNonNeighborPredicate
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (center : (Fin (succ m))) NatPredicate)))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (center : (Fin (succ m)))
+      (lam (label : Nat)
+        (And
+          (Not (G
+            (finValue (succ m) center)
+            (finValue (succ m)
+              (graphSelectionTotalizeSuccessor m label (leOrGt label m)))))
+          (Not (Eq Nat
+            (finValue (succ m) center)
+            (finValue (succ m)
+              (graphSelectionTotalizeSuccessor m label (leOrGt label m))))))))))
+)
+
+; Every valid non-neighbor label has a constructive membership decision.
+(def graphCenterNonNeighborPredicateDecision
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (center : (Fin (succ m)))
+      (pi (decision : (GraphAdjacencyDecision (succ m) G))
+        (NatPredicateDecision
+          (GraphCenterNonNeighborPredicate m G center))))))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (center : (Fin (succ m))) (lam (decision : (GraphAdjacencyDecision (succ m) G))
+      (natPredicateAndDecision
+        (lam (label : Nat)
+          (Not (G (finValue (succ m) center)
+            (finValue (succ m)
+              (graphSelectionTotalizeSuccessor m label (leOrGt label m))))) )
+        (lam (label : Nat)
+          (Not (Eq Nat (finValue (succ m) center)
+            (finValue (succ m)
+              (graphSelectionTotalizeSuccessor m label (leOrGt label m)))) ))
+        (natPredicateComplementDecision
+          (GraphCenterNeighborPredicate m G center)
+          (graphCenterNeighborPredicateDecision m G center decision))
+        (natPredicateComplementDecision
+          (lam (label : Nat)
+            (Eq Nat (finValue (succ m) center)
+              (finValue (succ m)
+                (graphSelectionTotalizeSuccessor m label (leOrGt label m)))) )
+          (lam (label : Nat)
+            (eqDec (finValue (succ m) center)
+              (finValue (succ m)
+                (graphSelectionTotalizeSuccessor m label (leOrGt label m))))))))))
+))
+
 ; Transfer edges and non-edges between the selected graph and its source.
 (def graphValueSelectionInducedMapsEdges
   (pi (m : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))

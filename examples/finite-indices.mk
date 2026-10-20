@@ -2628,6 +2628,36 @@
     (pi (i : Nat) (Sum (P i) (Not (P i)))))
 )
 
+; Combine two constructive predicate decisions into a decision for conjunction.
+(def natPredicateAndDecision
+  (pi (P : NatPredicate) (pi (Q : NatPredicate)
+    (pi (pDecision : (NatPredicateDecision P))
+      (pi (qDecision : (NatPredicateDecision Q))
+        (NatPredicateDecision (lam (i : Nat) (And (P i) (Q i))))))))
+  (lam (P : NatPredicate) (lam (Q : NatPredicate)
+    (lam (pDecision : (NatPredicateDecision P))
+      (lam (qDecision : (NatPredicateDecision Q))
+        (lam (i : Nat)
+          (sumRec
+            (lam (_pChoice : (Sum (P i) (Not (P i))))
+              (Sum (And (P i) (Q i)) (Not (And (P i) (Q i)))))
+            (lam (yesP : (P i))
+              (sumRec
+                (lam (_qChoice : (Sum (Q i) (Not (Q i))))
+                  (Sum (And (P i) (Q i)) (Not (And (P i) (Q i)))))
+                (lam (yesQ : (Q i))
+                  (inl (Sum (And (P i) (Q i)) (Not (And (P i) (Q i))))
+                    (pair (And (P i) (Q i)) yesP yesQ)))
+                (lam (noQ : (Not (Q i)))
+                  (inr (Sum (And (P i) (Q i)) (Not (And (P i) (Q i))))
+                    (lam (both : (And (P i) (Q i))) (noQ (snd both)))))
+                (qDecision i)))
+            (lam (noP : (Not (P i)))
+              (inr (Sum (And (P i) (Q i)) (Not (And (P i) (Q i))))
+                (lam (both : (And (P i) (Q i))) (noP (fst both)))))
+            (pDecision i)))))))
+)
+
 ; Decide whether a label satisfies the complementary predicate.
 (def natPredicateComplementDecisionCase
   (pi (P : NatPredicate) (pi (i : Nat)
@@ -3746,6 +3776,57 @@
           (leOrGt (finValue (succ m) vertex) m)
           (finBelow (succ m) vertex)))))))
 )
+
+; The non-neighborhood excludes the center as well as its neighbors. This is
+; the class whose vertices can safely be added to an independent set.
+(def GraphCenterNonNeighborPredicate
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (center : (Fin (succ m))) NatPredicate)))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (center : (Fin (succ m)))
+      (lam (label : Nat)
+        (And
+          (Not (G
+            (finValue (succ m) center)
+            (finValue (succ m)
+              (graphSelectionTotalizeSuccessor m label (leOrGt label m)))))
+          (Not (Eq Nat
+            (finValue (succ m) center)
+            (finValue (succ m)
+              (graphSelectionTotalizeSuccessor m label (leOrGt label m))))))))))
+)
+
+; Every valid non-neighbor label has a constructive membership decision.
+(def graphCenterNonNeighborPredicateDecision
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (center : (Fin (succ m)))
+      (pi (decision : (GraphAdjacencyDecision (succ m) G))
+        (NatPredicateDecision
+          (GraphCenterNonNeighborPredicate m G center))))))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (center : (Fin (succ m))) (lam (decision : (GraphAdjacencyDecision (succ m) G))
+      (natPredicateAndDecision
+        (lam (label : Nat)
+          (Not (G (finValue (succ m) center)
+            (finValue (succ m)
+              (graphSelectionTotalizeSuccessor m label (leOrGt label m))))) )
+        (lam (label : Nat)
+          (Not (Eq Nat (finValue (succ m) center)
+            (finValue (succ m)
+              (graphSelectionTotalizeSuccessor m label (leOrGt label m)))) ))
+        (natPredicateComplementDecision
+          (GraphCenterNeighborPredicate m G center)
+          (graphCenterNeighborPredicateDecision m G center decision))
+        (natPredicateComplementDecision
+          (lam (label : Nat)
+            (Eq Nat (finValue (succ m) center)
+              (finValue (succ m)
+                (graphSelectionTotalizeSuccessor m label (leOrGt label m)))) )
+          (lam (label : Nat)
+            (eqDec (finValue (succ m) center)
+              (finValue (succ m)
+                (graphSelectionTotalizeSuccessor m label (leOrGt label m))))))))))
+))
 
 ; Transfer edges and non-edges between the selected graph and its source.
 (def graphValueSelectionInducedMapsEdges

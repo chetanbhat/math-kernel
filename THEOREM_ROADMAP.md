@@ -411,9 +411,15 @@ those answers to selected graphs. `GraphCenterNeighborPredicate` and
 `graphCenterNeighborPredicateDecision` give a decidable predicate for a
 chosen vertex's neighbors; `graphCenterNeighborPredicateValue` proves that
 on valid labels it is exactly the original edge relation. Both kernels check
-these declarations and proofs. The remaining Ramsey work is to combine the
-two recursively obtained class results with the finite count partition and
-complete induction on both target sizes.
+these declarations and proofs. `natPredicateAndDecision` combines two
+pointwise decisions, and `GraphCenterNonNeighborPredicate` uses it to define
+the vertices that are neither adjacent to the chosen center nor equal to it.
+`graphCenterNonNeighborPredicateDecision` proves this class is decidable from
+the graph's edge decisions and natural-number equality. Excluding the center is
+important: it makes every selected vertex safe to add to an independent set.
+The generic prefix selector can now enumerate both classes. The remaining
+Ramsey work is to prove their sizes give the recurrence, combine the recursive
+class results, and finish induction on both target sizes.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

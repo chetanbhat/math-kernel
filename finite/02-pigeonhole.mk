@@ -718,6 +718,36 @@
     (pi (i : Nat) (Sum (P i) (Not (P i)))))
 )
 
+; Combine two constructive predicate decisions into a decision for conjunction.
+(def natPredicateAndDecision
+  (pi (P : NatPredicate) (pi (Q : NatPredicate)
+    (pi (pDecision : (NatPredicateDecision P))
+      (pi (qDecision : (NatPredicateDecision Q))
+        (NatPredicateDecision (lam (i : Nat) (And (P i) (Q i))))))))
+  (lam (P : NatPredicate) (lam (Q : NatPredicate)
+    (lam (pDecision : (NatPredicateDecision P))
+      (lam (qDecision : (NatPredicateDecision Q))
+        (lam (i : Nat)
+          (sumRec
+            (lam (_pChoice : (Sum (P i) (Not (P i))))
+              (Sum (And (P i) (Q i)) (Not (And (P i) (Q i)))))
+            (lam (yesP : (P i))
+              (sumRec
+                (lam (_qChoice : (Sum (Q i) (Not (Q i))))
+                  (Sum (And (P i) (Q i)) (Not (And (P i) (Q i)))))
+                (lam (yesQ : (Q i))
+                  (inl (Sum (And (P i) (Q i)) (Not (And (P i) (Q i))))
+                    (pair (And (P i) (Q i)) yesP yesQ)))
+                (lam (noQ : (Not (Q i)))
+                  (inr (Sum (And (P i) (Q i)) (Not (And (P i) (Q i))))
+                    (lam (both : (And (P i) (Q i))) (noQ (snd both)))))
+                (qDecision i)))
+            (lam (noP : (Not (P i)))
+              (inr (Sum (And (P i) (Q i)) (Not (And (P i) (Q i))))
+                (lam (both : (And (P i) (Q i))) (noP (fst both)))))
+            (pDecision i)))))))
+)
+
 ; Decide whether a label satisfies the complementary predicate.
 (def natPredicateComplementDecisionCase
   (pi (P : NatPredicate) (pi (i : Nat)
