@@ -699,15 +699,21 @@ contribution through a finite sum, and
 `spernerFiniteSumWeightedEqIndicatorInRange` proves that weighting the
 selected equality indicator by that contribution returns the contribution
 exactly once. Rust, C#, and the full verification gate accept these theorems.
+`SpernerMeshTriangleSideEndpointMarkedIndicator` defines the marked status
+carried by a side's assigned mesh edge, and
+`spernerMeshTriangleSideMarkedSumOverEdges` proves that summing this weighted
+equality indicator over every edge recovers the side's mark. This is the local
+side-to-edge counting step; it does not yet combine all three sides or apply
+the global one-versus-two incidence law.
 `SpernerMeshTriangleSideMarkedCountAt` isolates one chosen side position, and
 `spernerMeshTriangleMarkedCountAtIsThreeSideSum` proves that the three
 positions add to the full triangle count. The sequence
 `SpernerMeshTriangleSideMarkedCountSequence` and theorem
 `spernerMeshSideTotalEqualsThreeSlotSums` now split the aggregate triangle-side
-total into three separate finite sums, one per side position. This is still
-only a position-based split: the proof has not yet regrouped contributions by
-mesh edge or applied the one-versus-two incidence law. The edge regrouping and
-general Sperner theorem are still not proved.
+total into three separate finite sums, one per side position. The local
+side-to-edge count is proved, but the global sum has not yet been regrouped by
+mesh edge or connected to the one-versus-two incidence law. The general
+Sperner theorem is still not proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

@@ -13210,6 +13210,75 @@
                       spernerCornerTwo)) spernerEndpointOne))))))))))))
 )
 
+; The marked status carried by one triangle-side mesh-edge slot.
+(def SpernerMeshTriangleSideEndpointMarkedIndicator
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleEdges : (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (pi (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (pi (triangle : (Fin triangleCount))
+            (pi (side : (Fin (succ (succ (succ zero))))) Nat))))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleEdges :
+        (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (lam (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (lam (triangle : (Fin triangleCount))
+            (lam (side : (Fin (succ (succ (succ zero)))))
+              (SpernerMarkedIndicator
+                (SpernerVertexColorValue vertexCount labels
+                  (app (endpoints (app (triangleEdges triangle) side))
+                    spernerEndpointZero))
+                (SpernerVertexColorValue vertexCount labels
+                  (app (endpoints (app (triangleEdges triangle) side))
+                    spernerEndpointOne))))))))))
+))
+
+; Summing one side's marked contribution over every mesh edge recovers it.
+(def spernerMeshTriangleSideMarkedSumOverEdges
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleEdges :
+        (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (pi (endpoints :
+          (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (pi (triangle : (Fin triangleCount))
+            (pi (side : (Fin (succ (succ (succ zero)))))
+              (Eq Nat
+                (SpernerFiniteSum
+                  (lam (edgeIndex : Nat)
+                    (mul
+                      (SpernerMeshTriangleSideEndpointMarkedIndicator
+                        vertexCount triangleCount edgeCount labels
+                        triangleEdges endpoints triangle side)
+                      (spernerIndicator
+                        (Eq Nat edgeIndex
+                          (finValue edgeCount
+                            (app (triangleEdges triangle) side)))
+                        (eqDec edgeIndex
+                          (finValue edgeCount
+                            (app (triangleEdges triangle) side))))))
+                  edgeCount)
+                (SpernerMeshTriangleSideEndpointMarkedIndicator
+                  vertexCount triangleCount edgeCount labels triangleEdges
+                  endpoints triangle side))))))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleEdges :
+        (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (lam (endpoints :
+          (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (lam (triangle : (Fin triangleCount))
+            (lam (side : (Fin (succ (succ (succ zero)))))
+              (spernerFiniteSumWeightedEqIndicatorInRange
+                (SpernerMeshTriangleSideEndpointMarkedIndicator
+                  vertexCount triangleCount edgeCount labels triangleEdges
+                  endpoints triangle side)
+                (finValue edgeCount (app (triangleEdges triangle) side))
+                edgeCount
+                (finBelow edgeCount (app (triangleEdges triangle) side)))))))))))
+)
+
 ; Each triangle's local marked count equals the sum on its mesh edges.
 (def spernerTriangleMarkedCountEqualsMeshEdgeCount
   (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
