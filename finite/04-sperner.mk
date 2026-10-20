@@ -251,6 +251,47 @@
             previous)))
       n)))
 
+; A two-element finite color value is either zero or one.
+(def spernerFinTwoValueCases
+  (pi (i : (Fin (succ (succ zero))))
+    (Sum
+      (Eq Nat (finValue (succ (succ zero)) i) zero)
+      (Eq Nat (finValue (succ (succ zero)) i) (succ zero))))
+  (lam (i : (Fin (succ (succ zero))))
+    (sumRec
+      (lam (split :
+        (Sum
+          (Sigma (j : (Fin (succ zero)))
+            (Eq Nat (finValue (succ zero) j)
+              (finValue (succ (succ zero)) i)))
+          (Eq Nat (finValue (succ (succ zero)) i) (succ zero))))
+        (Sum
+          (Eq Nat (finValue (succ (succ zero)) i) zero)
+          (Eq Nat (finValue (succ (succ zero)) i) (succ zero))))
+      (lam (earlier :
+        (Sigma (j : (Fin (succ zero)))
+          (Eq Nat (finValue (succ zero) j)
+            (finValue (succ (succ zero)) i))))
+        (inl
+          (Sum
+            (Eq Nat (finValue (succ (succ zero)) i) zero)
+            (Eq Nat (finValue (succ (succ zero)) i) (succ zero)))
+          (eqTrans Nat
+            (finValue (succ (succ zero)) i)
+            (finValue (succ zero) (fst earlier)) zero
+            (eqSymm Nat
+              (finValue (succ zero) (fst earlier))
+              (finValue (succ (succ zero)) i) (snd earlier))
+            (finOneValue (fst earlier)))))
+      (lam (last :
+        (Eq Nat (finValue (succ (succ zero)) i) (succ zero)))
+        (inr
+          (Sum
+            (Eq Nat (finValue (succ (succ zero)) i) zero)
+            (Eq Nat (finValue (succ (succ zero)) i) (succ zero)))
+          last))
+      (finSuccSplit (succ zero) i))))
+
 ; Boundary incidence records which outer simplex side contains a vertex.
 (def SpernerBoundaryIncidence
   (pi (n : Nat) (Type 0))

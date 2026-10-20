@@ -475,7 +475,12 @@ also defined using explicit equality decisions. A concrete triangle labeled
 `0, 1, 2` is checked to be rainbow with exactly one marked edge. This is still
 the data and counting layer. `SpernerEven` and `SpernerOdd` encode parity with
 explicit witnesses, and `spernerParityCases` proves by induction that every
-natural count has one of these forms. Mesh incidence consistency, the
+natural count has one of these forms. `spernerFinTwoValueCases` now proves
+from `finSuccSplit` and `finOneValue` that every index below two has value
+zero or one; Rust and C# check this lemma in the shared generated source. The
+next local step is to lift the same classification to all three colors, then
+prove the parity of the marked-edge count for an arbitrary small triangle.
+Mesh incidence consistency, the
 boundary transition count, the interior-edge pairing argument, and the general
 parity proof of a rainbow triangle remain open.
 
