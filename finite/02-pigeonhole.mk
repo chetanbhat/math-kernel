@@ -1984,6 +1984,32 @@
         (leOrGt p k))))))
 )
 
+; If two class sizes exceed a combined bound, one exceeds its own bound.
+(def natPairPigeonholeAsymmetric
+  (pi (p : Nat) (pi (q : Nat) (pi (a : Nat) (pi (b : Nat)
+    (pi (above : (Lt (add a b) (add p q)))
+      (Sum (Lt a p) (Lt b q)))))))
+  (lam (p : Nat) (lam (q : Nat) (lam (a : Nat) (lam (b : Nat)
+    (lam (above : (Lt (add a b) (add p q)))
+      (sumRec
+        (lam (_p : (Sum (Le p a) (Lt a p)))
+          (Sum (Lt a p) (Lt b q)))
+        (lam (pBound : (Le p a))
+          (sumRec
+            (lam (_q : (Sum (Le q b) (Lt b q)))
+              (Sum (Lt a p) (Lt b q)))
+            (lam (qBound : (Le q b))
+              (emptyRec (Sum (Lt a p) (Lt b q))
+                (leLtFalse (add p q) (add a b)
+                  (natAddPairLeOfComponents p q a b pBound qBound)
+                  above)))
+            (lam (qLarge : (Lt b q))
+              (inr (Sum (Lt a p) (Lt b q)) qLarge))
+            (leOrGt q b)))
+        (lam (pLarge : (Lt a p))
+          (inl (Sum (Lt a p) (Lt b q)) pLarge))
+        (leOrGt p a))))))))
+
 ; Transport a strict upper endpoint across a proved equality.
 (def ltTransportRight
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)

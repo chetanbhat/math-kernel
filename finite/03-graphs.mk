@@ -3517,3 +3517,66 @@
                                 (finValue (succ n) (finLast n)) n
                                 (finLastValue n))
                               same))))))))))))))))
+
+; Different size targets can be met on either side of the center.
+(def graphCenterHasLargeSides
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (center : (Fin (succ m)))
+      (pi (decision : (GraphAdjacencyDecision (succ m) G))
+        (pi (a : Nat) (pi (b : Nat) (pi (above : (Lt (add a b) m))
+          (Sum
+            (Lt a (graphCenterNeighborCount m G center decision m))
+            (Lt b (graphCenterNonedgeCount m G center decision m))))))))))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (center : (Fin (succ m)))
+      (lam (decision : (GraphAdjacencyDecision (succ m) G))
+        (lam (a : Nat) (lam (b : Nat) (lam (above : (Lt (add a b) m))
+          (natPairPigeonholeAsymmetric
+            (graphCenterNeighborCount m G center decision m)
+            (graphCenterNonedgeCount m G center decision m)
+            a b
+            (ltTransportRight (add a b) m
+              (add
+                (graphCenterNeighborCount m G center decision m)
+                (graphCenterNonedgeCount m G center decision m))
+              (eqSymm Nat
+                (add
+                  (graphCenterNeighborCount m G center decision m)
+                  (graphCenterNonedgeCount m G center decision m))
+                m
+                (natPredicatePrefixCountsPartition
+                  (GraphCenterNeighborPredicate m G center)
+                  (graphCenterNeighborPredicateDecision m G center decision)
+                  m))
+              above))))))))))
+
+; Restrict a finite predicate selection to a smaller initial segment.
+(def graphValuePredicateSelectionRestrict
+  (pi (k : Nat) (pi (n : Nat) (pi (r : Nat)
+    (pi (bound : (Le r k)) (pi (P : NatPredicate)
+      (pi (chosen : (GraphValuePredicateSelection k n P))
+        (GraphValuePredicateSelection r n P)))))))
+  (lam (k : Nat) (lam (n : Nat) (lam (r : Nat)
+    (lam (bound : (Le r k)) (lam (P : NatPredicate)
+      (lam (chosen : (GraphValuePredicateSelection k n P))
+        (let (restricted : (GraphValueSelection r n) :=
+          (graphValueSelectionRestrict k n r bound (fst chosen)))
+          (pair (GraphValuePredicateSelection r n P)
+            restricted
+            (pair
+              (Sigma (injective : (FinInjective r n
+                (graphValueSelectionFunction r n restricted)))
+                (pi (i : (Fin r))
+                  (P (finValue n
+                    (graphValueSelectionFunction r n restricted i)))))
+              (lam (i : (Fin r)) (lam (j : (Fin r))
+                (lam (same : (Eq Nat
+                  (finValue n (graphValueSelectionFunction r n restricted i))
+                  (finValue n (graphValueSelectionFunction r n restricted j))))
+                  (finEmbedInjective r k bound i j
+                    (app (app (app (fst (snd chosen))
+                      (finEmbed r k bound i))
+                      (finEmbed r k bound j)) same)))))
+              (lam (i : (Fin r))
+                (app (snd (snd chosen)) (finEmbed r k bound i))))))))))))
+)
