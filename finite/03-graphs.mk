@@ -2045,3 +2045,55 @@
               (fst (snd clique)) avoidsCenter
               (graphValueAppendEdgesFromSplits k n G (fst clique) center
                 (snd (snd clique)) oldToCenter centerToOld)))))))))))
+
+; Reinterpret the neighborhood clique's edges as edges of the full graph.
+(def graphNeighborhoodCliqueToGraphClique
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (center : (Fin n)) (pi (k : Nat)
+      (pi (clique : (GraphNeighborhoodClique n G center k))
+        (GraphValueClique n G k))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (center : (Fin n)) (lam (k : Nat)
+      (lam (clique : (GraphNeighborhoodClique n G center k))
+        (pair (GraphValueClique n G k)
+          (fst (fst clique))
+          (pair
+            (Sigma (injective : (FinInjective k n
+              (graphValueSelectionFunction k n (fst (fst clique)))))
+              (pi (i : (Fin k)) (pi (j : (Fin k))
+                (pi (different : (Not (Eq Nat
+                  (finValue k i) (finValue k j))))
+                  (G
+                    (finValue n (graphValueSelectionFunction k n
+                      (fst (fst clique)) i))
+                    (finValue n (graphValueSelectionFunction k n
+                      (fst (fst clique)) j)))))))
+            (fst (snd (fst clique)))
+            (graphNeighborhoodCliqueOriginalEdges n G center k clique))))))))
+)
+
+; Add the center to a clique selected from its neighborhood.
+(def graphNeighborhoodCliqueExtendCenter
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G)) (pi (center : (Fin n))
+      (pi (k : Nat) (pi (clique : (GraphNeighborhoodClique n G center k))
+        (GraphValueClique n G (succ k))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (simple : (GraphSimple n G)) (lam (center : (Fin n))
+      (lam (k : Nat) (lam (clique : (GraphNeighborhoodClique n G center k))
+        (graphValueCliqueAppendFromCenterEdges k n G
+          (graphNeighborhoodCliqueToGraphClique n G center k clique)
+          center
+          (lam (i : (Fin k))
+            (lam (same : (Eq Nat
+              (finValue n (graphValueSelectionFunction k n
+                (fst (fst clique)) i))
+              (finValue n center)))
+              (graphNeighborhoodCliqueAvoidsCenter n G simple center k clique i
+                (eqSymm Nat
+                  (finValue n (graphValueSelectionFunction k n
+                    (fst (fst clique)) i))
+                  (finValue n center) same))))
+          (graphNeighborhoodCliqueSelectedCenterEdge n G simple center k clique)
+          (graphNeighborhoodCliqueCenterEdge n G center k clique))))))))
+)

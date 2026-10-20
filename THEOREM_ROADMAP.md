@@ -329,10 +329,14 @@ center/center. Finally, `graphValueCliqueAppendFromCenterEdges` uses that
 assembly to extend an existing clique when the new center is distinct from all
 selected vertices and both directions of every center edge are supplied.
 `graphValueCliqueAppendFromComponents` remains a lower-level packaging
-constructor. Rust and C# check these terms generated from the same source. The
-remaining Ramsey step is to produce a sufficiently large clique among the
-neighbors or an independent set among the non-neighbors, then establish the
-inductive numerical bound and the general theorem.
+constructor. `graphNeighborhoodCliqueToGraphClique` preserves a neighborhood
+clique's selected vertices and injectivity while translating its pair edges to
+the original graph. `graphNeighborhoodCliqueExtendCenter` then adds the center
+vertex, using simplicity to rule out selecting the center twice and symmetry
+to supply the reverse center edges. Rust and C# check these terms generated
+from the same source. The remaining Ramsey work is to extend an independent
+set from the non-neighbors, prove the recursive numerical bound, and assemble
+both branches into the general theorem.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
