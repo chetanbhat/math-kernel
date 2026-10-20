@@ -1331,6 +1331,34 @@
             (ih (lePred (succ p) p impossible)))))
       n)))
 
+; Every natural number is at most its successor.
+(def finLeSelfSucc
+  (pi (n : Nat) (Le n (succ n)))
+  (lam (n : Nat)
+    (pair (Le n (succ n)) (succ zero)
+      (succCong (add n zero) n (addZeroRight n)))))
+
+; Strict inequalities in both directions force an impossible self-successor bound.
+(def finLtNoCycle
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (ab : (Lt a b)) (pi (ba : (Lt b a)) Empty))))
+  (lam (a : Nat) (lam (b : Nat)
+    (lam (ab : (Lt a b)) (lam (ba : (Lt b a))
+      (finNoSuccLeSelf a
+        (leTrans (succ a) (succ b) a
+          (leTrans (succ a) b (succ b) ab (finLeSelfSucc b))
+          ba)))))))
+
+; A strict inequality rules out equality of its endpoints.
+(def finLtNe
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (ab : (Lt a b)) (pi (same : (Eq Nat a b)) Empty))))
+  (lam (a : Nat) (lam (b : Nat)
+    (lam (ab : (Lt a b)) (lam (same : (Eq Nat a b))
+      (finNoSuccLeSelf a
+        (transportData (lam (v : Nat) (Le (succ a) v))
+          b a (eqSymm Nat a b same) ab)))))))
+
 ; Opposite-side values cannot agree after decrementing the upper side.
 (def finDeleteNoCrossValues
   (pi (low : Nat) (pi (middle : Nat) (pi (high : Nat)
@@ -1604,6 +1632,249 @@
             (Lt (finValue (succ n) y) (finValue (succ n) x))))
           strict)
         (finValueTrichotomy (succ n) x y)))))))
+
+; A preimage carries its proof of avoiding y and the value equation.
+(def FinDeletePreimage
+  (pi (n : Nat) (pi (y : (Fin (succ n))) (pi (z : (Fin n)) (Type 0))))
+  (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (z : (Fin n))
+    (Sigma (x : (Fin (succ n)))
+      (Sigma (different :
+        (Not (Eq Nat (finValue (succ n) x) (finValue (succ n) y))))
+        (Eq Nat
+          (finValue n (finDeleteIndex n y x different))
+          (finValue n z))))))))
+
+; Raise an index by one while keeping it inside Fin (n+1).
+(def finDeleteRaise
+  (pi (n : Nat) (pi (z : (Fin n)) (Fin (succ n))))
+  (lam (n : Nat) (lam (z : (Fin n))
+    (finIntro (succ n) (succ (finValue n z))
+      (leSucc (succ (finValue n z)) n (finBelow n z))))))
+
+(def finDeleteRaiseValue
+  (pi (n : Nat) (pi (z : (Fin n))
+    (Eq Nat (finValue (succ n) (finDeleteRaise n z))
+      (succ (finValue n z)))))
+  (lam (n : Nat) (lam (z : (Fin n))
+    (refl Nat (succ (finValue n z))))))
+
+; If z is below y, z itself is a preimage after deleting y.
+(def finDeletePreimageBelow
+  (pi (n : Nat) (pi (y : (Fin (succ n))) (pi (z : (Fin n))
+    (pi (below : (Lt (finValue n z) (finValue (succ n) y)))
+      (FinDeletePreimage n y z)))))
+  (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (z : (Fin n))
+    (lam (below : (Lt (finValue n z) (finValue (succ n) y)))
+      (let (x : (Fin (succ n)) := (finWeaken n z))
+        (let (different :
+          (Not (Eq Nat (finValue (succ n) x) (finValue (succ n) y))) :=
+            (lam (same :
+              (Eq Nat (finValue (succ n) x) (finValue (succ n) y)))
+              (finLtNe (finValue n z) (finValue (succ n) y) below
+                (eqTrans Nat
+                  (finValue n z) (finValue (succ n) x)
+                  (finValue (succ n) y)
+                  (eqSymm Nat (finValue (succ n) x) (finValue n z)
+                    (finWeakenValue n z))
+                  same))))
+          (pair (FinDeletePreimage n y z) x
+            (pair
+              (Sigma (different :
+                (Not (Eq Nat
+                  (finValue (succ n) x) (finValue (succ n) y))))
+                (Eq Nat
+                  (finValue n (finDeleteIndex n y x different))
+                  (finValue n z)))
+              different
+              (sumRec
+                (lam (_cert :
+                  (FinDeleteValueCert n y x
+                    (finDeleteIndex n y x different)))
+                  (Eq Nat
+                    (finValue n (finDeleteIndex n y x different))
+                    (finValue n z)))
+                (lam (before :
+                  (Sigma (order :
+                    (Lt (finValue (succ n) x) (finValue (succ n) y)))
+                    (Eq Nat
+                      (finValue n (finDeleteIndex n y x different))
+                      (finValue (succ n) x))))
+                  (eqTrans Nat
+                    (finValue n (finDeleteIndex n y x different))
+                    (finValue (succ n) x)
+                    (finValue n z)
+                    (snd before) (finWeakenValue n z)))
+                (lam (after :
+                  (Sigma (order :
+                    (Lt (finValue (succ n) y) (finValue (succ n) x)))
+                    (Eq Nat
+                      (succ (finValue n (finDeleteIndex n y x different)))
+                      (finValue (succ n) x))))
+                  (emptyRec
+                    (Eq Nat
+                      (finValue n (finDeleteIndex n y x different))
+                      (finValue n z))
+                    (finLtNoCycle
+                      (finValue n z) (finValue (succ n) y) below
+                      (transportData
+                        (lam (v : Nat)
+                          (Lt (finValue (succ n) y) v))
+                        (finValue (succ n) x) (finValue n z)
+                        (finWeakenValue n z) (fst after)))))
+                (finDeleteIndexCertificate n y x different)))))))))))
+
+; If y is below the raised value, raising z gives a preimage.
+(def finDeletePreimageAbove
+  (pi (n : Nat) (pi (y : (Fin (succ n))) (pi (z : (Fin n))
+    (pi (above : (Lt (finValue (succ n) y) (succ (finValue n z))))
+      (pi (different :
+        (Not (Eq Nat (succ (finValue n z)) (finValue (succ n) y))))
+        (FinDeletePreimage n y z))))))
+  (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (z : (Fin n))
+    (lam (above : (Lt (finValue (succ n) y) (succ (finValue n z))))
+      (lam (different :
+        (Not (Eq Nat (succ (finValue n z)) (finValue (succ n) y))))
+        (let (x : (Fin (succ n)) := (finDeleteRaise n z))
+          (pair (FinDeletePreimage n y z) x
+            (pair
+              (Sigma (different :
+                (Not (Eq Nat
+                  (finValue (succ n) x) (finValue (succ n) y))))
+                (Eq Nat
+                  (finValue n (finDeleteIndex n y x different))
+                  (finValue n z)))
+              different
+              (sumRec
+                (lam (_cert :
+                  (FinDeleteValueCert n y x
+                    (finDeleteIndex n y x different)))
+                  (Eq Nat
+                    (finValue n (finDeleteIndex n y x different))
+                    (finValue n z)))
+                (lam (before :
+                  (Sigma (order :
+                    (Lt (finValue (succ n) x) (finValue (succ n) y)))
+                    (Eq Nat
+                      (finValue n (finDeleteIndex n y x different))
+                      (finValue (succ n) x))))
+                  (emptyRec
+                    (Eq Nat
+                      (finValue n (finDeleteIndex n y x different))
+                      (finValue n z))
+                    (finLtNoCycle
+                      (succ (finValue n z)) (finValue (succ n) y)
+                      (transportData
+                        (lam (v : Nat)
+                          (Lt v (finValue (succ n) y)))
+                        (finValue (succ n) x) (succ (finValue n z))
+                        (finDeleteRaiseValue n z) (fst before))
+                      above)))
+                (lam (after :
+                  (Sigma (order :
+                    (Lt (finValue (succ n) y) (finValue (succ n) x)))
+                    (Eq Nat
+                      (succ (finValue n (finDeleteIndex n y x different)))
+                      (finValue (succ n) x))))
+                  (succInjective
+                    (finValue n (finDeleteIndex n y x different))
+                    (finValue n z) (snd after)))
+                (finDeleteIndexCertificate n y x different)))))))))))
+
+; When z equals y, the next value above it is a preimage.
+(def finDeletePreimageEqual
+  (pi (n : Nat) (pi (y : (Fin (succ n))) (pi (z : (Fin n))
+    (pi (same :
+      (Eq Nat (finValue n z) (finValue (succ n) y)))
+      (FinDeletePreimage n y z)))))
+  (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (z : (Fin n))
+    (lam (same :
+      (Eq Nat (finValue n z) (finValue (succ n) y)))
+      (finDeletePreimageAbove n y z
+        (transportData
+          (lam (v : Nat) (Lt v (succ (finValue n z))))
+          (finValue n z) (finValue (succ n) y) same
+          (leRefl (succ (finValue n z))))
+        (lam (sameRaised :
+          (Eq Nat (succ (finValue n z)) (finValue (succ n) y)))
+          (finNoSuccLeSelf (finValue n z)
+            (transportData
+              (lam (v : Nat) (Le (succ (finValue n z)) v))
+              (succ (finValue n z)) (finValue n z)
+              (eqTrans Nat
+                (succ (finValue n z))
+                (finValue (succ n) y)
+                (finValue n z)
+                (eqTrans Nat
+                  (succ (finValue n z))
+                  (finValue (succ n) (finDeleteRaise n z))
+                  (finValue (succ n) y)
+                  (eqSymm Nat
+                    (finValue (succ n) (finDeleteRaise n z))
+                    (succ (finValue n z)) (finDeleteRaiseValue n z))
+                  sameRaised)
+                (eqSymm Nat
+                  (finValue n z)
+                  (finValue (succ n) y) same))
+              (leRefl (succ (finValue n z))))))))))))
+
+; When y is below z, a value one greater than z is a preimage.
+(def finDeletePreimageStrictAbove
+  (pi (n : Nat) (pi (y : (Fin (succ n))) (pi (z : (Fin n))
+    (pi (above : (Lt (finValue (succ n) y) (finValue n z)))
+      (FinDeletePreimage n y z)))))
+  (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (z : (Fin n))
+    (lam (above : (Lt (finValue (succ n) y) (finValue n z)))
+      (finDeletePreimageAbove n y z
+        (leTrans
+          (succ (finValue (succ n) y))
+          (finValue n z) (succ (finValue n z))
+          above (finLeSelfSucc (finValue n z)))
+        (lam (sameRaised :
+          (Eq Nat (succ (finValue n z)) (finValue (succ n) y)))
+          (finLtNe
+            (finValue (succ n) y) (succ (finValue n z))
+            (leTrans
+              (succ (finValue (succ n) y))
+              (finValue n z) (succ (finValue n z))
+              above (finLeSelfSucc (finValue n z)))
+            (eqSymm Nat
+              (succ (finValue n z))
+              (finValue (succ n) y) sameRaised)))))))))
+
+; Every value below n is reached after deleting any selected index.
+(def finDeleteIndexSurjective
+  (pi (n : Nat) (pi (y : (Fin (succ n)))
+    (pi (z : (Fin n)) (FinDeletePreimage n y z))))
+  (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (z : (Fin n))
+    (sumRec
+      (lam (_comparison :
+        (Sum
+          (Eq Nat (finValue n z) (finValue (succ n) y))
+          (Sum
+            (Lt (finValue n z) (finValue (succ n) y))
+            (Lt (finValue (succ n) y) (finValue n z)))))
+        (FinDeletePreimage n y z))
+      (lam (same :
+        (Eq Nat (finValue n z) (finValue (succ n) y)))
+        (finDeletePreimageEqual n y z same))
+      (lam (strict :
+        (Sum
+          (Lt (finValue n z) (finValue (succ n) y))
+          (Lt (finValue (succ n) y) (finValue n z))))
+        (sumRec
+          (lam (_order :
+            (Sum
+              (Lt (finValue n z) (finValue (succ n) y))
+              (Lt (finValue (succ n) y) (finValue n z))))
+            (FinDeletePreimage n y z))
+          (lam (below :
+            (Lt (finValue n z) (finValue (succ n) y)))
+            (finDeletePreimageBelow n y z below))
+          (lam (above :
+            (Lt (finValue (succ n) y) (finValue n z)))
+            (finDeletePreimageStrictAbove n y z above))
+          strict))
+      (finValueTrichotomy (succ n) (finWeaken n z) y))))))
 
 ; Extend a property over all indices below n by checking its value at n.
 (def finSuccAll

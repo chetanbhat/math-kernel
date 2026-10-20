@@ -157,7 +157,13 @@ when both inputs fall on the same side of the removed index.
 `finDeleteNoCrossValues` rules out equal outputs when the inputs lie on
 opposite sides, and `finDeleteCertsInjective` combines all four branch pairs.
 The resulting `finDeleteIndexInjective` theorem proves that the general map is
-one-to-one on indices other than the removed index. Rust and C# check the
-shared generated example, and the full verification suite passes. The next
-step is to prove the map is onto, completing the finite-index deletion
-bijection needed for pigeonhole arguments.
+one-to-one on indices other than the removed index. The new
+`finDeleteIndexSurjective` theorem proves that every index in the smaller
+range is reached: if its value equals the removed position, use the same
+position; if it is below, keep the value; if it is above, shift it up by one.
+Together these show that deleting one index gives a bijection from all other
+indices onto the smaller finite range. The proofs and shared generated example
+are checked by Rust and C#, and the complete verification script passes,
+including its Lean metatheory build and axiom audit. This supplies the central
+finite-index step needed for a pigeonhole theorem. The next step is to prove
+and apply finite pigeonhole to functions between these encoded finite sets.
