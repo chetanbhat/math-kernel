@@ -371,6 +371,13 @@ as a `GraphValuePredicateSelection`. This is the inductive “yes” case; the �
 case uses weakening alone. With these pieces, the next theorem can build a
 selection of exactly the predicate count and its complement count, bridging
 `natPredicatePrefixCountsPartition` to the Ramsey neighborhood size split.
+`graphValuePredicateSelectionPrefix` now carries out that recursion: for every
+decidable predicate and every prefix bound, it constructs an injective
+selection containing exactly as many labels as `natPredicatePrefixCount`.
+Applying it to the complementary predicate gives the second class selection.
+The remaining bridge is to apply the Ramsey induction to those two selected
+subgraphs and use the count partition to show one selected class is large
+enough.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

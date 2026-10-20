@@ -3508,6 +3508,37 @@
             (finZeroEmpty i)))))))
 )
 
+; The empty finite range has an empty predicate selection.
+(def graphValuePredicateSelectionZero
+  (pi (P : NatPredicate) (GraphValuePredicateSelection zero zero P))
+  (lam (P : NatPredicate)
+    (pair
+      (GraphValuePredicateSelection zero zero P)
+      (graphValueSelectionZero zero)
+      (pair
+        (Sigma (injective : (FinInjective zero zero
+          (graphValueSelectionFunction zero zero (graphValueSelectionZero zero))))
+          (pi (i : (Fin zero))
+            (P (finValue zero
+              (graphValueSelectionFunction zero zero
+                (graphValueSelectionZero zero) i)))))
+        (lam (i : (Fin zero))
+          (lam (j : (Fin zero))
+            (lam (same : (Eq Nat
+              (finValue zero (graphValueSelectionFunction zero zero
+                (graphValueSelectionZero zero) i))
+              (finValue zero (graphValueSelectionFunction zero zero
+                (graphValueSelectionZero zero) j))))
+              (emptyRec (Eq Nat (finValue zero i) (finValue zero j))
+                (finZeroEmpty i)))))
+        (lam (i : (Fin zero))
+          (emptyRec
+            (P (finValue zero
+              (graphValueSelectionFunction zero zero
+                (graphValueSelectionZero zero) i)))
+                (finZeroEmpty i))))))
+)
+
 ; A constant one-index selection respects numeric input equality.
 (def graphValueSelectionOne
   (pi (n : Nat) (pi (v : (Fin n)) (GraphValueSelection (succ zero) n)))
@@ -4487,6 +4518,38 @@
       (lam (same : (Eq Nat a b)) (lam (edge : (G a c))
         (eqRec Prop (G a c) (lam (P : Prop) (lam (q : (Eq Prop (G a c) P)) P)) edge (G b c)
           (congr Nat Prop (lam (x : Nat) (G x c)) a b same)))))))))
+)
+
+; Enumerate exactly the labels satisfying a decidable predicate below n.
+(def graphValuePredicateSelectionPrefix
+  (pi (P : NatPredicate) (pi (decision : (NatPredicateDecision P))
+    (pi (n : Nat)
+      (GraphValuePredicateSelection
+        (natPredicatePrefixCount P decision n) n P))))
+  (lam (P : NatPredicate) (lam (decision : (NatPredicateDecision P))
+    (lam (n : Nat)
+      (natRec
+        (lam (m : Nat)
+          (GraphValuePredicateSelection
+            (natPredicatePrefixCount P decision m) m P))
+        (graphValuePredicateSelectionZero P)
+        (lam (k : Nat)
+          (lam (previous : (GraphValuePredicateSelection
+            (natPredicatePrefixCount P decision k) k P))
+            (sumRec
+              (lam (choice : (Sum (P k) (Not (P k))))
+                (GraphValuePredicateSelection
+                  (natPredicatePrefixCountStep P decision k
+                    (natPredicatePrefixCount P decision k) choice)
+                  (succ k) P))
+              (lam (yes : (P k))
+                (graphValuePredicateSelectionAppendLast
+                  (natPredicatePrefixCount P decision k) k P previous yes))
+              (lam (no : (Not (P k)))
+                (graphValuePredicateSelectionWeaken
+                  (natPredicatePrefixCount P decision k) k P previous))
+              (decision k))))
+        n))))
 )
 
 ; Equality of the second endpoint also transports an edge.
