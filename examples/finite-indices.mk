@@ -1220,12 +1220,29 @@
     (lam (above : (Lt (finValue (succ n) y) (finValue (succ n) x)))
       (snd (finDeleteAboveData n y x above)))))))
 
-; Remove an arbitrary index: keep values below it and shift larger values down.
-(def finDeleteIndex
+; The certificate records the order case and the output's value equation.
+(def FinDeleteValueCert
+  (pi (n : Nat) (pi (y : (Fin (succ n)))
+    (pi (x : (Fin (succ n))) (pi (z : (Fin n)) (Type 0)))))
+  (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (x : (Fin (succ n)))
+    (lam (z : (Fin n))
+      (Sum
+        (Sigma (below : (Lt (finValue (succ n) x) (finValue (succ n) y)))
+          (Eq Nat (finValue n z) (finValue (succ n) x)))
+        (Sigma (above : (Lt (finValue (succ n) y) (finValue (succ n) x)))
+          (Eq Nat (succ (finValue n z)) (finValue (succ n) x)))))))))
+
+(def FinDeletePackage
+  (pi (n : Nat) (pi (y : (Fin (succ n)))
+    (pi (x : (Fin (succ n))) (Type 0))))
+  (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (x : (Fin (succ n)))
+    (Sigma (z : (Fin n)) (FinDeleteValueCert n y x z))))))
+
+(def finDeleteIndexData
   (pi (n : Nat) (pi (y : (Fin (succ n))) (pi (x : (Fin (succ n)))
     (pi (different :
       (Not (Eq Nat (finValue (succ n) x) (finValue (succ n) y))))
-      (Fin n)))))
+      (FinDeletePackage n y x)))))
   (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (x : (Fin (succ n)))
     (lam (different :
       (Not (Eq Nat (finValue (succ n) x) (finValue (succ n) y))))
@@ -1236,10 +1253,10 @@
             (Sum
               (Lt (finValue (succ n) x) (finValue (succ n) y))
               (Lt (finValue (succ n) y) (finValue (succ n) x)))))
-          (Fin n))
+          (FinDeletePackage n y x))
         (lam (same :
           (Eq Nat (finValue (succ n) x) (finValue (succ n) y)))
-          (emptyRec (Fin n) (different same)))
+          (emptyRec (FinDeletePackage n y x) (different same)))
         (lam (strict :
           (Sum
             (Lt (finValue (succ n) x) (finValue (succ n) y))
@@ -1249,42 +1266,56 @@
               (Sum
                 (Lt (finValue (succ n) x) (finValue (succ n) y))
                 (Lt (finValue (succ n) y) (finValue (succ n) x))))
-              (Fin n))
-            (lam (xBelow :
+              (FinDeletePackage n y x))
+            (lam (below :
               (Lt (finValue (succ n) x) (finValue (succ n) y)))
-              (finIntro n (finValue (succ n) x)
-                (leTrans
-                  (succ (finValue (succ n) x))
-                  (finValue (succ n) y) n xBelow
-                  (lePred (finValue (succ n) y) n
-                    (finBelow (succ n) y)))))
-            (lam (yBelow :
+              (let (z : (Fin n) := (finDeleteBelow n y x below))
+                (pair (FinDeletePackage n y x) z
+                  (inl (FinDeleteValueCert n y x z)
+                    (pair
+                      (Sigma (below :
+                        (Lt (finValue (succ n) x) (finValue (succ n) y)))
+                        (Eq Nat (finValue n z) (finValue (succ n) x)))
+                      below (finDeleteBelowValue n y x below))))))
+            (lam (above :
               (Lt (finValue (succ n) y) (finValue (succ n) x)))
-              (sumRec
-                (lam (_shape :
-                  (Sum
-                    (Eq Nat (finValue (succ n) x) zero)
-                    (Sigma (p : Nat)
-                      (Eq Nat (finValue (succ n) x) (succ p)))))
-                  (Fin n))
-                (lam (xZero :
-                  (Eq Nat (finValue (succ n) x) zero))
-                  (emptyRec (Fin n)
-                    (notSuccLeZero (finValue (succ n) y)
-                      (transportData
-                        (lam (v : Nat)
-                          (Le (succ (finValue (succ n) y)) v))
-                        (finValue (succ n) x) zero xZero yBelow))))
-                (lam (xSucc :
-                  (Sigma (p : Nat)
-                    (Eq Nat (finValue (succ n) x) (succ p))))
-                  (finIntro n (fst xSucc)
-                    (finSuccPredBound n (finValue (succ n) x)
-                      (fst xSucc) (snd xSucc)
-                      (finBelow (succ n) x))))
-                (natCases (finValue (succ n) x))))
+              (let (deleted :
+                (Sigma (z : (Fin n))
+                  (Eq Nat (succ (finValue n z)) (finValue (succ n) x))) :=
+                  (finDeleteAboveData n y x above))
+                (pair (FinDeletePackage n y x) (fst deleted)
+                  (inr (FinDeleteValueCert n y x (fst deleted))
+                    (pair
+                      (Sigma (above :
+                        (Lt (finValue (succ n) y) (finValue (succ n) x)))
+                        (Eq Nat
+                          (succ (finValue n (fst deleted)))
+                          (finValue (succ n) x)))
+                      above (snd deleted))))))
             strict))
         (finValueTrichotomy (succ n) x y)))))))
+
+; The deletion package pairs its output with the proof explaining its value.
+(def finDeleteIndex
+  (pi (n : Nat) (pi (y : (Fin (succ n))) (pi (x : (Fin (succ n)))
+    (pi (different :
+      (Not (Eq Nat (finValue (succ n) x) (finValue (succ n) y))))
+      (Fin n)))))
+  (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (x : (Fin (succ n)))
+    (lam (different :
+      (Not (Eq Nat (finValue (succ n) x) (finValue (succ n) y))))
+      (fst (finDeleteIndexData n y x different)))))))
+
+(def finDeleteIndexCertificate
+  (pi (n : Nat) (pi (y : (Fin (succ n))) (pi (x : (Fin (succ n)))
+    (pi (different :
+      (Not (Eq Nat (finValue (succ n) x) (finValue (succ n) y))))
+      (FinDeleteValueCert n y x
+        (finDeleteIndex n y x different))))))
+  (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (x : (Fin (succ n)))
+    (lam (different :
+      (Not (Eq Nat (finValue (succ n) x) (finValue (succ n) y))))
+      (snd (finDeleteIndexData n y x different)))))))
 
 ; Expose the before/after case selected by arbitrary-index deletion.
 (def finDeleteIndexOrder

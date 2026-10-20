@@ -146,6 +146,9 @@ the same generated proof source containing these results. The general
 deletion map is not yet proved injective or onto, so it is not yet sufficient
 for the pigeonhole theorem. `finDeleteIndexOrder` now exposes the strict
 before/after comparison for any input known to differ from the removed index;
-Rust and C# check this case split in the shared generated example. The next
-step is to connect these branch facts to the arbitrary deletion map, then
-prove the required one-to-one and onto properties.
+`finDeleteIndexData` now returns the deleted index together with a
+`FinDeleteValueCert` proving which case applies and how the numeric value
+relates to the original. `finDeleteIndex` is defined as the first projection,
+and `finDeleteIndexCertificate` exposes the matching proof for that exact
+output. Rust and C# check the shared generated example. The next step is to
+use these certificates to prove deletion is one-to-one and onto.
