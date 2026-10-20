@@ -9331,6 +9331,48 @@
           (eqDec (labels position) (labels (succ position))))))
       pathLength))))
 
+; Count actual changes between consecutive labels. The decision is explicit so
+; this count remains constructive in both kernels.
+(def spernerTransitionIndicator
+  (pi (left : Nat) (pi (right : Nat)
+    (pi (decision : (Sum (Eq Nat left right) (Not (Eq Nat left right)))) Nat)))
+  (lam (left : Nat) (lam (right : Nat) (lam (decision :
+    (Sum (Eq Nat left right) (Not (Eq Nat left right))))
+    (sumRec (lam (_ : (Sum (Eq Nat left right) (Not (Eq Nat left right)))) Nat)
+      (lam (_ : (Eq Nat left right)) zero)
+      (lam (_ : (Not (Eq Nat left right))) (succ zero))
+      decision))))
+)
+
+(def SpernerTransitionCount
+  (pi (labels : (pi (position : Nat) Nat)) (pi (pathLength : Nat) Nat))
+  (lam (labels : (pi (position : Nat) Nat)) (lam (pathLength : Nat)
+    (natRec (lam (_ : Nat) Nat) zero
+      (lam (position : Nat) (lam (previous : Nat)
+        (add previous
+          (spernerTransitionIndicator
+            (labels position) (labels (succ position))
+            (eqDec (labels position) (labels (succ position)))))))
+      pathLength))))
+
+; Unfolding the count at the next path length exposes the new edge's
+; zero-or-one contribution.
+(def spernerTransitionCountStep
+  (pi (labels : (pi (position : Nat) Nat)) (pi (pathLength : Nat)
+    (Eq Nat
+      (SpernerTransitionCount labels (succ pathLength))
+      (add (SpernerTransitionCount labels pathLength)
+        (spernerTransitionIndicator
+          (labels pathLength) (labels (succ pathLength))
+          (eqDec (labels pathLength) (labels (succ pathLength))))))))
+  (lam (labels : (pi (position : Nat) Nat)) (lam (pathLength : Nat)
+    (refl Nat
+      (add (SpernerTransitionCount labels pathLength)
+        (spernerTransitionIndicator
+          (labels pathLength) (labels (succ pathLength))
+          (eqDec (labels pathLength) (labels (succ pathLength))))))))
+)
+
 ; Induction proves that the accumulated state equals the current path label.
 (def spernerBinaryTransitionParityTracksLabel
   (pi (labels : (pi (position : Nat) Nat))

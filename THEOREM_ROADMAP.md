@@ -619,8 +619,13 @@ been constructed from the mesh edge list. The new
 `spernerBoundaryPathEdgeIndicatorMatchesVertices` proves, position by
 position, that a listed boundary edge has the same marked status as the color
 transition between the two consecutive vertices in the path. This aligns the
-path and edge views locally; the numeric boundary transition sum and the global
-rearrangement from triangle-side incidences to edge incidences are still open.
+path and edge views locally. `SpernerTransitionIndicator` and
+`SpernerTransitionCount` now define the ordinary natural-number count of label
+changes along a path, and `spernerTransitionCountStep` proves the one-edge
+update equation. The remaining boundary step is to prove this numeric count is
+odd from the zero-to-one endpoints, then connect its edge sum and the
+triangle-side incidence sum. Those geometric bridges are still open, so the
+general Sperner theorem is not yet proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
