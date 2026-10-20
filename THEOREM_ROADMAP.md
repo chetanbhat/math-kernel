@@ -588,6 +588,12 @@ construct such a complete path from an arbitrary finite mesh, nor connect the
 sum of triangle-side indicators to the edge-indexed sum. The new
 `spernerBinaryTransitionStep` and `SpernerBinaryTransitionParity` fold an
 explicit equality decision over successive labels.
+The arithmetic lemmas `spernerEvenSuccessorOdd` and
+`spernerOddSuccessorEven` now verify the two parity changes needed when a path
+step is added to a numeric transition count: an even count becomes odd, and
+an odd count becomes even. The path proof still tracks only a binary state;
+the checked connection to a numeric sum of transition indicators remains to
+be proved.
 `spernerBinaryTransitionStepTracksNext` and
 `spernerBinaryTransitionParityTracksLabel` prove by induction that, from
 initial state zero, the fold state equals the current label at every prefix.

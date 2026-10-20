@@ -846,6 +846,30 @@
             previous)))
       n)))
 
+; Adding one to an even count makes it odd; adding one to an odd count makes
+; it even. These are the arithmetic steps behind counting path transitions.
+(def spernerEvenSuccessorOdd
+  (pi (n : Nat) (pi (even : (SpernerEven n))
+    (SpernerOdd (succ n))))
+  (lam (n : Nat) (lam (even : (SpernerEven n))
+    (pair (SpernerOdd (succ n)) (fst even)
+      (succCong n (add (fst even) (fst even)) (snd even)))))
+)
+(def spernerOddSuccessorEven
+  (pi (n : Nat) (pi (odd : (SpernerOdd n))
+    (SpernerEven (succ n))))
+  (lam (n : Nat) (lam (odd : (SpernerOdd n))
+    (pair (SpernerEven (succ n)) (succ (fst odd))
+      (eqTrans Nat
+        (succ n) (succ (succ (add (fst odd) (fst odd))))
+        (add (succ (fst odd)) (succ (fst odd)))
+        (succCong n (succ (add (fst odd) (fst odd))) (snd odd))
+        (eqSymm Nat
+          (add (succ (fst odd)) (succ (fst odd)))
+          (succ (succ (add (fst odd) (fst odd))) )
+          (spernerDoubleSuccessor (fst odd)))))))
+)
+
 ; One path step preserves the previous binary state when labels agree and
 ; moves to the next label when they differ.
 (def spernerBinaryTransitionStep
