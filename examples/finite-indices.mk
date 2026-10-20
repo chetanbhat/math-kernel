@@ -8440,6 +8440,66 @@
         (eqDec (spernerColorValue right) zero)))))
 )
 
+; The marked-edge condition does not depend on the direction used to list
+; the two endpoints.
+(def spernerMarkedEdge01Symmetric
+  (pi (left : SpernerColor) (pi (right : SpernerColor)
+    (pi (marked : (SpernerMarkedEdge01 left right))
+      (SpernerMarkedEdge01 right left))))
+  (lam (left : SpernerColor) (lam (right : SpernerColor)
+    (lam (marked : (SpernerMarkedEdge01 left right))
+      (sumRec
+        (lam (_case :
+          (Or
+            (And
+              (Eq Nat (spernerColorValue left) zero)
+              (Eq Nat (spernerColorValue right) (succ zero)))
+            (And
+              (Eq Nat (spernerColorValue left) (succ zero))
+              (Eq Nat (spernerColorValue right) zero))))
+          (Or
+            (And
+              (Eq Nat (spernerColorValue right) zero)
+              (Eq Nat (spernerColorValue left) (succ zero)))
+            (And
+              (Eq Nat (spernerColorValue right) (succ zero))
+              (Eq Nat (spernerColorValue left) zero))))
+        (lam (zeroOne :
+          (And
+            (Eq Nat (spernerColorValue left) zero)
+            (Eq Nat (spernerColorValue right) (succ zero))))
+          (inr
+            (Or
+              (And
+                (Eq Nat (spernerColorValue right) zero)
+                (Eq Nat (spernerColorValue left) (succ zero)))
+              (And
+                (Eq Nat (spernerColorValue right) (succ zero))
+                (Eq Nat (spernerColorValue left) zero)))
+            (pair
+                (And
+                  (Eq Nat (spernerColorValue right) (succ zero))
+                  (Eq Nat (spernerColorValue left) zero))
+                (snd zeroOne) (fst zeroOne))))
+        (lam (oneZero :
+          (And
+            (Eq Nat (spernerColorValue left) (succ zero))
+            (Eq Nat (spernerColorValue right) zero)))
+          (inl
+            (Or
+              (And
+                (Eq Nat (spernerColorValue right) zero)
+                (Eq Nat (spernerColorValue left) (succ zero)))
+              (And
+                (Eq Nat (spernerColorValue right) (succ zero))
+                (Eq Nat (spernerColorValue left) zero)))
+            (pair
+              (And
+                (Eq Nat (spernerColorValue right) zero)
+                (Eq Nat (spernerColorValue left) (succ zero)))
+              (snd oneZero) (fst oneZero))))
+        marked)))))
+
 (def spernerIndicator
   (pi (P : Prop) (pi (decision : (Sum P (Not P))) Nat))
   (lam (P : Prop) (lam (decision : (Sum P (Not P)))

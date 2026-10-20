@@ -481,7 +481,9 @@ zero or one. `spernerColorValueCases` lifts this result to the actual color
 type and proves that every color is zero, one, or two. Rust and C# check both
 lemmas in the shared generated source. The next local step is to use this
 classification to prove the parity of the marked-edge count for an arbitrary
-small triangle.
+small triangle. `spernerMarkedEdge01Symmetric` now proves that swapping an
+edge's endpoints preserves its marked status, which makes the count
+independent of how each edge is oriented in the mesh data.
 Mesh incidence consistency, the
 boundary transition count, the interior-edge pairing argument, and the general
 parity proof of a rainbow triangle remain open.
