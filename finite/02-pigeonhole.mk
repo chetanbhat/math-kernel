@@ -364,3 +364,66 @@
             (finNoInjectionLarger n m larger f
               (finNoCollisionInjective m n f noCollision)))))))
 )
+
+; The predicate P holds at every index below n.
+(def FinForallNat
+  (pi (P : (pi (k : Nat) Prop)) (pi (n : Nat) Prop))
+  (lam (P : (pi (k : Nat) Prop)) (lam (n : Nat)
+    (pi (i : (Fin n)) (P (finValue n i))))))
+
+; A pointwise decision procedure decides whether a Nat predicate holds below n.
+(def finForallNatDec
+  (pi (P : (pi (k : Nat) Prop))
+    (pi (decide : (pi (k : Nat) (Sum (P k) (Not (P k)))))
+      (pi (n : Nat)
+        (Sum (FinForallNat P n) (Not (FinForallNat P n))))))
+  (intro
+    (intro
+      (induction
+        (inl
+          (Sum (FinForallNat P zero) (Not (FinForallNat P zero)))
+          (lam (i : (Fin zero))
+            (emptyRec (P (finValue zero i)) (finZeroEmpty i))))
+        (lam (n : Nat) (lam (ih :
+          (Sum (FinForallNat P n) (Not (FinForallNat P n))))
+          (sumRec
+            (lam (_oldDecision :
+              (Sum (FinForallNat P n) (Not (FinForallNat P n))))
+              (Sum (FinForallNat P (succ n))
+                (Not (FinForallNat P (succ n)))))
+            (lam (old : (FinForallNat P n))
+              (sumRec
+                (lam (_lastDecision : (Sum (P n) (Not (P n))))
+                  (Sum (FinForallNat P (succ n))
+                    (Not (FinForallNat P (succ n)))))
+                (lam (last : (P n))
+                  (inl
+                    (Sum (FinForallNat P (succ n))
+                      (Not (FinForallNat P (succ n))) )
+                    (finSuccAll n P old last)))
+                (lam (notLast : (Not (P n)))
+                  (inr
+                    (Sum (FinForallNat P (succ n))
+                      (Not (FinForallNat P (succ n))))
+                    (lam (all : (FinForallNat P (succ n)))
+                      (notLast
+                        (transport P n (finValue (succ n) (finLast n))
+                          (eqSymm Nat n
+                            (finValue (succ n) (finLast n))
+                            (finLastValue n))
+                          (all (finLast n)))))) )
+                (decide n)))
+            (lam (notOld : (Not (FinForallNat P n)))
+              (inr
+                (Sum (FinForallNat P (succ n))
+                  (Not (FinForallNat P (succ n))))
+                (lam (all : (FinForallNat P (succ n)))
+                  (notOld
+                    (lam (i : (Fin n))
+                      (transport P
+                        (finValue (succ n) (finWeaken n i))
+                        (finValue n i) (finWeakenValue n i)
+                        (all (finWeaken n i))))))) )
+            ih))
+        ))))
+)

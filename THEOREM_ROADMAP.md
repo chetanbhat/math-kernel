@@ -188,5 +188,9 @@ injectivity. `finNoCollisionImpossible` applies the size theorem to show
 that when `n < m`, even a proof that no collision exists leads to contradiction.
 The Rust and C# kernels check these definitions and proofs. Turning that
 constructive double negation into a concrete collision witness still requires
-a checked decision/search procedure; that is the next finite-foundation step
-before applying pigeonhole to Ramsey and Arrow.
+a checked decision/search procedure. The new `FinForallNat` and
+`finForallNatDec` provide one part of that machinery: from a decision for each
+value of a Nat-indexed proposition, induction decides whether it holds at all
+indices below `n`. Rust and C# check the proof. Next, adapt this finite-search
+principle to dependent predicates over `Fin` indices and pairs of inputs, then
+use it to obtain collision witnesses for Ramsey and Arrow.
