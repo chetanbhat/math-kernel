@@ -446,7 +446,11 @@ three-way choice. `natPredicatePartition3CountStep` now exposes that shared
 transition, and `natPredicatePartition3CountStepTotal` proves each choice
 increases the sum by one. Prove, by dependent elimination of that choice, that
 each field update agrees with the corresponding predicate-counter update;
-then use those shared-choice equations in the prefix induction. This is the
+the first-field equation and its prefix-induction theorem,
+`natPredicatePartition3FirstStepMatchesPrefix` and
+`natPredicatePartition3FirstCountMatchesPrefix`, now check. The corresponding
+results for the second and third fields remain to be proved; then use all
+three shared-choice equations in the prefix induction. This is the
 remaining bridge needed to make the size equation directly usable with the
 selected-class Ramsey arguments; the recurrence and induction on both target
 sizes remain to be proved.

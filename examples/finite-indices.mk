@@ -3121,6 +3121,118 @@
         choice))))))
 )
 
+; Extract first-class membership from one supplied three-way choice.
+(def natPredicatePartition3PChoiceDecision
+  (pi (P : NatPredicate) (pi (Q : NatPredicate) (pi (R : NatPredicate)
+    (pi (k : Nat)
+      (pi (choice : (Sum
+        (NatPredicatePartition3First P Q R k)
+        (Sum
+          (NatPredicatePartition3Second P Q R k)
+          (NatPredicatePartition3Third P Q R k))))
+        (Sum (P k) (Not (P k))))))))
+  (lam (P : NatPredicate) (lam (Q : NatPredicate) (lam (R : NatPredicate)
+    (lam (k : Nat) (lam (choice : (Sum
+      (NatPredicatePartition3First P Q R k)
+      (Sum
+        (NatPredicatePartition3Second P Q R k)
+        (NatPredicatePartition3Third P Q R k))))
+      (sumRec
+        (lam (_choice : (Sum
+          (NatPredicatePartition3First P Q R k)
+          (Sum
+            (NatPredicatePartition3Second P Q R k)
+            (NatPredicatePartition3Third P Q R k))))
+          (Sum (P k) (Not (P k))))
+        (lam (first : (NatPredicatePartition3First P Q R k))
+          (inl (Sum (P k) (Not (P k))) (fst first)))
+        (lam (rest : (Sum
+          (NatPredicatePartition3Second P Q R k)
+          (NatPredicatePartition3Third P Q R k)))
+          (sumRec
+            (lam (_rest : (Sum
+              (NatPredicatePartition3Second P Q R k)
+              (NatPredicatePartition3Third P Q R k)))
+              (Sum (P k) (Not (P k))))
+            (lam (second : (NatPredicatePartition3Second P Q R k))
+              (inr (Sum (P k) (Not (P k))) (fst (snd second))))
+            (lam (third : (NatPredicatePartition3Third P Q R k))
+              (inr (Sum (P k) (Not (P k))) (fst (snd third))))
+            rest))
+        choice))))))
+)
+
+; The same explicit choice drives the first-class triple and predicate counters.
+(def natPredicatePartition3FirstStepMatchesPrefix
+  (pi (P : NatPredicate) (pi (Q : NatPredicate) (pi (R : NatPredicate)
+    (pi (partition : (NatPredicatePartition3 P Q R))
+      (pi (k : Nat) (pi (counts : NatCountTriple)
+        (pi (choice : (Sum
+          (NatPredicatePartition3First P Q R k)
+          (Sum
+            (NatPredicatePartition3Second P Q R k)
+            (NatPredicatePartition3Third P Q R k))))
+          (Eq Nat
+            (natCountTripleFirst
+              (natPredicatePartition3CountStep P Q R k counts choice))
+            (natPredicatePrefixCountStep P
+              (natPredicatePartition3PDecision P Q R partition) k
+              (natCountTripleFirst counts)
+              (natPredicatePartition3PChoiceDecision P Q R k choice))))))))))
+  (lam (P : NatPredicate) (lam (Q : NatPredicate) (lam (R : NatPredicate)
+    (lam (partition : (NatPredicatePartition3 P Q R))
+      (lam (k : Nat) (lam (counts : NatCountTriple) (lam (choice : (Sum
+        (NatPredicatePartition3First P Q R k)
+        (Sum
+          (NatPredicatePartition3Second P Q R k)
+          (NatPredicatePartition3Third P Q R k))))
+        (sumRec
+          (lam (selected : (Sum
+            (NatPredicatePartition3First P Q R k)
+            (Sum
+              (NatPredicatePartition3Second P Q R k)
+              (NatPredicatePartition3Third P Q R k))))
+            (Eq Nat
+              (natCountTripleFirst
+                (natPredicatePartition3CountStep P Q R k counts selected))
+              (natPredicatePrefixCountStep P
+                (natPredicatePartition3PDecision P Q R partition) k
+                (natCountTripleFirst counts)
+                (natPredicatePartition3PChoiceDecision P Q R k selected))))
+          (lam (_first : (NatPredicatePartition3First P Q R k))
+            (refl Nat (succ (natCountTripleFirst counts))))
+          (lam (rest : (Sum
+            (NatPredicatePartition3Second P Q R k)
+            (NatPredicatePartition3Third P Q R k)))
+            (sumRec
+              (lam (selectedRest : (Sum
+                (NatPredicatePartition3Second P Q R k)
+                (NatPredicatePartition3Third P Q R k)))
+                (Eq Nat
+                  (natCountTripleFirst
+                    (natPredicatePartition3CountStep P Q R k counts
+                      (inr (Sum
+                        (NatPredicatePartition3First P Q R k)
+                        (Sum
+                          (NatPredicatePartition3Second P Q R k)
+                          (NatPredicatePartition3Third P Q R k))) selectedRest)))
+                  (natPredicatePrefixCountStep P
+                    (natPredicatePartition3PDecision P Q R partition) k
+                    (natCountTripleFirst counts)
+                    (natPredicatePartition3PChoiceDecision P Q R k
+                      (inr (Sum
+                        (NatPredicatePartition3First P Q R k)
+                        (Sum
+                          (NatPredicatePartition3Second P Q R k)
+                          (NatPredicatePartition3Third P Q R k))) selectedRest)))))
+              (lam (_second : (NatPredicatePartition3Second P Q R k))
+                (refl Nat (natCountTripleFirst counts)))
+              (lam (_third : (NatPredicatePartition3Third P Q R k))
+                (refl Nat (natCountTripleFirst counts)))
+              rest))
+          choice))))))))
+)
+
 ; Count the labels below n satisfying a decidable predicate.
 (def natPredicatePrefixCount
   (pi (P : NatPredicate) (pi (decision : (NatPredicateDecision P))
@@ -3134,6 +3246,65 @@
           (natPredicatePrefixCountStep P decision k previous
             (decision k))))
         n))))
+)
+
+; The first stored partition count equals the ordinary prefix counter.
+(def natPredicatePartition3FirstCountMatchesPrefix
+  (pi (P : NatPredicate) (pi (Q : NatPredicate) (pi (R : NatPredicate)
+    (pi (partition : (NatPredicatePartition3 P Q R)) (pi (n : Nat)
+      (Eq Nat
+        (natCountTripleFirst (natPredicatePartition3Counts P Q R partition n))
+        (natPredicatePrefixCount P
+          (natPredicatePartition3PDecision P Q R partition) n)))))))
+  (intro (intro (intro (intro
+      (induction
+        (refl Nat zero)
+        (lam (k : Nat) (lam (ih : (Eq Nat
+          (natCountTripleFirst
+            (natPredicatePartition3Counts P Q R partition k))
+          (natPredicatePrefixCount P
+            (natPredicatePartition3PDecision P Q R partition) k)))
+          (let (counts : NatCountTriple :=
+            (natPredicatePartition3Counts P Q R partition k))
+            (eqTrans Nat
+              (natCountTripleFirst
+                (natPredicatePartition3Counts P Q R partition (succ k)))
+              (natPredicatePrefixCountStep P
+                (natPredicatePartition3PDecision P Q R partition) k
+                (natCountTripleFirst counts)
+                (natPredicatePartition3PChoiceDecision P Q R k
+                  (partition k)))
+              (natPredicatePrefixCount P
+                (natPredicatePartition3PDecision P Q R partition) (succ k))
+              (natPredicatePartition3FirstStepMatchesPrefix P Q R partition
+                k counts (partition k))
+              (eqTrans Nat
+                (natPredicatePrefixCountStep P
+                  (natPredicatePartition3PDecision P Q R partition) k
+                  (natCountTripleFirst counts)
+                  (natPredicatePartition3PChoiceDecision P Q R k
+                    (partition k)))
+                (natPredicatePrefixCountStep P
+                  (natPredicatePartition3PDecision P Q R partition) k
+                  (natPredicatePrefixCount P
+                    (natPredicatePartition3PDecision P Q R partition) k)
+                  (natPredicatePartition3PDecision P Q R partition k))
+                (natPredicatePrefixCount P
+                  (natPredicatePartition3PDecision P Q R partition) (succ k))
+                (congr Nat Nat
+                  (lam (previous : Nat)
+                    (natPredicatePrefixCountStep P
+                      (natPredicatePartition3PDecision P Q R partition) k
+                      previous
+                      (natPredicatePartition3PDecision P Q R partition k)))
+                  (natCountTripleFirst counts)
+                  (natPredicatePrefixCount P
+                    (natPredicatePartition3PDecision P Q R partition) k)
+                  ih)
+                (refl Nat
+                  (natPredicatePrefixCount P
+                    (natPredicatePartition3PDecision P Q R partition) (succ k))))))))))))
+)
 )
 
 ; Count labels below n failing the same predicate.
