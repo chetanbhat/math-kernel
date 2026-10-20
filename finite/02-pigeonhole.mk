@@ -218,3 +218,64 @@
                 (finValue (succ n) (finLast n)) n
                 (snd lastPreimage) (finLastValue n)))))))))
 )
+
+; Include a smaller finite range into a larger one when given its size bound.
+(def finEmbed
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (bound : (Le a b)) (FinFunction a (Fin b)))))
+  (lam (a : Nat) (lam (b : Nat) (lam (bound : (Le a b))
+    (lam (i : (Fin a))
+      (finIntro b (finValue a i)
+        (leTrans (succ (finValue a i)) a b (finBelow a i) bound)))))))
+
+(def finEmbedValue
+  (pi (a : Nat) (pi (b : Nat) (pi (bound : (Le a b))
+    (pi (i : (Fin a))
+      (Eq Nat (finValue b (finEmbed a b bound i)) (finValue a i))))))
+  (lam (a : Nat) (lam (b : Nat) (lam (bound : (Le a b))
+    (lam (i : (Fin a)) (refl Nat (finValue a i)))))))
+
+; Equality of embedded values implies equality of the original values.
+(def finEmbedInjective
+  (pi (a : Nat) (pi (b : Nat) (pi (bound : (Le a b))
+    (pi (i : (Fin a)) (pi (j : (Fin a))
+      (pi (same : (Eq Nat
+        (finValue b (finEmbed a b bound i))
+        (finValue b (finEmbed a b bound j))))
+        (Eq Nat (finValue a i) (finValue a j))))))))
+  (lam (a : Nat) (lam (b : Nat) (lam (bound : (Le a b))
+    (lam (i : (Fin a)) (lam (j : (Fin a))
+      (lam (same : (Eq Nat
+        (finValue b (finEmbed a b bound i))
+        (finValue b (finEmbed a b bound j))))
+        (eqTrans Nat (finValue a i)
+          (finValue b (finEmbed a b bound i)) (finValue a j)
+          (eqSymm Nat (finValue b (finEmbed a b bound i))
+            (finValue a i) (finEmbedValue a b bound i))
+          (eqTrans Nat (finValue b (finEmbed a b bound i))
+            (finValue b (finEmbed a b bound j)) (finValue a j)
+            same (finEmbedValue a b bound j))))))))))
+
+; No finite range can inject into a strictly smaller one.
+(def finNoInjectionLarger
+  (pi (n : Nat) (pi (m : Nat) (pi (smaller : (Lt n m))
+    (pi (f : (FinFunction m (Fin n)))
+      (pi (injective : (FinInjective m n f)) Empty)))))
+  (lam (n : Nat) (lam (m : Nat) (lam (smaller : (Lt n m))
+    (lam (f : (FinFunction m (Fin n)))
+      (lam (injective : (FinInjective m n f))
+        (let (restricted : (FinFunction (succ n) (Fin n)) :=
+          (lam (i : (Fin (succ n)))
+            (f (finEmbed (succ n) m smaller i))))
+          (let (restrictedInjective :
+            (FinInjective (succ n) n restricted) :=
+            (lam (i : (Fin (succ n))) (lam (j : (Fin (succ n)))
+              (lam (same : (Eq Nat
+                (finValue n (restricted i))
+                (finValue n (restricted j))))
+                (finEmbedInjective (succ n) m smaller i j
+                  (injective
+                    (finEmbed (succ n) m smaller i)
+                    (finEmbed (succ n) m smaller j) same))))))
+            (finNoInjectionSuccessor n restricted restrictedInjective)))))))
+))

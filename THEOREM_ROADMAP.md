@@ -175,6 +175,11 @@ The new `finNoInjectionSuccessor` proves that no injective map exists from
 `Fin (n+1)` into `Fin n`: lift a hypothetical map into `Fin (n+1)`, use
 surjectivity to demand a preimage of the last index, then contradict that the
 lift always lands below the last index. The new declarations are checked by
-both kernels. This is the first strict-size pigeonhole case; next is extending
-it to arbitrary `Fin m -> Fin n` with `m > n`, then applying that result to the
-Ramsey and Arrow foundations.
+both kernels. `finEmbed` includes a smaller finite range into a larger one
+when given a size bound, and `finEmbedInjective` proves this inclusion
+preserves distinct inputs. The resulting `finNoInjectionLarger` says that for
+any `n < m`, no injective function maps `Fin m` into `Fin n`: restrict a
+hypothetical injection to the first `n+1` inputs and apply the successor case.
+This gives the general finite-size counting obstruction needed to prove that
+some two inputs share an output. Next, formalize and use that collision form in
+the Ramsey and Arrow foundations.
