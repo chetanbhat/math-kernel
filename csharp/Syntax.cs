@@ -22,6 +22,8 @@ namespace MiniKernel;
 /// <c>(intro BODY)</c> recursively introduces the expected Pi binder and
 /// elaborates <c>BODY</c> against the codomain. <c>(symm PROOF)</c> expands
 /// equality symmetry through the existing <c>EqRec</c> constructor.
+/// Nested rewrite matching compares parsed syntax trees structurally, including
+/// independently parsed application subterms.
 /// </summary>
 public abstract record RawTerm
 {
@@ -2370,7 +2372,7 @@ public static class Syntax
 
     private static (RawTerm, bool) ReplaceRewriteRaw(RawTerm raw, RawTerm fromRaw, RawTerm toRaw, List<string> scope)
     {
-        if (raw.Equals(fromRaw)) return (toRaw, true);
+        if (RawTermsEqual(raw, fromRaw)) return (toRaw, true);
         if (raw is not RawTerm.Seq(var items)) return (raw, false);
         string head = items.Length > 0 && items[0] is RawTerm.Atom(var h) ? h : "";
         if (items.Length == 3 && head is ("lam" or "pi" or "Sigma" or "Prop.Forall" or "Prop.Exists") &&
@@ -2395,6 +2397,15 @@ public static class Syntax
         }).ToArray();
         return (new RawTerm.Seq(replaced), found);
     }
+
+    /// <summary>Compare parsed syntax trees structurally; record equality on Seq arrays is reference based.</summary>
+    private static bool RawTermsEqual(RawTerm left, RawTerm right) => (left, right) switch
+    {
+        (RawTerm.Atom(var a), RawTerm.Atom(var b)) => a == b,
+        (RawTerm.Seq(var a), RawTerm.Seq(var b)) => a.Length == b.Length
+            && a.Zip(b).All(pair => RawTermsEqual(pair.First, pair.Second)),
+        _ => false
+    };
 
     /// <summary>Elaborate conjunction introduction through its Sigma encoding.</summary>
     private static Term? ElabSplitProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)

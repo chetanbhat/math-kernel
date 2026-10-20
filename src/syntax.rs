@@ -61,8 +61,9 @@
 //! multi-step `(rw STEP...
 //! BODY)` / `(rw-rhs STEP... BODY)` chains (a step may name a local equality
 //! fact or give an explicit `((Eq B FROM TO) PROOF)` pair), and `(symm PROOF)`
-//! for equality symmetry. `(simp H...)` applies named local equalities in order
-//! then tries local assumption search and kernel-checked reflexivity.
+//! for equality symmetry. `(simp H...)` applies named local equalities in order;
+//! explicit `((Eq B FROM TO) PROOF)` hints can use applied global theorems.
+//! It then tries local assumption search and kernel-checked reflexivity.
 //! ```
 //!
 //! A list headed by anything else, e.g. `(add x y)`, is left-nested

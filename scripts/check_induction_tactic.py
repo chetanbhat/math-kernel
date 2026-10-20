@@ -305,11 +305,13 @@ require("Rust equality rewriting", rust,
         "fn elab_rewrite_proof(", 'h == "rewrite-rhs"', "replace_rewrite_raw(",
         "fresh_anonymous_name(&seed, scope)", "elab_term(&motive_raw, scope)",
         "let motive_type =", "equality_goal.then_some",
-        "Term::EqRec(")
+        "Term::EqRec(", "if raw == from_raw")
 require("C# equality rewriting", csharp,
         "ElabRewriteProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
         '"rewrite" or "rewrite-rhs"', "ReplaceRewriteRaw(", "FreshAnonymousName(seed, scope)",
-        "ElabTerm(motiveGoal, scope)", "int? selected = equalityGoal", "new Term.EqRec(")
+        "ElabTerm(motiveGoal, scope)", "int? selected = equalityGoal", "new Term.EqRec(", "RawTermsEqual(raw, fromRaw)")
+require("C# rewrite syntax comparison is structural", csharp,
+        "private static bool RawTermsEqual(", "a.Zip(b).All(pair => RawTermsEqual(pair.First, pair.Second))")
 require("Rust rewrite chains", rust,
         "fn elab_rw_chain_proof(", 'h == "rw" || h == "rw-rhs"', '"rewrite-rhs" } else { "rewrite"',
         "elab_proof(&expanded, expected, scope, facts)")
@@ -328,6 +330,8 @@ require("Rust checked simp sugar", rust, "fn elab_simp_proof(", 'expand("assumpt
         'expand("rfl")', 'RawTerm::Atom("rw".into())', 'fact.raw_ty')
 require("C# checked simp sugar", csharp, "ElabSimpProof(", 'Expand("assumption")',
         'Expand("rfl")', 'new RawTerm.Atom("rw")', 'fact.RawType')
+require("Shared simp accepts an explicit checked global rewrite proof", example,
+        "addCommTransportBySimp", "(app (app addComm a) b)")
 require("Lean equality symmetry expansion model", lean,
         "def proofSymmMotive", "def proofSymmExpansion",
         "proofSymmExpansion_erases", "proofSymmExpansion_hasType")

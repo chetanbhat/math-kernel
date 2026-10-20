@@ -209,6 +209,14 @@
             (symm (apply addSuccLeft n m))))))))
 (check (app (app addComm 2) 3)
   (Eq Nat (app (app add 2) 3) (app (app add 3) 2)))
+(def addCommTransportBySimp
+  (pi (P : (pi (n : Nat) Prop))
+    (pi (a : Nat) (pi (b : Nat)
+      (pi (h : (app P (app (app add b) a))) (app P (app (app add a) b))))))
+  (intro (intro (intro (intro
+    (simp
+      ((Eq Nat (app (app add a) b) (app (app add b) a))
+        (app (app addComm a) b))))))))
 (def addAssoc
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (Eq Nat (app (app add (app (app add a) b)) c)

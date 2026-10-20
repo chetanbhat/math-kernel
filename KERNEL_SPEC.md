@@ -277,8 +277,10 @@ kernel-checked `EqRec`; a malformed step or an unmatched occurrence fails
 elaboration.
 
 The `(simp H...)` form expands each named local equality to a checked rewrite
-step, then tries local assumption search, reflexivity, contradiction, and
-bounded `auto` search in that order. Bare
+step. A hint may also be an explicit pair `((Eq B FROM TO) PROOF)`, allowing
+an applied global equality theorem to rewrite without an intermediate `have`.
+It then tries local assumption search, reflexivity, contradiction, and bounded
+`auto` search in that order. Bare
 `(simp)` also scans visible local equality facts; with explicit hints it
 continues from those rewrites and uses other applicable local equalities. It
 repeats context scans when a rewrite makes a previously unmatched left
