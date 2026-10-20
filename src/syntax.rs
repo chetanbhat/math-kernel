@@ -41,6 +41,7 @@
 //! `(by_cases P DECIDER TRUE_BRANCH FALSE_BRANCH)` over an explicit Sum decision,
 //! `(by_contra NAME DECIDER CONTRADICTION_PROOF)` for decidable goals,
 //! and local dependent `(induction NAT_FACT BASE STEP)` with an `ih` binder;
+//! bounded `(auto)` search over local facts and earlier declarations;
 //! local Nat cases may name the predecessor with `(as PREDECESSOR)`
 //! after `(generalize LOCAL_FACT...)`,
 //! `(casesEq EQUALITY_FACT BASE)` disambiguates equality elimination into
@@ -3627,6 +3628,69 @@ fn elab_contradiction_proof(
     })())
 }
 
+/// Bounded theorem search over visible local facts and earlier declarations.
+/// Search only constructs candidates; the enclosing checker validates the
+/// returned term against the original goal.
+fn elab_auto_proof(
+    raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>, facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    if !matches!(raw, RawTerm::Atom(name) if name == "auto")
+        && !matches!(raw, RawTerm::List(xs) if xs.len() == 1 && matches!(&xs[0], RawTerm::Atom(name) if name == "auto")) {
+        return None;
+    }
+    Some((|| {
+        fn conclusion_head(ty: &Term) -> Option<&str> {
+            match ty {
+                Term::Pi(_, _, body) => conclusion_head(body),
+                Term::App(function, _) => conclusion_head(function),
+                Term::Const(name) => Some(name),
+                Term::Eq(_, _, _) => Some("Eq"),
+                _ => None,
+            }
+        }
+        let target = elab_term(expected, scope)?;
+        let target_head = conclusion_head(&target).map(str::to_owned);
+        let env = facts.iter().rev().find_map(|fact| fact.environment.as_ref())
+            .map(|env| env.borrow().clone()).unwrap_or_default();
+        let ctx = proof_search_context(scope, facts);
+        for primitive in ["rfl", "assumption", "contradiction"] {
+            let mut local_scope = scope.clone();
+            let mut local_facts = facts.clone();
+            if let Ok(proof) = elab_proof(&RawTerm::Atom(primitive.into()), expected, &mut local_scope, &mut local_facts) {
+                if check(&env, &ctx, &proof, &target, &mut 100_000).is_ok() { return Ok(proof); }
+            }
+        }
+        for (exact_count, fact) in facts.iter().rev().enumerate() {
+            if exact_count >= 4096 { break; }
+            let (proof, proof_ty) = if fact.depth == 0 {
+                if scope.iter().any(|name| name == &fact.name) { continue; }
+                (Term::Const(fact.name.clone()), fact.ty.clone())
+            } else {
+                if fact.depth > scope.len() || scope[fact.depth - 1] != fact.name
+                    || scope[fact.depth..].iter().any(|name| name == &fact.name) { continue; }
+                let shift_by = scope.len() - fact.depth;
+                let Ok(ty) = shift(&fact.ty, 0, shift_by as isize) else { continue; };
+                (Term::Bound(shift_by), ty)
+            };
+            let mut fuel = 100_000;
+            if defeq(&env, &ctx, &proof_ty, &target, &mut fuel).unwrap_or(false) { return Ok(proof); }
+        }
+        let mut tried = 0usize;
+        for fact in facts.iter().rev() {
+            if tried >= 64 { break; }
+            if target_head.as_deref().zip(conclusion_head(&fact.ty)).is_some_and(|(target, candidate)| target != candidate) { continue; }
+            tried += 1;
+            let candidate = RawTerm::List(vec![RawTerm::Atom("apply".into()), RawTerm::Atom(fact.name.clone())]);
+            let mut local_scope = scope.clone();
+            let mut local_facts = facts.clone();
+            if let Ok(proof) = elab_proof(&candidate, expected, &mut local_scope, &mut local_facts) {
+                if check(&env, &ctx, &proof, &target, &mut 100_000).is_ok() { return Ok(proof); }
+            }
+        }
+        Err("auto could not find a proof within its bounded search".into())
+    })())
+}
+
 fn elab_proof(
     raw: &RawTerm,
     expected: &RawTerm,
@@ -3648,6 +3712,9 @@ fn elab_proof(
         return result;
     }
     if let Some(result) = elab_contradiction_proof(raw, expected, scope, facts) {
+        return result;
+    }
+    if let Some(result) = elab_auto_proof(raw, expected, scope, facts) {
         return result;
     }
     if let Some(result) = elab_assumption_proof(raw, expected, scope, facts) {
@@ -4112,6 +4179,9 @@ mod tests {
         let equal_disequality = format!("{source}\n(check (norm_num) (pi (h : (Eq Nat 3 3)) Empty))");
         let error = elaborate_source(&equal_disequality).unwrap_err();
         assert!(error.contains("found equal Nat values"), "{error}");
+        let auto_false = "(check (auto) (Eq Nat 2 3))";
+        let error = elaborate_source(&auto_false).unwrap_err();
+        assert!(error.contains("auto could not find a proof"), "{error}");
     }
 
     #[test]

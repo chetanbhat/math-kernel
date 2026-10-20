@@ -39,6 +39,12 @@
 (pi (P : Prop) (pi (h : P) (Prop.And P P)))
   (lam (P : Prop) (lam (h : P) (pair (Prop.And P P) h h))))
 (def equalityEvidenceZero (Eq Nat 0 0) (refl Nat 0))
+(check (auto) Nat)
+(def trueEvidence Prop.True (lam (e : Empty) e))
+(check (auto) Prop.True)
+(def autoUsesLocalFact
+  (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n)))
+  (intro (intro (auto))))
 (check (apply andDiagonal)
   (Prop.And (Eq Nat 0 0) (Eq Nat 0 0)))
 (check (intro (intro (apply andDiagonal)))

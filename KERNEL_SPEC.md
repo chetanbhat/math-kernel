@@ -145,8 +145,14 @@ classical principle is added. Shared examples use decidable equality, and
 regressions reject malformed decisions and refutations.
 The ordinary checker validates every generated term. These forms are untrusted
 syntax sugar: they add no typing rule or trusted kernel operation. Nested
-tactic forms elaborate recursively when they take proof children; automatic
-goal solving and induction over other datatypes are not provided. In the independent
+tactic forms elaborate recursively when they take proof children. The bounded
+`(auto)` form first tries reflexivity, assumptions, and contradiction, then
+searches up to 4096 visible local facts and earlier declarations for an exact
+proof, then tries up to 64 matching-conclusion theorem candidates whose
+premises can be discharged by the existing bounded apply search. Search only
+proposes a term; the ordinary kernel checks it against the goal. This is not a
+complete decision procedure, and induction over other datatypes is not
+provided. In the independent
 Lean model, audited typing theorems show the generated Nat-induction lambda
 and Nat-cases expansion are well typed from the `NatRec` premises. The generated And pair, Or
 injections, and Empty elimination are well typed when their component terms

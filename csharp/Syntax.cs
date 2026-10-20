@@ -2419,6 +2419,72 @@ public static class Syntax
         return new Term.Let(targetName, newType, proof, body);
     }
 
+    private static Term? ElabAutoProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        if (raw is not RawTerm.Atom("auto") && !(raw is RawTerm.Seq(var items)
+            && items.Length == 1 && items[0] is RawTerm.Atom("auto"))) return null;
+        string? ConclusionHead(Term type) => type switch
+        {
+            Term.Pi(_, _, var body) => ConclusionHead(body),
+            Term.App(var function, _) => ConclusionHead(function),
+            Term.Const(var name) => name,
+            Term.Eq => "Eq",
+            _ => null
+        };
+        Term target = ElabTerm(expected, scope);
+        string? targetHead = ConclusionHead(target);
+        Env env = facts.AsEnumerable().Reverse().FirstOrDefault(fact => fact.Environment is not null)?.Environment ?? new Env();
+        Ctx context = ProofSearchContext(scope, facts);
+        foreach (string primitive in new[] { "rfl", "assumption", "contradiction" })
+        {
+            try
+            {
+                Term proof = ElabProof(new RawTerm.Atom(primitive), expected, new List<string>(scope), new List<LocalFact>(facts));
+                Typer.Check(env, context, proof, target, Fuel.Fresh());
+                return proof;
+            }
+            catch (KernelException) { }
+        }
+        int exactCount = 0;
+        foreach (LocalFact fact in facts.AsEnumerable().Reverse())
+        {
+            if (exactCount++ >= 4096) break;
+            Term proof, proofType;
+            if (fact.Depth == 0)
+            {
+                if (scope.Contains(fact.Name)) continue;
+                proof = new Term.Const(fact.Name);
+                proofType = fact.Type;
+            }
+            else
+            {
+                if (fact.Depth > scope.Count || scope[fact.Depth - 1] != fact.Name
+                    || scope.Skip(fact.Depth).Contains(fact.Name)) continue;
+                int shift = scope.Count - fact.Depth;
+                proof = new Term.Bound(shift);
+                proofType = Kernel.Shift(fact.Type, 0, shift);
+            }
+            if (Kernel.Defeq(env, context, proofType, target, Fuel.Fresh())) return proof;
+        }
+        int tried = 0;
+        foreach (LocalFact fact in facts.AsEnumerable().Reverse())
+        {
+            if (tried >= 64) break;
+            string? candidateHead = ConclusionHead(fact.Type);
+            if (targetHead is not null && candidateHead is not null && targetHead != candidateHead) continue;
+            tried++;
+            RawTerm candidate = new RawTerm.Seq([new RawTerm.Atom("apply"), new RawTerm.Atom(fact.Name)]);
+            try
+            {
+                Term proof = ElabProof(candidate, expected, new List<string>(scope), new List<LocalFact>(facts));
+                Typer.Check(env, context, proof, target, Fuel.Fresh());
+                return proof;
+            }
+            catch (KernelException) { }
+        }
+        throw new KernelException("auto could not find a proof within its bounded search");
+    }
+
     private static Term ElabProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is RawTerm.Seq(var exactItems) && exactItems.Length > 0
@@ -2430,6 +2496,7 @@ public static class Syntax
         Term? elaborated = ElabSimpInProof(raw, expected, scope, facts)
             ?? ElabRwInProof(raw, expected, scope, facts)
             ?? ElabContradictionProof(raw, expected, scope, facts)
+            ?? ElabAutoProof(raw, expected, scope, facts)
             ?? ElabAssumptionProof(raw, expected, scope, facts)
             ?? ElabIntroProof(raw, expected, scope, facts)
             ?? ElabByCasesProof(raw, expected, scope, facts)
