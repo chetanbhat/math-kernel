@@ -272,6 +272,9 @@ public static class SelfTest
                 (def ringTacticPower
                   (pi (a : Nat) (Eq Nat (Pow a 2) (mul a a)))
                   (intro (ring)))
+                (def ringTacticPower32
+                  (pi (a : Nat) (Eq Nat (Pow a 32) (mul (Pow a 16) (Pow a 16))))
+                  (intro (ring)))
                 """;
             Syntax.ElaborateSource(arithmetic + "\n" + theorem);
         });
@@ -280,7 +283,7 @@ public static class SelfTest
         ExpectFail("ring_keeps_large_powers_opaque", () =>
         {
             string arithmetic = File.ReadAllText(FindRepositoryFile(Path.Combine("examples", "prime-factorization.mk")));
-            Syntax.ElaborateSource(arithmetic + "\n(def ringPowerBound (pi (a : Nat) (Eq Nat (Pow a 17) (mul a a))) (intro (ring)))");
+            Syntax.ElaborateSource(arithmetic + "\n(def ringPowerBound (pi (a : Nat) (Eq Nat (Pow a 33) (mul a a))) (intro (ring)))");
         });
         ExpectFail("simp_rejects_non_equality_goal", () =>
             Syntax.ElaborateSource("(check (simp) Nat)"));

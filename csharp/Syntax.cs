@@ -998,7 +998,7 @@ public static class Syntax
         if (binary is { } powerParts && powerParts.Head is RawTerm.Atom(var powerName) && powerName is "pow" or "Pow")
         {
             ulong? exponent = NatValue(powerParts.Right);
-            if (exponent is <= 16)
+            if (exponent is <= 32)
             {
                 RawTerm expanded = RingPower(powerParts.Left, exponent.Value);
                 var (polynomial, proof) = RingNormalize(expanded, ref budget);

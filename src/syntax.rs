@@ -1406,7 +1406,7 @@ fn ring_normalize(raw: &RawTerm, budget: &mut usize) -> Result<(RingPolynomial, 
             if let Some((head, x, y)) = raw_binary_args(raw) {
                 let RawTerm::Atom(kind) = head else { return Ok((vec![vec![raw.clone()]], ring_refl(raw.clone()))); };
                 if kind == "pow" || kind == "Pow" {
-                    if let Some(exponent) = raw_nat_value(y).filter(|n| *n <= 16) {
+                    if let Some(exponent) = raw_nat_value(y).filter(|n| *n <= 32) {
                         let expanded = ring_power(x.clone(), exponent);
                         let (polynomial, proof) = ring_normalize(&expanded, budget)?;
                         let normal = ring_polynomial(&polynomial);
@@ -4230,11 +4230,20 @@ mod tests {
   (intro (ring)))
 (def ringTacticPower
   (pi (a : Nat) (Eq Nat (Pow a 2) (mul a a)))
+  (intro (ring)))
+(def ringTacticPower32
+  (pi (a : Nat) (Eq Nat (Pow a 32) (mul (Pow a 16) (Pow a 16))))
   (intro (ring)))"#);
-        elaborate_source(&source).expect("ring output is an ordinary checked equality certificate");
+        std::thread::Builder::new()
+            .stack_size(16 * 1024 * 1024)
+            .spawn(move || elaborate_source(&source).map(|_| ()))
+            .expect("ring certificate thread")
+            .join()
+            .expect("ring certificate thread")
+            .expect("ring output is an ordinary checked equality certificate");
         let false_identity = format!("{}\n(check (ring) (Eq Nat (add 1 1) 3))", include_str!("../examples/prime-factorization.mk"));
         assert!(elaborate_source(&false_identity).unwrap_err().contains("ring could not prove"));
-        let unsupported_power = format!("{}\n(def ringPowerBound (pi (a : Nat) (Eq Nat (Pow a 17) (mul a a))) (intro (ring)))", include_str!("../examples/prime-factorization.mk"));
+        let unsupported_power = format!("{}\n(def ringPowerBound (pi (a : Nat) (Eq Nat (Pow a 33) (mul a a))) (intro (ring)))", include_str!("../examples/prime-factorization.mk"));
         assert!(elaborate_source(&unsupported_power).unwrap_err().contains("ring could not prove"));
     }
 
