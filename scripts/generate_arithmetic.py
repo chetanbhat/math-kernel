@@ -1230,6 +1230,13 @@ def multiplicity_library():
       (lam (i : Nat) (lam (r : Nat) (mul r (ChooseEq (f i) p 1 (f i))))) len)))))
 
 ''')
+    proof='(ring)'
+    for _ in range(3): proof=f'(intro {proof})'
+    factor_swap_claim=eq(mul(mul('power','residual'),'p'),mul(mul('p','power'),'residual'))
+    out.append(f'; Commute the selected prime factor through the residual product.\n'
+      f'(def multiplicityFactorSwapArithmetic\n'
+      f'  {pi([("p","Nat"),("power","Nat"),("residual","Nat")],factor_swap_claim)}\n'
+      f'  {proof})\n\n')
     a,b,x,y='a','b','x','y'; decision=app('Or',eq(a,b),app('Not',eq(a,b)))
     pick=lambda dec:app('sumRec',lam([('_case',decision)],'Nat'),lam([('eq_proof',eq(a,b))],x),lam([('ne_proof',app('Not',eq(a,b)))],y),dec)
     def choose_proof(equal):
@@ -1266,7 +1273,7 @@ def multiplicity_library():
             mid2=mul(mul(PP,R),p)
             h2=app('mulCongRight',fi,p,mul(PP,R),h)
             # Pow p (C+1) computes to p*Pow p C.
-            h3=ring(mid2,mul(mul(p,PP),R))
+            h3=app('multiplicityFactorSwapArithmetic',p,PP,R)
             h4=sym(midR,mul(mul(p,PP),R),app('mulCongRight',mul(R,'1'),R,mul(p,PP),app('mulOneRight',R)))
             mid_to_rhs=trans(mid1,mid2,rhs,h2,
               trans(mid2,mul(mul(p,PP),R),rhs,h3,

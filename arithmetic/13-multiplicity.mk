@@ -36,6 +36,13 @@
           (lam (i : Nat) (lam (r : Nat) (mul r (ChooseEq (f i) p 1 (f i)))))
           len)))))
 
+; Commute the selected prime factor through the residual product.
+(def multiplicityFactorSwapArithmetic
+  (pi (p : Nat)
+    (pi (power : Nat)
+      (pi (residual : Nat) (Eq Nat (mul (mul power residual) p) (mul (mul p power) residual)))))
+  (intro (intro (intro (ring)))))
+
 ; An equality witness certifies which branch ChooseEq takes.
 (def chooseEqual
   (pi (a : Nat)
@@ -127,129 +134,10 @@
                         (mul (mul (Pow p (Count i f p)) (Residual i f p)) p)
                         (mul (mul p (Pow p (Count i f p))) (Residual i f p))
                         (mul (Pow p (Count (succ i) f p)) (Residual (succ i) f p))
-                        (eqTrans
-                          Nat
-                          (mul (mul (Pow p (Count i f p)) (Residual i f p)) p)
-                          (mul (Pow p (Count i f p)) (mul (Residual i f p) p))
-                          (mul (mul p (Pow p (Count i f p))) (Residual i f p))
-                          (eqTrans
-                            Nat
-                            (mul (mul (Pow p (Count i f p)) (Residual i f p)) p)
-                            (mul (mul (Pow p (Count i f p)) (Residual i f p)) p)
-                            (mul (Pow p (Count i f p)) (mul (Residual i f p) p))
-                            (mulCongLeft
-                              (mul (Pow p (Count i f p)) (Residual i f p))
-                              (mul (Pow p (Count i f p)) (Residual i f p))
-                              p
-                              (eqTrans
-                                Nat
-                                (mul (Pow p (Count i f p)) (Residual i f p))
-                                (mul (Pow p (Count i f p)) (Residual i f p))
-                                (mul (Pow p (Count i f p)) (Residual i f p))
-                                (mulCongLeft
-                                  (Pow p (Count i f p))
-                                  (Pow p (Count i f p))
-                                  (Residual i f p)
-                                  (refl Nat (Pow p (Count i f p))))
-                                (eqTrans
-                                  Nat
-                                  (mul (Pow p (Count i f p)) (Residual i f p))
-                                  (mul (Pow p (Count i f p)) (Residual i f p))
-                                  (mul (Pow p (Count i f p)) (Residual i f p))
-                                  (mulCongRight
-                                    (Residual i f p)
-                                    (Residual i f p)
-                                    (Pow p (Count i f p))
-                                    (refl Nat (Residual i f p)))
-                                  (refl Nat (mul (Pow p (Count i f p)) (Residual i f p))))))
-                            (eqTrans
-                              Nat
-                              (mul (mul (Pow p (Count i f p)) (Residual i f p)) p)
-                              (mul (mul (Pow p (Count i f p)) (Residual i f p)) p)
-                              (mul (Pow p (Count i f p)) (mul (Residual i f p) p))
-                              (mulCongRight
-                                p
-                                p
-                                (mul (Pow p (Count i f p)) (Residual i f p))
-                                (refl Nat p))
-                              (eqTrans
-                                Nat
-                                (mul (mul (Pow p (Count i f p)) (Residual i f p)) p)
-                                (mul (Pow p (Count i f p)) (mul (Residual i f p) p))
-                                (mul (Pow p (Count i f p)) (mul (Residual i f p) p))
-                                (mulAssoc (Pow p (Count i f p)) (Residual i f p) p)
-                                (eqTrans
-                                  Nat
-                                  (mul (Pow p (Count i f p)) (mul (Residual i f p) p))
-                                  (mul (Pow p (Count i f p)) (mul (Residual i f p) p))
-                                  (mul (Pow p (Count i f p)) (mul (Residual i f p) p))
-                                  (mulCongRight
-                                    (mul (Residual i f p) p)
-                                    (mul (Residual i f p) p)
-                                    (Pow p (Count i f p))
-                                    (refl Nat (mul (Residual i f p) p)))
-                                  (refl
-                                    Nat
-                                    (mul (Pow p (Count i f p)) (mul (Residual i f p) p)))))))
-                          (eqSymm
-                            Nat
-                            (mul (mul p (Pow p (Count i f p))) (Residual i f p))
-                            (mul (Pow p (Count i f p)) (mul (Residual i f p) p))
-                            (eqTrans
-                              Nat
-                              (mul (mul p (Pow p (Count i f p))) (Residual i f p))
-                              (mul (mul (Pow p (Count i f p)) p) (Residual i f p))
-                              (mul (Pow p (Count i f p)) (mul (Residual i f p) p))
-                              (mulCongLeft
-                                (mul p (Pow p (Count i f p)))
-                                (mul (Pow p (Count i f p)) p)
-                                (Residual i f p)
-                                (eqTrans
-                                  Nat
-                                  (mul p (Pow p (Count i f p)))
-                                  (mul p (Pow p (Count i f p)))
-                                  (mul (Pow p (Count i f p)) p)
-                                  (mulCongLeft p p (Pow p (Count i f p)) (refl Nat p))
-                                  (eqTrans
-                                    Nat
-                                    (mul p (Pow p (Count i f p)))
-                                    (mul p (Pow p (Count i f p)))
-                                    (mul (Pow p (Count i f p)) p)
-                                    (mulCongRight
-                                      (Pow p (Count i f p))
-                                      (Pow p (Count i f p))
-                                      p
-                                      (refl Nat (Pow p (Count i f p))))
-                                    (mulComm p (Pow p (Count i f p))))))
-                              (eqTrans
-                                Nat
-                                (mul (mul (Pow p (Count i f p)) p) (Residual i f p))
-                                (mul (mul (Pow p (Count i f p)) p) (Residual i f p))
-                                (mul (Pow p (Count i f p)) (mul (Residual i f p) p))
-                                (mulCongRight
-                                  (Residual i f p)
-                                  (Residual i f p)
-                                  (mul (Pow p (Count i f p)) p)
-                                  (refl Nat (Residual i f p)))
-                                (eqTrans
-                                  Nat
-                                  (mul (mul (Pow p (Count i f p)) p) (Residual i f p))
-                                  (mul (Pow p (Count i f p)) (mul p (Residual i f p)))
-                                  (mul (Pow p (Count i f p)) (mul (Residual i f p) p))
-                                  (mulAssoc (Pow p (Count i f p)) p (Residual i f p))
-                                  (eqTrans
-                                    Nat
-                                    (mul (Pow p (Count i f p)) (mul p (Residual i f p)))
-                                    (mul (Pow p (Count i f p)) (mul (Residual i f p) p))
-                                    (mul (Pow p (Count i f p)) (mul (Residual i f p) p))
-                                    (mulCongRight
-                                      (mul p (Residual i f p))
-                                      (mul (Residual i f p) p)
-                                      (Pow p (Count i f p))
-                                      (mulComm p (Residual i f p)))
-                                    (refl
-                                      Nat
-                                      (mul (Pow p (Count i f p)) (mul (Residual i f p) p)))))))))
+                        (multiplicityFactorSwapArithmetic
+                          p
+                          (Pow p (Count i f p))
+                          (Residual i f p))
                         (eqTrans
                           Nat
                           (mul (mul p (Pow p (Count i f p))) (Residual i f p))
