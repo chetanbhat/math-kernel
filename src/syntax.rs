@@ -1406,7 +1406,7 @@ fn ring_normalize(raw: &RawTerm, budget: &mut usize) -> Result<(RingPolynomial, 
             if let Some((head, x, y)) = raw_binary_args(raw) {
                 let RawTerm::Atom(kind) = head else { return Ok((vec![vec![raw.clone()]], ring_refl(raw.clone()))); };
                 if kind == "pow" || kind == "Pow" {
-                    if let Some(exponent) = raw_nat_value(y).filter(|n| *n <= 32) {
+                    if let Some(exponent) = raw_nat_value(y).filter(|n| *n <= 64) {
                         let expanded = ring_power(x.clone(), exponent);
                         let (polynomial, proof) = ring_normalize(&expanded, budget)?;
                         let normal = ring_polynomial(&polynomial);
@@ -4233,6 +4233,9 @@ mod tests {
   (intro (ring)))
 (def ringTacticPower32
   (pi (a : Nat) (Eq Nat (Pow a 32) (mul (Pow a 16) (Pow a 16))))
+  (intro (ring)))
+(def ringTacticPower64
+  (pi (a : Nat) (Eq Nat (Pow a 64) (mul (Pow a 32) (Pow a 32))))
   (intro (ring)))"#);
         std::thread::Builder::new()
             .stack_size(16 * 1024 * 1024)
@@ -4243,7 +4246,7 @@ mod tests {
             .expect("ring output is an ordinary checked equality certificate");
         let false_identity = format!("{}\n(check (ring) (Eq Nat (add 1 1) 3))", include_str!("../examples/prime-factorization.mk"));
         assert!(elaborate_source(&false_identity).unwrap_err().contains("ring could not prove"));
-        let unsupported_power = format!("{}\n(def ringPowerBound (pi (a : Nat) (Eq Nat (Pow a 33) (mul a a))) (intro (ring)))", include_str!("../examples/prime-factorization.mk"));
+        let unsupported_power = format!("{}\n(def ringPowerBound (pi (a : Nat) (Eq Nat (Pow a 65) (mul a a))) (intro (ring)))", include_str!("../examples/prime-factorization.mk"));
         assert!(elaborate_source(&unsupported_power).unwrap_err().contains("ring could not prove"));
     }
 

@@ -164,15 +164,16 @@ require("C# bounded Nat arithmetic certificates", csharp,
         "norm_num found the order goal false")
 require("Rust checked Nat ring certificates", rust,
         "fn elab_ring_proof(", "fn ring_normalize(", 'kind == "pow" || kind == "Pow"',
-        "*n <= 32", "ring certificate exceeds its normalization budget",
-        "ring could not prove the polynomial identity", "ring_tactic_builds_kernel_checked_semiring_certificates")
+        "*n <= 64", "ring certificate exceeds its normalization budget",
+        "ring could not prove the polynomial identity", "ring_tactic_builds_kernel_checked_semiring_certificates",
+        "ringTacticPower64", "Pow a 65")
 require("C# checked Nat ring certificates", csharp,
         "ElabRingProof(", "RingNormalize(", 'powerName is "pow" or "Pow"',
-        "exponent is <= 32", "ring certificate exceeds its normalization budget",
+        "exponent is <= 64", "ring certificate exceeds its normalization budget",
         "ring could not prove the polynomial identity")
 require("C# ring tactic regressions", csharp_tests, "ring_builds_checked_semiring_certificates",
         "ring_rejects_false_polynomial_identity", "ring_keeps_large_powers_opaque",
-        "ringTacticPower32", "Pow a 33")
+        "ringTacticPower32", "ringTacticPower64", "Pow a 65")
 require("Generated arithmetic examples use the paired ring tactic",
         (ROOT / "arithmetic/05-ring-checks.mk").read_text(), " ring)" , "ringExample0", "ringExample1", "ringExample2")
 require("Generated arithmetic powers exercise polynomial normalization",

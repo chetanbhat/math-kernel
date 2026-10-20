@@ -186,7 +186,7 @@ matching successors and uses the appropriate zero/successor disjointness lemma;
 to bound generated certificate size it allows at most 256 cancellations.
 The Rust and C# elaborators also accept `(ring)` for `Nat` equality goals
 formed from `zero`, numerals through 256, `succ`, `add`, `mul`, `pow`/`Pow`
-applications with a closed exponent at most 32, and opaque subterms. Larger
+applications with a closed exponent at most 64, and opaque subterms. Larger
 or open powers remain opaque. It flattens sums and products into sorted monomial multisets,
 distributes multiplication, and constructs a transitivity/congruence
 certificate using the checked semiring lemmas `addAssoc`, `addComm`,
