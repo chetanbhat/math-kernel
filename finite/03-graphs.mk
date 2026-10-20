@@ -3344,3 +3344,176 @@
                     (app (snd chosen) i))
                   (avoidsCenter i))))))))))))
 )
+
+; A non-neighbor predicate at a vertex rules out an edge to that vertex.
+(def graphCenterNonedgePredicateNoEdge
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (center : (Fin (succ m))) (pi (vertex : (Fin (succ m)))
+      (pi (notNeighbor : (Not (GraphCenterNeighborPredicate m G center
+        (finValue (succ m) vertex))))
+        (Not (G (finValue (succ m) center) (finValue (succ m) vertex))))))))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (center : (Fin (succ m))) (lam (vertex : (Fin (succ m)))
+      (lam (notNeighbor : (Not (GraphCenterNeighborPredicate m G center
+        (finValue (succ m) vertex))))
+        (lam (edge : (G (finValue (succ m) center)
+          (finValue (succ m) vertex)))
+          (app notNeighbor
+            (graphTransportProp
+              (G (finValue (succ m) center) (finValue (succ m) vertex))
+              (GraphCenterNeighborPredicate m G center
+                (finValue (succ m) vertex))
+              (eqSymm Prop
+                (GraphCenterNeighborPredicate m G center
+                  (finValue (succ m) vertex))
+                (G (finValue (succ m) center) (finValue (succ m) vertex))
+                (graphCenterNeighborPredicateValue m G center vertex))
+              edge))))))))
+)
+
+; Predicate-selected non-neighbors with center avoidance form the target set.
+(def graphCenterPredicateIndependentToNonNeighborhood
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (center : (Fin (succ m))) (pi (k : Nat)
+      (pi (chosen : (GraphValuePredicateIndependentSet
+        (succ m) G
+        (lam (label : Nat)
+          (Not (GraphCenterNeighborPredicate m G center label))) k))
+        (pi (avoidsCenter : (pi (i : (Fin k))
+          (Not (Eq Nat (finValue (succ m) center)
+            (finValue (succ m)
+              (graphValueSelectionFunction k (succ m)
+                (fst (fst chosen)) i))))))
+          (GraphNonNeighborhoodIndependent (succ m) G center k)))))))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (center : (Fin (succ m))) (lam (k : Nat)
+      (lam (chosen : (GraphValuePredicateIndependentSet
+        (succ m) G
+        (lam (label : Nat)
+          (Not (GraphCenterNeighborPredicate m G center label))) k))
+        (lam (avoidsCenter : (pi (i : (Fin k))
+          (Not (Eq Nat (finValue (succ m) center)
+            (finValue (succ m)
+              (graphValueSelectionFunction k (succ m)
+                (fst (fst chosen)) i))))))
+          (pair (GraphNonNeighborhoodIndependent (succ m) G center k)
+            (fst chosen)
+            (lam (i : (Fin k))
+              (let (vertex : (Fin (succ m)) :=
+                (graphValueSelectionFunction k (succ m)
+                  (fst (fst chosen)) i))
+                (pair (And
+                  (Not (G (finValue (succ m) center) (finValue (succ m) vertex)))
+                  (Not (Eq Nat (finValue (succ m) center)
+                    (finValue (succ m) vertex))))
+                  (graphCenterNonedgePredicateNoEdge m G center vertex
+                    (app (snd chosen) i))
+                  (avoidsCenter i)))))))))))
+)
+
+; Mapping an independent set through a weakened prefix selection avoids the last vertex.; Mapping an independent set through a weakened prefix selection avoids the last vertex.
+(def graphPredicateIndependentMapAvoidsLast
+  (pi (n : Nat) (pi (G : (GraphAdjacency (succ n)))
+    (pi (P : NatPredicate) (pi (k : Nat) (pi (chosen :
+      (GraphValuePredicateSelection k n P)) (pi (r : Nat)
+        (pi (independent : (GraphValueIndependentSet k
+          (graphValueSelectionInducedAdjacency k (succ n) G
+            (fst (graphValuePredicateSelectionWeaken k n P chosen))) r))
+          (pi (i : (Fin r))
+            (Not (Eq Nat n
+              (finValue (succ n)
+                (graphValueSelectionFunction r (succ n)
+                  (fst (fst (graphValuePredicateSelectionInducedIndependentMap
+                    k (succ n) G P
+                    (graphValuePredicateSelectionWeaken k n P chosen)
+                    r independent))) i))))))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency (succ n)))
+    (lam (P : NatPredicate) (lam (k : Nat) (lam (chosen :
+      (GraphValuePredicateSelection k n P)) (lam (r : Nat)
+        (lam (independent : (GraphValueIndependentSet k
+          (graphValueSelectionInducedAdjacency k (succ n) G
+            (fst (graphValuePredicateSelectionWeaken k n P chosen))) r))
+          (let (mapped : (GraphValuePredicateIndependentSet (succ n) G P r) :=
+            (graphValuePredicateSelectionInducedIndependentMap
+              k (succ n) G P
+              (graphValuePredicateSelectionWeaken k n P chosen)
+              r independent))
+            (lam (i : (Fin r))
+              (let (old : (Fin n) :=
+                (graphValueSelectionFunction k n (fst chosen)
+                  (graphValueSelectionFunction r k (fst independent) i)))
+                (transport
+                  (lam (x : Nat) (Not (Eq Nat n x)))
+                  (finValue (succ n) (finWeaken n old))
+                  (finValue (succ n)
+                    (graphValueSelectionFunction r (succ n)
+                      (fst (fst mapped)) i))
+                  (refl Nat
+                    (finValue (succ n)
+                      (graphValueSelectionFunction r (succ n)
+                        (fst (fst mapped)) i)))
+                  (lam (same : (Eq Nat n
+                    (finValue (succ n) (finWeaken n old))))
+                    (finWeakenNotLast n old
+                      (eqSymm Nat n
+                        (finValue (succ n) (finWeaken n old)) same))))))))))))))
+)
+
+; A recursive independent set from the nonedge class avoids the last center.
+(def graphCenterNonedgeSelectionIndependent
+  (pi (n : Nat) (pi (G : (GraphAdjacency (succ n)))
+    (pi (decision : (GraphAdjacencyDecision (succ n) G))
+      (pi (k : Nat)
+        (pi (selection : (GraphValuePredicateSelection k n
+          (lam (label : Nat)
+            (Not (GraphCenterNeighborPredicate n G (finLast n) label)))))
+          (pi (r : Nat)
+            (pi (independent : (GraphValueIndependentSet k
+              (graphValueSelectionInducedAdjacency k (succ n) G
+                (fst (graphValuePredicateSelectionWeaken k n
+                  (lam (label : Nat)
+                    (Not (GraphCenterNeighborPredicate n G (finLast n) label)))
+                  selection))) r))
+              (GraphNonNeighborhoodIndependent (succ n) G (finLast n) r))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency (succ n)))
+    (lam (decision : (GraphAdjacencyDecision (succ n) G))
+      (lam (k : Nat)
+        (lam (selection : (GraphValuePredicateSelection k n
+          (lam (label : Nat)
+            (Not (GraphCenterNeighborPredicate n G (finLast n) label)))))
+          (lam (r : Nat)
+            (lam (independent : (GraphValueIndependentSet k
+              (graphValueSelectionInducedAdjacency k (succ n) G
+                (fst (graphValuePredicateSelectionWeaken k n
+                  (lam (label : Nat)
+                    (Not (GraphCenterNeighborPredicate n G (finLast n) label)))
+                  selection))) r))
+              (let (P : NatPredicate :=
+                (lam (label : Nat)
+                  (Not (GraphCenterNeighborPredicate n G (finLast n) label))))
+                (let (lifted : (GraphValuePredicateSelection k (succ n) P) :=
+                  (graphValuePredicateSelectionWeaken k n P selection))
+                  (let (mapped : (GraphValuePredicateIndependentSet
+                    (succ n) G P r) :=
+                    (graphValuePredicateSelectionInducedIndependentMap
+                      k (succ n) G P lifted r independent))
+                    (graphCenterPredicateIndependentToNonNeighborhood
+                      n G (finLast n) r mapped
+                      (lam (i : (Fin r))
+                        (lam (same : (Eq Nat
+                          (finValue (succ n) (finLast n))
+                          (finValue (succ n)
+                            (graphValueSelectionFunction r (succ n)
+                              (fst (fst mapped)) i))))
+                          (app
+                            (graphPredicateIndependentMapAvoidsLast
+                              n G P k selection r independent i)
+                            (eqTrans Nat n
+                              (finValue (succ n) (finLast n))
+                              (finValue (succ n)
+                                (graphValueSelectionFunction r (succ n)
+                                  (fst (fst mapped)) i))
+                              (eqSymm Nat
+                                (finValue (succ n) (finLast n)) n
+                                (finLastValue n))
+                              same))))))))))))))))
