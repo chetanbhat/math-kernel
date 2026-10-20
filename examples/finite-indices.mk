@@ -8359,6 +8359,138 @@
         (Eq Nat (spernerColorValue right) zero)))))
 )
 
+; Combine two explicit decisions without adding any trusted proof rule.
+(def spernerAndDecision
+  (pi (P : Prop) (pi (Q : Prop)
+    (pi (pDecision : (Sum P (Not P)))
+      (pi (qDecision : (Sum Q (Not Q)))
+        (Sum (And P Q) (Not (And P Q)))))))
+  (lam (P : Prop) (lam (Q : Prop)
+    (lam (pDecision : (Sum P (Not P)))
+      (lam (qDecision : (Sum Q (Not Q)))
+        (sumRec
+          (lam (_ : (Sum P (Not P))) (Sum (And P Q) (Not (And P Q))))
+          (lam (p : P)
+            (sumRec
+              (lam (_ : (Sum Q (Not Q))) (Sum (And P Q) (Not (And P Q))))
+              (lam (q : Q)
+                (inl (Sum (And P Q) (Not (And P Q)))
+                  (pair (And P Q) p q)))
+              (lam (notQ : (Not Q))
+                (inr (Sum (And P Q) (Not (And P Q)))
+                  (lam (both : (And P Q)) (notQ (snd both)))))
+              qDecision))
+          (lam (notP : (Not P))
+            (inr (Sum (And P Q) (Not (And P Q)))
+              (lam (both : (And P Q)) (notP (fst both)))))
+          pDecision)))))
+)
+
+(def spernerOrDecision
+  (pi (P : Prop) (pi (Q : Prop)
+    (pi (pDecision : (Sum P (Not P)))
+      (pi (qDecision : (Sum Q (Not Q)))
+        (Sum (Or P Q) (Not (Or P Q)))))))
+  (lam (P : Prop) (lam (Q : Prop)
+    (lam (pDecision : (Sum P (Not P)))
+      (lam (qDecision : (Sum Q (Not Q)))
+        (sumRec
+          (lam (_ : (Sum P (Not P))) (Sum (Or P Q) (Not (Or P Q))))
+          (lam (p : P)
+            (inl (Sum (Or P Q) (Not (Or P Q)))
+              (inl (Sum P Q) p)))
+          (lam (notP : (Not P))
+            (sumRec
+              (lam (_ : (Sum Q (Not Q))) (Sum (Or P Q) (Not (Or P Q))))
+              (lam (q : Q)
+                (inl (Sum (Or P Q) (Not (Or P Q)))
+                  (inr (Sum P Q) q)))
+              (lam (notQ : (Not Q))
+                (inr (Sum (Or P Q) (Not (Or P Q)))
+                  (lam (either : (Or P Q))
+                    (sumRec (lam (_ : (Sum P Q)) Empty)
+                      (lam (p : P) (notP p))
+                      (lam (q : Q) (notQ q))
+                      either))))
+              qDecision))
+          pDecision)))))
+)
+
+(def spernerMarkedEdgeDecision
+  (pi (left : SpernerColor) (pi (right : SpernerColor)
+    (Sum (SpernerMarkedEdge01 left right)
+      (Not (SpernerMarkedEdge01 left right)))))
+  (lam (left : SpernerColor) (lam (right : SpernerColor)
+    (spernerOrDecision
+      (And
+        (Eq Nat (spernerColorValue left) zero)
+        (Eq Nat (spernerColorValue right) (succ zero)))
+      (And
+        (Eq Nat (spernerColorValue left) (succ zero))
+        (Eq Nat (spernerColorValue right) zero))
+      (spernerAndDecision
+        (Eq Nat (spernerColorValue left) zero)
+        (Eq Nat (spernerColorValue right) (succ zero))
+        (eqDec (spernerColorValue left) zero)
+        (eqDec (spernerColorValue right) (succ zero)))
+      (spernerAndDecision
+        (Eq Nat (spernerColorValue left) (succ zero))
+        (Eq Nat (spernerColorValue right) zero)
+        (eqDec (spernerColorValue left) (succ zero))
+        (eqDec (spernerColorValue right) zero)))))
+)
+
+(def spernerIndicator
+  (pi (P : Prop) (pi (decision : (Sum P (Not P))) Nat))
+  (lam (P : Prop) (lam (decision : (Sum P (Not P)))
+    (sumRec (lam (_ : (Sum P (Not P))) Nat)
+      (lam (_ : P) (succ zero))
+      (lam (_ : (Not P)) zero)
+      decision)))
+)
+
+(def spernerCornerZero
+  (Fin (succ (succ (succ zero))))
+  (finIntro (succ (succ (succ zero))) zero
+    (pair (Le (succ zero) (succ (succ (succ zero))))
+      (succ (succ zero)) (refl Nat (succ (succ (succ zero)))))))
+(def spernerCornerOne
+  (Fin (succ (succ (succ zero))))
+  (finIntro (succ (succ (succ zero))) (succ zero)
+    (pair (Le (succ (succ zero)) (succ (succ (succ zero))))
+      (succ zero) (refl Nat (succ (succ (succ zero)))))))
+(def spernerCornerTwo
+  (Fin (succ (succ (succ zero))))
+  (finLast (succ (succ zero))))
+
+(def spernerTriangleMarkedEdgeCount
+  (pi (labels : SpernerTriangleLabels) Nat)
+  (lam (labels : SpernerTriangleLabels)
+    (add
+      (spernerIndicator
+        (SpernerMarkedEdge01
+          (app labels spernerCornerZero)
+          (app labels spernerCornerOne))
+        (spernerMarkedEdgeDecision
+          (app labels spernerCornerZero)
+          (app labels spernerCornerOne)))
+      (add
+        (spernerIndicator
+          (SpernerMarkedEdge01
+            (app labels spernerCornerOne)
+            (app labels spernerCornerTwo))
+          (spernerMarkedEdgeDecision
+            (app labels spernerCornerOne)
+            (app labels spernerCornerTwo)))
+        (spernerIndicator
+          (SpernerMarkedEdge01
+            (app labels spernerCornerTwo)
+            (app labels spernerCornerZero))
+          (spernerMarkedEdgeDecision
+            (app labels spernerCornerTwo)
+            (app labels spernerCornerZero))))))
+)
+
 ; Boundary incidence records which outer simplex side contains a vertex.
 (def SpernerBoundaryIncidence
   (pi (n : Nat) (Type 0))
