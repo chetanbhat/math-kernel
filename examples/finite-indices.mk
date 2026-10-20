@@ -8500,6 +8500,54 @@
               (snd oneZero) (fst oneZero))))
         marked)))))
 
+; A marked edge cannot have equal colors at its endpoints.
+(def spernerMarkedEdge01Distinct
+  (pi (left : SpernerColor) (pi (right : SpernerColor)
+    (pi (marked : (SpernerMarkedEdge01 left right))
+      (Not (Eq Nat (spernerColorValue left) (spernerColorValue right))))))
+  (lam (left : SpernerColor) (lam (right : SpernerColor)
+    (lam (marked : (SpernerMarkedEdge01 left right))
+      (lam (same :
+        (Eq Nat (spernerColorValue left) (spernerColorValue right)))
+        (sumRec
+          (lam (_case :
+            (Or
+              (And
+                (Eq Nat (spernerColorValue left) zero)
+                (Eq Nat (spernerColorValue right) (succ zero)))
+              (And
+                (Eq Nat (spernerColorValue left) (succ zero))
+                (Eq Nat (spernerColorValue right) zero))))
+            Empty)
+          (lam (zeroOne :
+            (And
+              (Eq Nat (spernerColorValue left) zero)
+              (Eq Nat (spernerColorValue right) (succ zero))))
+            (zeroNotSucc zero
+              (eqTrans Nat zero
+                (spernerColorValue left) (succ zero)
+                (eqSymm Nat (spernerColorValue left) zero (fst zeroOne))
+                (eqTrans Nat
+                  (spernerColorValue left)
+                  (spernerColorValue right) (succ zero)
+                  same (snd zeroOne)))))
+          (lam (oneZero :
+            (And
+              (Eq Nat (spernerColorValue left) (succ zero))
+              (Eq Nat (spernerColorValue right) zero)))
+            (zeroNotSucc zero
+              (eqTrans Nat zero
+                (spernerColorValue right) (succ zero)
+                (eqSymm Nat (spernerColorValue right) zero (snd oneZero))
+                (eqTrans Nat
+                  (spernerColorValue right)
+                  (spernerColorValue left) (succ zero)
+                  (eqSymm Nat
+                    (spernerColorValue left)
+                    (spernerColorValue right) same)
+                  (fst oneZero)))))
+          marked))))))
+
 (def spernerIndicator
   (pi (P : Prop) (pi (decision : (Sum P (Not P))) Nat))
   (lam (P : Prop) (lam (decision : (Sum P (Not P)))

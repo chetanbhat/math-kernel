@@ -484,6 +484,9 @@ classification to prove the parity of the marked-edge count for an arbitrary
 small triangle. `spernerMarkedEdge01Symmetric` now proves that swapping an
 edge's endpoints preserves its marked status, which makes the count
 independent of how each edge is oriented in the mesh data.
+`spernerMarkedEdge01Distinct` proves that a marked edge has different colors
+at its endpoints. It derives the contradiction from equality transitivity and
+the checked fact that zero is not one.
 Mesh incidence consistency, the
 boundary transition count, the interior-edge pairing argument, and the general
 parity proof of a rainbow triangle remain open.
