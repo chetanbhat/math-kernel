@@ -586,3 +586,92 @@
           (GraphNonNeighborhoodVertex n G center
             (app (fst independent) i))))))))
 )
+
+; A finite vertex selection respects equality of numeric input labels.
+(def GraphValueSelection
+  (pi (k : Nat) (pi (n : Nat) (Type 0)))
+  (lam (k : Nat) (lam (n : Nat)
+    (Sigma (vertices : (FinFunction k (Fin n)))
+      (pi (i : (Fin k)) (pi (j : (Fin k))
+        (pi (same : (Eq Nat (finValue k i) (finValue k j)))
+          (Eq Nat (finValue n (vertices i)) (finValue n (vertices j)))))))))
+)
+
+(def graphValueSelectionFunction
+  (pi (k : Nat) (pi (n : Nat)
+    (pi (selection : (GraphValueSelection k n))
+      (FinFunction k (Fin n)))))
+  (lam (k : Nat) (lam (n : Nat) (lam (selection : (GraphValueSelection k n))
+    (fst selection))))
+)
+
+(def graphValueSelectionRespectsValues
+  (pi (k : Nat) (pi (n : Nat)
+    (pi (selection : (GraphValueSelection k n))
+      (pi (i : (Fin k)) (pi (j : (Fin k))
+        (pi (same : (Eq Nat (finValue k i) (finValue k j)))
+          (Eq Nat
+            (finValue n (graphValueSelectionFunction k n selection i))
+            (finValue n (graphValueSelectionFunction k n selection j)))))))))
+  (lam (k : Nat) (lam (n : Nat) (lam (selection : (GraphValueSelection k n))
+    (lam (i : (Fin k)) (lam (j : (Fin k)) (lam (same : (Eq Nat
+      (finValue k i) (finValue k j)))
+      (app (app (app (snd selection) i) j) same)))))))
+)
+
+; A clique whose selection is invariant under numeric equality of input indices.
+(def GraphValueClique
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (k : Nat) (Type 0))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (k : Nat)
+    (Sigma (vertices : (GraphValueSelection k n))
+      (Sigma (injective :
+        (FinInjective k n (graphValueSelectionFunction k n vertices)))
+        (pi (i : (Fin k)) (pi (j : (Fin k))
+          (pi (different : (Not (Eq Nat
+            (finValue k i) (finValue k j))))
+            (G
+              (finValue n (graphValueSelectionFunction k n vertices i))
+              (finValue n (graphValueSelectionFunction k n vertices j)))))))))))
+)
+
+; An independent set with an input-value-respecting vertex selection.
+(def GraphValueIndependentSet
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (k : Nat) (Type 0))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (k : Nat)
+    (Sigma (vertices : (GraphValueSelection k n))
+      (Sigma (injective :
+        (FinInjective k n (graphValueSelectionFunction k n vertices)))
+        (pi (i : (Fin k)) (pi (j : (Fin k))
+          (pi (different : (Not (Eq Nat
+            (finValue k i) (finValue k j))))
+            (Not (G
+              (finValue n (graphValueSelectionFunction k n vertices i))
+              (finValue n (graphValueSelectionFunction k n vertices j))))))))))))
+)
+
+; The empty index range has a value-respecting vertex selection.
+(def graphValueSelectionZero
+  (pi (n : Nat) (GraphValueSelection zero n))
+  (lam (n : Nat)
+    (pair (GraphValueSelection zero n)
+      (lam (i : (Fin zero)) (emptyRec (Fin n) (finZeroEmpty i)))
+      (lam (i : (Fin zero)) (lam (j : (Fin zero))
+        (lam (same : (Eq Nat (finValue zero i) (finValue zero j)))
+          (emptyRec
+            (Eq Nat
+              (finValue n (emptyRec (Fin n) (finZeroEmpty i)))
+              (finValue n (emptyRec (Fin n) (finZeroEmpty j))))
+            (finZeroEmpty i)))))))
+)
+
+; A constant one-index selection respects numeric input equality.
+(def graphValueSelectionOne
+  (pi (n : Nat) (pi (v : (Fin n)) (GraphValueSelection (succ zero) n)))
+  (lam (n : Nat) (lam (v : (Fin n))
+    (pair (GraphValueSelection (succ zero) n)
+      (lam (i : (Fin (succ zero))) v)
+      (lam (i : (Fin (succ zero))) (lam (j : (Fin (succ zero)))
+        (lam (same : (Eq Nat (finValue (succ zero) i)
+                            (finValue (succ zero) j)))
+          (refl Nat (finValue n v))))))))
+)
