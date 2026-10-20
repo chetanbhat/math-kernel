@@ -1137,6 +1137,47 @@
           (transportData (lam (k : Nat) (Lt k (succ n)))
             x (succ p) isSucc bound))))))))
 
+; Deletion preserves an index known to lie before the removed position.
+(def finDeleteBelow
+  (pi (n : Nat) (pi (y : (Fin (succ n))) (pi (x : (Fin (succ n)))
+    (pi (below : (Lt (finValue (succ n) x) (finValue (succ n) y)))
+      (Fin n)))))
+  (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (x : (Fin (succ n)))
+    (lam (below : (Lt (finValue (succ n) x) (finValue (succ n) y)))
+      (finIntro n (finValue (succ n) x)
+        (leTrans
+          (succ (finValue (succ n) x))
+          (finValue (succ n) y) n below
+          (lePred (finValue (succ n) y) n
+            (finBelow (succ n) y)))))))))
+
+; Deletion shifts an index known to lie after the removed position down by one.
+(def finDeleteAbove
+  (pi (n : Nat) (pi (y : (Fin (succ n))) (pi (x : (Fin (succ n)))
+    (pi (above : (Lt (finValue (succ n) y) (finValue (succ n) x)))
+      (Fin n)))))
+  (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (x : (Fin (succ n)))
+    (lam (above : (Lt (finValue (succ n) y) (finValue (succ n) x)))
+      (sumRec
+        (lam (_shape :
+          (Sum
+            (Eq Nat (finValue (succ n) x) zero)
+            (Sigma (p : Nat)
+              (Eq Nat (finValue (succ n) x) (succ p)))))
+          (Fin n))
+        (lam (xZero : (Eq Nat (finValue (succ n) x) zero))
+          (emptyRec (Fin n)
+            (notSuccLeZero (finValue (succ n) y)
+              (transportData
+                (lam (v : Nat) (Le (succ (finValue (succ n) y)) v))
+                (finValue (succ n) x) zero xZero above))))
+        (lam (xSucc :
+          (Sigma (p : Nat) (Eq Nat (finValue (succ n) x) (succ p))))
+          (finIntro n (fst xSucc)
+            (finSuccPredBound n (finValue (succ n) x)
+              (fst xSucc) (snd xSucc) (finBelow (succ n) x))))
+        (natCases (finValue (succ n) x))))))))
+
 ; Remove an arbitrary index: keep values below it and shift larger values down.
 (def finDeleteIndex
   (pi (n : Nat) (pi (y : (Fin (succ n))) (pi (x : (Fin (succ n)))
