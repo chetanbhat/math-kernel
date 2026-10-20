@@ -1146,14 +1146,19 @@ public static class Syntax
             {
                 RawTerm Add(RawTerm left, RawTerm right) => new RawTerm.Seq([Atom("app"),
                     new RawTerm.Seq([Atom("app"), Atom("add"), left]), right]);
-                RawTerm derivedFrom = new RawTerm.Seq([Atom("succ"), Add(strictFact.From, common)]);
-                RawTerm derivedTo = Add(strictFact.To, common);
-                if (!additiveCandidates.Any(node => RawTermsEqual(node, derivedFrom))
-                    || !additiveCandidates.Any(node => RawTermsEqual(node, derivedTo))) continue;
-                RawTerm proof = new[] { strictFact.From, strictFact.To, common, Atom(strictFact.Proof) }
-                    .Aggregate(Atom("ltAddRightMono"), (function, argument) =>
-                        new RawTerm.Seq([Atom("app"), function, argument]));
-                edges.Add((derivedFrom, derivedTo, null, proof));
+                foreach (bool left in new[] { false, true })
+                {
+                    string lemma = left ? "ltAddLeftMono" : "ltAddRightMono";
+                    RawTerm derivedFrom = new RawTerm.Seq([Atom("succ"), left
+                        ? Add(common, strictFact.From) : Add(strictFact.From, common)]);
+                    RawTerm derivedTo = left ? Add(common, strictFact.To) : Add(strictFact.To, common);
+                    if (!additiveCandidates.Any(node => RawTermsEqual(node, derivedFrom))
+                        || !additiveCandidates.Any(node => RawTermsEqual(node, derivedTo))) continue;
+                    RawTerm proof = new[] { strictFact.From, strictFact.To, common, Atom(strictFact.Proof) }
+                        .Aggregate(Atom(lemma), (function, argument) =>
+                            new RawTerm.Seq([Atom("app"), function, argument]));
+                    edges.Add((derivedFrom, derivedTo, null, proof));
+                }
             }
         }
         foreach (string op in new[] { "add", "mul" })

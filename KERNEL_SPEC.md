@@ -204,9 +204,9 @@ It lifts visible order facts through up to eight successor layers
 with the checked `leSucc` theorem when matching
 endpoints occur in the goal or context, and cancels matching successor layers
 with checked `lePred` applications. Both directions are bounded to eight layers.
-Visible strict-order facts also lift through a matching common right summand
-using the checked `ltAddRightMono` theorem when both endpoints occur in the
-goal or context.
+Visible strict-order facts also lift through a matching common left or right
+summand using the checked `ltAddLeftMono` and `ltAddRightMono` theorems when
+both endpoints occur in the goal or context.
 Numeric edges are introduced as local propositions proved by `norm_num`, and
 the path is composed with checked `leTrans` applications. The graph is bounded
 to 130 vertices and 4096 edges. This is a bounded fragment of

@@ -1579,13 +1579,18 @@ fn elab_omega_proof(
             for common in &additive_candidates {
                 let add = |left: RawTerm, right: RawTerm| RawTerm::List(vec![atom("app"),
                     RawTerm::List(vec![atom("app"), atom("add"), left]), right]);
-                let derived_from = RawTerm::List(vec![atom("succ"), add(from.clone(), common.clone())]);
-                let derived_to = add(to.clone(), common.clone());
-                if !additive_candidates.contains(&derived_from) || !additive_candidates.contains(&derived_to) { continue; }
-                let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
-                let proof = [from.clone(), to.clone(), common.clone(), atom(proof_name)]
-                    .into_iter().fold(atom("ltAddRightMono"), app);
-                edges.push((derived_from, derived_to, None, Some(proof)));
+                for (left, lemma) in [(false, "ltAddRightMono"), (true, "ltAddLeftMono")] {
+                    let (derived_from, derived_to) = if left {
+                        (RawTerm::List(vec![atom("succ"), add(common.clone(), from.clone())]), add(common.clone(), to.clone()))
+                    } else {
+                        (RawTerm::List(vec![atom("succ"), add(from.clone(), common.clone())]), add(to.clone(), common.clone()))
+                    };
+                    if !additive_candidates.contains(&derived_from) || !additive_candidates.contains(&derived_to) { continue; }
+                    let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+                    let proof = [from.clone(), to.clone(), common.clone(), atom(proof_name)]
+                        .into_iter().fold(atom(lemma), app);
+                    edges.push((derived_from, derived_to, None, Some(proof)));
+                }
             }
         }
         for operator in ["add", "mul"] {
@@ -5117,6 +5122,8 @@ mod tests {
         assert!(elaborate_source(&false_mixed_multiplication).is_err());
         let false_strict_addition = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Lt a) b)) (app (app Lt (app (app add b) c)) (app (app add a) c))))))");
         assert!(elaborate_source(&false_strict_addition).is_err());
+        let false_strict_left_addition = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Lt a) b)) (app (app Lt (app (app add c) b)) (app (app add c) a))))))");
+        assert!(elaborate_source(&false_strict_left_addition).is_err());
         let false_commuted_additive_reverse = format!("{source}\n(check (intro (intro omega)) (pi (a : Nat) (pi (b : Nat) (app (app Le (app (app add b) a)) a))))");
         assert!(elaborate_source(&false_commuted_additive_reverse).is_err());
         let false_zero_reverse = format!("{source}\n(check omega (app (app Le 1) 0))");

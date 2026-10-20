@@ -1403,6 +1403,25 @@
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (h : (app (app Lt a) b))
       (app (app Lt (app (app add a) c)) (app (app add b) c)))))))
+(def ltAddLeftMono
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (hab : (app (app Lt a) b))
+      (app (app Lt (app (app add c) a)) (app (app add c) b))))))
+  (intro
+    (intro
+      (intro
+        (intro
+          (rw
+            ((Eq Nat (app (app add c) a) (app (app add a) c)) (apply addComm c a))
+            ((Eq Nat (app (app add c) b) (app (app add b) c)) (apply addComm c b))
+            (apply ltAddRightMono a b c hab)))))))
+(check (app (app (app (app ltAddLeftMono 1) 3) 4)
+        (app (app leAddRight 2) 1))
+  (app (app Lt (app (app add 4) 1)) (app (app add 4) 3)))
+(check (intro (intro (intro (intro omega))))
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (h : (app (app Lt a) b))
+      (app (app Lt (app (app add c) a)) (app (app add c) b)))))))
 
 (check (app addZeroLeft 5) (Eq Nat (app (app add zero) 5) 5))
 
