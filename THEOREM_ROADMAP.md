@@ -457,7 +457,12 @@ result, extending it by the center when appropriate.
 `graphRamseyCenterStep` now combines these branches with the finite counting
 argument. `graphValueCliqueZero` and `graphValueIndependentZero` provide
 value-respecting zero-size witnesses for the recursive induction base cases.
-The full induction over both targets and the final
+`graphValueRamseyZeroRow` handles the zero clique target for every independent
+target size. `graphValueRamseySuccessorRow` performs the induction over the
+independent target size for a successor clique target; its checked transport
+uses the recursive bound equation and an explicit proof that adding two on the
+left increments a natural number twice. The outer induction over clique sizes
+and the final
 `FiniteRamseyStatement` theorem remain to be proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The

@@ -4074,3 +4074,156 @@
                               (graphValueSelectionInducedDecision b (succ m) G decision
                                 (fst (graphValuePredicateSelectionWeaken b m P selected))))))))
                     (graphCenterHasLargeSides m G (finLast m) decision a b above))))))))))))))
+
+; Transport one center-splitting step across the recursive bound equation.
+(def addTwoLeft
+  (pi (n : Nat) (Eq Nat
+    (add (succ (succ zero)) n)
+    (succ (succ n))))
+  (lam (n : Nat)
+    (natRec
+      (lam (k : Nat) (Eq Nat
+        (add (succ (succ zero)) k)
+        (succ (succ k))))
+      (refl Nat (succ (succ zero)))
+      (lam (k : Nat) (lam (ih : (Eq Nat
+        (add (succ (succ zero)) k)
+        (succ (succ k))))
+        (succCong (add (succ (succ zero)) k) (succ (succ k)) ih)))
+      n)))
+
+(def graphValueRamseyBoundStep
+  (pi (i : Nat) (pi (j : Nat)
+    (pi (neighborIH :
+      (pi (H : (GraphAdjacency (finiteRamseyBound i (succ j))))
+        (pi (hSimple : (GraphSimple (finiteRamseyBound i (succ j)) H))
+          (pi (hDecision : (GraphAdjacencyDecision (finiteRamseyBound i (succ j)) H))
+            (GraphValueRamseyConclusion (finiteRamseyBound i (succ j)) H hSimple i (succ j))))))
+      (pi (nonedgeIH :
+        (pi (H : (GraphAdjacency (finiteRamseyBound (succ i) j)))
+          (pi (hSimple : (GraphSimple (finiteRamseyBound (succ i) j) H))
+            (pi (hDecision : (GraphAdjacencyDecision (finiteRamseyBound (succ i) j) H))
+              (GraphValueRamseyConclusion (finiteRamseyBound (succ i) j) H hSimple (succ i) j)))))
+        (pi (G : (GraphAdjacency (finiteRamseyBound (succ i) (succ j))))
+          (pi (simple : (GraphSimple (finiteRamseyBound (succ i) (succ j)) G))
+            (pi (decision : (GraphAdjacencyDecision (finiteRamseyBound (succ i) (succ j)) G))
+              (GraphValueRamseyConclusion (finiteRamseyBound (succ i) (succ j)) G simple (succ i) (succ j)))))))))
+  (lam (i : Nat) (lam (j : Nat)
+    (lam (neighborIH :
+      (pi (H : (GraphAdjacency (finiteRamseyBound i (succ j))))
+        (pi (hSimple : (GraphSimple (finiteRamseyBound i (succ j)) H))
+          (pi (hDecision : (GraphAdjacencyDecision (finiteRamseyBound i (succ j)) H))
+            (GraphValueRamseyConclusion (finiteRamseyBound i (succ j)) H hSimple i (succ j))))))
+      (lam (nonedgeIH :
+        (pi (H : (GraphAdjacency (finiteRamseyBound (succ i) j)))
+          (pi (hSimple : (GraphSimple (finiteRamseyBound (succ i) j) H))
+            (pi (hDecision : (GraphAdjacencyDecision (finiteRamseyBound (succ i) j) H))
+              (GraphValueRamseyConclusion (finiteRamseyBound (succ i) j) H hSimple (succ i) j)))))
+        (lam (G : (GraphAdjacency (finiteRamseyBound (succ i) (succ j))))
+          (lam (simple : (GraphSimple (finiteRamseyBound (succ i) (succ j)) G))
+            (lam (decision : (GraphAdjacencyDecision (finiteRamseyBound (succ i) (succ j)) G))
+              (let (a : Nat := (finiteRamseyBound i (succ j)))
+                (let (b : Nat := (finiteRamseyBound (succ i) j))
+                  (let (centerSize : Nat := (succ (succ (add a b))))
+                    (let (P : (pi (n : Nat) (Type 0)) :=
+                      (lam (n : Nat)
+                        (pi (H : (GraphAdjacency n))
+                          (pi (hSimple : (GraphSimple n H))
+                            (pi (hDecision : (GraphAdjacencyDecision n H))
+                              (GraphValueRamseyConclusion n H hSimple (succ i) (succ j)))))))
+                      (transportData P centerSize
+                        (finiteRamseyBound (succ i) (succ j))
+                        (eqSymm Nat
+                          (finiteRamseyBound (succ i) (succ j)) centerSize
+                          (eqTrans Nat
+                            (finiteRamseyBound (succ i) (succ j))
+                            (add (succ (succ zero)) (add a b))
+                            centerSize
+                            (finiteRamseyBoundStep i j)
+                            (addTwoLeft (add a b))))
+                        (lam (H : (GraphAdjacency centerSize))
+                          (lam (hSimple : (GraphSimple centerSize H))
+                            (lam (hDecision : (GraphAdjacencyDecision centerSize H))
+                              (graphRamseyCenterStep
+                                (succ (add a b)) H hSimple hDecision i j a b
+                                (leRefl (succ (add a b))) neighborIH nonedgeIH))))
+                        G simple decision)))))))))))))
+
+; Remove the internal value-respect proofs after the Ramsey construction ends.
+(def graphValueRamseyForget
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G)) (pi (r : Nat) (pi (s : Nat)
+      (pi (result : (GraphValueRamseyConclusion n G simple r s))
+        (GraphRamseyConclusion n G simple r s)))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (simple : (GraphSimple n G)) (lam (r : Nat) (lam (s : Nat)
+      (lam (result : (GraphValueRamseyConclusion n G simple r s))
+        (graphMapTypeSum
+          (GraphValueClique n G r)
+          (GraphValueIndependentSet n G s)
+          (GraphClique n G r)
+          (GraphIndependentSet n G s)
+          (lam (clique : (GraphValueClique n G r))
+            (inl (Sum (GraphClique n G r) (GraphIndependentSet n G s))
+              (graphValueCliqueForget n G r clique)))
+          (lam (independent : (GraphValueIndependentSet n G s))
+            (inr (Sum (GraphClique n G r) (GraphIndependentSet n G s))
+              (graphValueIndependentForget n G s independent)))
+          result))))))))
+
+; The recursive property at the bound chosen for each pair of target sizes.
+(def GraphValueRamseyAtBound
+  (pi (r : Nat) (pi (s : Nat) (Type 0)))
+  (lam (r : Nat) (lam (s : Nat)
+    (pi (G : (GraphAdjacency (finiteRamseyBound r s)))
+      (pi (simple : (GraphSimple (finiteRamseyBound r s) G))
+        (pi (decision : (GraphAdjacencyDecision (finiteRamseyBound r s) G))
+          (GraphValueRamseyConclusion (finiteRamseyBound r s) G simple r s))))))
+)
+
+; The zero clique target makes the entire first row of the recursion immediate.
+(def graphValueRamseyZeroRow
+  (pi (s : Nat) (GraphValueRamseyAtBound zero s))
+  (lam (s : Nat)
+    (lam (G : (GraphAdjacency (finiteRamseyBound zero s)))
+      (lam (simple : (GraphSimple (finiteRamseyBound zero s) G))
+        (lam (decision : (GraphAdjacencyDecision (finiteRamseyBound zero s) G))
+          (inl (Sum
+            (GraphValueClique (finiteRamseyBound zero s) G zero)
+            (GraphValueIndependentSet (finiteRamseyBound zero s) G s))
+            (graphValueCliqueZero (finiteRamseyBound zero s) G))))))
+)
+
+; For a successor clique target, recurse on the independent target size.
+(def graphValueRamseySuccessorRow
+  (pi (i : Nat)
+    (pi (previousRow : (pi (s : Nat) (GraphValueRamseyAtBound i s)))
+      (pi (s : Nat) (GraphValueRamseyAtBound (succ i) s))))
+  (lam (i : Nat) (lam (previousRow : (pi (s : Nat) (GraphValueRamseyAtBound i s)))
+    (lam (s : Nat)
+      (natRec
+        (lam (j : Nat) (GraphValueRamseyAtBound (succ i) j))
+        (lam (G : (GraphAdjacency (finiteRamseyBound (succ i) zero)))
+          (lam (simple : (GraphSimple (finiteRamseyBound (succ i) zero) G))
+            (lam (decision : (GraphAdjacencyDecision (finiteRamseyBound (succ i) zero) G))
+              (inr (Sum
+                (GraphValueClique (finiteRamseyBound (succ i) zero) G (succ i))
+                (GraphValueIndependentSet (finiteRamseyBound (succ i) zero) G zero))
+                (graphValueIndependentZero (finiteRamseyBound (succ i) zero) G)))))
+        (lam (j : Nat) (lam (previousValue : (GraphValueRamseyAtBound (succ i) j))
+          (lam (G : (GraphAdjacency (finiteRamseyBound (succ i) (succ j))))
+            (lam (simple : (GraphSimple (finiteRamseyBound (succ i) (succ j)) G))
+              (lam (decision : (GraphAdjacencyDecision (finiteRamseyBound (succ i) (succ j)) G))
+                (graphValueRamseyBoundStep i j
+                  (lam (H : (GraphAdjacency (finiteRamseyBound i (succ j))))
+                    (lam (hSimple : (GraphSimple (finiteRamseyBound i (succ j)) H))
+                      (lam (hDecision : (GraphAdjacencyDecision (finiteRamseyBound i (succ j)) H))
+                        (previousRow (succ j) H hSimple hDecision))))
+                  (lam (H : (GraphAdjacency (finiteRamseyBound (succ i) j)))
+                    (lam (hSimple : (GraphSimple (finiteRamseyBound (succ i) j) H))
+                      (lam (hDecision : (GraphAdjacencyDecision (finiteRamseyBound (succ i) j) H))
+                        (previousValue H hSimple hDecision))))
+                  G simple decision))))))
+        s)))
+)
+)
