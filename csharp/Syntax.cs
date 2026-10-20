@@ -1273,8 +1273,14 @@ public static class Syntax
             RawTerm derivedFrom = new RawTerm.Seq([Atom("succ"), a]);
             edges.Add((derivedFrom, b, null, proof));
         }
-        foreach (var strictFact in strictMulFacts)
+        // Cancellation yields a new strict bound; revisit it to cancel nested
+        // common factors one layer at a time.
+        var pendingStrictCancellations = strictMulFacts
+            .Select(fact => (fact.From, fact.To, Proof: Atom(fact.Proof))).ToList();
+        int strictCancelIndex = 0;
+        while (strictCancelIndex < pendingStrictCancellations.Count && edges.Count < 1024)
         {
+            var strictFact = pendingStrictCancellations[strictCancelIndex++];
             var left = RawBinaryArgs(strictFact.From);
             var right = RawBinaryArgs(strictFact.To);
             if (left is null || right is null
@@ -1287,13 +1293,15 @@ public static class Syntax
             RawTerm b = cancelLeft ? right.Value.Right : right.Value.Left;
             RawTerm common = cancelLeft ? left.Value.Left : left.Value.Right;
             if (!additiveCandidates.Any(node => RawTermsEqual(node, a))
-                || !additiveCandidates.Any(node => RawTermsEqual(node, b))) continue;
+                || !additiveCandidates.Any(node => RawTermsEqual(node, b))
+                || pendingStrictCancellations.Any(existing => RawTermsEqual(existing.From, a) && RawTermsEqual(existing.To, b))) continue;
             string lemma = cancelLeft ? "mulLtCancel" : "mulLtRightCancel";
-            RawTerm proof = new[] { a, b, common, Atom(strictFact.Proof) }
+            RawTerm proof = new[] { a, b, common, strictFact.Proof }
                 .Aggregate(Atom(lemma), (function, argument) =>
                     new RawTerm.Seq([Atom("app"), function, argument]));
             RawTerm derivedFrom = new RawTerm.Seq([Atom("succ"), a]);
             edges.Add((derivedFrom, b, null, proof));
+            pendingStrictCancellations.Add((a, b, proof));
         }
         if (hasMulLtMono || hasMulLtRightMono)
         foreach (var strictFact in strictMulFacts)

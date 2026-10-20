@@ -236,6 +236,8 @@ theorem. These generated proofs are kernel checked. It adds `Le c (succ c)` brid
 Cancellation repeats on newly derived product bounds, allowing nested products
 to be reduced one factor at a time. Each canceled factor still requires its own
 visible positivity proof.
+Strict product inequalities use the same repeated process without a positivity
+condition; the checked strict cancellation theorem supplies that direction.
 Checked monotonicity certificates can introduce bounded intermediate graph
 vertices and then lift those edges through successors. This allows mixed
 strict and non-strict product bounds to compose even when the intermediate

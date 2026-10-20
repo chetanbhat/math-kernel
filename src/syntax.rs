@@ -1686,21 +1686,32 @@ fn elab_omega_proof(
             } else { continue; };
             if !additive_candidates.contains(&inner_from) || !additive_candidates.contains(&inner_to) { continue; }
             let proof = [inner_from.clone(), inner_to.clone(), common.clone(), atom(proof_name)].into_iter().fold(atom(lemma), app);
-            edges.push((RawTerm::List(vec![atom("succ"), inner_from.clone()]), inner_to.clone(), None, Some(proof)));
+            edges.push((RawTerm::List(vec![atom("succ"), inner_from.clone()]), inner_to.clone(), None, Some(proof.clone())));
         }
-        for (from, to, proof_name) in &strict_mul_facts {
+        // A strict product cancellation produces another strict fact. Process
+        // that fact too, so nested factors can be removed successively.
+        let mut pending_strict_cancellations: Vec<_> = strict_mul_facts.iter()
+            .map(|(from, to, proof_name)| (from.clone(), to.clone(), atom(proof_name)))
+            .collect();
+        let mut strict_cancel_index = 0;
+        while strict_cancel_index < pending_strict_cancellations.len() && edges.len() < 1024 {
+            let (from, to, strict_proof) = pending_strict_cancellations[strict_cancel_index].clone();
+            strict_cancel_index += 1;
             let (Some((RawTerm::Atom(from_op), a, c)), Some((RawTerm::Atom(to_op), b, d))) =
-                (raw_binary_args(from), raw_binary_args(to)) else { continue; };
+                (raw_binary_args(&from), raw_binary_args(&to)) else { continue; };
             if from_op != "mul" || to_op != "mul" { continue; }
             let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
             let (lemma, inner_from, inner_to, common) = if a == b && has_mul_lt_cancel {
-                ("mulLtCancel", c, d, a)
+                ("mulLtCancel", c.clone(), d.clone(), a.clone())
             } else if c == d && has_mul_lt_right_cancel {
-                ("mulLtRightCancel", a, b, c)
+                ("mulLtRightCancel", a.clone(), b.clone(), c.clone())
             } else { continue; };
             if !additive_candidates.contains(&inner_from) || !additive_candidates.contains(&inner_to) { continue; }
-            let proof = [inner_from.clone(), inner_to.clone(), common.clone(), atom(proof_name)].into_iter().fold(atom(lemma), app);
-            edges.push((RawTerm::List(vec![atom("succ"), inner_from.clone()]), inner_to.clone(), None, Some(proof)));
+            if pending_strict_cancellations.iter().any(|(seen_from, seen_to, _)|
+                seen_from == &inner_from && seen_to == &inner_to) { continue; }
+            let proof = [inner_from.clone(), inner_to.clone(), common, strict_proof].into_iter().fold(atom(lemma), app);
+            edges.push((RawTerm::List(vec![atom("succ"), inner_from.clone()]), inner_to.clone(), None, Some(proof.clone())));
+            pending_strict_cancellations.push((inner_from, inner_to, proof));
         }
         if has_mul_lt_mono || has_mul_lt_right_mono {
             for (from, to, strict_proof) in &strict_mul_facts {

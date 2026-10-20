@@ -1127,6 +1127,11 @@
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (h : (Lt (mul a c) (mul b c))) (Lt a b))))))
 
+; Strict product cancellation also handles more than one nested factor.
+(check (intro (intro (intro (intro (intro omega))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (h : (Lt (mul c (mul d a)) (mul c (mul d b)))) (Lt a b)))))))
+(check (intro (intro (intro (intro (intro omega))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (h : (Lt (mul (mul a c) d) (mul (mul b c) d))) (Lt a b)))))))
+
+
 ; Cancel a positive multiplier in an equality.
 (def mulCancel
   (pi (a : Nat)
