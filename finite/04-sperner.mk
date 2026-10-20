@@ -2503,6 +2503,38 @@
           sameBelowCount)))))
 )
 
+; Replacing three summands by equal values preserves their nested sum.
+(def spernerThreeTermSumCongruence
+  (pi (firstZero : Nat) (pi (firstOne : Nat) (pi (firstTwo : Nat)
+    (pi (secondZero : Nat) (pi (secondOne : Nat) (pi (secondTwo : Nat)
+      (pi (sameZero : (Eq Nat firstZero secondZero))
+        (pi (sameOne : (Eq Nat firstOne secondOne))
+          (pi (sameTwo : (Eq Nat firstTwo secondTwo))
+            (Eq Nat
+              (add firstZero (add firstOne firstTwo))
+              (add secondZero (add secondOne secondTwo))))))))))))
+  (lam (firstZero : Nat) (lam (firstOne : Nat) (lam (firstTwo : Nat)
+    (lam (secondZero : Nat) (lam (secondOne : Nat) (lam (secondTwo : Nat)
+      (lam (sameZero : (Eq Nat firstZero secondZero))
+        (lam (sameOne : (Eq Nat firstOne secondOne))
+          (lam (sameTwo : (Eq Nat firstTwo secondTwo))
+            (eqTrans Nat
+              (add firstZero (add firstOne firstTwo))
+              (add secondZero (add firstOne firstTwo))
+              (add secondZero (add secondOne secondTwo))
+              (addCongLeft firstZero secondZero
+                (add firstOne firstTwo) sameZero)
+              (addCongRight (add firstOne firstTwo)
+                (add secondOne secondTwo) secondZero
+                (eqTrans Nat
+                  (add firstOne firstTwo)
+                  (add secondOne firstTwo)
+                  (add secondOne secondTwo)
+                  (addCongLeft firstOne secondOne firstTwo sameOne)
+                  (addCongRight firstTwo secondTwo secondOne sameTwo))))))))))))
+)
+)
+
 (def spernerIdentityTriangleRainbow
   (SpernerRainbow spernerIdentityTriangleLabels)
   (spernerTriangleCountOneImpliesDistinctValues
@@ -4049,6 +4081,129 @@
                   (app (triangleVertices triangle) spernerCornerTwo)
                   (app (triangleVertices triangle) spernerCornerZero)
                   (snd (snd (consistent triangle)))))))))))))
+)
+
+; Sum the marked endpoint indicators on all three edge slots of a triangle.
+(def SpernerMeshTriangleEdgeMarkedCount
+  (pi (vertexCount : Nat)
+    (pi (triangleCount : Nat)
+      (pi (edgeCount : Nat)
+        (pi (labels : (SpernerVertexLabeling vertexCount))
+          (pi (triangleEdges :
+            (SpernerTriangleEdgeSystem triangleCount edgeCount))
+            (pi (endpoints :
+              (SpernerEdgeEndpointSystem edgeCount vertexCount))
+              (pi (triangle : (Fin triangleCount)) Nat)))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleEdges :
+        (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (lam (endpoints :
+          (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (lam (triangle : (Fin triangleCount))
+            (add
+              (SpernerMarkedIndicator
+                (SpernerVertexColorValue vertexCount labels
+                  (app (endpoints (app (triangleEdges triangle)
+                    spernerCornerZero)) spernerEndpointZero))
+                (SpernerVertexColorValue vertexCount labels
+                  (app (endpoints (app (triangleEdges triangle)
+                    spernerCornerZero)) spernerEndpointOne)))
+              (add
+                (SpernerMarkedIndicator
+                  (SpernerVertexColorValue vertexCount labels
+                    (app (endpoints (app (triangleEdges triangle)
+                      spernerCornerOne)) spernerEndpointZero))
+                  (SpernerVertexColorValue vertexCount labels
+                    (app (endpoints (app (triangleEdges triangle)
+                      spernerCornerOne)) spernerEndpointOne)))
+                (SpernerMarkedIndicator
+                  (SpernerVertexColorValue vertexCount labels
+                    (app (endpoints (app (triangleEdges triangle)
+                      spernerCornerTwo)) spernerEndpointZero))
+                  (SpernerVertexColorValue vertexCount labels
+                    (app (endpoints (app (triangleEdges triangle)
+                      spernerCornerTwo)) spernerEndpointOne))))))))))))
+)
+
+; Each triangle's local marked count equals the sum on its mesh edges.
+(def spernerTriangleMarkedCountEqualsMeshEdgeCount
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (triangleVertices :
+        (SpernerTriangleVertexSystem triangleCount vertexCount))
+        (pi (triangleEdges :
+          (SpernerTriangleEdgeSystem triangleCount edgeCount))
+          (pi (endpoints :
+            (SpernerEdgeEndpointSystem edgeCount vertexCount))
+            (pi (consistent : (SpernerTriangleEdgeConsistency
+              vertexCount triangleCount edgeCount triangleVertices
+              triangleEdges endpoints))
+              (pi (triangle : (Fin triangleCount))
+                (Eq Nat
+                  (spernerTriangleMarkedEdgeCount
+                    (SpernerInducedTriangleLabels vertexCount triangleCount
+                      labels triangleVertices triangle))
+                  (SpernerMeshTriangleEdgeMarkedCount vertexCount triangleCount
+                    edgeCount labels triangleEdges endpoints triangle)))))))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (triangleVertices :
+        (SpernerTriangleVertexSystem triangleCount vertexCount))
+        (lam (triangleEdges :
+          (SpernerTriangleEdgeSystem triangleCount edgeCount))
+          (lam (endpoints :
+            (SpernerEdgeEndpointSystem edgeCount vertexCount))
+            (lam (consistent : (SpernerTriangleEdgeConsistency
+              vertexCount triangleCount edgeCount triangleVertices
+              triangleEdges endpoints))
+              (lam (triangle : (Fin triangleCount))
+                (spernerThreeTermSumCongruence
+                  (SpernerMarkedIndicator
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (triangleVertices triangle) spernerCornerZero))
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (triangleVertices triangle) spernerCornerOne)))
+                  (SpernerMarkedIndicator
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (triangleVertices triangle) spernerCornerOne))
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (triangleVertices triangle) spernerCornerTwo)))
+                  (SpernerMarkedIndicator
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (triangleVertices triangle) spernerCornerTwo))
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (triangleVertices triangle) spernerCornerZero)))
+                  (SpernerMarkedIndicator
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (endpoints (app (triangleEdges triangle)
+                        spernerCornerZero)) spernerEndpointZero))
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (endpoints (app (triangleEdges triangle)
+                        spernerCornerZero)) spernerEndpointOne)))
+                  (SpernerMarkedIndicator
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (endpoints (app (triangleEdges triangle)
+                        spernerCornerOne)) spernerEndpointZero))
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (endpoints (app (triangleEdges triangle)
+                        spernerCornerOne)) spernerEndpointOne)))
+                  (SpernerMarkedIndicator
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (endpoints (app (triangleEdges triangle)
+                        spernerCornerTwo)) spernerEndpointZero))
+                    (SpernerVertexColorValue vertexCount labels
+                      (app (endpoints (app (triangleEdges triangle)
+                        spernerCornerTwo)) spernerEndpointOne)))
+                  (spernerTriangleFirstSideIndicatorMatchesMeshEdge
+                    vertexCount triangleCount edgeCount labels triangleVertices
+                    triangleEdges endpoints consistent triangle)
+                  (spernerTriangleSecondSideIndicatorMatchesMeshEdge
+                    vertexCount triangleCount edgeCount labels triangleVertices
+                    triangleEdges endpoints consistent triangle)
+                  (spernerTriangleThirdSideIndicatorMatchesMeshEdge
+                    vertexCount triangleCount edgeCount labels triangleVertices
+                    triangleEdges endpoints consistent triangle)))))))))))
 )
 
 ; Count marked edges of an in-range triangle, and use zero past the range.

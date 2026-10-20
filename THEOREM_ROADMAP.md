@@ -661,10 +661,13 @@ the boundary marked-edge total is now known to be odd. The three lemmas
 `spernerTriangleThirdSideIndicatorMatchesMeshEdge` use
 `SpernerTriangleEdgeConsistency` to match each triangle-side indicator with
 the corresponding edge-endpoint indicator, including the wraparound side from
-corner two to corner zero. This establishes local triangle-to-mesh alignment;
-finite summation over triangle sides and the one-versus-two edge incidence
-accounting remain to be proved. The general Sperner theorem is still not
-proved.
+corner two to corner zero. `spernerThreeTermSumCongruence` combines these
+three local equalities, and `SpernerMeshTriangleEdgeMarkedCount` defines their
+mesh-side sum. `spernerTriangleMarkedCountEqualsMeshEdgeCount` proves for each
+triangle that its marked count equals the sum over its three mesh-edge slots.
+The remaining bridge is to sum across all triangles, group those side
+contributions by mesh edge, and use one-versus-two incidence to isolate the
+boundary contribution. The general Sperner theorem is still not proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
