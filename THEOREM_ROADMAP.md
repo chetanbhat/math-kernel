@@ -430,15 +430,16 @@ three classes. The checked projections
 `natPredicatePartition3PDecision`, `natPredicatePartition3QDecision`, and
 `natPredicatePartition3RDecision` derive a yes/no decision for each class from
 that classification, so each class can be counted with the existing finite
-prefix counter. This is the shape needed to
-split the graph vertices into neighbors, non-neighbors excluding the center,
-and the center itself. The arithmetic foundation also has `addSuccRight`,
-which proves that incrementing the right side of a natural-number sum
-increments the total; the count recursion uses this when a class count grows.
-These are checked foundations for the size argument, not yet a proof of the
-count split. The remaining Ramsey work is to prove their sizes give the
-recurrence, use these class-aware witnesses with the center-extension lemmas,
-and finish induction on both target sizes.
+prefix counter. `NatCountTriple` stores three natural-number counts, and
+`NatPredicatePartition3CountCertificate` builds those counts by following the
+same one-of-three case for each label. Its proof carries the total at every
+step; `natPredicatePartition3CountsTotal` exposes the checked result that the
+three counts add up to the prefix length. The arithmetic helper
+`addSuccRight` handles a count increase in the right-hand parts of that total.
+The next bridge is to prove each stored count agrees with
+`natPredicatePrefixCount` for its projected class decision. That will make the
+size equation directly usable with the selected-class Ramsey arguments; the
+recurrence and induction on both target sizes remain to be proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

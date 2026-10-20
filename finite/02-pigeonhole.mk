@@ -880,6 +880,207 @@
           (partition i)))))))
 )
 
+; Three natural-number counters, one for each class in a partition.
+(def NatCountTriple
+  (Type 0)
+  (Sigma (first : Nat) (Sigma (second : Nat) Nat)))
+(def natCountTriple
+  (pi (first : Nat) (pi (second : Nat) (pi (third : Nat) NatCountTriple)))
+  (lam (first : Nat) (lam (second : Nat) (lam (third : Nat)
+    (pair NatCountTriple first
+      (pair (Sigma (secondValue : Nat) Nat) second third)))))
+)
+(def natCountTripleFirst
+  (pi (counts : NatCountTriple) Nat)
+  (lam (counts : NatCountTriple) (fst counts)))
+(def natCountTripleSecond
+  (pi (counts : NatCountTriple) Nat)
+  (lam (counts : NatCountTriple) (fst (snd counts))))
+(def natCountTripleThird
+  (pi (counts : NatCountTriple) Nat)
+  (lam (counts : NatCountTriple) (snd (snd counts))))
+(def natCountTripleTotal
+  (pi (counts : NatCountTriple) Nat)
+  (lam (counts : NatCountTriple)
+    (add
+      (natCountTripleFirst counts)
+      (add (natCountTripleSecond counts) (natCountTripleThird counts))))
+)
+
+; Incrementing any one class count increments the combined total.
+(def natCountTripleIncrementFirst
+  (pi (p : Nat) (pi (q : Nat) (pi (r : Nat)
+    (Eq Nat
+      (natCountTripleTotal (natCountTriple (succ p) q r))
+      (succ (natCountTripleTotal (natCountTriple p q r)))))))
+  (lam (p : Nat) (lam (q : Nat) (lam (r : Nat)
+    (addSuccLeft p (add q r)))) )
+)
+(def natCountTripleIncrementSecond
+  (pi (p : Nat) (pi (q : Nat) (pi (r : Nat)
+    (Eq Nat
+      (natCountTripleTotal (natCountTriple p (succ q) r))
+      (succ (natCountTripleTotal (natCountTriple p q r)))))))
+  (lam (p : Nat) (lam (q : Nat) (lam (r : Nat)
+    (eqTrans Nat
+      (add p (add (succ q) r))
+      (add p (succ (add q r)))
+      (succ (add p (add q r)))
+      (addCongRight
+        (add (succ q) r) (succ (add q r)) p (addSuccLeft q r))
+      (addSuccRight p (add q r))))) )
+)
+(def natCountTripleIncrementThird
+  (pi (p : Nat) (pi (q : Nat) (pi (r : Nat)
+    (Eq Nat
+      (natCountTripleTotal (natCountTriple p q (succ r)))
+      (succ (natCountTripleTotal (natCountTriple p q r)))))))
+  (lam (p : Nat) (lam (q : Nat) (lam (r : Nat)
+    (eqTrans Nat
+      (add p (add q (succ r)))
+      (add p (succ (add q r)))
+      (succ (add p (add q r)))
+      (addCongRight
+        (add q (succ r)) (succ (add q r)) p (addSuccRight q r))
+      (addSuccRight p (add q r))))) )
+)
+
+; A certificate that the three counts sum to the prefix length.
+(def NatPredicatePartition3CountCertificate
+  (pi (P : NatPredicate) (pi (Q : NatPredicate) (pi (R : NatPredicate)
+    (pi (partition : (NatPredicatePartition3 P Q R))
+      (pi (n : Nat) (Type 0))))) )
+  (lam (P : NatPredicate) (lam (Q : NatPredicate) (lam (R : NatPredicate)
+    (lam (partition : (NatPredicatePartition3 P Q R)) (lam (n : Nat)
+      (Sigma (counts : NatCountTriple)
+        (Eq Nat (natCountTripleTotal counts) n)))))))
+)
+
+(def natPredicatePartition3CountCertificateZero
+  (pi (P : NatPredicate) (pi (Q : NatPredicate) (pi (R : NatPredicate)
+    (pi (partition : (NatPredicatePartition3 P Q R))
+      (NatPredicatePartition3CountCertificate P Q R partition zero)))))
+  (lam (P : NatPredicate) (lam (Q : NatPredicate) (lam (R : NatPredicate)
+    (lam (partition : (NatPredicatePartition3 P Q R))
+      (pair (NatPredicatePartition3CountCertificate P Q R partition zero)
+        (natCountTriple zero zero zero)
+        (refl Nat zero)))))
+) )
+
+(def natPredicatePartition3CountCertificateStep
+  (pi (P : NatPredicate) (pi (Q : NatPredicate) (pi (R : NatPredicate)
+    (pi (partition : (NatPredicatePartition3 P Q R))
+      (pi (k : Nat)
+        (pi (previous :
+          (NatPredicatePartition3CountCertificate P Q R partition k))
+          (NatPredicatePartition3CountCertificate P Q R partition (succ k))))))))
+  (lam (P : NatPredicate) (lam (Q : NatPredicate) (lam (R : NatPredicate)
+    (lam (partition : (NatPredicatePartition3 P Q R))
+      (lam (k : Nat) (lam (previous :
+        (NatPredicatePartition3CountCertificate P Q R partition k))
+        (let (counts : NatCountTriple := (fst previous))
+          (sumRec
+            (lam (_choice : (Sum
+              (NatPredicatePartition3First P Q R k)
+              (Sum
+                (NatPredicatePartition3Second P Q R k)
+                (NatPredicatePartition3Third P Q R k))))
+              (NatPredicatePartition3CountCertificate P Q R partition (succ k)))
+            (lam (_first : (NatPredicatePartition3First P Q R k))
+              (let (p : Nat := (natCountTripleFirst counts))
+              (let (q : Nat := (natCountTripleSecond counts))
+              (let (r : Nat := (natCountTripleThird counts))
+                (let (next : NatCountTriple := (natCountTriple (succ p) q r))
+                  (pair
+                    (NatPredicatePartition3CountCertificate P Q R partition (succ k))
+                    next
+                    (eqTrans Nat
+                      (natCountTripleTotal next)
+                      (succ (natCountTripleTotal counts))
+                      (succ k)
+                      (natCountTripleIncrementFirst p q r)
+                      (succCong (natCountTripleTotal counts) k (snd previous)))))))) )
+            (lam (rest : (Sum
+              (NatPredicatePartition3Second P Q R k)
+              (NatPredicatePartition3Third P Q R k)))
+              (sumRec
+                (lam (_rest : (Sum
+                  (NatPredicatePartition3Second P Q R k)
+                  (NatPredicatePartition3Third P Q R k)))
+                  (NatPredicatePartition3CountCertificate P Q R partition (succ k)))
+                (lam (_second : (NatPredicatePartition3Second P Q R k))
+                  (let (p : Nat := (natCountTripleFirst counts))
+                  (let (q : Nat := (natCountTripleSecond counts))
+                  (let (r : Nat := (natCountTripleThird counts))
+                    (let (next : NatCountTriple := (natCountTriple p (succ q) r))
+                      (pair
+                        (NatPredicatePartition3CountCertificate P Q R partition (succ k))
+                        next
+                        (eqTrans Nat
+                          (natCountTripleTotal next)
+                          (succ (natCountTripleTotal counts))
+                          (succ k)
+                          (natCountTripleIncrementSecond p q r)
+                          (succCong (natCountTripleTotal counts) k (snd previous)))))))) )
+                (lam (_third : (NatPredicatePartition3Third P Q R k))
+                  (let (p : Nat := (natCountTripleFirst counts))
+                  (let (q : Nat := (natCountTripleSecond counts))
+                  (let (r : Nat := (natCountTripleThird counts))
+                    (let (next : NatCountTriple := (natCountTriple p q (succ r)))
+                      (pair
+                        (NatPredicatePartition3CountCertificate P Q R partition (succ k))
+                        next
+                        (eqTrans Nat
+                          (natCountTripleTotal next)
+                          (succ (natCountTripleTotal counts))
+                          (succ k)
+                          (natCountTripleIncrementThird p q r)
+                          (succCong (natCountTripleTotal counts) k (snd previous)))))))) )
+                rest))
+            (partition k))))))))))
+
+
+(def natPredicatePartition3CountCertificate
+  (pi (P : NatPredicate) (pi (Q : NatPredicate) (pi (R : NatPredicate)
+    (pi (partition : (NatPredicatePartition3 P Q R))
+      (pi (n : Nat)
+        (NatPredicatePartition3CountCertificate P Q R partition n))))))
+  (lam (P : NatPredicate) (lam (Q : NatPredicate) (lam (R : NatPredicate)
+    (lam (partition : (NatPredicatePartition3 P Q R)) (lam (n : Nat)
+      (natRec
+        (lam (m : Nat)
+          (NatPredicatePartition3CountCertificate P Q R partition m))
+        (natPredicatePartition3CountCertificateZero P Q R partition)
+        (lam (k : Nat) (lam (previous :
+          (NatPredicatePartition3CountCertificate P Q R partition k))
+          (natPredicatePartition3CountCertificateStep P Q R partition k previous)))
+        n)))))
+) )
+
+; The three class counts for a finite prefix.
+(def natPredicatePartition3Counts
+  (pi (P : NatPredicate) (pi (Q : NatPredicate) (pi (R : NatPredicate)
+    (pi (partition : (NatPredicatePartition3 P Q R))
+      (pi (n : Nat) NatCountTriple)))))
+  (lam (P : NatPredicate) (lam (Q : NatPredicate) (lam (R : NatPredicate)
+    (lam (partition : (NatPredicatePartition3 P Q R)) (lam (n : Nat)
+      (fst (natPredicatePartition3CountCertificate P Q R partition n)))))))
+)
+
+; The three class counts add up to the entire prefix length.
+(def natPredicatePartition3CountsTotal
+  (pi (P : NatPredicate) (pi (Q : NatPredicate) (pi (R : NatPredicate)
+    (pi (partition : (NatPredicatePartition3 P Q R))
+      (pi (n : Nat)
+        (Eq Nat
+          (natCountTripleTotal
+            (natPredicatePartition3Counts P Q R partition n))
+          n))))))
+  (lam (P : NatPredicate) (lam (Q : NatPredicate) (lam (R : NatPredicate)
+    (lam (partition : (NatPredicatePartition3 P Q R)) (lam (n : Nat)
+      (snd (natPredicatePartition3CountCertificate P Q R partition n)))))))
+)
+
 ; Decide whether a label satisfies the complementary predicate.
 (def natPredicateComplementDecisionCase
   (pi (P : NatPredicate) (pi (i : Nat)
