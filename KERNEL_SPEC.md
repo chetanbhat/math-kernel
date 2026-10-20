@@ -187,6 +187,9 @@ equality goals. Equality is reduced to two order goals and closed with the
 existing checked `leAntisymm` theorem. It normalizes `Lt a b` to
 `Le (succ a) b`, then searches up to 64 visible
 local facts and closed numeric comparisons between their endpoints for a path.
+It also lifts a visible fact `Le b c` to `Le (add b a) (add c a)` through the
+existing checked `leAddLeftMono` theorem whenever these terms occur among the
+goal or context endpoints.
 Numeric edges are introduced as local propositions proved by `norm_num`, and
 the path is composed with checked `leTrans` applications. The graph is bounded
 to 130 vertices and 4096 edges. This is a bounded fragment of

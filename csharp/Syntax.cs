@@ -1061,6 +1061,8 @@ public static class Syntax
             && equality[0] is RawTerm.Atom("Eq") && equality[1] is RawTerm.Atom("Nat"))
         {
             RawTerm left = equality[2], right = equality[3];
+            if (RawTermsEqual(left, right))
+                return ElabProof(Atom("rfl"), expected, new List<string>(scope), new List<LocalFact>(facts));
             string abName = "__omega_eq_ab", baName = "__omega_eq_ba";
             while (scope.Contains(abName) || RawContainsAtom(expected, abName) || facts.Any(f => f.Name == abName)) abName += "_";
             while (scope.Contains(baName) || RawContainsAtom(expected, baName) || facts.Any(f => f.Name == baName) || baName == abName) baName += "_";
@@ -1096,7 +1098,7 @@ public static class Syntax
             RawTerm normalizedProof = new RawTerm.Seq([Atom("change"), normalizedGoal, Atom("omega")]);
             return ElabProof(normalizedProof, expected, new List<string>(scope), new List<LocalFact>(facts));
         }
-        var edges = new List<(RawTerm From, RawTerm To, string? Proof)>();
+        var edges = new List<(RawTerm From, RawTerm To, string? Proof, RawTerm? ProofTerm)>();
         foreach (LocalFact fact in facts.AsEnumerable().Reverse())
         {
             if (edges.Count >= 64) break;
@@ -1108,7 +1110,34 @@ public static class Syntax
             if (!visible || fact.RawType is null) continue;
             var endpoints = OrderEndpoints(fact.RawType);
             if (endpoints is null) continue;
-            edges.Add((endpoints.Value.Left, endpoints.Value.Right, fact.Name));
+            RawTerm factLeft = endpoints.Value.Left, factRight = endpoints.Value.Right;
+            edges.Add((factLeft, factRight, fact.Name, null));
+        }
+        int baseEdgeCount = edges.Count;
+        var additiveCandidates = new List<RawTerm> { goalEndpoints.Value.Left, goalEndpoints.Value.Right };
+        foreach (var edge in edges.Take(baseEdgeCount))
+        {
+            if (!additiveCandidates.Any(node => RawTermsEqual(node, edge.From))) additiveCandidates.Add(edge.From);
+            if (!additiveCandidates.Any(node => RawTermsEqual(node, edge.To))) additiveCandidates.Add(edge.To);
+        }
+        for (int edgeIndex = 0; edgeIndex < baseEdgeCount; edgeIndex++)
+        {
+            if (edges.Count >= 1024) break;
+            var edge = edges[edgeIndex];
+            if (edge.Proof is not string factName) continue;
+            foreach (RawTerm candidate in additiveCandidates)
+            {
+                if (edges.Count >= 1024) break;
+                var addition = RawBinaryArgs(candidate);
+                if (addition is null || addition.Value.Head is not RawTerm.Atom("add")
+                    || !RawTermsEqual(addition.Value.Left, edge.From)) continue;
+                RawTerm derivedRight = new RawTerm.Seq([Atom("app"),
+                    new RawTerm.Seq([Atom("app"), Atom("add"), edge.To]), addition.Value.Right]);
+                RawTerm proof = new[] { edge.From, edge.To, addition.Value.Right, Atom(factName) }
+                    .Aggregate(Atom("leAddLeftMono"), (function, argument) =>
+                        new RawTerm.Seq([Atom("app"), function, argument]));
+                edges.Add((candidate, derivedRight, null, proof));
+            }
         }
         var nodes = new List<RawTerm> { goalEndpoints.Value.Left, goalEndpoints.Value.Right };
         foreach (var edge in edges)
@@ -1122,7 +1151,7 @@ public static class Syntax
             for (int i = 0; i < nodes.Count && edges.Count < 4096; i++)
                 for (int j = 0; j < nodes.Count && edges.Count < 4096; j++)
                     if (constants[i] is ulong left && constants[j] is ulong right && left <= right)
-                        edges.Add((nodes[i], nodes[j], null));
+                        edges.Add((nodes[i], nodes[j], null, null));
         }
         int start = nodes.FindIndex(node => RawTermsEqual(node, goalEndpoints.Value.Left));
         int finish = nodes.FindIndex(node => RawTermsEqual(node, goalEndpoints.Value.Right));
@@ -1163,6 +1192,7 @@ public static class Syntax
                 {
                     var edge = edges[path[pathIndex]];
                     if (edge.Proof is string factName) edgeProofs[pathIndex] = Atom(factName);
+                    else if (edge.ProofTerm is RawTerm proofTerm) edgeProofs[pathIndex] = proofTerm;
                     else
                     {
                         string local = $"__omega_gap_{pathIndex}";

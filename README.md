@@ -99,7 +99,8 @@ elaboration, and the kernel never sees them again.
   `intro`, Nat induction and cases, reflexivity, equality symmetry, and
   transitivity and equality `calc` chains, relational `calc` chains using an
   explicit transitivity theorem, bounded `(omega)` composition of Nat order
-  facts and closed numeric gaps (including equality from two order bounds),
+  facts, closed numeric gaps, and right-addition monotonicity (including
+  equality from two order bounds),
   and bounded `(norm_num)` certificates for
   closed Nat equality, order, and quotient-based divisibility goals over
   addition, multiplication, exponentiation, and truncated subtraction. These tactics construct ordinary proof

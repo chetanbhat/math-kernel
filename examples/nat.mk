@@ -712,6 +712,7 @@
   (pi (a : Nat) (pi (b : Nat)
     (pi (hab : (app (app Le a) b))
       (pi (hba : (app (app Le b) a)) (Eq Nat a b))))))
+(check omega (Eq Nat 3 3))
 (def leZeroEq
   (pi (a : Nat) (pi (h : (app (app Le a) zero)) (Eq Nat a zero)))
   (intro (intro
@@ -763,6 +764,10 @@
 (check (app (app (app (app leAddLeftMono 2) 3) 4)
         (app (app leAddRight 2) 1))
   (app (app Le (app (app add 2) 4)) (app (app add 3) 4)))
+(check (intro (intro (intro (intro omega))))
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (h : (app (app Le b) c))
+      (app (app Le (app (app add b) a)) (app (app add c) a)))))))
 (def leMulRightMono
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (hab : (app (app Le a) b))
