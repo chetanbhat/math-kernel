@@ -68,6 +68,105 @@
             (finValue n i) n (finWeakenValue n i) same)
           (finBelow n i)))))))
 
+; Turn a non-strict bound into a strict one when equality is impossible.
+(def finLeNeLt
+  (pi (a : Nat) (pi (b : Nat) (pi (bound : (Le a b))
+    (pi (different : (Not (Eq Nat a b))) (Lt a b)))))
+  (lam (a : Nat) (lam (b : Nat) (lam (bound : (Le a b))
+    (lam (different : (Not (Eq Nat a b)))
+      (sumRec
+        (lam (_case :
+          (Sum (Eq Nat (fst bound) zero)
+               (Sigma (w : Nat) (Eq Nat (fst bound) (succ w)))))
+          (Lt a b))
+        (lam (isZero : (Eq Nat (fst bound) zero))
+          (emptyRec (Lt a b)
+            (different
+              (eqTrans Nat a (add a zero) b
+                (eqSymm Nat (add a zero) a (addZeroRight a))
+                (eqTrans Nat (add a zero) (add a (fst bound)) b
+                  (eqSymm Nat (add a (fst bound)) (add a zero)
+                    (addCongRight (fst bound) zero a isZero))
+                  (snd bound))))))
+        (lam (isSucc :
+          (Sigma (w : Nat) (Eq Nat (fst bound) (succ w))))
+          (pair (Lt a b) (fst isSucc)
+            (eqTrans Nat
+              (add (succ a) (fst isSucc))
+              (add a (succ (fst isSucc))) b
+              (eqTrans Nat
+                (add (succ a) (fst isSucc))
+                (succ (add a (fst isSucc)))
+                (add a (succ (fst isSucc)))
+                (addSuccLeft a (fst isSucc))
+                (refl Nat (succ (add a (fst isSucc)))))
+              (eqTrans Nat
+                (add a (succ (fst isSucc)))
+                (add a (fst bound)) b
+                (eqSymm Nat
+                  (add a (fst bound))
+                  (add a (succ (fst isSucc)))
+                  (congr Nat Nat (lam (k : Nat) (add a k))
+                    (fst bound) (succ (fst isSucc)) (snd isSucc)))
+                (snd bound)))))
+        (natCases (fst bound))))))))
+
+; Finite indices can be compared: equal, strictly smaller, or strictly larger.
+(def finValueTrichotomy
+  (pi (n : Nat) (pi (i : (Fin n)) (pi (j : (Fin n))
+    (Sum
+      (Eq Nat (finValue n i) (finValue n j))
+      (Sum (Lt (finValue n i) (finValue n j))
+           (Lt (finValue n j) (finValue n i)))))))
+  (lam (n : Nat) (lam (i : (Fin n)) (lam (j : (Fin n))
+    (sumRec
+      (lam (_order :
+        (Sum (Le (finValue n i) (finValue n j))
+             (Lt (finValue n j) (finValue n i))))
+        (Sum
+          (Eq Nat (finValue n i) (finValue n j))
+          (Sum (Lt (finValue n i) (finValue n j))
+               (Lt (finValue n j) (finValue n i)))))
+      (lam (ordered : (Le (finValue n i) (finValue n j)))
+        (sumRec
+          (lam (_equality :
+            (Sum
+              (Eq Nat (finValue n i) (finValue n j))
+              (Not (Eq Nat (finValue n i) (finValue n j)))))
+            (Sum
+              (Eq Nat (finValue n i) (finValue n j))
+              (Sum (Lt (finValue n i) (finValue n j))
+                   (Lt (finValue n j) (finValue n i)))))
+          (lam (same : (Eq Nat (finValue n i) (finValue n j)))
+            (inl
+              (Sum
+                (Eq Nat (finValue n i) (finValue n j))
+                (Sum (Lt (finValue n i) (finValue n j))
+                     (Lt (finValue n j) (finValue n i))))
+              same))
+          (lam (different : (Not (Eq Nat (finValue n i) (finValue n j))))
+            (inr
+              (Sum
+                (Eq Nat (finValue n i) (finValue n j))
+                (Sum (Lt (finValue n i) (finValue n j))
+                     (Lt (finValue n j) (finValue n i))))
+              (inl
+                (Sum (Lt (finValue n i) (finValue n j))
+                     (Lt (finValue n j) (finValue n i)))
+                (finLeNeLt (finValue n i) (finValue n j) ordered different))))
+          (eqDec (finValue n i) (finValue n j))))
+      (lam (reverse : (Lt (finValue n j) (finValue n i)))
+        (inr
+          (Sum
+            (Eq Nat (finValue n i) (finValue n j))
+            (Sum (Lt (finValue n i) (finValue n j))
+                 (Lt (finValue n j) (finValue n i))))
+          (inr
+            (Sum (Lt (finValue n i) (finValue n j))
+                 (Lt (finValue n j) (finValue n i)))
+            reverse)))
+      (leOrGt (finValue n i) (finValue n j)))))))
+
 (def FinFunction
   (pi (n : Nat) (pi (A : (Type 0)) (Type 0)))
   (lam (n : Nat) (lam (A : (Type 0)) (pi (i : (Fin n)) A))))

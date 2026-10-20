@@ -127,5 +127,8 @@ that split to extend a property from every earlier index plus the final value
 to every index below `n+1`. `finLast` constructs the final index,
 `finWeaken` carries an earlier index into the larger finite type, and checked
 lemmas say weakening preserves values, is injective on values, and never
-produces the last index. Rust and C# both check the generated standalone
-example. The next milestone is finite pigeonhole reasoning.
+produces the last index. `finValueTrichotomy` compares any two indices and
+proves their values are equal, ordered the first way, or ordered the other
+way. Rust and C# both check the generated standalone example. These order
+facts are prerequisites for finite pigeonhole reasoning; the general
+pigeonhole theorem is still open.
