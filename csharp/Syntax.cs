@@ -1108,8 +1108,10 @@ public static class Syntax
         var strictMulFacts = new List<(RawTerm From, RawTerm To, string Proof)>();
         var positiveMultipliers = new List<(RawTerm Multiplier, string Proof)>();
         bool hasMulLtMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "mulLtMono");
+        bool hasMulLtRightMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "mulLtRightMono");
         bool hasLtAddLeftMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "ltAddLeftMono");
         bool hasLtAddRightMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "ltAddRightMono");
+        bool hasLeAddRight = facts.Any(fact => fact.Depth == 0 && fact.Name == "leAddRight");
         foreach (LocalFact fact in facts.AsEnumerable().Reverse())
         {
             if (edges.Count >= 64) break;
@@ -1173,16 +1175,21 @@ public static class Syntax
                 }
             }
         }
-        if (hasMulLtMono)
+        if (hasMulLtMono || hasMulLtRightMono)
         foreach (var strictFact in strictMulFacts)
         foreach (var positive in positiveMultipliers)
+        foreach (bool rightMultiplier in new[] { false, true })
         foreach (bool applicationSyntax in new[] { false, true })
         {
+            if ((rightMultiplier && !hasMulLtRightMono) || (!rightMultiplier && !hasMulLtMono)) continue;
+            string lemma = rightMultiplier ? "mulLtRightMono" : "mulLtMono";
             RawTerm Multiply(RawTerm left, RawTerm right) => applicationSyntax
                 ? new RawTerm.Seq([Atom("app"), new RawTerm.Seq([Atom("app"), Atom("mul"), left]), right])
                 : new RawTerm.Seq([Atom("mul"), left, right]);
-            RawTerm derivedFrom = new RawTerm.Seq([Atom("succ"), Multiply(positive.Multiplier, strictFact.From)]);
-            RawTerm derivedTo = Multiply(positive.Multiplier, strictFact.To);
+            RawTerm derivedFrom = new RawTerm.Seq([Atom("succ"), rightMultiplier
+                ? Multiply(strictFact.From, positive.Multiplier) : Multiply(positive.Multiplier, strictFact.From)]);
+            RawTerm derivedTo = rightMultiplier
+                ? Multiply(strictFact.To, positive.Multiplier) : Multiply(positive.Multiplier, strictFact.To);
             int needed = (generatedNodes.Any(node => RawTermsEqual(node, derivedFrom)) ? 0 : 1)
                 + (generatedNodes.Any(node => RawTermsEqual(node, derivedTo)) ? 0 : 1);
             if (generatedNodes.Count + needed > 130) continue;
@@ -1190,7 +1197,7 @@ public static class Syntax
             if (!generatedNodes.Any(node => RawTermsEqual(node, derivedTo))) generatedNodes.Add(derivedTo);
             RawTerm proof = new[] { strictFact.From, strictFact.To, positive.Multiplier,
                     Atom(positive.Proof), Atom(strictFact.Proof) }
-                .Aggregate(Atom("mulLtMono"), (function, argument) =>
+                .Aggregate(Atom(lemma), (function, argument) =>
                     new RawTerm.Seq([Atom("app"), function, argument]));
             edges.Add((derivedFrom, derivedTo, null, proof));
         }
@@ -1487,6 +1494,24 @@ public static class Syntax
                     new RawTerm.Seq([Atom("app"), Atom("leAddComm"), from]), addition.Value.Left]);
             else continue;
             edges.Add((from, to, null, proof));
+        }
+        if (hasLeAddRight)
+        {
+            RawTerm[] bridgeSources = edges.Select(edge => edge.From)
+                .Where(from => from is RawTerm.Seq(var items) && items.Length == 2 && items[0] is RawTerm.Atom("succ"))
+                .Select(from => ((RawTerm.Seq)from).Items[1]).Distinct().ToArray();
+            foreach (RawTerm source in bridgeSources)
+            {
+                if (edges.Count >= 1024) break;
+                RawTerm target = new RawTerm.Seq([Atom("succ"), source]);
+                int needed = (generatedNodes.Any(node => RawTermsEqual(node, source)) ? 0 : 1)
+                    + (generatedNodes.Any(node => RawTermsEqual(node, target)) ? 0 : 1);
+                if (generatedNodes.Count + needed > 130) continue;
+                if (!generatedNodes.Any(node => RawTermsEqual(node, source))) generatedNodes.Add(source);
+                if (!generatedNodes.Any(node => RawTermsEqual(node, target))) generatedNodes.Add(target);
+                RawTerm proof = new RawTerm.Seq([Atom("app"), new RawTerm.Seq([Atom("app"), Atom("leAddRight"), source]), Atom("1")]);
+                edges.Add((source, target, null, proof));
+            }
         }
         var nodes = new List<RawTerm> { goalEndpoints.Value.Left, goalEndpoints.Value.Right };
         foreach (var edge in edges)

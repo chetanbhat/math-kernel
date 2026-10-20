@@ -1540,6 +1540,7 @@ fn elab_omega_proof(
         let mut strict_mul_facts = Vec::new();
         let mut positive_multipliers = Vec::new();
         let has_mul_lt_mono = facts.iter().any(|fact| fact.depth == 0 && fact.name == "mulLtMono");
+        let has_mul_lt_right_mono = facts.iter().any(|fact| fact.depth == 0 && fact.name == "mulLtRightMono");
         let has_lt_add_left_mono = facts.iter().any(|fact| fact.depth == 0 && fact.name == "ltAddLeftMono");
         let has_lt_add_right_mono = facts.iter().any(|fact| fact.depth == 0 && fact.name == "ltAddRightMono");
         for fact in facts.iter().rev() {
@@ -1602,23 +1603,29 @@ fn elab_omega_proof(
                 }
             }
         }
-        if has_mul_lt_mono {
+        if has_mul_lt_mono || has_mul_lt_right_mono {
             for (from, to, strict_proof) in &strict_mul_facts {
                 for (multiplier, positive_proof) in &positive_multipliers {
-                    for application_syntax in [false, true] {
-                        let multiply = |left: RawTerm, right: RawTerm| if application_syntax {
-                            RawTerm::List(vec![atom("app"), RawTerm::List(vec![atom("app"), atom("mul"), left]), right])
-                        } else { RawTerm::List(vec![atom("mul"), left, right]) };
-                        let derived_from = RawTerm::List(vec![atom("succ"), multiply(multiplier.clone(), from.clone())]);
-                        let derived_to = multiply(multiplier.clone(), to.clone());
-                        let needed = usize::from(!generated_nodes.contains(&derived_from)) + usize::from(!generated_nodes.contains(&derived_to));
-                        if generated_nodes.len() + needed > 130 { continue; }
-                        if !generated_nodes.contains(&derived_from) { generated_nodes.push(derived_from.clone()); }
-                        if !generated_nodes.contains(&derived_to) { generated_nodes.push(derived_to.clone()); }
-                        let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
-                        let proof = [from.clone(), to.clone(), multiplier.clone(), atom(positive_proof), atom(strict_proof)]
-                            .into_iter().fold(atom("mulLtMono"), app);
-                        edges.push((derived_from, derived_to, None, Some(proof)));
+                    for (right_multiplier, lemma) in [(false, "mulLtMono"), (true, "mulLtRightMono")] {
+                        if (right_multiplier && !has_mul_lt_right_mono) || (!right_multiplier && !has_mul_lt_mono) { continue; }
+                        for application_syntax in [false, true] {
+                            let multiply = |left: RawTerm, right: RawTerm| if application_syntax {
+                                RawTerm::List(vec![atom("app"), RawTerm::List(vec![atom("app"), atom("mul"), left]), right])
+                            } else { RawTerm::List(vec![atom("mul"), left, right]) };
+                            let (derived_from, derived_to) = if right_multiplier {
+                                (RawTerm::List(vec![atom("succ"), multiply(from.clone(), multiplier.clone())]), multiply(to.clone(), multiplier.clone()))
+                            } else {
+                                (RawTerm::List(vec![atom("succ"), multiply(multiplier.clone(), from.clone())]), multiply(multiplier.clone(), to.clone()))
+                            };
+                            let needed = usize::from(!generated_nodes.contains(&derived_from)) + usize::from(!generated_nodes.contains(&derived_to));
+                            if generated_nodes.len() + needed > 130 { continue; }
+                            if !generated_nodes.contains(&derived_from) { generated_nodes.push(derived_from.clone()); }
+                            if !generated_nodes.contains(&derived_to) { generated_nodes.push(derived_to.clone()); }
+                            let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+                            let proof = [from.clone(), to.clone(), multiplier.clone(), atom(positive_proof), atom(strict_proof)]
+                                .into_iter().fold(atom(lemma), app);
+                            edges.push((derived_from, derived_to, None, Some(proof)));
+                        }
                     }
                 }
             }
@@ -1870,6 +1877,23 @@ fn elab_omega_proof(
                     app(app(atom("leAddComm"), from.clone()), left.clone())
                 } else { continue; };
                 edges.push((from.clone(), to.clone(), None, Some(proof)));
+            }
+        }
+        if facts.iter().any(|fact| fact.depth == 0 && fact.name == "leAddRight") {
+            let bridge_sources: Vec<_> = edges.iter().filter_map(|(from, _, _, _)| match from {
+                RawTerm::List(items) if items.len() == 2 && items[0] == atom("succ") => Some(items[1].clone()),
+                _ => None,
+            }).collect();
+            for source in bridge_sources {
+                if edges.len() >= 1024 { break; }
+                let target = RawTerm::List(vec![atom("succ"), source.clone()]);
+                let needed = usize::from(!generated_nodes.contains(&source)) + usize::from(!generated_nodes.contains(&target));
+                if generated_nodes.len() + needed > 130 { continue; }
+                if !generated_nodes.contains(&source) { generated_nodes.push(source.clone()); }
+                if !generated_nodes.contains(&target) { generated_nodes.push(target.clone()); }
+                let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+                let proof = app(app(atom("leAddRight"), source.clone()), atom("1"));
+                edges.push((source, target, None, Some(proof)));
             }
         }
         let mut nodes = vec![goal_left.clone(), goal_right.clone()];
@@ -5201,6 +5225,8 @@ mod tests {
         assert!(elaborate_source(&false_strict_multiplication).is_err());
         let false_mixed_product = format!("{prime_arithmetic}\n(check (intro (intro (intro (intro (intro (intro (intro omega))))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (hab : (Le a b)) (pi (hcd : (Lt c d)) (pi (positive : (Le 1 b)) (Lt (mul b d) (mul a c)))))))))");
         assert!(elaborate_source(&false_mixed_product).is_err());
+        let false_strict_product = format!("{prime_arithmetic}\n(check (intro (intro (intro (intro (intro (intro (intro (intro omega)))))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (hab : (Lt a b)) (pi (hcd : (Lt c d)) (pi (positiveB : (Le 1 b)) (pi (positiveC : (Le 1 c)) (Lt (mul b d) (mul a c))))))))))");
+        assert!(elaborate_source(&false_strict_product).is_err());
         let false_commuted_additive_reverse = format!("{source}\n(check (intro (intro omega)) (pi (a : Nat) (pi (b : Nat) (app (app Le (app (app add b) a)) a))))");
         assert!(elaborate_source(&false_commuted_additive_reverse).is_err());
         let false_zero_reverse = format!("{source}\n(check omega (app (app Le 1) 0))");

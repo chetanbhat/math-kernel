@@ -207,10 +207,10 @@ with checked `lePred` applications. Both directions are bounded to eight layers.
 Visible strict-order facts also lift through a matching common left or right
 summand using the checked `ltAddLeftMono` and `ltAddRightMono` theorems when
 both endpoints occur in the goal or context.
-When the checked `mulLtMono` theorem is available, `omega` also lifts a strict
-fact through a visible multiplier with a local `Le 1 c` positivity bound;
-the strict result is still emitted only when both multiplied endpoints occur
-among the goal or context.
+When checked strict multiplication monotonicity theorems are available,
+`omega` lifts a strict fact through a visible left or right multiplier with a
+local `Le 1 c` positivity bound. It adds `Le c (succ c)` bridges from checked
+`leAddRight` applications so consecutive strict edges can compose.
 Checked monotonicity certificates can introduce bounded intermediate graph
 vertices and then lift those edges through successors. This allows mixed
 strict and non-strict product bounds to compose even when the intermediate

@@ -1024,7 +1024,17 @@
                       ring
                       (mulCongRight (add (succ a) (fst ab)) b c (snd ab)))))))))))))
 
+(def mulLtRightMono
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (positive : (Le 1 c)) (pi (h : (Lt a b)) (Lt (mul a c) (mul b c)))))))
+  (intro (intro (intro (intro (intro
+    (rw
+      ((Eq Nat (mul a c) (mul c a)) (apply mulComm a c))
+      ((Eq Nat (mul b c) (mul c b)) (apply mulComm b c))
+      (apply mulLtMono a b c positive h))))))))
+
 ; `omega` lifts a strict bound through a visible positive multiplier.
+(check (app (app leAddRight 3) 1) (Le 3 (succ 3)))
 (check (intro (intro (intro (intro (intro omega)))))
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (positive : (Le 1 c)) (pi (h : (Lt a b))
@@ -1035,6 +1045,11 @@
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat)
     (pi (hab : (Le a b)) (pi (hcd : (Lt c d)) (pi (positive : (Le 1 b))
       (Lt (mul a c) (mul b d))))))))))
+(check (intro (intro (intro (intro (intro (intro (intro (intro omega))))))))
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat)
+    (pi (hab : (Lt a b)) (pi (hcd : (Lt c d))
+      (pi (positiveB : (Le 1 b)) (pi (positiveC : (Le 1 c))
+        (Lt (mul a c) (mul b d)))))))))))
 
 ; Cancel a positive multiplier in a non-strict order comparison.
 (def mulLeCancel
