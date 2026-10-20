@@ -44,7 +44,9 @@ statement has small counterexamples or degeneracies.
 
 **Contract:** For positive integers `r` and `s`, there is an `N` such that
 every simple undirected graph on `N` vertices has an `r`-clique or an
-`s`-independent set. The proof will use induction on `r` and `s`, together
+`s`-independent set. In the constructive kernel, the finite graph input also
+carries a decision for each pair of vertices, represented by
+`GraphAdjacencyDecision`. The proof will use induction on `r` and `s`, together
 with finite pigeonhole reasoning.
 
 **Prerequisites:** finite vertex sets, symmetric irreflexive adjacency,
@@ -445,9 +447,16 @@ including `natPredicatePartition3FirstCountMatchesPrefix`,
 `natPredicatePartition3SecondCountMatchesPrefix`, and
 `natPredicatePartition3ThirdCountMatchesPrefix`. The theorem
 `natPredicatePartition3PrefixCountsTotal` restates the certificate equation
-using the three ordinary class counters. This completes the counting bridge
-for the current partition representation; the Ramsey recurrence and induction
-on both target sizes remain to be proved.
+using the three ordinary class counters. For Ramsey, `finiteRamseyBound` now
+defines a recursive upper bound and `finiteRamseyBoundStep` checks its
+two-variable recurrence. `graphCenterHasLargeSides` handles unequal neighbor
+and non-neighbor thresholds; `graphValuePredicateSelectionRestrict` trims a
+large class to the exact recursive size. `graphRamseyNeighborBranch` and
+`graphRamseyNonedgeBranch` transfer the recursive clique or independent-set
+result, extending it by the center when appropriate.
+`graphRamseyCenterStep` now combines these branches with the finite counting
+argument. The full induction over both targets and the final
+`FiniteRamseyStatement` theorem remain to be proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

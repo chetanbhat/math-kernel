@@ -90,6 +90,19 @@
 ; a <= a.
 (def leRefl (pi (a : Nat) (Le a a)) (lam (a : Nat) (pair (Le a a) zero (refl Nat a))))
 
+; Every natural number is at most its successor.
+(def leSelfSucc
+  (pi (a : Nat) (Le a (succ a)))
+  (lam (a : Nat)
+    (pair (Le a (succ a)) (succ zero)
+      (eqTrans Nat
+        (add a (succ zero))
+        (succ (add a zero))
+        (succ a)
+        (addSuccRight a zero)
+        (succCong (add a zero) a (addZeroRight a)))))
+)
+
 ; 0 <= b.
 (def zeroLe (pi (b : Nat) (Le zero b)) (lam (b : Nat) (pair (Le zero b) b (addZeroLeft b))))
 

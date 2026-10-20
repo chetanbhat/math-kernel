@@ -121,7 +121,8 @@
         (Sigma (N : Nat)
           (pi (G : (GraphAdjacency N))
             (pi (simple : (GraphSimple N G))
-              (GraphRamseyConclusion N G simple r s))))))))
+              (pi (decision : (GraphAdjacencyDecision N G))
+                (GraphRamseyConclusion N G simple r s)))))))))
 )
 
 
@@ -901,6 +902,23 @@
             leftMap rightMap choice))))))))
 )
 
+; The same checked eliminator for data-valued sums, such as graph witnesses.
+(def graphMapTypeSum
+  (pi (A : (Type 0)) (pi (B : (Type 0))
+    (pi (C : (Type 0)) (pi (D : (Type 0))
+      (pi (leftMap : (pi (a : A) (Sum C D)))
+        (pi (rightMap : (pi (b : B) (Sum C D)))
+          (pi (choice : (Sum A B)) (Sum C D))))))))
+  (lam (A : (Type 0)) (lam (B : (Type 0))
+    (lam (C : (Type 0)) (lam (D : (Type 0))
+      (lam (leftMap : (pi (a : A) (Sum C D)))
+        (lam (rightMap : (pi (b : B) (Sum C D)))
+          (lam (choice : (Sum A B))
+            (sumRec
+              (lam (_ : (Sum A B)) (Sum C D))
+              leftMap rightMap choice))))))))
+)
+
 ; A selected graph inherits decisions for all its finite edges.
 (def graphValueSelectionInducedDecision
   (pi (m : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
@@ -912,7 +930,7 @@
     (lam (decision : (GraphAdjacencyDecision n G))
       (lam (selection : (GraphValueSelection m n))
         (lam (a : (Fin m)) (lam (b : (Fin m))
-          (graphMapSum
+(graphMapSum
             (G
               (finValue n (graphValueSelectionFunction m n selection a))
               (finValue n (graphValueSelectionFunction m n selection b)))
@@ -1267,6 +1285,16 @@
         (pi (i : (Fin k))
           (P (finValue n
             (graphValueSelectionFunction k n (fst independent) i)))))))))
+)
+
+; The recursive Ramsey proof keeps value-respecting witnesses until its final boundary.
+(def GraphValueRamseyConclusion
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G))
+      (pi (r : Nat) (pi (s : Nat) (Type 0))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (simple : (GraphSimple n G)) (lam (r : Nat) (lam (s : Nat)
+      (Sum (GraphValueClique n G r) (GraphValueIndependentSet n G s)))))))
 )
 
 
@@ -3619,3 +3647,373 @@
               (lam (i : (Fin r))
                 (app (snd (snd chosen)) (finEmbed r k bound i))))))))))))
 )
+
+; Forget numeric-value bookkeeping when a value-respecting clique is complete.
+(def graphValueCliqueForget
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (k : Nat)
+    (pi (clique : (GraphValueClique n G k)) (GraphClique n G k)))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (k : Nat)
+    (lam (clique : (GraphValueClique n G k))
+      (pair (GraphClique n G k)
+        (lam (i : (Fin k))
+          (graphValueSelectionFunction k n (fst clique) i))
+        (pair
+          (Sigma (injective : (FinInjective k n
+            (graphValueSelectionFunction k n (fst clique))))
+            (pi (i : (Fin k)) (pi (j : (Fin k))
+              (pi (different : (Not (Eq Nat
+                (finValue k i) (finValue k j))))
+                (G
+                  (finValue n (graphValueSelectionFunction k n
+                    (fst clique) i))
+                  (finValue n (graphValueSelectionFunction k n
+                    (fst clique) j)))))))
+          (fst (snd clique))
+          (snd (snd clique))))))))
+)
+
+; Forget numeric-value bookkeeping when a value-respecting independent set is complete.
+(def graphValueIndependentForget
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (k : Nat)
+    (pi (independent : (GraphValueIndependentSet n G k))
+      (GraphIndependentSet n G k)))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (k : Nat)
+    (lam (independent : (GraphValueIndependentSet n G k))
+      (pair (GraphIndependentSet n G k)
+        (lam (i : (Fin k))
+          (graphValueSelectionFunction k n (fst independent) i))
+        (pair
+          (Sigma (injective : (FinInjective k n
+            (graphValueSelectionFunction k n (fst independent))))
+            (pi (i : (Fin k)) (pi (j : (Fin k))
+              (pi (different : (Not (Eq Nat
+                (finValue k i) (finValue k j))))
+                (Not (G
+                  (finValue n (graphValueSelectionFunction k n
+                    (fst independent) i))
+                  (finValue n (graphValueSelectionFunction k n
+                    (fst independent) j))))))))
+          (fst (snd independent))
+          (snd (snd independent))))))))
+)
+
+; A predicate clique of neighbors is a clique in the neighborhood relation.
+(def graphValuePredicateCliqueToNeighborhood
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (center : (Fin (succ m))) (pi (k : Nat)
+      (pi (chosen : (GraphValuePredicateClique (succ m) G
+        (GraphCenterNeighborPredicate m G center) k))
+        (GraphNeighborhoodClique (succ m) G center k))))))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (center : (Fin (succ m))) (lam (k : Nat)
+      (lam (chosen : (GraphValuePredicateClique (succ m) G
+        (GraphCenterNeighborPredicate m G center) k))
+        (let (clique : (GraphValueClique (succ m) G k) := (fst chosen))
+          (pair (GraphNeighborhoodClique (succ m) G center k)
+            (pair (GraphValueClique (succ m)
+              (GraphNeighborhoodAdjacency (succ m) G center) k)
+              (fst clique)
+              (pair
+                (Sigma (injective : (FinInjective k (succ m)
+                  (graphValueSelectionFunction k (succ m) (fst clique))))
+                  (pi (i : (Fin k)) (pi (j : (Fin k))
+                    (pi (different : (Not (Eq Nat
+                      (finValue k i) (finValue k j))))
+                      (GraphNeighborhoodAdjacency (succ m) G center
+                        (finValue (succ m)
+                          (graphValueSelectionFunction k (succ m)
+                            (fst clique) i))
+                        (finValue (succ m)
+                          (graphValueSelectionFunction k (succ m)
+                            (fst clique) j)))))))
+                (fst (snd clique))
+                (lam (i : (Fin k)) (lam (j : (Fin k))
+                  (lam (different : (Not (Eq Nat
+                    (finValue k i) (finValue k j))))
+                    (pair (GraphNeighborhoodAdjacency (succ m) G center
+                      (finValue (succ m)
+                        (graphValueSelectionFunction k (succ m)
+                          (fst clique) i))
+                      (finValue (succ m)
+                        (graphValueSelectionFunction k (succ m)
+                          (fst clique) j)))
+                      (app (app (app (snd (snd clique)) i) j) different)
+                      (pair (And
+                        (G (finValue (succ m) center)
+                          (finValue (succ m)
+                            (graphValueSelectionFunction k (succ m)
+                              (fst clique) i)))
+                        (G (finValue (succ m) center)
+                          (finValue (succ m)
+                            (graphValueSelectionFunction k (succ m)
+                              (fst clique) j))))
+                        (graphTransportProp
+                          (GraphCenterNeighborPredicate m G center
+                            (finValue (succ m)
+                              (graphValueSelectionFunction k (succ m)
+                                (fst clique) i)))
+                          (G (finValue (succ m) center)
+                            (finValue (succ m)
+                              (graphValueSelectionFunction k (succ m)
+                                (fst clique) i)))
+                          (graphCenterNeighborPredicateValue m G center
+                            (graphValueSelectionFunction k (succ m)
+                              (fst clique) i))
+                          (app (snd chosen) i))
+                        (graphTransportProp
+                          (GraphCenterNeighborPredicate m G center
+                            (finValue (succ m)
+                              (graphValueSelectionFunction k (succ m)
+                                (fst clique) j)))
+                          (G (finValue (succ m) center)
+                            (finValue (succ m)
+                              (graphValueSelectionFunction k (succ m)
+                                (fst clique) j)))
+                          (graphCenterNeighborPredicateValue m G center
+                            (graphValueSelectionFunction k (succ m)
+                              (fst clique) j))
+                          (app (snd chosen) j)))))))))
+            (lam (i : (Fin k))
+              (graphTransportProp
+                (GraphCenterNeighborPredicate m G center
+                  (finValue (succ m)
+                    (graphValueSelectionFunction k (succ m)
+                      (fst clique) i)))
+                (GraphNeighborhoodVertex (succ m) G center
+                  (graphValueSelectionFunction k (succ m) (fst clique) i))
+                (graphCenterNeighborPredicateValue m G center
+                  (graphValueSelectionFunction k (succ m) (fst clique) i))
+                (app (snd chosen) i))))))))))
+)
+
+; Recursive results in a selected neighbor class either extend or transfer.
+(def graphRamseyNeighborBranch
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (simple : (GraphSimple (succ m) G))
+      (pi (center : (Fin (succ m))) (pi (k : Nat)
+        (pi (selection : (GraphValuePredicateSelection k m
+          (GraphCenterNeighborPredicate m G center)))
+          (pi (r : Nat) (pi (s : Nat)
+            (pi (result : (GraphValueRamseyConclusion k
+              (graphValueSelectionInducedAdjacency k (succ m) G
+                (fst (graphValuePredicateSelectionWeaken k m
+                  (GraphCenterNeighborPredicate m G center) selection)))
+              (graphValueSelectionInducedSimple k (succ m) G simple
+                (fst (graphValuePredicateSelectionWeaken k m
+                  (GraphCenterNeighborPredicate m G center) selection)))
+              r (succ s)))
+              (GraphValueRamseyConclusion (succ m) G simple (succ r) (succ s)))))))))))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (simple : (GraphSimple (succ m) G))
+      (lam (center : (Fin (succ m))) (lam (k : Nat)
+        (lam (selection : (GraphValuePredicateSelection k m
+          (GraphCenterNeighborPredicate m G center)))
+          (lam (r : Nat) (lam (s : Nat)
+            (lam (result : (GraphValueRamseyConclusion k
+              (graphValueSelectionInducedAdjacency k (succ m) G
+                (fst (graphValuePredicateSelectionWeaken k m
+                  (GraphCenterNeighborPredicate m G center) selection)))
+              (graphValueSelectionInducedSimple k (succ m) G simple
+                (fst (graphValuePredicateSelectionWeaken k m
+                  (GraphCenterNeighborPredicate m G center) selection)))
+              r (succ s)))
+              (let (lifted : (GraphValuePredicateSelection k (succ m)
+                (GraphCenterNeighborPredicate m G center)) :=
+                (graphValuePredicateSelectionWeaken k m
+                  (GraphCenterNeighborPredicate m G center) selection))
+(graphMapTypeSum
+                  (GraphValueClique k
+                    (graphValueSelectionInducedAdjacency k (succ m) G
+                      (fst lifted)) r)
+                  (GraphValueIndependentSet k
+                    (graphValueSelectionInducedAdjacency k (succ m) G
+                      (fst lifted)) (succ s))
+                  (GraphValueClique (succ m) G (succ r))
+                  (GraphValueIndependentSet (succ m) G (succ s))
+                  (lam (clique : (GraphValueClique k
+                    (graphValueSelectionInducedAdjacency k (succ m) G
+                      (fst lifted)) r))
+                    (inl (Sum (GraphValueClique (succ m) G (succ r))
+                      (GraphValueIndependentSet (succ m) G (succ s)))
+                      (graphNeighborhoodCliqueExtendCenter (succ m) G
+                          simple center r
+                          (graphValuePredicateCliqueToNeighborhood m G center r
+                            (graphValuePredicateSelectionInducedCliqueMap
+                              k (succ m) G
+                              (GraphCenterNeighborPredicate m G center)
+                              lifted r clique)))))
+                  (lam (independent : (GraphValueIndependentSet k
+                    (graphValueSelectionInducedAdjacency k (succ m) G
+                      (fst lifted)) (succ s)))
+                    (inr (Sum (GraphValueClique (succ m) G (succ r))
+                      (GraphValueIndependentSet (succ m) G (succ s)))
+                      (graphValueSelectionInducedIndependentMap
+                          k (succ m) G (fst lifted) (fst (snd lifted))
+                          (succ s) independent)))
+                  result)))))))))))
+)
+
+; Recursive results in a selected non-neighbor class either transfer or extend.
+(def graphRamseyNonedgeBranch
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (simple : (GraphSimple (succ m) G))
+      (pi (decision : (GraphAdjacencyDecision (succ m) G))
+        (pi (center : (Fin (succ m))) (pi (k : Nat)
+          (pi (selection : (GraphValuePredicateSelection k m
+            (lam (label : Nat)
+              (Not (GraphCenterNeighborPredicate m G (finLast m) label)))))
+            (pi (r : Nat) (pi (s : Nat)
+              (pi (result : (GraphValueRamseyConclusion k
+                (graphValueSelectionInducedAdjacency k (succ m) G
+                  (fst (graphValuePredicateSelectionWeaken k m
+                    (lam (label : Nat)
+                      (Not (GraphCenterNeighborPredicate m G (finLast m) label)))
+                    selection)))
+                (graphValueSelectionInducedSimple k (succ m) G simple
+                  (fst (graphValuePredicateSelectionWeaken k m
+                    (lam (label : Nat)
+                      (Not (GraphCenterNeighborPredicate m G (finLast m) label)))
+                    selection)))
+                (succ r) s))
+                (GraphValueRamseyConclusion (succ m) G simple
+                  (succ r) (succ s))))))))))))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (simple : (GraphSimple (succ m) G))
+      (lam (decision : (GraphAdjacencyDecision (succ m) G))
+        (lam (center : (Fin (succ m))) (lam (k : Nat)
+          (lam (selection : (GraphValuePredicateSelection k m
+            (lam (label : Nat)
+              (Not (GraphCenterNeighborPredicate m G (finLast m) label)))))
+            (lam (r : Nat) (lam (s : Nat)
+              (lam (result : (GraphValueRamseyConclusion k
+                (graphValueSelectionInducedAdjacency k (succ m) G
+                  (fst (graphValuePredicateSelectionWeaken k m
+                    (lam (label : Nat)
+                      (Not (GraphCenterNeighborPredicate m G (finLast m) label)))
+                    selection)))
+                (graphValueSelectionInducedSimple k (succ m) G simple
+                  (fst (graphValuePredicateSelectionWeaken k m
+                    (lam (label : Nat)
+                      (Not (GraphCenterNeighborPredicate m G (finLast m) label)))
+                    selection)))
+                (succ r) s))
+                (let (P : NatPredicate :=
+                  (lam (label : Nat)
+                    (Not (GraphCenterNeighborPredicate m G (finLast m) label))))
+                  (let (lifted : (GraphValuePredicateSelection k (succ m) P) :=
+                    (graphValuePredicateSelectionWeaken k m P selection))
+                    (graphMapTypeSum
+                      (GraphValueClique k
+                        (graphValueSelectionInducedAdjacency k (succ m) G
+                          (fst lifted)) (succ r))
+                      (GraphValueIndependentSet k
+                        (graphValueSelectionInducedAdjacency k (succ m) G
+                          (fst lifted)) s)
+                      (GraphValueClique (succ m) G (succ r))
+                      (GraphValueIndependentSet (succ m) G (succ s))
+                      (lam (clique : (GraphValueClique k
+                        (graphValueSelectionInducedAdjacency k (succ m) G
+                          (fst lifted)) (succ r)))
+                        (inl (Sum (GraphValueClique (succ m) G (succ r))
+                          (GraphValueIndependentSet (succ m) G (succ s)))
+                          (graphValueSelectionInducedCliqueMap k (succ m) G
+                              (fst lifted) (fst (snd lifted)) (succ r) clique)))
+                      (lam (independent : (GraphValueIndependentSet k
+                        (graphValueSelectionInducedAdjacency k (succ m) G
+                          (fst lifted)) s))
+                        (inr (Sum (GraphValueClique (succ m) G (succ r))
+                          (GraphValueIndependentSet (succ m) G (succ s)))
+                          (graphNonNeighborhoodIndependentExtendCenter
+                              (succ m) G simple (finLast m) s
+                              (graphCenterNonedgeSelectionIndependent m G
+                                decision k selection s independent))))
+                      result)))))))))))))
+)
+
+; Apply the two recursive hypotheses after splitting the vertices at the last center.
+(def graphRamseyCenterStep
+  (pi (m : Nat) (pi (G : (GraphAdjacency (succ m)))
+    (pi (simple : (GraphSimple (succ m) G))
+      (pi (decision : (GraphAdjacencyDecision (succ m) G))
+        (pi (r : Nat) (pi (s : Nat)
+          (pi (a : Nat) (pi (b : Nat)
+            (pi (above : (Lt (add a b) m))
+              (pi (neighborIH :
+                (pi (H : (GraphAdjacency a))
+                  (pi (hSimple : (GraphSimple a H))
+                    (pi (hDecision : (GraphAdjacencyDecision a H))
+                      (GraphValueRamseyConclusion a H hSimple r (succ s))))))
+                (pi (nonedgeIH :
+                  (pi (H : (GraphAdjacency b))
+                    (pi (hSimple : (GraphSimple b H))
+                      (pi (hDecision : (GraphAdjacencyDecision b H))
+                        (GraphValueRamseyConclusion b H hSimple (succ r) s)))))
+                  (GraphValueRamseyConclusion (succ m) G simple
+                    (succ r) (succ s)))))))))))))
+  (lam (m : Nat) (lam (G : (GraphAdjacency (succ m)))
+    (lam (simple : (GraphSimple (succ m) G))
+      (lam (decision : (GraphAdjacencyDecision (succ m) G))
+        (lam (r : Nat) (lam (s : Nat)
+          (lam (a : Nat) (lam (b : Nat)
+            (lam (above : (Lt (add a b) m))
+              (lam (neighborIH :
+                (pi (H : (GraphAdjacency a))
+                  (pi (hSimple : (GraphSimple a H))
+                    (pi (hDecision : (GraphAdjacencyDecision a H))
+                      (GraphValueRamseyConclusion a H hSimple r (succ s))))))
+                (lam (nonedgeIH :
+                  (pi (H : (GraphAdjacency b))
+                    (pi (hSimple : (GraphSimple b H))
+                      (pi (hDecision : (GraphAdjacencyDecision b H))
+                        (GraphValueRamseyConclusion b H hSimple (succ r) s)))))
+                  (graphMapTypeSum
+                    (Lt a (graphCenterNeighborCount m G (finLast m) decision m))
+                    (Lt b (graphCenterNonedgeCount m G (finLast m) decision m))
+                    (GraphValueClique (succ m) G (succ r))
+                    (GraphValueIndependentSet (succ m) G (succ s))
+                    (lam (neighborLarge : (Lt a
+                      (graphCenterNeighborCount m G (finLast m) decision m)))
+                      (let (P : NatPredicate :=
+                        (GraphCenterNeighborPredicate m G (finLast m)))
+                        (let (selected : (GraphValuePredicateSelection a m P) :=
+                          (graphValuePredicateSelectionRestrict
+                            (graphCenterNeighborCount m G (finLast m) decision m)
+                            m a
+                            (leTrans a (succ a)
+                              (graphCenterNeighborCount m G (finLast m) decision m)
+                              (leSelfSucc a) neighborLarge)
+                            P
+                            (graphCenterNeighborSelection m G (finLast m) decision)))
+                          (graphRamseyNeighborBranch m G simple (finLast m) a
+                            selected r s
+                            (neighborIH
+                              (graphValueSelectionInducedAdjacency a (succ m) G
+                                (fst (graphValuePredicateSelectionWeaken a m P selected)))
+                              (graphValueSelectionInducedSimple a (succ m) G simple
+                                (fst (graphValuePredicateSelectionWeaken a m P selected)))
+                              (graphValueSelectionInducedDecision a (succ m) G decision
+                                (fst (graphValuePredicateSelectionWeaken a m P selected))))))))
+                    (lam (nonedgeLarge : (Lt b
+                      (graphCenterNonedgeCount m G (finLast m) decision m)))
+                      (let (P : NatPredicate :=
+                        (lam (label : Nat)
+                          (Not (GraphCenterNeighborPredicate m G (finLast m) label))))
+                        (let (selected : (GraphValuePredicateSelection b m P) :=
+                          (graphValuePredicateSelectionRestrict
+                            (graphCenterNonedgeCount m G (finLast m) decision m)
+                            m b
+                            (leTrans b (succ b)
+                              (graphCenterNonedgeCount m G (finLast m) decision m)
+                              (leSelfSucc b) nonedgeLarge)
+                            P
+                            (graphCenterNonedgeSelection m G (finLast m) decision)))
+                          (graphRamseyNonedgeBranch m G simple decision (finLast m) b
+                            selected r s
+                            (nonedgeIH
+                              (graphValueSelectionInducedAdjacency b (succ m) G
+                                (fst (graphValuePredicateSelectionWeaken b m P selected)))
+                              (graphValueSelectionInducedSimple b (succ m) G simple
+                                (fst (graphValuePredicateSelectionWeaken b m P selected)))
+                              (graphValueSelectionInducedDecision b (succ m) G decision
+                                (fst (graphValuePredicateSelectionWeaken b m P selected))))))))
+                    (graphCenterHasLargeSides m G (finLast m) decision a b above))))))))))))))
