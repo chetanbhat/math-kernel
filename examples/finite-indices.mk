@@ -10704,6 +10704,91 @@
 )
 
 ; A finite sum of even values is even.
+; Rearrange two pairs of natural-number summands by associativity and swaps.
+(def spernerAddPairShuffle
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat)
+    (Eq Nat
+      (add (add a b) (add c d))
+      (add (add a c) (add b d)))))))
+  (lam (a : Nat) (lam (b : Nat) (lam (c : Nat) (lam (d : Nat)
+    (eqTrans Nat
+      (add (add a b) (add c d))
+      (add (add a (add c d)) b)
+      (add (add a c) (add b d))
+      (addSwap a b (add c d))
+      (eqTrans Nat
+        (add (add a (add c d)) b)
+        (add (add (add a c) d) b)
+        (add (add a c) (add b d))
+        (addCongLeft
+          (add a (add c d)) (add (add a c) d) b
+          (eqSymm Nat
+            (add (add a c) d) (add a (add c d))
+            (addAssoc a c d)))
+        (eqTrans Nat
+          (add (add (add a c) d) b)
+          (add (add (add a c) b) d)
+          (add (add a c) (add b d))
+          (addSwap (add a c) d b)
+          (addAssoc (add a c) b d))))))))
+)
+
+; A finite sum of pointwise sums equals the sum of the two finite sums.
+(def spernerFiniteSumAdd
+  (pi (left : (pi (index : Nat) Nat))
+    (pi (right : (pi (index : Nat) Nat))
+      (pi (count : Nat)
+        (Eq Nat
+          (SpernerFiniteSum
+            (lam (index : Nat) (add (left index) (right index))) count)
+          (add (SpernerFiniteSum left count)
+            (SpernerFiniteSum right count))))))
+  (lam (left : (pi (index : Nat) Nat))
+    (lam (right : (pi (index : Nat) Nat))
+      (lam (count : Nat)
+        (natRec
+          (lam (length : Nat)
+            (Eq Nat
+              (SpernerFiniteSum
+                (lam (index : Nat) (add (left index) (right index))) length)
+              (add (SpernerFiniteSum left length)
+                (SpernerFiniteSum right length))))
+          (refl Nat zero)
+          (lam (index : Nat)
+            (lam (previous :
+              (Eq Nat
+                (SpernerFiniteSum
+                  (lam (position : Nat)
+                    (add (left position) (right position))) index)
+                (add (SpernerFiniteSum left index)
+                  (SpernerFiniteSum right index))))
+              (eqTrans Nat
+                (add
+                  (SpernerFiniteSum
+                    (lam (position : Nat)
+                      (add (left position) (right position))) index)
+                  (add (left index) (right index)))
+                (add
+                  (add (SpernerFiniteSum left index)
+                    (SpernerFiniteSum right index))
+                  (add (left index) (right index)))
+                (add
+                  (add (SpernerFiniteSum left index) (left index))
+                  (add (SpernerFiniteSum right index) (right index)))
+                (addCongLeft
+                  (SpernerFiniteSum
+                    (lam (position : Nat)
+                      (add (left position) (right position))) index)
+                  (add (SpernerFiniteSum left index)
+                    (SpernerFiniteSum right index))
+                  (add (left index) (right index)) previous)
+                (spernerAddPairShuffle
+                  (SpernerFiniteSum left index)
+                  (SpernerFiniteSum right index)
+                  (left index) (right index)))))
+          count))))
+)
+
 (def spernerFiniteSumEven
   (pi (values : (pi (index : Nat) Nat))
     (pi (eachEven : (pi (index : Nat) (SpernerEven (values index))))
