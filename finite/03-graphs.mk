@@ -1677,3 +1677,108 @@
                       (graphValueSelectionFunction k n selection) center i lastI))
                   (centerToOld (fst earlierJ))))))))))))))
 )
+
+; Distinct appended inputs remain distinct when both split to earlier indices.
+(def graphAppendEarlierIndicesDistinct
+  (pi (k : Nat) (pi (i : (Fin (succ k))) (pi (j : (Fin (succ k)))
+    (pi (earlierI : (Sigma (a : (Fin k))
+      (Eq Nat (finValue k a) (finValue (succ k) i))))
+      (pi (earlierJ : (Sigma (b : (Fin k))
+        (Eq Nat (finValue k b) (finValue (succ k) j))))
+        (pi (different : (Not (Eq Nat
+          (finValue (succ k) i) (finValue (succ k) j))))
+          (Not (Eq Nat (finValue k (fst earlierI))
+                       (finValue k (fst earlierJ))))))))))
+  (lam (k : Nat) (lam (i : (Fin (succ k))) (lam (j : (Fin (succ k)))
+    (lam (earlierI : (Sigma (a : (Fin k))
+      (Eq Nat (finValue k a) (finValue (succ k) i))))
+      (lam (earlierJ : (Sigma (b : (Fin k))
+        (Eq Nat (finValue k b) (finValue (succ k) j))))
+        (lam (different : (Not (Eq Nat
+          (finValue (succ k) i) (finValue (succ k) j))))
+          (lam (same : (Eq Nat (finValue k (fst earlierI))
+                               (finValue k (fst earlierJ))))
+            (different
+              (eqTrans Nat (finValue (succ k) i) (finValue k (fst earlierI))
+                (finValue (succ k) j)
+                (eqSymm Nat (finValue k (fst earlierI))
+                  (finValue (succ k) i) (snd earlierI))
+                (eqTrans Nat (finValue k (fst earlierI))
+                  (finValue k (fst earlierJ)) (finValue (succ k) j)
+                  same (snd earlierJ)))))))))))
+)
+
+; The earlier/earlier adjacency case preserves the old clique edge.
+(def graphValueAppendEarlierEarlierEdge
+  (pi (k : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (selection : (GraphValueSelection k n)) (pi (center : (Fin n))
+      (pi (i : (Fin (succ k))) (pi (j : (Fin (succ k)))
+        (pi (earlierI : (Sigma (a : (Fin k))
+          (Eq Nat (finValue k a) (finValue (succ k) i))))
+          (pi (earlierJ : (Sigma (b : (Fin k))
+            (Eq Nat (finValue k b) (finValue (succ k) j))))
+            (pi (different : (Not (Eq Nat
+              (finValue (succ k) i) (finValue (succ k) j))))
+              (pi (cliqueEdges : (pi (a : (Fin k)) (pi (b : (Fin k))
+                (pi (separate : (Not (Eq Nat (finValue k a) (finValue k b))))
+                  (G
+                    (finValue n (graphValueSelectionFunction k n selection a))
+                    (finValue n (graphValueSelectionFunction k n selection b)))))))
+                (G
+                  (graphAppendVertexLabel k n
+                    (graphValueSelectionFunction k n selection) center i
+                    (inl (GraphAppendSplit k i) earlierI))
+                  (graphAppendVertexLabel k n
+                    (graphValueSelectionFunction k n selection) center j
+                    (inl (GraphAppendSplit k j) earlierJ))))))))))))))
+  (lam (k : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (selection : (GraphValueSelection k n)) (lam (center : (Fin n))
+      (lam (i : (Fin (succ k))) (lam (j : (Fin (succ k)))
+        (lam (earlierI : (Sigma (a : (Fin k))
+          (Eq Nat (finValue k a) (finValue (succ k) i))))
+          (lam (earlierJ : (Sigma (b : (Fin k))
+            (Eq Nat (finValue k b) (finValue (succ k) j))))
+            (lam (different : (Not (Eq Nat
+              (finValue (succ k) i) (finValue (succ k) j))))
+              (lam (cliqueEdges : (pi (a : (Fin k)) (pi (b : (Fin k))
+                (pi (separate : (Not (Eq Nat (finValue k a) (finValue k b))))
+                  (G
+                    (finValue n (graphValueSelectionFunction k n selection a))
+                    (finValue n (graphValueSelectionFunction k n selection b)))))))
+                (graphAdjacencyTransportRight n G
+                  (finValue n
+                    (graphValueSelectionFunction k n selection (fst earlierJ)))
+                  (graphAppendVertexLabel k n
+                    (graphValueSelectionFunction k n selection) center j
+                    (inl (GraphAppendSplit k j) earlierJ))
+                  (graphAppendVertexLabel k n
+                    (graphValueSelectionFunction k n selection) center i
+                    (inl (GraphAppendSplit k i) earlierI))
+                  (eqSymm Nat
+                    (graphAppendVertexLabel k n
+                      (graphValueSelectionFunction k n selection) center j
+                      (inl (GraphAppendSplit k j) earlierJ))
+                    (finValue n
+                      (graphValueSelectionFunction k n selection (fst earlierJ)))
+                    (graphAppendVertexEarlierLabelEquation k n
+                      (graphValueSelectionFunction k n selection) center j earlierJ))
+                  (graphAdjacencyTransportLeft n G
+                    (finValue n
+                      (graphValueSelectionFunction k n selection (fst earlierI)))
+                    (graphAppendVertexLabel k n
+                      (graphValueSelectionFunction k n selection) center i
+                      (inl (GraphAppendSplit k i) earlierI))
+                    (finValue n
+                      (graphValueSelectionFunction k n selection (fst earlierJ)))
+                    (eqSymm Nat
+                      (graphAppendVertexLabel k n
+                        (graphValueSelectionFunction k n selection) center i
+                        (inl (GraphAppendSplit k i) earlierI))
+                      (finValue n
+                        (graphValueSelectionFunction k n selection (fst earlierI)))
+                      (graphAppendVertexEarlierLabelEquation k n
+                        (graphValueSelectionFunction k n selection) center i earlierI))
+                    (cliqueEdges (fst earlierI) (fst earlierJ)
+                      (graphAppendEarlierIndicesDistinct k i j earlierI earlierJ
+                        different)))))))))))))))
+)
