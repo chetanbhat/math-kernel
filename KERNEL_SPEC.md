@@ -172,9 +172,9 @@ The Rust and C# elaborators accept `(norm_num)` for closed Nat equalities,
 a Sigma quotient with an equality `mul d q = n`, and constructive `Prop.And`
 and `Prop.Or` goals, `Prop.Imp` goals by introduction, and `Prop.Iff` goals by
 checking both directions. Connective components are certified recursively.
-For existential goals over `Nat`, it tries witnesses from 0 through 32 and
-recursively certifies the instantiated body; unsupported or false instances
-are rejected.
+For existential goals over `Nat`, it first tries a directly exposed equality
+target as witness, then tries numerals from 0 through 32, recursively
+certifying the instantiated body; unsupported or false instances are rejected.
 Numeral expressions may use `zero`, `succ`, `add`,
 `mul`, `pow`, and truncated subtraction `sub` (where `a - b` is zero when
 `b > a`), with all evaluated values bounded by 10000. Equality goals

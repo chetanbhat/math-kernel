@@ -1067,9 +1067,21 @@ public static class Syntax
             && existential[1] is RawTerm.Seq(var existsBinder) && existsBinder.Length == 3
             && existsBinder[1] is RawTerm.Atom(":") && existsBinder[2] is RawTerm.Atom("Nat"))
         {
-            for (ulong value = 0; value <= 32; value++)
+            var candidates = new List<RawTerm>();
+            if (existsBinder[0] is RawTerm.Atom(var binderName)
+                && existential[2] is RawTerm.Seq(var existsBody) && existsBody.Length == 4
+                && existsBody[0] is RawTerm.Atom("Eq") && existsBody[1] is RawTerm.Atom("Nat"))
             {
-                RawTerm witnessCandidate = NatRaw(value);
+                if (existsBody[2] is RawTerm.Atom(var leftName) && leftName == binderName
+                    && NatValue(existsBody[3]) is not null)
+                    candidates.Add(existsBody[3]);
+                if (existsBody[3] is RawTerm.Atom(var rightName) && rightName == binderName
+                    && NatValue(existsBody[2]) is not null)
+                    candidates.Add(existsBody[2]);
+            }
+            candidates.AddRange(Enumerable.Range(0, 33).Select(value => NatRaw((ulong)value)));
+            foreach (RawTerm witnessCandidate in candidates)
+            {
                 RawTerm existentialProof = new RawTerm.Seq([new RawTerm.Atom("exists"), witnessCandidate, new RawTerm.Atom("norm_num")]);
                 try { return ElabProof(existentialProof, expected, new List<string>(scope), new List<LocalFact>(facts)); }
                 catch (KernelException) { }

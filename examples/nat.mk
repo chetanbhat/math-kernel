@@ -667,6 +667,7 @@
 (check (norm_num) (Prop.Imp (Eq Nat 1 2) (Eq Nat 3 3)))
 (check (norm_num) (Prop.Iff (Eq Nat 1 1) (Eq Nat 2 2)))
 (check (norm_num) (Prop.Exists (n : Nat) (Eq Nat n 3)))
+(check (norm_num) (Prop.Exists (n : Nat) (Eq Nat n 300)))
 (check (norm_num) (Prop.Exists (n : Nat) (Eq Nat n (app (app add 2) 3))))
 (def leAntisymm
   (pi (a : Nat) (pi (b : Nat)

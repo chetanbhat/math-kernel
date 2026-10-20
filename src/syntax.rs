@@ -1500,8 +1500,22 @@ fn elab_norm_num_proof(
                 if let RawTerm::List(binder) = &xs[1] {
                     if binder.len() == 3 && matches!(&binder[1], RawTerm::Atom(h) if h == ":")
                         && matches!(&binder[2], RawTerm::Atom(h) if h == "Nat") {
-                        for value in 0..=32u64 {
-                            let witness = nat_literal_raw(value);
+                        let mut candidates = Vec::new();
+                        if let (RawTerm::Atom(name), RawTerm::List(body)) = (&binder[0], &xs[2]) {
+                            if body.len() == 4 && matches!(&body[0], RawTerm::Atom(h) if h == "Eq")
+                                && matches!(&body[1], RawTerm::Atom(h) if h == "Nat") {
+                                if matches!(&body[2], RawTerm::Atom(variable) if variable == name)
+                                    && raw_nat_value(&body[3]).is_some() {
+                                    candidates.push(body[3].clone());
+                                }
+                                if matches!(&body[3], RawTerm::Atom(variable) if variable == name)
+                                    && raw_nat_value(&body[2]).is_some() {
+                                    candidates.push(body[2].clone());
+                                }
+                            }
+                        }
+                        candidates.extend((0..=32u64).map(nat_literal_raw));
+                        for witness in candidates {
                             let proof = RawTerm::List(vec![RawTerm::Atom("exists".into()), witness, RawTerm::Atom("norm_num".into())]);
                             if let Ok(term) = elab_proof(&proof, expected, &mut scope.clone(), &mut facts.clone()) {
                                 return Ok(term);
