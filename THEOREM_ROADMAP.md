@@ -632,11 +632,13 @@ are also available for the endpoint induction. `SpernerCountParityMatchesLabel`
 states the invariant: the current binary label determines whether the
 accumulated numeric count is even or odd. `spernerCountParityAtZero` proves
 its base case: the initial zero label has an even count of zero.
-`spernerCountParitySameLabelStep` proves the invariant across an edge whose
-endpoint labels are equal. The two changing-label cases and the zero-to-one
-endpoint conclusion remain to be proved, followed by the link from the
-boundary edge sum to triangle-side incidences. Those geometric bridges are
-still open, so the general Sperner theorem is not yet proved.
+`spernerCountParitySameLabelStep`, `spernerCountParityUpLabelStep`, and
+`spernerCountParityDownLabelStep` prove all three local cases of the invariant:
+an equal label keeps the parity classification, while a zero-to-one or
+one-to-zero change flips it. The next step is to compose these cases by
+induction and prove the zero-to-one endpoint conclusion, followed by the link
+from the boundary edge sum to triangle-side incidences. Those geometric bridges
+are still open, so the general Sperner theorem is not yet proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

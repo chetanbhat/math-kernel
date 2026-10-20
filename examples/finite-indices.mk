@@ -9822,6 +9822,131 @@
                   (snd oddCase)))))
           previous))))))
 
+(def spernerZeroToOneLabelsDifferent
+  (pi (left : Nat) (pi (right : Nat)
+    (pi (leftIsZero : (Eq Nat left zero))
+      (pi (rightIsOne : (Eq Nat right (succ zero)))
+        (Not (Eq Nat left right))))))
+  (lam (left : Nat) (lam (right : Nat)
+    (lam (leftIsZero : (Eq Nat left zero))
+      (lam (rightIsOne : (Eq Nat right (succ zero)))
+        (lam (same : (Eq Nat left right))
+          (spernerZeroOneEqualitiesImpossible left leftIsZero
+            (eqTrans Nat left right (succ zero) same rightIsOne)))))))
+)
+
+(def spernerOneToZeroLabelsDifferent
+  (pi (left : Nat) (pi (right : Nat)
+    (pi (leftIsOne : (Eq Nat left (succ zero)))
+      (pi (rightIsZero : (Eq Nat right zero))
+        (Not (Eq Nat left right))))))
+  (lam (left : Nat) (lam (right : Nat)
+    (lam (leftIsOne : (Eq Nat left (succ zero)))
+      (lam (rightIsZero : (Eq Nat right zero))
+        (lam (same : (Eq Nat left right))
+          (spernerOneZeroEqualitiesImpossible left leftIsOne
+            (eqTrans Nat left right zero same rightIsZero)))))))
+)
+
+(def spernerCountParityUpLabelStep
+  (pi (labels : (pi (position : Nat) Nat)) (pi (position : Nat)
+    (pi (up : (And
+      (Eq Nat (labels position) zero)
+      (Eq Nat (labels (succ position)) (succ zero))))
+      (pi (previous : (SpernerCountParityMatchesLabel labels position))
+        (SpernerCountParityMatchesLabel labels (succ position))))))
+  (lam (labels : (pi (position : Nat) Nat)) (lam (position : Nat)
+    (lam (up : (And
+      (Eq Nat (labels position) zero)
+      (Eq Nat (labels (succ position)) (succ zero))))
+      (lam (previous : (SpernerCountParityMatchesLabel labels position))
+        (sumRec
+          (lam (_ : (SpernerCountParityMatchesLabel labels position))
+            (SpernerCountParityMatchesLabel labels (succ position)))
+          (lam (evenCase :
+            (Sigma (labelIsZero : (Eq Nat (labels position) zero))
+              (SpernerEven (SpernerTransitionCount labels position))))
+            (inr
+              (SpernerCountParityMatchesLabel labels (succ position))
+              (pair
+                (Sigma (labelIsOne :
+                  (Eq Nat (labels (succ position)) (succ zero)))
+                  (SpernerOdd (SpernerTransitionCount labels (succ position))))
+                (snd up)
+                (spernerOddTransport
+                  (succ (SpernerTransitionCount labels position))
+                  (SpernerTransitionCount labels (succ position))
+                  (eqSymm Nat
+                    (SpernerTransitionCount labels (succ position))
+                    (succ (SpernerTransitionCount labels position))
+                    (spernerTransitionCountChangedStep
+                      labels position
+                      (spernerZeroToOneLabelsDifferent
+                        (labels position) (labels (succ position))
+                        (fst up) (snd up))))
+                  (spernerEvenSuccessorOdd
+                    (SpernerTransitionCount labels position)
+                    (snd evenCase))))))
+          (lam (oddCase :
+            (Sigma (labelIsOne : (Eq Nat (labels position) (succ zero)))
+              (SpernerOdd (SpernerTransitionCount labels position))))
+            (emptyRec
+              (SpernerCountParityMatchesLabel labels (succ position))
+              (spernerZeroOneEqualitiesImpossible
+                (labels position) (fst up) (fst oddCase))))
+          previous)))))
+)
+
+(def spernerCountParityDownLabelStep
+  (pi (labels : (pi (position : Nat) Nat)) (pi (position : Nat)
+    (pi (down : (And
+      (Eq Nat (labels position) (succ zero))
+      (Eq Nat (labels (succ position)) zero)))
+      (pi (previous : (SpernerCountParityMatchesLabel labels position))
+        (SpernerCountParityMatchesLabel labels (succ position))))))
+  (lam (labels : (pi (position : Nat) Nat)) (lam (position : Nat)
+    (lam (down : (And
+      (Eq Nat (labels position) (succ zero))
+      (Eq Nat (labels (succ position)) zero)))
+      (lam (previous : (SpernerCountParityMatchesLabel labels position))
+        (sumRec
+          (lam (_ : (SpernerCountParityMatchesLabel labels position))
+            (SpernerCountParityMatchesLabel labels (succ position)))
+          (lam (evenCase :
+            (Sigma (labelIsZero : (Eq Nat (labels position) zero))
+              (SpernerEven (SpernerTransitionCount labels position))))
+            (emptyRec
+              (SpernerCountParityMatchesLabel labels (succ position))
+              (spernerOneZeroEqualitiesImpossible
+                (labels position) (fst down) (fst evenCase))))
+          (lam (oddCase :
+            (Sigma (labelIsOne : (Eq Nat (labels position) (succ zero)))
+              (SpernerOdd (SpernerTransitionCount labels position))))
+            (inl
+              (SpernerCountParityMatchesLabel labels (succ position))
+              (pair
+                (Sigma (labelIsZero :
+                  (Eq Nat (labels (succ position)) zero))
+                  (SpernerEven
+                    (SpernerTransitionCount labels (succ position))))
+                (snd down)
+                (spernerEvenTransport
+                  (succ (SpernerTransitionCount labels position))
+                  (SpernerTransitionCount labels (succ position))
+                  (eqSymm Nat
+                    (SpernerTransitionCount labels (succ position))
+                    (succ (SpernerTransitionCount labels position))
+                    (spernerTransitionCountChangedStep
+                      labels position
+                      (spernerOneToZeroLabelsDifferent
+                        (labels position) (labels (succ position))
+                        (fst down) (snd down))))
+                  (spernerOddSuccessorEven
+                    (SpernerTransitionCount labels position)
+                    (snd oddCase))))))
+          previous)))))
+)
+
 ; Induction proves that the accumulated state equals the current path label.
 (def spernerBinaryTransitionParityTracksLabel
   (pi (labels : (pi (position : Nat) Nat))
