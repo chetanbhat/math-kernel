@@ -162,6 +162,14 @@ require("C# bounded Nat arithmetic certificates", csharp,
         'Atom("succInjective")', 'Atom("zeroNotSucc")', 'Atom("succNotZero")',
         'norm_num disequality certificate exceeds 256 successor cancellations',
         "norm_num found the order goal false")
+require("Rust checked Nat ring certificates", rust,
+        "fn elab_ring_proof(", "fn ring_normalize(", "ring certificate exceeds its normalization budget",
+        "ring could not prove the polynomial identity", "ring_tactic_builds_kernel_checked_semiring_certificates")
+require("C# checked Nat ring certificates", csharp,
+        "ElabRingProof(", "RingNormalize(", "ring certificate exceeds its normalization budget",
+        "ring could not prove the polynomial identity")
+require("C# ring tactic regressions", csharp_tests, "ring_builds_checked_semiring_certificates",
+        "ring_rejects_false_polynomial_identity")
 require("Rust strong-induction application sugar", rust,
         "fn elab_strong_induction_proof(", 'h == "strong_induction"',
         'let strong_name = if is_prop', '"strongInductionProp"', '"strongInduction"',
@@ -530,5 +538,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust/C# goal-directed and local Nat induction including strong induction, constructive by-cases and by-contradiction over explicit decisions, context-aware assumption/contradiction/apply/auto search, goal and hypothesis simp/rewrite, bounded dependent apply search, Nat/Sum/Unit/equality elimination, equality and relational calc, bounded closed-Nat norm_num equality/order/disequality/divisibility certificates, have, specialize, obtain, change, Sigma construction, and capture-aware rewriting are covered by shared regressions.")
+print("Proof-sugar guard passed: Rust/C# goal-directed and local Nat induction including strong induction, constructive by-cases and by-contradiction over explicit decisions, context-aware assumption/contradiction/apply/auto search, goal and hypothesis simp/rewrite, bounded dependent apply search, Nat/Sum/Unit/equality elimination, equality and relational calc, bounded closed-Nat norm_num equality/order/disequality/divisibility certificates and Nat polynomial ring certificates, have, specialize, obtain, change, Sigma construction, and capture-aware rewriting are covered by regressions.")
 print("This source guard and shared examples are regression evidence, not a proof of arbitrary parser refinement.")

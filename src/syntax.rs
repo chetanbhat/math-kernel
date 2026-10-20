@@ -50,6 +50,7 @@
 //! `(cases LEFT_CASE RIGHT_CASE)` for Sum,
 //! `(calc (step MID PROOF)... (done PROOF))`, relational `(calc (via TRANS)... )`,
 //! bounded `(norm_num)` for closed Nat equality/order goals, typed or inferred `(have ...)`,
+//! and bounded Nat-polynomial `(ring)` certificates,
 //! `(specialize LOCAL_FUNCTION ARGUMENT... BODY)`,
 //! and `(obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)`,
 //! `(change GOAL PROOF)`, `contradiction` from a local Empty fact or a
@@ -1194,6 +1195,259 @@ fn raw_binary_args(raw: &RawTerm) -> Option<(&RawTerm, &RawTerm, &RawTerm)> {
         }
         _ => None,
     }
+}
+
+// The ring tactic is only a certificate generator.  It recursively normalizes
+// Nat polynomials and emits equality proofs from the ordinary semiring
+// theorem library; `elab_proof` and the kernel check every generated step.
+type RingMonomial = Vec<RawTerm>;
+type RingPolynomial = Vec<RingMonomial>;
+const RING_LIST_LIMIT: usize = 512;
+
+fn ring_raw_depth(root: &RawTerm) -> usize {
+    let mut maximum = 0;
+    let mut pending = vec![(root, 0usize)];
+    while let Some((term, depth)) = pending.pop() {
+        maximum = maximum.max(depth);
+        if let RawTerm::List(items) = term {
+            pending.extend(items.iter().map(|item| (item, depth + 1)));
+        }
+    }
+    maximum
+}
+
+fn ring_key(raw: &RawTerm) -> String {
+    match raw {
+        RawTerm::Atom(name) => format!("A{}:{}", name.len(), name),
+        RawTerm::List(items) => format!("L{}:{}", items.len(), items.iter().map(ring_key).collect::<String>()),
+    }
+}
+
+fn ring_call(name: &str, args: Vec<RawTerm>) -> RawTerm {
+    RawTerm::List(std::iter::once(RawTerm::Atom(name.into())).chain(args).collect())
+}
+
+fn ring_app(name: &str, args: Vec<RawTerm>) -> RawTerm {
+    args.into_iter().fold(RawTerm::Atom(name.into()), |f, arg|
+        RawTerm::List(vec![RawTerm::Atom("app".into()), f, arg]))
+}
+
+fn ring_add(a: RawTerm, b: RawTerm) -> RawTerm { ring_call("add", vec![a, b]) }
+fn ring_mul(a: RawTerm, b: RawTerm) -> RawTerm { ring_call("mul", vec![a, b]) }
+fn ring_op(kind: &str, a: RawTerm, b: RawTerm) -> RawTerm {
+    if kind == "add" { ring_add(a, b) } else { ring_mul(a, b) }
+}
+fn ring_refl(t: RawTerm) -> RawTerm { ring_call("refl", vec![RawTerm::Atom("Nat".into()), t]) }
+fn ring_trans(a: RawTerm, b: RawTerm, c: RawTerm, h: RawTerm, k: RawTerm) -> RawTerm {
+    ring_call("eqTrans", vec![RawTerm::Atom("Nat".into()), a, b, c, h, k])
+}
+fn ring_symm(a: RawTerm, b: RawTerm, h: RawTerm) -> RawTerm {
+    ring_call("eqSymm", vec![RawTerm::Atom("Nat".into()), a, b, h])
+}
+fn ring_lemma(name: &str, args: Vec<RawTerm>) -> RawTerm { ring_app(name, args) }
+
+fn ring_product(m: &[RawTerm]) -> RawTerm {
+    match m {
+        [] => RawTerm::Atom("1".into()),
+        [head] => head.clone(),
+        [head, tail @ ..] => ring_mul(head.clone(), ring_product(tail)),
+    }
+}
+fn ring_factor_list(fs: &[RingMonomial]) -> RawTerm {
+    match fs {
+        [] => RawTerm::Atom("1".into()),
+        [head] => head[0].clone(),
+        [head, tail @ ..] => ring_mul(head[0].clone(), ring_factor_list(tail)),
+    }
+}
+fn ring_polynomial(p: &[RingMonomial]) -> RawTerm {
+    match p {
+        [] => RawTerm::Atom("zero".into()),
+        [head] => ring_product(head),
+        [head, tail @ ..] => ring_add(ring_product(head), ring_polynomial(tail)),
+    }
+}
+fn ring_mono_key(m: &[RawTerm]) -> Vec<String> { m.iter().map(ring_key).collect() }
+
+fn ring_middle_swap(a: RawTerm, b: RawTerm, c: RawTerm, kind: &str) -> RawTerm {
+    let assoc = if kind == "add" { "addAssoc" } else { "mulAssoc" };
+    let comm = if kind == "add" { "addComm" } else { "mulComm" };
+    let congr = if kind == "add" { "addCongLeft" } else { "mulCongLeft" };
+    let lhs = ring_op(kind, a.clone(), ring_op(kind, b.clone(), c.clone()));
+    let mid = ring_op(kind, ring_op(kind, a.clone(), b.clone()), c.clone());
+    let mid2 = ring_op(kind, ring_op(kind, b.clone(), a.clone()), c.clone());
+    let rhs = ring_op(kind, b.clone(), ring_op(kind, a.clone(), c.clone()));
+    let inner = ring_trans(mid.clone(), mid2.clone(), rhs.clone(),
+        ring_lemma(congr, vec![ring_op(kind, a.clone(), b.clone()), ring_op(kind, b.clone(), a.clone()), c.clone(), ring_lemma(comm, vec![a.clone(), b.clone()])]),
+        ring_lemma(assoc, vec![b.clone(), a.clone(), c.clone()]));
+    ring_trans(lhs.clone(), mid.clone(), rhs.clone(), ring_symm(mid.clone(), lhs, ring_lemma(assoc, vec![a.clone(), b.clone(), c.clone()])), inner)
+}
+
+fn ring_insert(item: RingMonomial, items: &[RingMonomial], kind: &str, budget: &mut usize) -> Result<(RingPolynomial, RawTerm), String> {
+    if items.len() >= RING_LIST_LIMIT { return Err("ring intermediate polynomial exceeds 512 terms".into()); }
+    if *budget == 0 { return Err("ring certificate exceeds its normalization budget".into()); }
+    *budget -= 1;
+    let term = |xs: &[RingMonomial]| if kind == "add" { ring_polynomial(xs) } else { ring_factor_list(xs) };
+    let iterm = if kind == "add" { ring_product(&item) } else { item[0].clone() };
+    let before = ring_op(kind, iterm.clone(), term(items));
+    if items.is_empty() {
+        let proof = if kind == "add" { ring_refl(iterm) } else { ring_lemma("mulOneRight", vec![iterm]) };
+        return Ok((vec![item], proof));
+    }
+    if ring_mono_key(&item) <= ring_mono_key(&items[0]) {
+        let mut result = vec![item]; result.extend_from_slice(items);
+        return Ok((result, ring_refl(before)));
+    }
+    let head = if kind == "add" { ring_product(&items[0]) } else { items[0][0].clone() };
+    if items.len() == 1 {
+        let mut result = items.to_vec(); result.push(item);
+        let comm = if kind == "add" { "addComm" } else { "mulComm" };
+        return Ok((result, ring_lemma(comm, vec![iterm, head])));
+    }
+    let tail = if kind == "add" { ring_polynomial(&items[1..]) } else { ring_factor_list(&items[1..]) };
+    let (inserted, h) = ring_insert(item.clone(), &items[1..], kind, budget)?;
+    let mid = ring_op(kind, head.clone(), ring_op(kind, iterm.clone(), tail.clone()));
+    let result = std::iter::once(items[0].clone()).chain(inserted).collect::<Vec<_>>();
+    let out = if kind == "add" { ring_polynomial(&result) } else { ring_factor_list(&result) };
+    let swap = ring_middle_swap(iterm.clone(), head.clone(), tail.clone(), kind);
+    let congr = if kind == "add" { "addCongRight" } else { "mulCongRight" };
+    let congr = ring_lemma(congr, vec![ring_op(kind, iterm, tail), if kind == "add" { ring_polynomial(&result[1..]) } else { ring_factor_list(&result[1..]) }, head, h]);
+    Ok((result, ring_trans(before, mid, out.clone(), swap, congr)))
+}
+
+fn ring_merge(left: &[RingMonomial], right: &[RingMonomial], kind: &str, budget: &mut usize) -> Result<(RingPolynomial, RawTerm), String> {
+    if left.len() > RING_LIST_LIMIT || right.len() > RING_LIST_LIMIT { return Err("ring intermediate polynomial exceeds 512 terms".into()); }
+    if *budget == 0 { return Err("ring certificate exceeds its normalization budget".into()); }
+    *budget -= 1;
+    let term = |p: &[RingMonomial]| if kind == "add" { ring_polynomial(p) } else { ring_factor_list(p) };
+    let original = ring_op(kind, term(left), term(right));
+    if left.is_empty() {
+        let name = if kind == "add" { "addZeroLeft" } else { "mulOneLeft" };
+        return Ok((right.to_vec(), ring_lemma(name, vec![term(right)])));
+    }
+    if right.is_empty() {
+        let proof = if kind == "add" { ring_refl(term(left)) } else { ring_lemma("mulOneRight", vec![term(left)]) };
+        return Ok((left.to_vec(), proof));
+    }
+    if left.len() == 1 { return ring_insert(left[0].clone(), right, kind, budget); }
+    let head = if kind == "add" { ring_product(&left[0]) } else { left[0][0].clone() };
+    let tail = if kind == "add" { ring_polynomial(&left[1..]) } else { ring_factor_list(&left[1..]) };
+    let (merged, h) = ring_merge(&left[1..], right, kind, budget)?;
+    let mid = ring_op(kind, head.clone(), ring_op(kind, tail.clone(), term(right)));
+    let mid2 = ring_op(kind, head.clone(), term(&merged));
+    let (result, k) = ring_insert(left[0].clone(), &merged, kind, budget)?;
+    let out = term(&result);
+    let assoc = if kind == "add" { "addAssoc" } else { "mulAssoc" };
+    let congr = if kind == "add" { "addCongRight" } else { "mulCongRight" };
+    let hterm = ring_lemma(congr, vec![ring_op(kind, tail, term(right)), term(&merged), head.clone(), h]);
+    let kterm = k;
+    Ok((result, ring_trans(original, mid.clone(), out.clone(), ring_lemma(assoc, vec![head, if kind == "add" { ring_polynomial(&left[1..]) } else { ring_factor_list(&left[1..]) }, term(right)]),
+        ring_trans(mid, mid2, out, hterm, kterm))))
+}
+
+fn ring_multiply(left: &[RingMonomial], right: &[RingMonomial], budget: &mut usize) -> Result<(RingPolynomial, RawTerm), String> {
+    if *budget == 0 { return Err("ring certificate exceeds its normalization budget".into()); }
+    *budget -= 1;
+    let original = ring_mul(ring_polynomial(left), ring_polynomial(right));
+    if left.is_empty() { return Ok((vec![], ring_lemma("mulZeroLeft", vec![ring_polynomial(right)]))); }
+    if right.is_empty() { return Ok((vec![], ring_refl(RawTerm::Atom("zero".into())))); }
+    if left.len() == 1 && right.len() == 1 {
+        let l = left[0].iter().map(|f| vec![f.clone()]).collect::<Vec<_>>();
+        let r = right[0].iter().map(|f| vec![f.clone()]).collect::<Vec<_>>();
+        let (factors, h) = ring_merge(&l, &r, "mul", budget)?;
+        return Ok((vec![factors.iter().map(|f| f[0].clone()).collect()], h));
+    }
+    let (first, rest, right_side) = if left.len() > 1 { (&left[..1], &left[1..], false) } else { (&right[..1], &right[1..], true) };
+    if !right_side {
+        let (p, h) = ring_multiply(first, right, budget)?;
+        let (q, k) = ring_multiply(rest, right, budget)?;
+        let mid = ring_add(ring_mul(ring_polynomial(first), ring_polynomial(right)), ring_mul(ring_polynomial(rest), ring_polynomial(right)));
+        let mid2 = ring_add(ring_polynomial(&p), ring_mul(ring_polynomial(rest), ring_polynomial(right)));
+        let mid3 = ring_add(ring_polynomial(&p), ring_polynomial(&q));
+        let (result, merge) = ring_merge(&p, &q, "add", budget)?;
+        let out = ring_polynomial(&result);
+        let proof = ring_trans(original, mid.clone(), out.clone(), ring_lemma("mulAddLeft", vec![ring_polynomial(first), ring_polynomial(rest), ring_polynomial(right)]),
+            ring_trans(mid, mid2.clone(), out.clone(), ring_lemma("addCongLeft", vec![ring_mul(ring_polynomial(first), ring_polynomial(right)), ring_polynomial(&p), ring_mul(ring_polynomial(rest), ring_polynomial(right)), h]),
+                ring_trans(mid2, mid3, out, ring_lemma("addCongRight", vec![ring_mul(ring_polynomial(rest), ring_polynomial(right)), ring_polynomial(&q), ring_polynomial(&p), k]), merge)));
+        return Ok((result, proof));
+    }
+    let (p, h) = ring_multiply(left, first, budget)?;
+    let (q, k) = ring_multiply(left, rest, budget)?;
+    let mid = ring_add(ring_mul(ring_polynomial(left), ring_polynomial(first)), ring_mul(ring_polynomial(left), ring_polynomial(rest)));
+    let mid2 = ring_add(ring_polynomial(&p), ring_mul(ring_polynomial(left), ring_polynomial(rest)));
+    let mid3 = ring_add(ring_polynomial(&p), ring_polynomial(&q));
+    let (result, merge) = ring_merge(&p, &q, "add", budget)?;
+    let out = ring_polynomial(&result);
+    let proof = ring_trans(original, mid.clone(), out.clone(), ring_lemma("mulAddRight", vec![ring_polynomial(left), ring_polynomial(first), ring_polynomial(rest)]),
+        ring_trans(mid, mid2.clone(), out.clone(), ring_lemma("addCongLeft", vec![ring_mul(ring_polynomial(left), ring_polynomial(first)), ring_polynomial(&p), ring_mul(ring_polynomial(left), ring_polynomial(rest)), h]),
+            ring_trans(mid2, mid3, out, ring_lemma("addCongRight", vec![ring_mul(ring_polynomial(left), ring_polynomial(rest)), ring_polynomial(&q), ring_polynomial(&p), k]), merge)));
+    Ok((result, proof))
+}
+
+fn ring_normalize(raw: &RawTerm, budget: &mut usize) -> Result<(RingPolynomial, RawTerm), String> {
+    if *budget == 0 { return Err("ring certificate exceeds its normalization budget".into()); }
+    *budget -= 1;
+    match raw {
+        RawTerm::Atom(name) if name == "zero" || name == "0" => Ok((vec![], ring_refl(RawTerm::Atom("zero".into())))),
+        RawTerm::Atom(name) if name == "1" => Ok((vec![vec![]], ring_refl(raw.clone()))),
+        RawTerm::Atom(name) if name.parse::<u64>().is_ok() => {
+            let n = name.parse::<u64>().unwrap();
+            if n > 256 { return Err("ring certificate exceeds 256 numeral successors".into()); }
+            if n == 0 { return Ok((vec![], ring_refl(RawTerm::Atom("zero".into())))); }
+            let successor = ring_call("succ", vec![RawTerm::Atom((n - 1).to_string())]);
+            ring_normalize(&successor, budget)
+        }
+        _ => {
+            if let Some((head, x, y)) = raw_binary_args(raw) {
+                let RawTerm::Atom(kind) = head else { return Ok((vec![vec![raw.clone()]], ring_refl(raw.clone()))); };
+                if kind != "add" && kind != "mul" { return Ok((vec![vec![raw.clone()]], ring_refl(raw.clone()))); }
+                let (p, h) = ring_normalize(x, budget)?;
+                let (q, k) = ring_normalize(y, budget)?;
+                let mid = ring_op(kind, ring_polynomial(&p), y.clone());
+                let mid2 = ring_op(kind, ring_polynomial(&p), ring_polynomial(&q));
+                let (result, norm) = if kind == "add" { ring_merge(&p, &q, "add", budget)? } else { ring_multiply(&p, &q, budget)? };
+                let out = ring_polynomial(&result);
+                let c1 = ring_lemma(if kind == "add" { "addCongLeft" } else { "mulCongLeft" }, vec![x.clone(), ring_polynomial(&p), y.clone(), h]);
+                let c2 = ring_lemma(if kind == "add" { "addCongRight" } else { "mulCongRight" }, vec![y.clone(), ring_polynomial(&q), ring_polynomial(&p), k]);
+                let proof = ring_trans(raw.clone(), mid.clone(), out.clone(), c1,
+                    ring_trans(mid, mid2, out, c2, norm));
+                return Ok((result, proof));
+            }
+            if let RawTerm::List(xs) = raw {
+                if xs.len() == 2 && matches!(&xs[0], RawTerm::Atom(h) if h == "succ") {
+                    let (p, h) = ring_normalize(&xs[1], budget)?;
+                    let (result, k) = ring_merge(&p, &[vec![]], "add", budget)?;
+                    let mid = ring_add(ring_polynomial(&p), RawTerm::Atom("1".into()));
+                    let proof = ring_trans(raw.clone(), mid, ring_polynomial(&result),
+                        ring_lemma("addCongLeft", vec![xs[1].clone(), ring_polynomial(&p), RawTerm::Atom("1".into()), h]), k);
+                    return Ok((result, proof));
+                }
+            }
+            Ok((vec![vec![raw.clone()]], ring_refl(raw.clone())))
+        }
+    }
+}
+
+fn elab_ring_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>, facts: &mut Vec<LocalFact>) -> Option<Result<Term, String>> {
+    if !matches!(raw, RawTerm::Atom(h) if h == "ring")
+        && !matches!(raw, RawTerm::List(xs) if xs.len() == 1 && matches!(&xs[0], RawTerm::Atom(h) if h == "ring")) { return None; }
+    Some((|| {
+        let RawTerm::List(eq) = expected else { return Err("ring supports Nat equality goals".into()); };
+        if eq.len() != 4 || !matches!(&eq[0], RawTerm::Atom(h) if h == "Eq") || !matches!(&eq[1], RawTerm::Atom(h) if h == "Nat") {
+            return Err("ring supports Nat equality goals".into());
+        }
+        let mut budget = 20_000usize;
+        if ring_raw_depth(&eq[2]).max(ring_raw_depth(&eq[3])) > RING_LIST_LIMIT {
+            return Err("ring input exceeds 512 nested syntax levels".into());
+        }
+        let (left, lp) = ring_normalize(&eq[2], &mut budget)?;
+        let (right, rp) = ring_normalize(&eq[3], &mut budget)?;
+        if left != right { return Err("ring could not prove the polynomial identity".into()); }
+        let normal = ring_polynomial(&left);
+        let cert = ring_trans(eq[2].clone(), normal.clone(), eq[3].clone(), lp,
+            ring_symm(eq[3].clone(), normal, rp));
+        elab_proof(&cert, expected, scope, facts)
+    })())
 }
 
 fn nat_literal_raw(value: u64) -> RawTerm { RawTerm::Atom(value.to_string()) }
@@ -3798,6 +4052,9 @@ fn elab_proof(
     if let Some(result) = elab_norm_num_proof(raw, expected, scope, facts) {
         return result;
     }
+    if let Some(result) = elab_ring_proof(raw, expected, scope, facts) {
+        return result;
+    }
     if let Some(result) = elab_rfl_proof(raw, expected, scope, facts) {
         return result;
     }
@@ -3940,6 +4197,25 @@ mod tests {
         ] {
             elaborate_source(src).expect("example file should elaborate");
         }
+    }
+
+    #[test]
+    fn ring_tactic_builds_kernel_checked_semiring_certificates() {
+        let source = format!("{}\n{}", include_str!("../examples/prime-factorization.mk"),
+            r#"(def ringTacticExpansion
+  (pi (a : Nat) (pi (b : Nat) (Eq Nat (add a b) (add b a))))
+  (intro (intro (ring))))
+(def ringTacticDistribution
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat)
+    (Eq Nat (mul (add a b) (add c d))
+      (add (add (mul a c) (mul a d)) (add (mul b c) (mul b d))))))))
+  (intro (intro (intro (intro (ring))))))
+(def ringTacticNumeral
+  (pi (a : Nat) (Eq Nat (mul 2 a) (add a a)))
+  (intro (ring)))"#);
+        elaborate_source(&source).expect("ring output is an ordinary checked equality certificate");
+        let false_identity = format!("{}\n(check (ring) (Eq Nat (add 1 1) 3))", include_str!("../examples/prime-factorization.mk"));
+        assert!(elaborate_source(&false_identity).unwrap_err().contains("ring could not prove"));
     }
 
     #[test]

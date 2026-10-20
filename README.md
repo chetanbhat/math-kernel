@@ -114,7 +114,8 @@ elaboration, and the kernel never sees them again.
   endpoints, multi-step `rw` and `rw-rhs` chains by explicit typed steps or
   local equality names, a local-equality `simp` chain that closes through
   checked reflexivity, contradiction, or bounded `auto` search, conjunction split, disjunction introduction, Sum,
-  Unit, Empty, local equality cases, dependent elimination of local Nat, Unit,
+  bounded `(ring)` certificates for Nat polynomial identities, Unit, Empty,
+  local equality cases, dependent elimination of local Nat, Unit,
   and Sum facts, and dependent induction on a local Nat with its IH. Local
   equality cases lower to `EqRec`; use `casesEq` when the goal overlaps a
   datatype case form. These lower to the corresponding checked recursors. It also proves the general

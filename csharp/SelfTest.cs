@@ -71,6 +71,23 @@ public static class SelfTest
 
     private static Term One() => new Term.Succ(new Term.Zero());
 
+    private static string FindRepositoryFile(string relativePath)
+    {
+        foreach (DirectoryInfo start in new[]
+        {
+            new DirectoryInfo(Directory.GetCurrentDirectory()),
+            new DirectoryInfo(AppContext.BaseDirectory)
+        })
+        {
+            for (DirectoryInfo? current = start; current is not null; current = current.Parent)
+            {
+                string candidate = Path.Combine(current.FullName, relativePath);
+                if (File.Exists(candidate)) return candidate;
+            }
+        }
+        throw new KernelException($"could not find repository file `{relativePath}`");
+    }
+
     /// Deep-term tests bring their own stack: the test runner thread is small.
     private static void RunBigStack(Action body)
     {
@@ -237,6 +254,26 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (intro (simp)) (pi (h : Empty) Nat))"));
         ExpectOk("simp_falls_back_to_bounded_auto", () =>
             Syntax.ElaborateSource("(check (intro (intro (simp))) (pi (P : Prop) (pi (h : P) (Prop.And P P))))"));
+        ExpectOk("ring_builds_checked_semiring_certificates", () =>
+        {
+            string arithmetic = File.ReadAllText(FindRepositoryFile(Path.Combine("examples", "prime-factorization.mk")));
+            string theorem = """
+                (def ringTacticExpansion
+                  (pi (a : Nat) (pi (b : Nat) (Eq Nat (add a b) (add b a))))
+                  (intro (intro (ring))))
+                (def ringTacticDistribution
+                  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat)
+                    (Eq Nat (mul (add a b) (add c d))
+                      (add (add (mul a c) (mul a d)) (add (mul b c) (mul b d))))))))
+                  (intro (intro (intro (intro (ring))))))
+                (def ringTacticNumeral
+                  (pi (a : Nat) (Eq Nat (mul 2 a) (add a a)))
+                  (intro (ring)))
+                """;
+            Syntax.ElaborateSource(arithmetic + "\n" + theorem);
+        });
+        ExpectFail("ring_rejects_false_polynomial_identity", () =>
+            Syntax.ElaborateSource("(check (ring) (Eq Nat (add 1 1) 3))"));
         ExpectFail("simp_rejects_non_equality_goal", () =>
             Syntax.ElaborateSource("(check (simp) Nat)"));
         ExpectOk("unit_cases_uses_kernel_unitrec", () =>

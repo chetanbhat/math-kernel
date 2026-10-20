@@ -811,6 +811,227 @@ public static class Syntax
         return null;
     }
 
+    // Polynomial normalization only constructs equality certificates. The
+    // ordinary elaborator and trusted kernel validate every emitted step.
+    private const int RingListLimit = 512;
+    private static int RingRawDepth(RawTerm root)
+    {
+        int maximum = 0;
+        var pending = new Stack<(RawTerm Term, int Depth)>();
+        pending.Push((root, 0));
+        while (pending.TryPop(out var item))
+        {
+            maximum = Math.Max(maximum, item.Depth);
+            if (item.Term is RawTerm.Seq(var items))
+                foreach (RawTerm child in items) pending.Push((child, item.Depth + 1));
+        }
+        return maximum;
+    }
+    private static RawTerm RingCall(string name, params RawTerm[] args) => new RawTerm.Seq([new RawTerm.Atom(name), .. args]);
+    private static RawTerm RingApp(string name, params RawTerm[] args) => args.Aggregate<RawTerm, RawTerm>(new RawTerm.Atom(name), (f, a) => new RawTerm.Seq([new RawTerm.Atom("app"), f, a]));
+    private static RawTerm RingAdd(RawTerm a, RawTerm b) => RingCall("add", a, b);
+    private static RawTerm RingMul(RawTerm a, RawTerm b) => RingCall("mul", a, b);
+    private static RawTerm RingOp(string kind, RawTerm a, RawTerm b) => kind == "add" ? RingAdd(a, b) : RingMul(a, b);
+    private static RawTerm RingEq(RawTerm a, RawTerm b) => RingCall("Eq", new RawTerm.Atom("Nat"), a, b);
+    private static RawTerm RingRefl(RawTerm a) => RingCall("refl", new RawTerm.Atom("Nat"), a);
+    private static RawTerm RingTrans(RawTerm a, RawTerm b, RawTerm c, RawTerm h, RawTerm k) => RingCall("eqTrans", new RawTerm.Atom("Nat"), a, b, c, h, k);
+    private static RawTerm RingSymm(RawTerm a, RawTerm b, RawTerm h) => RingCall("eqSymm", new RawTerm.Atom("Nat"), a, b, h);
+    private static RawTerm RingLemma(string name, params RawTerm[] args) => RingApp(name, args);
+    private static string RingKey(RawTerm raw) => raw switch
+    {
+        RawTerm.Atom(var name) => $"A{name.Length}:{name}",
+        RawTerm.Seq(var items) => $"L{items.Length}:{string.Concat(items.Select(RingKey))}",
+        _ => throw new InvalidOperationException()
+    };
+    private static int RingCompare(List<RawTerm> a, List<RawTerm> b)
+    {
+        for (int i = 0; i < Math.Min(a.Count, b.Count); i++)
+        {
+            int c = StringComparer.Ordinal.Compare(RingKey(a[i]), RingKey(b[i]));
+            if (c != 0) return c;
+        }
+        return a.Count.CompareTo(b.Count);
+    }
+    private static RawTerm RingProduct(List<RawTerm> factors) => factors.Count switch
+    {
+        0 => new RawTerm.Atom("1"),
+        1 => factors[0],
+        _ => RingMul(factors[0], RingProduct(factors.Skip(1).ToList()))
+    };
+    private static RawTerm RingFactorList(List<List<RawTerm>> factors) => factors.Count switch
+    {
+        0 => new RawTerm.Atom("1"),
+        1 => factors[0][0],
+        _ => RingMul(factors[0][0], RingFactorList(factors.Skip(1).ToList()))
+    };
+    private static RawTerm RingPolynomial(List<List<RawTerm>> terms) => terms.Count switch
+    {
+        0 => new RawTerm.Atom("zero"),
+        1 => RingProduct(terms[0]),
+        _ => RingAdd(RingProduct(terms[0]), RingPolynomial(terms.Skip(1).ToList()))
+    };
+    private static RawTerm RingMiddleSwap(RawTerm a, RawTerm b, RawTerm c, string kind)
+    {
+        string assoc = kind == "add" ? "addAssoc" : "mulAssoc";
+        string comm = kind == "add" ? "addComm" : "mulComm";
+        string congr = kind == "add" ? "addCongLeft" : "mulCongLeft";
+        RawTerm lhs = RingOp(kind, a, RingOp(kind, b, c));
+        RawTerm mid = RingOp(kind, RingOp(kind, a, b), c);
+        RawTerm mid2 = RingOp(kind, RingOp(kind, b, a), c);
+        RawTerm rhs = RingOp(kind, b, RingOp(kind, a, c));
+        RawTerm inner = RingTrans(mid, mid2, rhs,
+            RingLemma(congr, RingOp(kind, a, b), RingOp(kind, b, a), c, RingLemma(comm, a, b)), RingLemma(assoc, b, a, c));
+        return RingTrans(lhs, mid, rhs, RingSymm(mid, lhs, RingLemma(assoc, a, b, c)), inner);
+    }
+    private static (List<List<RawTerm>> Terms, RawTerm Proof) RingInsert(List<RawTerm> item, List<List<RawTerm>> items, string kind, ref int budget)
+    {
+        if (items.Count >= RingListLimit) throw new KernelException("ring intermediate polynomial exceeds 512 terms");
+        if (budget-- <= 0) throw new KernelException("ring certificate exceeds its normalization budget");
+        RawTerm Term(List<List<RawTerm>> xs) => kind == "add" ? RingPolynomial(xs) : RingFactorList(xs);
+        RawTerm iterm = kind == "add" ? RingProduct(item) : item[0];
+        RawTerm before = RingOp(kind, iterm, Term(items));
+        if (items.Count == 0)
+            return ([item], kind == "add" ? RingRefl(iterm) : RingLemma("mulOneRight", iterm));
+        if (RingCompare(item, items[0]) <= 0)
+            return ([item, .. items], RingRefl(before));
+        RawTerm head = kind == "add" ? RingProduct(items[0]) : items[0][0];
+        if (items.Count == 1)
+        {
+            string comm = kind == "add" ? "addComm" : "mulComm";
+            return ([items[0], item], RingLemma(comm, iterm, head));
+        }
+        RawTerm tail = Term(items.Skip(1).ToList());
+        var (inserted, h) = RingInsert(item, items.Skip(1).ToList(), kind, ref budget);
+        RawTerm mid = RingOp(kind, head, RingOp(kind, iterm, tail));
+        var result = new List<List<RawTerm>> { items[0] };
+        result.AddRange(inserted);
+        RawTerm output = Term(result);
+        string congr = kind == "add" ? "addCongRight" : "mulCongRight";
+        RawTerm changed = RingLemma(congr, RingOp(kind, iterm, tail), Term(result.Skip(1).ToList()), head, h);
+        return (result, RingTrans(before, mid, output, RingMiddleSwap(iterm, head, tail, kind), changed));
+    }
+    private static (List<List<RawTerm>> Terms, RawTerm Proof) RingMerge(List<List<RawTerm>> left, List<List<RawTerm>> right, string kind, ref int budget)
+    {
+        if (left.Count > RingListLimit || right.Count > RingListLimit) throw new KernelException("ring intermediate polynomial exceeds 512 terms");
+        if (budget-- <= 0) throw new KernelException("ring certificate exceeds its normalization budget");
+        RawTerm Term(List<List<RawTerm>> xs) => kind == "add" ? RingPolynomial(xs) : RingFactorList(xs);
+        RawTerm original = RingOp(kind, Term(left), Term(right));
+        if (left.Count == 0)
+            return (right, RingLemma(kind == "add" ? "addZeroLeft" : "mulOneLeft", Term(right)));
+        if (right.Count == 0)
+            return (left, kind == "add" ? RingRefl(Term(left)) : RingLemma("mulOneRight", Term(left)));
+        if (left.Count == 1) return RingInsert(left[0], right, kind, ref budget);
+        RawTerm head = kind == "add" ? RingProduct(left[0]) : left[0][0];
+        RawTerm tail = Term(left.Skip(1).ToList());
+        var (merged, h) = RingMerge(left.Skip(1).ToList(), right, kind, ref budget);
+        RawTerm mid = RingOp(kind, head, RingOp(kind, tail, Term(right)));
+        RawTerm mid2 = RingOp(kind, head, Term(merged));
+        var (result, k) = RingInsert(left[0], merged, kind, ref budget);
+        RawTerm output = Term(result);
+        string assoc = kind == "add" ? "addAssoc" : "mulAssoc";
+        string congr = kind == "add" ? "addCongRight" : "mulCongRight";
+        RawTerm hterm = RingLemma(congr, RingOp(kind, tail, Term(right)), Term(merged), head, h);
+        RawTerm first = RingLemma(assoc, head, Term(left.Skip(1).ToList()), Term(right));
+        return (result, RingTrans(original, mid, output, first, RingTrans(mid, mid2, output, hterm, k)));
+    }
+    private static (List<List<RawTerm>> Terms, RawTerm Proof) RingMultiply(List<List<RawTerm>> left, List<List<RawTerm>> right, ref int budget)
+    {
+        if (budget-- <= 0) throw new KernelException("ring certificate exceeds its normalization budget");
+        RawTerm original = RingMul(RingPolynomial(left), RingPolynomial(right));
+        if (left.Count == 0) return ([], RingLemma("mulZeroLeft", RingPolynomial(right)));
+        if (right.Count == 0) return ([], RingRefl(new RawTerm.Atom("zero")));
+        if (left.Count == 1 && right.Count == 1)
+        {
+            var lf = left[0].Select(f => new List<RawTerm> { f }).ToList();
+            var rf = right[0].Select(f => new List<RawTerm> { f }).ToList();
+            var (factors, h) = RingMerge(lf, rf, "mul", ref budget);
+            return ([factors.Select(f => f[0]).ToList()], h);
+        }
+        bool leftSide = left.Count > 1;
+        List<List<RawTerm>> first = (leftSide ? left : right).Take(1).ToList();
+        List<List<RawTerm>> rest = (leftSide ? left : right).Skip(1).ToList();
+        if (leftSide)
+        {
+            var (p, h) = RingMultiply(first, right, ref budget);
+            var (q, k) = RingMultiply(rest, right, ref budget);
+            RawTerm mid = RingAdd(RingMul(RingPolynomial(first), RingPolynomial(right)), RingMul(RingPolynomial(rest), RingPolynomial(right)));
+            RawTerm mid2 = RingAdd(RingPolynomial(p), RingMul(RingPolynomial(rest), RingPolynomial(right)));
+            RawTerm mid3 = RingAdd(RingPolynomial(p), RingPolynomial(q));
+            var (result, merge) = RingMerge(p, q, "add", ref budget);
+            RawTerm output = RingPolynomial(result);
+            RawTerm firstProof = RingLemma("mulAddLeft", RingPolynomial(first), RingPolynomial(rest), RingPolynomial(right));
+            RawTerm second = RingLemma("addCongLeft", RingMul(RingPolynomial(first), RingPolynomial(right)), RingPolynomial(p), RingMul(RingPolynomial(rest), RingPolynomial(right)), h);
+            RawTerm third = RingLemma("addCongRight", RingMul(RingPolynomial(rest), RingPolynomial(right)), RingPolynomial(q), RingPolynomial(p), k);
+            return (result, RingTrans(original, mid, output, firstProof, RingTrans(mid, mid2, output, second, RingTrans(mid2, mid3, output, third, merge))));
+        }
+        else
+        {
+            var (p, h) = RingMultiply(left, first, ref budget);
+            var (q, k) = RingMultiply(left, rest, ref budget);
+            RawTerm mid = RingAdd(RingMul(RingPolynomial(left), RingPolynomial(first)), RingMul(RingPolynomial(left), RingPolynomial(rest)));
+            RawTerm mid2 = RingAdd(RingPolynomial(p), RingMul(RingPolynomial(left), RingPolynomial(rest)));
+            RawTerm mid3 = RingAdd(RingPolynomial(p), RingPolynomial(q));
+            var (result, merge) = RingMerge(p, q, "add", ref budget);
+            RawTerm output = RingPolynomial(result);
+            RawTerm firstProof = RingLemma("mulAddRight", RingPolynomial(left), RingPolynomial(first), RingPolynomial(rest));
+            RawTerm second = RingLemma("addCongLeft", RingMul(RingPolynomial(left), RingPolynomial(first)), RingPolynomial(p), RingMul(RingPolynomial(left), RingPolynomial(rest)), h);
+            RawTerm third = RingLemma("addCongRight", RingMul(RingPolynomial(left), RingPolynomial(rest)), RingPolynomial(q), RingPolynomial(p), k);
+            return (result, RingTrans(original, mid, output, firstProof, RingTrans(mid, mid2, output, second, RingTrans(mid2, mid3, output, third, merge))));
+        }
+    }
+    private static (List<List<RawTerm>> Terms, RawTerm Proof) RingNormalize(RawTerm raw, ref int budget)
+    {
+        if (budget-- <= 0) throw new KernelException("ring certificate exceeds its normalization budget");
+        if (raw is RawTerm.Atom(var atom) && (atom == "zero" || atom == "0")) return ([], RingRefl(new RawTerm.Atom("zero")));
+        if (raw is RawTerm.Atom("1")) return ([new List<RawTerm>()], RingRefl(raw));
+        if (raw is RawTerm.Atom(var number) && ulong.TryParse(number, out ulong n))
+        {
+            if (n > 256) throw new KernelException("ring certificate exceeds 256 numeral successors");
+            if (n == 0) return ([], RingRefl(new RawTerm.Atom("zero")));
+            return RingNormalize(RingCall("succ", new RawTerm.Atom((n - 1).ToString(System.Globalization.CultureInfo.InvariantCulture))), ref budget);
+        }
+        var binary = RawBinaryArgs(raw);
+        if (binary is { } parts && parts.Head is RawTerm.Atom(var kind) && kind is "add" or "mul")
+        {
+            var (p, h) = RingNormalize(parts.Left, ref budget);
+            var (q, k) = RingNormalize(parts.Right, ref budget);
+            RawTerm mid = RingOp(kind, RingPolynomial(p), parts.Right);
+            RawTerm mid2 = RingOp(kind, RingPolynomial(p), RingPolynomial(q));
+            var (result, norm) = kind == "add" ? RingMerge(p, q, "add", ref budget) : RingMultiply(p, q, ref budget);
+            RawTerm output = RingPolynomial(result);
+            RawTerm c1 = RingLemma(kind == "add" ? "addCongLeft" : "mulCongLeft", parts.Left, RingPolynomial(p), parts.Right, h);
+            RawTerm c2 = RingLemma(kind == "add" ? "addCongRight" : "mulCongRight", parts.Right, RingPolynomial(q), RingPolynomial(p), k);
+            return (result, RingTrans(raw, mid, output, c1, RingTrans(mid, mid2, output, c2, norm)));
+        }
+        if (raw is RawTerm.Seq(var xs) && xs.Length == 2 && xs[0] is RawTerm.Atom("succ"))
+        {
+            var (p, h) = RingNormalize(xs[1], ref budget);
+            var (result, k) = RingMerge(p, [new List<RawTerm>()], "add", ref budget);
+            RawTerm mid = RingAdd(RingPolynomial(p), new RawTerm.Atom("1"));
+            return (result, RingTrans(raw, mid, RingPolynomial(result), RingLemma("addCongLeft", xs[1], RingPolynomial(p), new RawTerm.Atom("1"), h), k));
+        }
+        return ([new List<RawTerm> { raw }], RingRefl(raw));
+    }
+    private static Term? ElabRingProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        bool invoked = raw is RawTerm.Atom("ring")
+            || raw is RawTerm.Seq(var call) && call.Length == 1 && call[0] is RawTerm.Atom("ring");
+        if (!invoked) return null;
+        if (expected is not RawTerm.Seq(var eq) || eq.Length != 4 || eq[0] is not RawTerm.Atom("Eq") || eq[1] is not RawTerm.Atom("Nat"))
+            throw new KernelException("ring supports Nat equality goals");
+        int budget = 20_000;
+        if (Math.Max(RingRawDepth(eq[2]), RingRawDepth(eq[3])) > RingListLimit)
+            throw new KernelException("ring input exceeds 512 nested syntax levels");
+        var (left, lp) = RingNormalize(eq[2], ref budget);
+        var (right, rp) = RingNormalize(eq[3], ref budget);
+        if (!RingPolyEqual(left, right)) throw new KernelException("ring could not prove the polynomial identity");
+        RawTerm normal = RingPolynomial(left);
+        RawTerm cert = RingTrans(eq[2], normal, eq[3], lp, RingSymm(eq[3], normal, rp));
+        return ElabProof(cert, expected, scope, facts);
+    }
+    private static bool RingPolyEqual(List<List<RawTerm>> a, List<List<RawTerm>> b) =>
+        a.Count == b.Count && a.Zip(b).All(pair => RingCompare(pair.First, pair.Second) == 0);
+
     /// <summary>Build bounded Nat certificates from closed literals; the kernel checks every result.</summary>
     private static Term? ElabNormNumProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
@@ -2553,6 +2774,7 @@ public static class Syntax
             ?? ElabStrongInductionProof(raw, expected, scope, facts)
             ?? ElabNatCasesProof(raw, expected, scope, facts)
             ?? ElabNormNumProof(raw, expected, scope, facts)
+            ?? ElabRingProof(raw, expected, scope, facts)
             ?? ElabRflProof(raw, expected, scope, facts)
             ?? ElabSymmProof(raw, expected, scope, facts)
             ?? ElabTransProof(raw, expected, scope, facts)
