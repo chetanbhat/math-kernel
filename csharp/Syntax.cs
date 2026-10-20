@@ -1246,12 +1246,14 @@ public static class Syntax
             {
                 if (edges.Count >= 1024) break;
                 var first = edges[firstIndex];
-                if (first.Proof is not string firstName) continue;
+                RawTerm? firstProof = first.ProofTerm ?? (first.Proof is string firstName ? Atom(firstName) : null);
+                if (firstProof is null) continue;
                 for (int secondIndex = 0; secondIndex < baseEdgeCount; secondIndex++)
                 {
                     if (edges.Count >= 1024) break;
                     var second = edges[secondIndex];
-                    if (second.Proof is not string secondName) continue;
+                    RawTerm? secondProof = second.ProofTerm ?? (second.Proof is string secondName ? Atom(secondName) : null);
+                    if (secondProof is null) continue;
                     foreach (bool applicationSyntax in new[] { false, true })
                     {
                         RawTerm Binary(RawTerm left, RawTerm right) => applicationSyntax
@@ -1261,7 +1263,7 @@ public static class Syntax
                         RawTerm derivedRight = Binary(first.To, second.To);
                         if (!additiveCandidates.Any(node => RawTermsEqual(node, derivedLeft))
                             || !additiveCandidates.Any(node => RawTermsEqual(node, derivedRight))) continue;
-                        RawTerm proof = new[] { first.From, first.To, second.From, second.To, Atom(firstName), Atom(secondName) }
+                        RawTerm proof = new[] { first.From, first.To, second.From, second.To, firstProof, secondProof }
                             .Aggregate(Atom(lemma), (function, argument) =>
                                 new RawTerm.Seq([Atom("app"), function, argument]));
                         edges.Add((derivedLeft, derivedRight, null, proof));
@@ -1442,7 +1444,8 @@ public static class Syntax
         {
             if (edges.Count >= 1024) break;
             var edge = edges[edgeIndex];
-            if (edge.Proof is not string factName) continue;
+            RawTerm? factProof = edge.ProofTerm ?? (edge.Proof is string factName ? Atom(factName) : null);
+            if (factProof is null) continue;
             foreach (RawTerm candidate in additiveCandidates)
             {
                 if (edges.Count >= 1024) break;
@@ -1478,7 +1481,7 @@ public static class Syntax
                     : new RawTerm.Seq([Atom(op), derivedLeftArgument, derivedRightArgument]);
                 if (!generatedNodes.Any(node => RawTermsEqual(node, derivedRight)) && generatedNodes.Count >= 130) continue;
                 if (!generatedNodes.Any(node => RawTermsEqual(node, derivedRight))) generatedNodes.Add(derivedRight);
-                RawTerm proof = new[] { edge.From, edge.To, varyingArgument, Atom(factName) }
+                RawTerm proof = new[] { edge.From, edge.To, varyingArgument, factProof }
                     .Aggregate(Atom(lemma), (function, argument) =>
                         new RawTerm.Seq([Atom("app"), function, argument]));
                 edges.Add((candidate, derivedRight, null, proof));

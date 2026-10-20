@@ -1673,12 +1673,12 @@ fn elab_omega_proof(
             let lemma = if operator == "add" { "leAddMono" } else { "leMulMono" };
             for first_index in 0..base_edge_count {
                 if edges.len() >= 1024 { break; }
-                let (a, b, first_name, _) = edges[first_index].clone();
-                let Some(first_name) = first_name else { continue; };
+                let (a, b, first_name, first_term) = edges[first_index].clone();
+                let Some(first_proof) = first_term.or_else(|| first_name.map(|name| atom(&name))) else { continue; };
                 for second_index in 0..base_edge_count {
                     if edges.len() >= 1024 { break; }
-                    let (c, d, second_name, _) = edges[second_index].clone();
-                    let Some(second_name) = second_name else { continue; };
+                    let (c, d, second_name, second_term) = edges[second_index].clone();
+                    let Some(second_proof) = second_term.or_else(|| second_name.map(|name| atom(&name))) else { continue; };
                     for application_syntax in [false, true] {
                         let binary = |left: RawTerm, right: RawTerm| if application_syntax {
                             RawTerm::List(vec![atom("app"), RawTerm::List(vec![atom("app"), atom(operator), left]), right])
@@ -1687,7 +1687,7 @@ fn elab_omega_proof(
                         let derived_right = binary(b.clone(), d.clone());
                         if !additive_candidates.contains(&derived_left) || !additive_candidates.contains(&derived_right) { continue; }
                         let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
-                        let proof = [a.clone(), b.clone(), c.clone(), d.clone(), atom(&first_name), atom(&second_name)]
+                        let proof = [a.clone(), b.clone(), c.clone(), d.clone(), first_proof.clone(), second_proof.clone()]
                             .into_iter().fold(atom(lemma), app);
                         edges.push((derived_left, derived_right, None, Some(proof)));
                     }
@@ -1848,7 +1848,8 @@ fn elab_omega_proof(
         let monotonicity_start = edges.len();
         for edge_index in 0..base_edge_count {
             if edges.len() >= 1024 { break; }
-            let (from, to, proof_name, _) = edges[edge_index].clone();
+            let (from, to, proof_name, proof_term) = edges[edge_index].clone();
+            let Some(fact_proof) = proof_term.or_else(|| proof_name.map(|name| atom(&name))) else { continue; };
             for candidate in &additive_candidates {
                 if edges.len() >= 1024 { break; }
                 let Some((RawTerm::Atom(operator), left, right)) = raw_binary_args(candidate) else { continue; };
@@ -1870,7 +1871,7 @@ fn elab_omega_proof(
                 if !generated_nodes.contains(&derived_right) { generated_nodes.push(derived_right.clone()); }
                 let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
                 let mut proof_args = proof_args;
-                proof_args.push(atom(proof_name.as_deref().unwrap()));
+                proof_args.push(fact_proof.clone());
                 let proof = proof_args.into_iter().fold(atom(lemma), app);
                 edges.push((derived_left, derived_right, None, Some(proof)));
             }
