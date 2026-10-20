@@ -831,6 +831,60 @@
   (lam (n : Nat) (lam (i : Nat) (lam (bound : (Lt i n))
     (pair (Fin n) i bound)))))
 
+; The final element of Fin (n+1) is represented by the natural number n.
+(def finLast (pi (n : Nat) (Fin (succ n)))
+  (lam (n : Nat)
+    (finIntro (succ n) n (leRefl (succ n)))))
+
+(def finLastValue (pi (n : Nat) (Eq Nat (finValue (succ n) (finLast n)) n))
+  (lam (n : Nat) (refl Nat n)))
+
+; Carry an existing index into the next larger finite type.
+(def finWeaken (pi (n : Nat) (pi (i : (Fin n)) (Fin (succ n))))
+  (lam (n : Nat)
+    (lam (i : (Fin n))
+      (finIntro (succ n) (finValue n i)
+        (leTrans (succ (finValue n i)) n (succ n)
+          (finBelow n i)
+          (pair (Le n (succ n)) 1 (refl Nat (succ n))))))))
+
+(def finWeakenValue
+  (pi (n : Nat) (pi (i : (Fin n))
+    (Eq Nat (finValue (succ n) (finWeaken n i)) (finValue n i))))
+  (lam (n : Nat) (lam (i : (Fin n)) (refl Nat (finValue n i)))))
+
+; Weakening preserves identity: equal lifted values came from equal values.
+(def finWeakenInjective
+  (pi (n : Nat) (pi (i : (Fin n)) (pi (j : (Fin n))
+    (pi (same : (Eq Nat
+      (finValue (succ n) (finWeaken n i))
+      (finValue (succ n) (finWeaken n j))))
+      (Eq Nat (finValue n i) (finValue n j))))))
+  (lam (n : Nat) (lam (i : (Fin n)) (lam (j : (Fin n))
+    (lam (same : (Eq Nat
+      (finValue (succ n) (finWeaken n i))
+      (finValue (succ n) (finWeaken n j))))
+      (eqTrans Nat (finValue n i)
+        (finValue (succ n) (finWeaken n i)) (finValue n j)
+        (eqSymm Nat (finValue (succ n) (finWeaken n i)) (finValue n i)
+          (finWeakenValue n i))
+        (eqTrans Nat (finValue (succ n) (finWeaken n i))
+          (finValue (succ n) (finWeaken n j)) (finValue n j)
+          same (finWeakenValue n j))))))))
+
+; The lifted earlier indices never become the final index.
+(def finWeakenNotLast
+  (pi (n : Nat) (pi (i : (Fin n))
+    (Not (Eq Nat (finValue (succ n) (finWeaken n i)) n))))
+  (lam (n : Nat) (lam (i : (Fin n))
+    (lam (same : (Eq Nat (finValue (succ n) (finWeaken n i)) n))
+      (ltIrrefl n
+        (transportData (lam (k : Nat) (Lt k n))
+          (finValue n i) n
+          (eqTrans Nat (finValue (succ n) (finWeaken n i))
+            (finValue n i) n (finWeakenValue n i) same)
+          (finBelow n i)))))))
+
 (def FinFunction
   (pi (n : Nat) (pi (A : (Type 0)) (Type 0)))
   (lam (n : Nat) (lam (A : (Type 0)) (pi (i : (Fin n)) A))))

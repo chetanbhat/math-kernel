@@ -124,5 +124,8 @@ there are no indices below zero; and `finSuccSplit` proves that every index
 below `n+1` is either represented by an earlier index (with an equality
 connecting its value) or equals the final index `n`. `finSuccAll` then uses
 that split to extend a property from every earlier index plus the final value
-to every index below `n+1`. Rust and C# both check the generated standalone
+to every index below `n+1`. `finLast` constructs the final index,
+`finWeaken` carries an earlier index into the larger finite type, and checked
+lemmas say weakening preserves values, is injective on values, and never
+produces the last index. Rust and C# both check the generated standalone
 example. The next milestone is finite pigeonhole reasoning.
