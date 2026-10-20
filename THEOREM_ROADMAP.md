@@ -672,9 +672,7 @@ explicit in-range/out-of-range decision. The finite-sum sequences still choose
 their decisions internally, so this pointwise lemma is not yet the total-sum
 identity. The next step is to expose and align those decisions, then regroup
 side contributions by edge and apply the one-versus-two incidence law.
-The remaining bridge is to sum across all triangles, group those side
-contributions by mesh edge, and use one-versus-two incidence to isolate the
-boundary contribution. The general Sperner theorem is still not proved.
+The general Sperner theorem is still not proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
