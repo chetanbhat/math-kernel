@@ -2626,6 +2626,29 @@ public static class Syntax
         return ElabProof(expanded, expected, new List<string>(scope), new List<LocalFact>(facts));
     }
 
+    /// <summary>
+    /// Simplify visible local facts through checked rw-in transports, then
+    /// simplify the goal using the resulting context. The kernel checks every
+    /// generated transport and the final proof.
+    /// </summary>
+    private static Term? ElabSimpAllProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length != 1 || items[0] is not RawTerm.Atom("simp_all")) return null;
+        RawTerm expanded = new RawTerm.Seq([new RawTerm.Atom("simp")]);
+        int count = 0;
+        foreach (LocalFact fact in facts)
+        {
+            if (count >= 128) break;
+            if (fact.Depth == 0 || fact.Depth > scope.Count || scope[fact.Depth - 1] != fact.Name
+                || scope.Skip(fact.Depth).Contains(fact.Name)
+                || RawContainsFreeAtom(expected, fact.Name) || fact.RawType is null
+                || fact.RawType is RawTerm.Seq(var factType) && factType.Length == 4 && factType[0] is RawTerm.Atom("Eq")) continue;
+            expanded = new RawTerm.Seq([new RawTerm.Atom("simp-in"), new RawTerm.Atom(fact.Name), expanded]);
+            count++;
+        }
+        return ElabProof(expanded, expected, new List<string>(scope), new List<LocalFact>(facts));
+    }
+
     private static Term? ElabRwInProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length == 0 || items[0] is not RawTerm.Atom("rw-in")) return null;
@@ -2779,7 +2802,8 @@ public static class Syntax
             if (exactItems.Length != 2) throw new KernelException("usage: (exact TERM)");
             return ElabTerm(exactItems[1], scope);
         }
-        Term? elaborated = ElabSimpInProof(raw, expected, scope, facts)
+        Term? elaborated = ElabSimpAllProof(raw, expected, scope, facts)
+            ?? ElabSimpInProof(raw, expected, scope, facts)
             ?? ElabRwInProof(raw, expected, scope, facts)
             ?? ElabContradictionProof(raw, expected, scope, facts)
             ?? ElabAutoProof(raw, expected, scope, facts)

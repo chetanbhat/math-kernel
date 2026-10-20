@@ -244,6 +244,12 @@ public static class SelfTest
             Syntax.ElaborateSource("(check (intro (intro (intro (intro (rw h rfl))))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (pi (x : Nat) (Eq Nat x y))))))"));
         ExpectOk("simp_uses_local_equality_chain", () =>
             Syntax.ElaborateSource("(check (intro (intro (intro (intro (intro (simp hxy hyz)))))) (pi (x : Nat) (pi (y : Nat) (pi (z : Nat) (pi (hxy : (Eq Nat x y)) (pi (hyz : (Eq Nat y z)) (Eq Nat x z)))))))"));
+        ExpectOk("simp_all_rewrites_local_hypotheses", () =>
+            Syntax.ElaborateSource(File.ReadAllText(FindRepositoryFile(Path.Combine("examples", "logic-sugar.mk")))));
+        ExpectOk("simp_all_closes_by_conversion", () =>
+            Syntax.ElaborateSource("(check (simp_all) (Eq Nat 1 1))"));
+        ExpectFail("simp_all_rejects_false_goal", () =>
+            Syntax.ElaborateSource("(check (simp_all) (Eq Nat 0 1))"));
         ExpectOk("simp_closes_by_conversion", () =>
             Syntax.ElaborateSource("(check (simp) (Eq Nat (succ 1) 2))"));
         ExpectOk("simp_rewrite_closes_by_local_assumption", () =>

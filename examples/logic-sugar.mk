@@ -455,3 +455,9 @@
 (def emptyElimData
   (pi (A : (Type 0)) (pi (e : Empty) A))
   (intro (intro (absurd e))))
+
+; Simplify the local predicate evidence through two equality hypotheses.
+(def simpAllRewritesLocalHypotheses
+  (pi (P : (pi (n : Nat) Prop)) (pi (x : Nat) (pi (y : Nat)
+    (pi (hxy : (Eq Nat x y)) (pi (h : (app P x)) (app P y))))))
+  (intro (intro (intro (intro (intro (simp_all)))))))

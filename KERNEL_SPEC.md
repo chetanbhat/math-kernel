@@ -279,6 +279,12 @@ be captured by deeper binders. The generated transport remains kernel checked.
 `(simp-in LOCAL_FACT BODY)` searches visible equality facts for a bounded
 sequence that rewrites the local fact type, then nests checked `rw-in`
 transports around `BODY`; each equality is used at most once.
+`(simp_all)` applies this process to up to 128 safely visible non-equality
+local facts, using local equalities as rewrite rules, then runs `(simp)` on the
+goal with the rewritten context. Facts referenced by the outer goal are skipped
+so the generated `rw-in` transports cannot change the goal's dependencies.
+This is bounded proof-sugar expansion, and every transport and final proof is
+checked by the kernel.
 The `(rw ((Eq B FROM TO) PROOF)... BODY)` and `rw-rhs` forms accept one or more
 explicit rewrite-step pairs and expand them left to right into nested `rewrite`
 or `rewrite-rhs` forms respectively.

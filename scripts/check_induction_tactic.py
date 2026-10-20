@@ -335,6 +335,10 @@ require("C# local-fact rewrite shorthand", csharp,
         "RawTerm? RawType", "ElabRwInProof(", "ElabSimpInProof(", "neither equality endpoint occurs in the local fact type",
         "rw equality `{name}` is not a local fact", "rw equality `{name}` is shadowed",
         "RawContainsFreeAtom(fact.RawType, newName)")
+require("Rust simp-all expansion", rust, "fn elab_simp_all_proof(", '"simp-in".into()',
+        "count >= 128", 'raw_contains_free_atom(expected, &fact.name)', 'h == "Eq"')
+require("C# simp-all expansion", csharp, "ElabSimpAllProof(", 'Atom("simp-in")',
+        "count >= 128", "RawContainsFreeAtom(expected, fact.Name)", 'Atom("Eq")')
 require("Rust checked simp sugar", rust, "fn elab_simp_proof(", 'expand("assumption")',
         'expand("rfl")', 'RawTerm::Atom("rw".into())', 'fact.raw_ty')
 require("C# checked simp sugar", csharp, "ElabSimpProof(", 'Expand("assumption")',
@@ -530,6 +534,8 @@ require("Shared rewrite-in-hypothesis regression", logic_example,
         "rwInHypothesis", "rwInHypothesisReverse", "(rw-in hy hxy assumption)", "(rw-in hx hxy assumption)")
 require("Shared simplify-in-hypothesis regression", logic_example,
         "simpInHypothesis", "simpInHypothesisReverse", "(simp-in hx assumption)")
+require("Shared simp-all regression", logic_example,
+        "simpAllRewritesLocalHypotheses", "(simp_all)")
 require("Shared checked simp regressions", logic_example,
         "simpRewriteChain", "simpRewriteByAssumption", "simpByAssumption",
         "simpUsesLocalRewrite", "simpRepeatsContextPasses", "simpReversesEqualityWhenNeeded",

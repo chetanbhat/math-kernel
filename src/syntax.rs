@@ -3626,6 +3626,37 @@ fn elab_simp_in_proof(
     })())
 }
 
+/// Rewrite every safely visible local fact with the other local equalities,
+/// then simplify the goal using the updated context. Each hypothesis rewrite
+/// is expanded through `simp-in`/`rw-in` and checked by the ordinary kernel.
+fn elab_simp_all_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    if !matches!(raw, RawTerm::List(xs) if xs.len() == 1 && matches!(&xs[0], RawTerm::Atom(h) if h == "simp_all")) {
+        return None;
+    }
+    Some((|| {
+        let mut expanded = RawTerm::List(vec![RawTerm::Atom("simp".into())]);
+        let mut count = 0usize;
+        for fact in facts.iter() {
+            if count >= 128 { break; }
+            if fact.depth == 0 || fact.depth > scope.len()
+                || scope[fact.depth - 1] != fact.name
+                || scope[fact.depth..].iter().any(|name| name == &fact.name)
+                || raw_contains_free_atom(expected, &fact.name)
+                || fact.raw_ty.as_ref().is_none_or(|ty| matches!(ty,
+                    RawTerm::List(xs) if xs.len() == 4 && matches!(&xs[0], RawTerm::Atom(h) if h == "Eq"))) { continue; }
+            expanded = RawTerm::List(vec![RawTerm::Atom("simp-in".into()),
+                RawTerm::Atom(fact.name.clone()), expanded]);
+            count += 1;
+        }
+        elab_proof(&expanded, expected, &mut scope.clone(), &mut facts.clone())
+    })())
+}
+
 /// Elaborate conjunction introduction from the encoded `Sigma` pair.
 fn elab_split_proof(
     raw: &RawTerm,
@@ -4006,6 +4037,9 @@ fn elab_proof(
             }
             return elab_term(&xs[1], scope);
         }
+    }
+    if let Some(result) = elab_simp_all_proof(raw, expected, scope, facts) {
+        return result;
     }
     if let Some(result) = elab_simp_in_proof(raw, expected, scope, facts) {
         return result;
@@ -4720,6 +4754,8 @@ mod tests {
     fn simp_uses_checked_rewrites_and_reflexivity() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
         elaborate_source("(check (simp) (Eq Nat (succ 1) 2))").unwrap();
+        elaborate_source("(check (simp_all) (Eq Nat 1 1))").unwrap();
+        assert!(elaborate_source("(check (simp_all) (Eq Nat 0 1))").is_err());
         elaborate_source("(check (intro (intro (intro (intro (intro (simp h)))))) (pi (P : (pi (n : Nat) Prop)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (pi (hy : (app P y)) (app P x)))))))").unwrap();
         elaborate_source("(check (intro (intro (simp))) (pi (P : Prop) (pi (h : P) P)))").unwrap();
         let no_fact = elaborate_source("(check (simp missing) (Eq Nat zero zero))").unwrap_err();
