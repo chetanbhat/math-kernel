@@ -684,6 +684,95 @@
 ))))
 )
 
+; The selected image of a valid index is unchanged by totalization.
+(def graphValueSelectionInducedVertexValue
+  (pi (m : Nat) (pi (n : Nat)
+    (pi (selection : (GraphValueSelection (succ m) n))
+      (pi (vertex : (Fin (succ m)))
+        (Eq Nat
+          (finValue n (graphValueSelectionFunction (succ m) n selection
+            (graphSelectionTotalizeSuccessor m (finValue (succ m) vertex)
+              (leOrGt (finValue (succ m) vertex) m))))
+          (finValue n (graphValueSelectionFunction (succ m) n selection vertex)))))))
+  (lam (m : Nat) (lam (n : Nat) (lam (selection : (GraphValueSelection (succ m) n))
+    (lam (vertex : (Fin (succ m)))
+      (graphValueSelectionRespectsValues (succ m) n selection
+        (graphSelectionTotalizeSuccessor m (finValue (succ m) vertex)
+          (leOrGt (finValue (succ m) vertex) m))
+        vertex
+        (graphSelectionTotalizeSuccessorValue m (finValue (succ m) vertex)
+          (leOrGt (finValue (succ m) vertex) m)
+          (finBelow (succ m) vertex)))))))
+)
+
+; On two valid indices, the induced relation is the original edge test.
+(def graphValueSelectionInducedAdjacencyValueSucc
+  (pi (m : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (selection : (GraphValueSelection (succ m) n))
+      (pi (i : (Fin (succ m))) (pi (j : (Fin (succ m)))
+        (Eq Prop
+          (graphValueSelectionInducedAdjacency (succ m) n G selection
+            (finValue (succ m) i) (finValue (succ m) j))
+          (G
+            (finValue n (graphValueSelectionFunction (succ m) n selection i))
+            (finValue n (graphValueSelectionFunction (succ m) n selection j))))))))))
+  (lam (m : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (selection : (GraphValueSelection (succ m) n))
+      (lam (i : (Fin (succ m))) (lam (j : (Fin (succ m)))
+        (eqTrans Prop
+          (graphValueSelectionInducedAdjacency (succ m) n G selection
+            (finValue (succ m) i) (finValue (succ m) j))
+          (G
+            (finValue n (graphValueSelectionFunction (succ m) n selection i))
+            (finValue n (graphValueSelectionFunction (succ m) n selection
+              (graphSelectionTotalizeSuccessor m (finValue (succ m) j)
+                (leOrGt (finValue (succ m) j) m)))))
+          (G
+            (finValue n (graphValueSelectionFunction (succ m) n selection i))
+            (finValue n (graphValueSelectionFunction (succ m) n selection j)))
+          (congr Nat Prop
+            (lam (x : Nat)
+              (G x
+                (finValue n (graphValueSelectionFunction (succ m) n selection
+                  (graphSelectionTotalizeSuccessor m (finValue (succ m) j)
+                    (leOrGt (finValue (succ m) j) m))))))
+            (finValue n (graphValueSelectionFunction (succ m) n selection
+              (graphSelectionTotalizeSuccessor m (finValue (succ m) i)
+                (leOrGt (finValue (succ m) i) m))))
+            (finValue n (graphValueSelectionFunction (succ m) n selection i))
+            (graphValueSelectionInducedVertexValue m n selection i))
+          (congr Nat Prop
+            (lam (y : Nat)
+              (G
+                (finValue n (graphValueSelectionFunction (succ m) n selection i))
+                y))
+            (finValue n (graphValueSelectionFunction (succ m) n selection
+              (graphSelectionTotalizeSuccessor m (finValue (succ m) j)
+                (leOrGt (finValue (succ m) j) m))))
+            (finValue n (graphValueSelectionFunction (succ m) n selection j))
+            (graphValueSelectionInducedVertexValue m n selection j)))))))))
+)
+
+; The induced edge relation agrees with the original on every selected pair.
+(def graphValueSelectionInducedAdjacencyValue
+  (pi (m : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (selection : (GraphValueSelection m n))
+      (pi (i : (Fin m)) (pi (j : (Fin m))
+        (Eq Prop
+          (graphValueSelectionInducedAdjacency m n G selection
+            (finValue m i) (finValue m j))
+          (G
+            (finValue n (graphValueSelectionFunction m n selection i))
+            (finValue n (graphValueSelectionFunction m n selection j))))))))))
+  (induction
+    (intro (intro (intro (intro (intro
+      (absurd (finZeroEmpty i)))))))
+    (intro (intro ih
+      (intro (intro G
+        (intro selection (intro i (intro j
+          (apply graphValueSelectionInducedAdjacencyValueSucc)))))))))
+)
+
 ; A finite predicate selection is injective and every chosen label satisfies P.
 (def GraphValuePredicateSelection
   (pi (k : Nat) (pi (n : Nat) (pi (P : NatPredicate) (Type 0))))

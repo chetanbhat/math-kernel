@@ -392,10 +392,15 @@ index when the label is too large, and
 unchanged. `graphValueSelectionInducedAdjacency` now defines the relation
 pulled back to a selected class, including an empty relation for the zero-size
 case. Both kernels check these definitions and the label-preservation theorem.
+`graphValueSelectionInducedVertexValue` proves that a selected vertex is
+unchanged after totalization. `graphValueSelectionInducedAdjacencyValueSucc`
+then proves edge agreement for a nonempty selected class, and
+`graphValueSelectionInducedAdjacencyValue` proves it for every finite size by
+induction, including the empty case. Rust and C# check all of these proofs.
 The next proof should show that this induced graph inherits simplicity and
-exactly matches the original adjacency on selected vertices; then Ramsey
-induction can be applied to both classes and the count partition can show one
-class is large enough.
+that clique and independent-set witnesses can be transferred through its
+inclusion map; then Ramsey induction can be applied to both classes and the
+count partition can show one class is large enough.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
