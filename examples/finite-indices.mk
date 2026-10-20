@@ -3923,3 +3923,130 @@
             (eqSymm Nat
               (finValue n center)
               (finValue n (graphValueSelectionFunction k n selection a)) same))))))))))
+
+; If both indices are final, their input labels are equal to k.
+(def graphValueAppendInjectiveLastLast
+  (pi (k : Nat) (pi (i : (Fin (succ k))) (pi (j : (Fin (succ k)))
+    (pi (lastI : (Eq Nat (finValue (succ k) i) k))
+      (pi (lastJ : (Eq Nat (finValue (succ k) j) k))
+        (Eq Nat (finValue (succ k) i) (finValue (succ k) j)))))))
+  (lam (k : Nat) (lam (i : (Fin (succ k))) (lam (j : (Fin (succ k)))
+    (lam (lastI : (Eq Nat (finValue (succ k) i) k))
+      (lam (lastJ : (Eq Nat (finValue (succ k) j) k))
+        (eqTrans Nat (finValue (succ k) i) k (finValue (succ k) j)
+          lastI (eqSymm Nat (finValue (succ k) j) k lastJ))))))
+))
+
+; Appending a center outside the old image preserves selection injectivity.
+(def graphValueSelectionAppendInjective
+  (pi (k : Nat) (pi (n : Nat)
+    (pi (selection : (GraphValueSelection k n))
+      (pi (center : (Fin n))
+        (pi (injective : (FinInjective k n
+          (graphValueSelectionFunction k n selection)))
+          (pi (avoidsCenter : (pi (a : (Fin k))
+            (Not (Eq Nat
+              (finValue n (graphValueSelectionFunction k n selection a))
+              (finValue n center)))))
+            (FinInjective (succ k) n
+              (graphValueSelectionFunction (succ k) n
+                (graphValueSelectionAppend k n selection center)))))))))
+  (lam (k : Nat) (lam (n : Nat)
+    (lam (selection : (GraphValueSelection k n)) (lam (center : (Fin n))
+      (lam (injective : (FinInjective k n
+        (graphValueSelectionFunction k n selection)))
+        (lam (avoidsCenter : (pi (a : (Fin k))
+          (Not (Eq Nat
+            (finValue n (graphValueSelectionFunction k n selection a))
+            (finValue n center)))))
+          (lam (i : (Fin (succ k))) (lam (j : (Fin (succ k)))
+            (lam (same : (Eq Nat
+              (finValue n (graphValueSelectionFunction (succ k) n
+                (graphValueSelectionAppend k n selection center) i))
+              (finValue n (graphValueSelectionFunction (succ k) n
+                (graphValueSelectionAppend k n selection center) j))))
+              (app
+                (app
+                  (sumRec
+                    (lam (splitI : (GraphAppendSplit k i))
+                      (pi (splitJ : (GraphAppendSplit k j))
+                        (pi (sameCase : (Eq Nat
+                          (finValue n (graphAppendVertexFromSplit k n
+                            (graphValueSelectionFunction k n selection) center i splitI))
+                          (finValue n (graphAppendVertexFromSplit k n
+                            (graphValueSelectionFunction k n selection) center j splitJ))))
+                          (Eq Nat (finValue (succ k) i) (finValue (succ k) j)))))
+                    (lam (earlierI : (Sigma (a : (Fin k))
+                      (Eq Nat (finValue k a) (finValue (succ k) i))))
+                      (lam (splitJ : (GraphAppendSplit k j))
+                        (lam (outputEq : (Eq Nat
+                          (finValue n (graphAppendVertexFromSplit k n
+                            (graphValueSelectionFunction k n selection) center i
+                            (inl (GraphAppendSplit k i) earlierI)))
+                          (finValue n (graphAppendVertexFromSplit k n
+                            (graphValueSelectionFunction k n selection) center j splitJ))))
+                          (app
+                            (sumRec
+                            (lam (splitJCase : (GraphAppendSplit k j))
+                              (pi (sameCase : (Eq Nat
+                                (finValue n (graphValueSelectionFunction k n selection
+                                  (fst earlierI)))
+                                (finValue n (graphAppendVertexFromSplit k n
+                                  (graphValueSelectionFunction k n selection) center j splitJCase))))
+                                (Eq Nat (finValue (succ k) i) (finValue (succ k) j))))
+                            (lam (earlierJ : (Sigma (b : (Fin k))
+                              (Eq Nat (finValue k b) (finValue (succ k) j))))
+                              (lam (sameCase : (Eq Nat
+                                (finValue n (graphValueSelectionFunction k n selection
+                                  (fst earlierI)))
+                                (finValue n (graphValueSelectionFunction k n selection
+                                  (fst earlierJ)))))
+                                (graphValueAppendInjectiveEarlierEarlier k n selection
+                                  injective i j earlierI earlierJ sameCase)))
+                            (lam (lastJ : (Eq Nat (finValue (succ k) j) k))
+                              (lam (sameCase : (Eq Nat
+                                (finValue n (graphValueSelectionFunction k n selection
+                                  (fst earlierI)))
+                                (finValue n center)))
+                                (emptyRec
+                                  (Eq Nat (finValue (succ k) i) (finValue (succ k) j))
+                                  (graphValueAppendInjectiveEarlierLastImpossible k n
+                                    selection center avoidsCenter (fst earlierI) sameCase))))
+                            splitJ)
+                          outputEq))))
+                    (lam (lastI : (Eq Nat (finValue (succ k) i) k))
+                      (lam (splitJ : (GraphAppendSplit k j))
+                        (lam (outputEq : (Eq Nat
+                          (finValue n (graphAppendVertexFromSplit k n
+                            (graphValueSelectionFunction k n selection) center i
+                            (inr (GraphAppendSplit k i) lastI)))
+                          (finValue n (graphAppendVertexFromSplit k n
+                            (graphValueSelectionFunction k n selection) center j splitJ))))
+                          (app
+                            (sumRec
+                            (lam (splitJCase : (GraphAppendSplit k j))
+                              (pi (sameCase : (Eq Nat
+                                (finValue n center)
+                                (finValue n (graphAppendVertexFromSplit k n
+                                  (graphValueSelectionFunction k n selection) center j splitJCase))))
+                                (Eq Nat (finValue (succ k) i) (finValue (succ k) j))))
+                            (lam (earlierJ : (Sigma (b : (Fin k))
+                              (Eq Nat (finValue k b) (finValue (succ k) j))))
+                              (lam (sameCase : (Eq Nat
+                                (finValue n center)
+                                (finValue n (graphValueSelectionFunction k n selection
+                                  (fst earlierJ)))))
+                                (emptyRec
+                                  (Eq Nat (finValue (succ k) i) (finValue (succ k) j))
+                                  (graphValueAppendInjectiveLastEarlierImpossible k n
+                                    selection center avoidsCenter (fst earlierJ) sameCase))))
+                            (lam (lastJ : (Eq Nat (finValue (succ k) j) k))
+                              (lam (sameCase : (Eq Nat (finValue n center)
+                                                             (finValue n center)))
+                                (graphValueAppendInjectiveLastLast k i j lastI lastJ)))
+                            splitJ)
+                          outputEq))))
+                    (finSuccSplit k i))
+                  (finSuccSplit k j))
+                same))))))))))
+)

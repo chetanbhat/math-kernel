@@ -293,15 +293,17 @@ center edges. For the independent-set branch,
 center to a selected vertex, and
 `graphNonNeighborhoodIndependentNoSelectedCenterEdge` derives the reverse
 exclusion from graph symmetry. These facts provide the membership, separation,
-and edge premises for both center extensions. The append-injectivity
-argument is now split into checked earlier/earlier and two mixed cases:
+and edge premises for both center extensions. The append-injectivity argument is now fully checked.
 `graphValueAppendInjectiveEarlierEarlier` uses the old selection's
-injectivity, while `graphValueAppendInjectiveEarlierLastImpossible` and
-`graphValueAppendInjectiveLastEarlierImpossible` use center exclusion. Only the
-final/final case and the dependent split assembly remain. Rust and C# check
-these lemmas alongside the append, restriction, and graph-edge interfaces.
-The main Ramsey statement and its induction proof still need to be migrated
-and developed.
+injectivity; `graphValueAppendInjectiveEarlierLastImpossible` and
+`graphValueAppendInjectiveLastEarlierImpossible` use center exclusion; and
+`graphValueAppendInjectiveLastLast` handles the final/final case.
+`graphValueSelectionAppendInjective` assembles all four cases through
+dependent finite-index splits. Rust and C# check this theorem alongside the
+append, restriction, center-exclusion, and graph-edge interfaces. The next
+step is to package the appended selection and its edges into larger
+value-respecting clique and independent-set certificates; the main Ramsey
+statement and induction proof still need migration and development.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
