@@ -773,6 +773,134 @@
           (apply graphValueSelectionInducedAdjacencyValueSucc)))))))))
 )
 
+; Transport a proof along equality between propositions.
+(def graphTransportProp
+  (pi (P : Prop) (pi (Q : Prop)
+    (pi (same : (Eq Prop P Q)) (pi (proof : P) Q))))
+  (lam (P : Prop) (lam (Q : Prop) (lam (same : (Eq Prop P Q))
+    (lam (proof : P)
+      (eqRec Prop P
+        (lam (R : Prop) (lam (e : (Eq Prop P R)) R))
+        proof Q same)))))
+)
+
+; A selected finite graph inherits irreflexivity and symmetry.
+(def graphValueSelectionInducedSimple
+  (pi (m : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G))
+      (pi (selection : (GraphValueSelection m n))
+        (GraphSimple m (graphValueSelectionInducedAdjacency m n G selection)))))))
+  (lam (m : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (simple : (GraphSimple n G)) (lam (selection : (GraphValueSelection m n))
+      (pair (GraphSimple m (graphValueSelectionInducedAdjacency m n G selection))
+        (lam (i : (Fin m))
+          (lam (edge :
+            (graphValueSelectionInducedAdjacency m n G selection
+              (finValue m i) (finValue m i)))
+            ((fst simple)
+              (graphValueSelectionFunction m n selection i)
+              (graphTransportProp
+                (graphValueSelectionInducedAdjacency m n G selection
+                  (finValue m i) (finValue m i))
+                (G
+                  (finValue n (graphValueSelectionFunction m n selection i))
+                  (finValue n (graphValueSelectionFunction m n selection i)))
+                (graphValueSelectionInducedAdjacencyValue m n G selection i i)
+                edge))))
+        (lam (i : (Fin m)) (lam (j : (Fin m))
+          (lam (edge :
+            (graphValueSelectionInducedAdjacency m n G selection
+              (finValue m i) (finValue m j)))
+            (graphTransportProp
+              (G
+                (finValue n (graphValueSelectionFunction m n selection j))
+                (finValue n (graphValueSelectionFunction m n selection i)))
+              (graphValueSelectionInducedAdjacency m n G selection
+                (finValue m j) (finValue m i))
+              (eqSymm Prop
+                (graphValueSelectionInducedAdjacency m n G selection
+                  (finValue m j) (finValue m i))
+                (G
+                  (finValue n (graphValueSelectionFunction m n selection j))
+                  (finValue n (graphValueSelectionFunction m n selection i)))
+                (graphValueSelectionInducedAdjacencyValue m n G selection j i))
+              ((snd simple)
+                (graphValueSelectionFunction m n selection i)
+                (graphValueSelectionFunction m n selection j)
+                (graphTransportProp
+                  (graphValueSelectionInducedAdjacency m n G selection
+                    (finValue m i) (finValue m j))
+                  (G
+                    (finValue n (graphValueSelectionFunction m n selection i))
+                    (finValue n (graphValueSelectionFunction m n selection j)))
+                  (graphValueSelectionInducedAdjacencyValue m n G selection i j)
+                  edge))))))))))))
+)
+
+; Transfer edges and non-edges between the selected graph and its source.
+(def graphValueSelectionInducedMapsEdges
+  (pi (m : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (selection : (GraphValueSelection m n))
+      (pi (a : (Fin m)) (pi (b : (Fin m))
+        (pi (edge :
+          (graphValueSelectionInducedAdjacency m n G selection
+            (finValue m a) (finValue m b)))
+          (G
+            (finValue n (graphValueSelectionFunction m n selection a))
+            (finValue n (graphValueSelectionFunction m n selection b))))))))))
+  (lam (m : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (selection : (GraphValueSelection m n))
+      (lam (a : (Fin m)) (lam (b : (Fin m))
+        (lam (edge :
+          (graphValueSelectionInducedAdjacency m n G selection
+            (finValue m a) (finValue m b)))
+          (graphTransportProp
+            (graphValueSelectionInducedAdjacency m n G selection
+              (finValue m a) (finValue m b))
+            (G
+              (finValue n (graphValueSelectionFunction m n selection a))
+              (finValue n (graphValueSelectionFunction m n selection b)))
+            (graphValueSelectionInducedAdjacencyValue m n G selection a b)
+            edge))))))))
+)
+
+(def graphValueSelectionInducedMapsNonedges
+  (pi (m : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (selection : (GraphValueSelection m n))
+      (pi (a : (Fin m)) (pi (b : (Fin m))
+        (pi (nonedge : (Not
+          (graphValueSelectionInducedAdjacency m n G selection
+            (finValue m a) (finValue m b))))
+          (Not (G
+            (finValue n (graphValueSelectionFunction m n selection a))
+            (finValue n (graphValueSelectionFunction m n selection b)))))))))))
+  (lam (m : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (selection : (GraphValueSelection m n))
+      (lam (a : (Fin m)) (lam (b : (Fin m))
+        (lam (nonedge : (Not
+          (graphValueSelectionInducedAdjacency m n G selection
+            (finValue m a) (finValue m b))))
+          (lam (edge :
+            (G
+              (finValue n (graphValueSelectionFunction m n selection a))
+              (finValue n (graphValueSelectionFunction m n selection b))))
+            (nonedge
+              (graphTransportProp
+                (G
+                  (finValue n (graphValueSelectionFunction m n selection a))
+                  (finValue n (graphValueSelectionFunction m n selection b)))
+                (graphValueSelectionInducedAdjacency m n G selection
+                  (finValue m a) (finValue m b))
+                (eqSymm Prop
+                  (graphValueSelectionInducedAdjacency m n G selection
+                    (finValue m a) (finValue m b))
+                  (G
+                    (finValue n (graphValueSelectionFunction m n selection a))
+                    (finValue n (graphValueSelectionFunction m n selection b)))
+                  (graphValueSelectionInducedAdjacencyValue m n G selection a b))
+                edge))))))))))
+)
+
 ; A finite predicate selection is injective and every chosen label satisfies P.
 (def GraphValuePredicateSelection
   (pi (k : Nat) (pi (n : Nat) (pi (P : NatPredicate) (Type 0))))
@@ -978,6 +1106,48 @@
                           (graphValueSelectionFunction r m (fst independent) j)
                           (app (app (app (snd (snd independent)) i) j) different)))))))))))))))))
 )
+
+; A clique in the induced graph maps to a clique in the original graph.
+(def graphValueSelectionInducedCliqueMap
+  (pi (m : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (selection : (GraphValueSelection m n))
+      (pi (injective : (FinInjective m n
+        (graphValueSelectionFunction m n selection)))
+        (pi (r : Nat)
+          (pi (clique : (GraphValueClique m
+            (graphValueSelectionInducedAdjacency m n G selection) r))
+            (GraphValueClique n G r))))))))
+  (lam (m : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (selection : (GraphValueSelection m n))
+      (lam (injective : (FinInjective m n
+        (graphValueSelectionFunction m n selection)))
+        (lam (r : Nat) (lam (clique : (GraphValueClique m
+          (graphValueSelectionInducedAdjacency m n G selection) r))
+          (graphValueCliqueMap m n G
+            (graphValueSelectionInducedAdjacency m n G selection) r
+            clique selection injective
+            (graphValueSelectionInducedMapsEdges m n G selection))))))))))
+
+; An independent set in the induced graph maps to the original graph.
+(def graphValueSelectionInducedIndependentMap
+  (pi (m : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (selection : (GraphValueSelection m n))
+      (pi (injective : (FinInjective m n
+        (graphValueSelectionFunction m n selection)))
+        (pi (r : Nat)
+          (pi (independent : (GraphValueIndependentSet m
+            (graphValueSelectionInducedAdjacency m n G selection) r))
+            (GraphValueIndependentSet n G r))))))))
+  (lam (m : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (selection : (GraphValueSelection m n))
+      (lam (injective : (FinInjective m n
+        (graphValueSelectionFunction m n selection)))
+        (lam (r : Nat) (lam (independent : (GraphValueIndependentSet m
+          (graphValueSelectionInducedAdjacency m n G selection) r))
+          (graphValueIndependentMap m n G
+            (graphValueSelectionInducedAdjacency m n G selection) r
+            independent selection injective
+            (graphValueSelectionInducedMapsNonedges m n G selection))))))))))
 
 ; Vertex membership is separate from pairwise adjacency in a neighborhood.
 (def GraphNeighborhoodVertex

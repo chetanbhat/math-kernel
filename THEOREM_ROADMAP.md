@@ -397,10 +397,15 @@ unchanged after totalization. `graphValueSelectionInducedAdjacencyValueSucc`
 then proves edge agreement for a nonempty selected class, and
 `graphValueSelectionInducedAdjacencyValue` proves it for every finite size by
 induction, including the empty case. Rust and C# check all of these proofs.
-The next proof should show that this induced graph inherits simplicity and
-that clique and independent-set witnesses can be transferred through its
-inclusion map; then Ramsey induction can be applied to both classes and the
-count partition can show one class is large enough.
+`graphValueSelectionInducedSimple` proves that the induced graph is still
+irreflexive and symmetric. `graphValueSelectionInducedMapsEdges` and
+`graphValueSelectionInducedMapsNonedges` expose both directions needed for
+the witness-transfer interface. `graphValueSelectionInducedCliqueMap` and
+`graphValueSelectionInducedIndependentMap` now take clique or independent-set
+witnesses found in the induced graph and map them back into the original
+graph. Rust and C# check all these results. The remaining Ramsey work is to
+combine the two recursively obtained class results with the finite count
+partition, and then complete induction on both target sizes.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
