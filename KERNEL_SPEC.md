@@ -199,9 +199,11 @@ cover commutativity, distributive expansion, numeral coefficients, small
 closed powers, expanded cubic binomial and power-of-product identities in the
 generated arithmetic example, and use `ring` as one checked subproof in the
 generated strict-to-nonstrict, strict additive, positive-multiplier, and
-strict multiplication order theorems. The strict multiplication theorem
-composes two ring certificates with a checked congruence step. They also cover
-the power bound and a false polynomial identity.
+strict multiplication order theorems, plus the divisibility difference theorem
+that cancels quotient witnesses. The strict multiplication theorem composes two
+ring certificates with a checked congruence step; the divisibility theorem
+composes `ring` with checked congruence and cancellation. They also cover the
+power bound and a false polynomial identity.
 The Rust and C# surface elaborators accept `(calc (step MID PROOF)...
 (done PROOF))`, lowering an equality chain to nested checked transitivity.
 For a binary relation, `(calc (via TRANSITIVITY)... )` accepts the same step

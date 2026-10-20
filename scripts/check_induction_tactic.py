@@ -179,6 +179,9 @@ require("Generated arithmetic powers exercise polynomial normalization",
         (ROOT / "examples/prime-factorization.mk").read_text(),
         "ringPowerBinomialCube", "ringPowerProductCube")
 prime_factorization = (ROOT / "examples/prime-factorization.mk").read_text()
+divides_difference = prime_factorization.split("(def dividesDifference", 1)[1].split("(def positiveNeZero", 1)[0]
+require("Divisibility cancellation proof composes ring with checked quotient steps",
+        divides_difference, "(have", "ring", "apply addCancelLeft")
 lt_to_le = prime_factorization.split("(def ltToLe", 1)[1].split("(def ltSuccSelf", 1)[0]
 require("Arithmetic theorem composes ring with its witness proof", lt_to_le,
         "(trans (add (succ a) (fst h)) ring (snd h))")

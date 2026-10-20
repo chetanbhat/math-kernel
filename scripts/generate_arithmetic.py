@@ -661,21 +661,37 @@ def division_library():
     e=trans(lhs,mid,rhs,sym(mid,lhs,app('mulAssoc',d,x,b)),app('mulCongLeft',mul(d,x),a,b,app('snd','da')))
     emit('dividesMul',[(d,'Nat'),(a,'Nat'),(b,'Nat'),('da',dv(d,a))],dv(d,mul(a,b)),
       app('pair',dv(d,mul(a,b)),mul(x,b),e),'A divisor of a also divides a*b.')
-    # Cancel a known divisible addend, using a quotient-order comparison.
-    x=app('fst','da'); y=app('fst','ds')
-    P=lam([('v','Nat')],le('v',add(a,b)))
-    h1=app('transportData',P,a,mul(d,x),sym(mul(d,x),a,app('snd','da')),app('leAddRight',a,b))
-    P=lam([('v','Nat')],le(mul(d,x),'v'))
-    h2=app('transportData',P,add(a,b),mul(d,y),sym(mul(d,y),add(a,b),app('snd','ds')),h1)
-    xy=app('mulLeCancel',x,y,d,'positive',h2)
-    gap=app('fst','xy')
-    lhs=add(a,mul(d,gap)); mid=add(mul(d,x),mul(d,gap)); mid2=mul(d,add(x,gap)); mid3=mul(d,y); rhs=add(a,b)
-    e=trans(lhs,mid,rhs,app('addCongLeft',a,mul(d,x),mul(d,gap),sym(mul(d,x),a,app('snd','da'))),
-      trans(mid,mid2,rhs,ring(mid,mid2),
-        trans(mid2,mid3,rhs,app('mulCongRight',add(x,gap),y,d,app('snd','xy')),app('snd','ds'))))
-    body=letin('xy',le(x,y),xy,app('pair',dv(d,b),gap,app('addCancelLeft',a,mul(d,gap),b,e)))
-    emit('dividesDifference',[(d,'Nat'),('positive',le('1',d)),(a,'Nat'),(b,'Nat'),('da',dv(d,a)),('ds',dv(d,add(a,b)))],dv(d,b),body,
-      'If positive d divides a and a+b, then d divides b; subtract the quotient witnesses.')
+    # Cancel a known divisible addend, using ring for the quotient witness.
+    out.append('''; If positive d divides a and a+b, then d divides b; subtract
+; the quotient witnesses and normalize their product equality with ring.
+(def dividesDifference
+  (pi (d : Nat) (pi (positive : (Le 1 d)) (pi (a : Nat) (pi (b : Nat)
+    (pi (da : (Divides d a)) (pi (ds : (Divides d (add a b))) (Divides d b)))))))
+  (intro (intro (intro (intro (intro (intro
+    (have (xy : (Le (fst da) (fst ds)))
+      (mulLeCancel (fst da) (fst ds) d positive
+        (transportData
+          (lam (v : Nat) (Le (mul d (fst da)) v))
+          (add a b) (mul d (fst ds))
+          (eqSymm Nat (mul d (fst ds)) (add a b) (snd ds))
+          (transportData
+            (lam (v : Nat) (Le v (add a b)))
+            a (mul d (fst da))
+            (eqSymm Nat (mul d (fst da)) a (snd da)) (leAddRight a b))))
+      (change (Prop.Exists (q : Nat) (Eq Nat (mul d q) b))
+        (exists (fst xy)
+          (have (e : (Eq Nat (add a (mul d (fst xy))) (add a b)))
+            (trans (add (mul d (fst da)) (mul d (fst xy)))
+              (addCongLeft a (mul d (fst da)) (mul d (fst xy))
+                (eqSymm Nat (mul d (fst da)) a (snd da)))
+              (trans (mul d (add (fst da) (fst xy)))
+                ring
+                (trans (mul d (fst ds))
+                  (mulCongRight (add (fst da) (fst xy)) (fst ds) d (snd xy))
+                  (snd ds))))
+            (apply addCancelLeft a (mul d (fst xy)) b e))))))))))))
+
+''')
     # Positive numbers are nonzero, and nonzero numbers are positive.
     P=lam([('v','Nat')],le('1','v'))
     emit('positiveNeZero',[(n,'Nat'),('positive',le('1',n))],app('Not',eq(n,'zero')),

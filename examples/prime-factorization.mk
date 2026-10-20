@@ -1542,181 +1542,58 @@
                 (mulAssoc d (fst da) b))
               (mulCongLeft (mul d (fst da)) a b (snd da)))))))))
 
-; If positive d divides a and a+b, then d divides b; subtract the quotient witnesses.
+; If positive d divides a and a+b, then d divides b; subtract
+; the quotient witnesses and normalize their product equality with ring.
 (def dividesDifference
   (pi (d : Nat)
     (pi (positive : (Le 1 d))
       (pi (a : Nat)
         (pi (b : Nat) (pi (da : (Divides d a)) (pi (ds : (Divides d (add a b))) (Divides d b)))))))
-  (lam (d : Nat)
-    (lam (positive : (Le 1 d))
-      (lam (a : Nat)
-        (lam (b : Nat)
-          (lam (da : (Divides d a))
-            (lam (ds : (Divides d (add a b)))
-              (let
-                (xy
-                  :
-                  (Le (fst da) (fst ds))
-                  :=
-                  (mulLeCancel
-                    (fst da)
-                    (fst ds)
-                    d
-                    positive
+  (intro
+    (intro
+      (intro
+        (intro
+          (intro
+            (intro
+              (have
+                (xy : (Le (fst da) (fst ds)))
+                (mulLeCancel
+                  (fst da)
+                  (fst ds)
+                  d
+                  positive
+                  (transportData
+                    (lam (v : Nat) (Le (mul d (fst da)) v))
+                    (add a b)
+                    (mul d (fst ds))
+                    (eqSymm Nat (mul d (fst ds)) (add a b) (snd ds))
                     (transportData
-                      (lam (v : Nat) (Le (mul d (fst da)) v))
-                      (add a b)
-                      (mul d (fst ds))
-                      (eqSymm Nat (mul d (fst ds)) (add a b) (snd ds))
-                      (transportData
-                        (lam (v : Nat) (Le v (add a b)))
-                        a
-                        (mul d (fst da))
-                        (eqSymm Nat (mul d (fst da)) a (snd da))
-                        (leAddRight a b)))))
-                (pair
-                  (Divides d b)
-                  (fst xy)
-                  (addCancelLeft
-                    a
-                    (mul d (fst xy))
-                    b
-                    (eqTrans
-                      Nat
-                      (add a (mul d (fst xy)))
-                      (add (mul d (fst da)) (mul d (fst xy)))
-                      (add a b)
-                      (addCongLeft
-                        a
-                        (mul d (fst da))
-                        (mul d (fst xy))
-                        (eqSymm Nat (mul d (fst da)) a (snd da)))
-                      (eqTrans
-                        Nat
+                      (lam (v : Nat) (Le v (add a b)))
+                      a
+                      (mul d (fst da))
+                      (eqSymm Nat (mul d (fst da)) a (snd da))
+                      (leAddRight a b))))
+                (change
+                  (Prop.Exists (q : Nat) (Eq Nat (mul d q) b))
+                  (exists
+                    (fst xy)
+                    (have
+                      (e : (Eq Nat (add a (mul d (fst xy))) (add a b)))
+                      (trans
                         (add (mul d (fst da)) (mul d (fst xy)))
-                        (mul d (add (fst da) (fst xy)))
-                        (add a b)
-                        (eqTrans
-                          Nat
-                          (add (mul d (fst da)) (mul d (fst xy)))
-                          (add (mul (fst da) d) (mul (fst xy) d))
+                        (addCongLeft
+                          a
+                          (mul d (fst da))
+                          (mul d (fst xy))
+                          (eqSymm Nat (mul d (fst da)) a (snd da)))
+                        (trans
                           (mul d (add (fst da) (fst xy)))
-                          (eqTrans
-                            Nat
-                            (add (mul d (fst da)) (mul d (fst xy)))
-                            (add (mul (fst da) d) (mul d (fst xy)))
-                            (add (mul (fst da) d) (mul (fst xy) d))
-                            (addCongLeft
-                              (mul d (fst da))
-                              (mul (fst da) d)
-                              (mul d (fst xy))
-                              (eqTrans
-                                Nat
-                                (mul d (fst da))
-                                (mul d (fst da))
-                                (mul (fst da) d)
-                                (mulCongLeft d d (fst da) (refl Nat d))
-                                (eqTrans
-                                  Nat
-                                  (mul d (fst da))
-                                  (mul d (fst da))
-                                  (mul (fst da) d)
-                                  (mulCongRight (fst da) (fst da) d (refl Nat (fst da)))
-                                  (mulComm d (fst da)))))
-                            (eqTrans
-                              Nat
-                              (add (mul (fst da) d) (mul d (fst xy)))
-                              (add (mul (fst da) d) (mul (fst xy) d))
-                              (add (mul (fst da) d) (mul (fst xy) d))
-                              (addCongRight
-                                (mul d (fst xy))
-                                (mul (fst xy) d)
-                                (mul (fst da) d)
-                                (eqTrans
-                                  Nat
-                                  (mul d (fst xy))
-                                  (mul d (fst xy))
-                                  (mul (fst xy) d)
-                                  (mulCongLeft d d (fst xy) (refl Nat d))
-                                  (eqTrans
-                                    Nat
-                                    (mul d (fst xy))
-                                    (mul d (fst xy))
-                                    (mul (fst xy) d)
-                                    (mulCongRight (fst xy) (fst xy) d (refl Nat (fst xy)))
-                                    (mulComm d (fst xy)))))
-                              (refl Nat (add (mul (fst da) d) (mul (fst xy) d)))))
-                          (eqSymm
-                            Nat
-                            (mul d (add (fst da) (fst xy)))
-                            (add (mul (fst da) d) (mul (fst xy) d))
-                            (eqTrans
-                              Nat
-                              (mul d (add (fst da) (fst xy)))
-                              (mul d (add (fst da) (fst xy)))
-                              (add (mul (fst da) d) (mul (fst xy) d))
-                              (mulCongLeft d d (add (fst da) (fst xy)) (refl Nat d))
-                              (eqTrans
-                                Nat
-                                (mul d (add (fst da) (fst xy)))
-                                (mul d (add (fst da) (fst xy)))
-                                (add (mul (fst da) d) (mul (fst xy) d))
-                                (mulCongRight
-                                  (add (fst da) (fst xy))
-                                  (add (fst da) (fst xy))
-                                  d
-                                  (eqTrans
-                                    Nat
-                                    (add (fst da) (fst xy))
-                                    (add (fst da) (fst xy))
-                                    (add (fst da) (fst xy))
-                                    (addCongLeft (fst da) (fst da) (fst xy) (refl Nat (fst da)))
-                                    (eqTrans
-                                      Nat
-                                      (add (fst da) (fst xy))
-                                      (add (fst da) (fst xy))
-                                      (add (fst da) (fst xy))
-                                      (addCongRight
-                                        (fst xy)
-                                        (fst xy)
-                                        (fst da)
-                                        (refl Nat (fst xy)))
-                                      (refl Nat (add (fst da) (fst xy))))))
-                                (eqTrans
-                                  Nat
-                                  (mul d (add (fst da) (fst xy)))
-                                  (add (mul d (fst da)) (mul d (fst xy)))
-                                  (add (mul (fst da) d) (mul (fst xy) d))
-                                  (mulAddRight d (fst da) (fst xy))
-                                  (eqTrans
-                                    Nat
-                                    (add (mul d (fst da)) (mul d (fst xy)))
-                                    (add (mul (fst da) d) (mul d (fst xy)))
-                                    (add (mul (fst da) d) (mul (fst xy) d))
-                                    (addCongLeft
-                                      (mul d (fst da))
-                                      (mul (fst da) d)
-                                      (mul d (fst xy))
-                                      (mulComm d (fst da)))
-                                    (eqTrans
-                                      Nat
-                                      (add (mul (fst da) d) (mul d (fst xy)))
-                                      (add (mul (fst da) d) (mul (fst xy) d))
-                                      (add (mul (fst da) d) (mul (fst xy) d))
-                                      (addCongRight
-                                        (mul d (fst xy))
-                                        (mul (fst xy) d)
-                                        (mul (fst da) d)
-                                        (mulComm d (fst xy)))
-                                      (refl Nat (add (mul (fst da) d) (mul (fst xy) d))))))))))
-                        (eqTrans
-                          Nat
-                          (mul d (add (fst da) (fst xy)))
-                          (mul d (fst ds))
-                          (add a b)
-                          (mulCongRight (add (fst da) (fst xy)) (fst ds) d (snd xy))
-                          (snd ds))))))))))))))
+                          ring
+                          (trans
+                            (mul d (fst ds))
+                            (mulCongRight (add (fst da) (fst xy)) (fst ds) d (snd xy))
+                            (snd ds))))
+                      (apply addCancelLeft a (mul d (fst xy)) b e))))))))))))
 
 ; A positive natural cannot be zero.
 (def positiveNeZero
