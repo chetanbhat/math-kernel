@@ -1073,6 +1073,28 @@
                   (notLtLe (mul c b) (mul c a) (mulLtMono b a c positive ba) h)))
               (leOrGt a b))))))))
 
+; Cancel a common factor from non-strict multiplication bounds when it is
+; positive. The right-factor form transports the bound through mulComm.
+(def mulLeRightCancel
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (positive : (Le 1 c))
+      (pi (h : (Le (mul a c) (mul b c))) (Le a b))))))
+  (lam (a : Nat) (lam (b : Nat) (lam (c : Nat)
+    (lam (positive : (Le 1 c)) (lam (h : (Le (mul a c) (mul b c)))
+      (mulLeCancel a b c positive
+        (transportData (lam (y : Nat) (Le (mul c a) y))
+          (mul b c) (mul c b) (mulComm b c)
+          (transportData (lam (x : Nat) (Le x (mul b c)))
+            (mul a c) (mul c a) (mulComm a c) h)))))))))
+(check (intro (intro (intro (intro (intro omega)))))
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (positive : (Le 1 c))
+      (pi (h : (Le (mul c a) (mul c b))) (Le a b)))))))
+(check (intro (intro (intro (intro (intro omega)))))
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (positive : (Le 1 c))
+      (pi (h : (Le (mul a c) (mul b c))) (Le a b)))))))
+
 ; A strict inequality cannot survive if the smaller terms are reversed after
 ; multiplying by the same factor. Trichotomy reduces the goal to a contradiction
 ; with monotonicity, or returns the strict branch directly.

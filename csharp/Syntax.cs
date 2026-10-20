@@ -1127,6 +1127,7 @@ public static class Syntax
         var edges = new List<(RawTerm From, RawTerm To, string? Proof, RawTerm? ProofTerm)>();
         var strictAddFacts = new List<(RawTerm From, RawTerm To, string Proof)>();
         var strictMulFacts = new List<(RawTerm From, RawTerm To, string Proof)>();
+        var nonStrictMulFacts = new List<(RawTerm From, RawTerm To, string Proof)>();
         var positiveMultipliers = new List<(RawTerm Multiplier, string Proof)>();
         bool hasMulLtMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "mulLtMono");
         bool hasMulLtRightMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "mulLtRightMono");
@@ -1136,6 +1137,8 @@ public static class Syntax
         bool hasLtAddLeftCancel = facts.Any(fact => fact.Depth == 0 && fact.Name == "ltAddLeftCancel");
         bool hasMulLtCancel = facts.Any(fact => fact.Depth == 0 && fact.Name == "mulLtCancel");
         bool hasMulLtRightCancel = facts.Any(fact => fact.Depth == 0 && fact.Name == "mulLtRightCancel");
+        bool hasMulLeCancel = facts.Any(fact => fact.Depth == 0 && fact.Name == "mulLeCancel");
+        bool hasMulLeRightCancel = facts.Any(fact => fact.Depth == 0 && fact.Name == "mulLeRightCancel");
         bool hasLeAddRight = facts.Any(fact => fact.Depth == 0 && fact.Name == "leAddRight");
         bool hasLeOfEq = facts.Any(fact => fact.Depth == 0 && fact.Name == "leOfEq");
         foreach (LocalFact fact in facts.AsEnumerable().Reverse())
@@ -1169,9 +1172,12 @@ public static class Syntax
                 strictAddFacts.Add((rawRelation.Value.Left, rawRelation.Value.Right, fact.Name));
                 strictMulFacts.Add((rawRelation.Value.Left, rawRelation.Value.Right, fact.Name));
             }
-            else if (rawRelation is not null && rawRelation.Value.Head is RawTerm.Atom("Le")
-                && rawRelation.Value.Left is RawTerm.Atom("1"))
-                positiveMultipliers.Add((rawRelation.Value.Right, fact.Name));
+            else if (rawRelation is not null && rawRelation.Value.Head is RawTerm.Atom("Le"))
+            {
+                nonStrictMulFacts.Add((rawRelation.Value.Left, rawRelation.Value.Right, fact.Name));
+                if (rawRelation.Value.Left is RawTerm.Atom("1"))
+                    positiveMultipliers.Add((rawRelation.Value.Right, fact.Name));
+            }
             var endpoints = OrderEndpoints(fact.RawType);
             if (endpoints is null) continue;
             RawTerm factLeft = endpoints.Value.Left, factRight = endpoints.Value.Right;
@@ -1194,6 +1200,29 @@ public static class Syntax
             AddSubterms(edge.To);
         }
         var generatedNodes = new List<RawTerm>(additiveCandidates);
+        foreach (var nonStrictFact in nonStrictMulFacts)
+        {
+            var left = RawBinaryArgs(nonStrictFact.From);
+            var right = RawBinaryArgs(nonStrictFact.To);
+            if (left is null || right is null
+                || left.Value.Head is not RawTerm.Atom("mul")
+                || right.Value.Head is not RawTerm.Atom("mul")) continue;
+            bool cancelLeft = RawTermsEqual(left.Value.Left, right.Value.Left) && hasMulLeCancel;
+            bool cancelRight = !cancelLeft && RawTermsEqual(left.Value.Right, right.Value.Right) && hasMulLeRightCancel;
+            if (!cancelLeft && !cancelRight) continue;
+            RawTerm a = cancelLeft ? left.Value.Right : left.Value.Left;
+            RawTerm b = cancelLeft ? right.Value.Right : right.Value.Left;
+            RawTerm common = cancelLeft ? left.Value.Left : left.Value.Right;
+            if (!additiveCandidates.Any(node => RawTermsEqual(node, a))
+                || !additiveCandidates.Any(node => RawTermsEqual(node, b))) continue;
+            var positive = positiveMultipliers.FirstOrDefault(candidate => RawTermsEqual(candidate.Multiplier, common));
+            if (positive.Proof is null) continue;
+            string lemma = cancelLeft ? "mulLeCancel" : "mulLeRightCancel";
+            RawTerm proof = new[] { a, b, common, Atom(positive.Proof), Atom(nonStrictFact.Proof) }
+                .Aggregate(Atom(lemma), (function, argument) =>
+                    new RawTerm.Seq([Atom("app"), function, argument]));
+            edges.Add((a, b, null, proof));
+        }
         foreach (var strictFact in strictAddFacts)
         {
             if (edges.Count >= 1024) break;

@@ -228,7 +228,10 @@ local `Le 1 c` positivity bound. When checked strict multiplication
 cancellation theorems are available, it can also cancel a common factor from
 either side of a strict product inequality. These cancellation theorems use
 order trichotomy and checked monotonicity; they do not add a kernel rule. It
-adds `Le c (succ c)` bridges from checked
+can cancel a factor from a non-strict product inequality when a local proof
+establishes that the factor is positive (`Le 1 c`). The right-factor form uses
+checked multiplication commutativity to reach the left-factor cancellation
+theorem. These generated proofs are kernel checked. It adds `Le c (succ c)` bridges from checked
 `leAddRight` applications so consecutive strict edges can compose.
 Checked monotonicity certificates can introduce bounded intermediate graph
 vertices and then lift those edges through successors. This allows mixed
