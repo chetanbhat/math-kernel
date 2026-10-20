@@ -9735,6 +9735,78 @@
           (eqSymm Nat number (succ zero) isOne) isZero)))))
 )
 
+(def SpernerBinaryValue (pi (number : Nat) Prop)
+  (lam (number : Nat)
+    (Sum (Eq Nat number zero) (Eq Nat number (succ zero))))
+)
+
+(def SpernerBinarySequence
+  (pi (labels : (pi (position : Nat) Nat)) Prop)
+  (lam (labels : (pi (position : Nat) Nat))
+    (pi (position : Nat) (SpernerBinaryValue (labels position))))
+)
+
+(def SpernerCountParityMatchesLabel
+  (pi (labels : (pi (position : Nat) Nat)) (pi (pathLength : Nat) (Type 0)))
+  (lam (labels : (pi (position : Nat) Nat)) (lam (pathLength : Nat)
+    (Sum
+      (Sigma (labelIsZero : (Eq Nat (labels pathLength) zero))
+        (SpernerEven (SpernerTransitionCount labels pathLength)))
+      (Sigma (labelIsOne : (Eq Nat (labels pathLength) (succ zero)))
+        (SpernerOdd (SpernerTransitionCount labels pathLength))))))
+)
+
+(def spernerCountParitySameLabelStep
+  (pi (labels : (pi (position : Nat) Nat)) (pi (position : Nat)
+    (pi (same : (Eq Nat (labels position) (labels (succ position))))
+      (pi (previous : (SpernerCountParityMatchesLabel labels position))
+        (SpernerCountParityMatchesLabel labels (succ position))))))
+  (lam (labels : (pi (position : Nat) Nat)) (lam (position : Nat)
+    (lam (same : (Eq Nat (labels position) (labels (succ position))))
+      (lam (previous : (SpernerCountParityMatchesLabel labels position))
+        (sumRec
+          (lam (_ : (SpernerCountParityMatchesLabel labels position))
+            (SpernerCountParityMatchesLabel labels (succ position)))
+          (lam (evenCase :
+            (Sigma (labelIsZero : (Eq Nat (labels position) zero))
+              (SpernerEven (SpernerTransitionCount labels position))))
+            (inl
+              (SpernerCountParityMatchesLabel labels (succ position))
+              (pair
+                (Sigma (labelIsZero : (Eq Nat (labels (succ position)) zero))
+                  (SpernerEven (SpernerTransitionCount labels (succ position))))
+                (eqTrans Nat (labels (succ position)) (labels position) zero
+                  (eqSymm Nat (labels position) (labels (succ position)) same)
+                  (fst evenCase))
+                (spernerEvenTransport
+                  (SpernerTransitionCount labels position)
+                  (SpernerTransitionCount labels (succ position))
+                  (eqSymm Nat
+                    (SpernerTransitionCount labels (succ position))
+                    (SpernerTransitionCount labels position)
+                    (spernerTransitionCountSameStep labels position same))
+                  (snd evenCase)))))
+          (lam (oddCase :
+            (Sigma (labelIsOne : (Eq Nat (labels position) (succ zero)))
+              (SpernerOdd (SpernerTransitionCount labels position))))
+            (inr
+              (SpernerCountParityMatchesLabel labels (succ position))
+              (pair
+                (Sigma (labelIsOne : (Eq Nat (labels (succ position)) (succ zero)))
+                  (SpernerOdd (SpernerTransitionCount labels (succ position))))
+                (eqTrans Nat (labels (succ position)) (labels position) (succ zero)
+                  (eqSymm Nat (labels position) (labels (succ position)) same)
+                  (fst oddCase))
+                (spernerOddTransport
+                  (SpernerTransitionCount labels position)
+                  (SpernerTransitionCount labels (succ position))
+                  (eqSymm Nat
+                    (SpernerTransitionCount labels (succ position))
+                    (SpernerTransitionCount labels position)
+                    (spernerTransitionCountSameStep labels position same))
+                  (snd oddCase)))))
+          previous))))))
+
 ; Induction proves that the accumulated state equals the current path label.
 (def spernerBinaryTransitionParityTracksLabel
   (pi (labels : (pi (position : Nat) Nat))
