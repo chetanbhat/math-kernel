@@ -182,8 +182,9 @@ reduce to `rfl`; successful order goals use the previously declared
 `leAddRight` theorem with a computed Nat witness; successful divisibility
 goals include a computed quotient and multiplication equality. False and
 unsupported goals fail elaboration.
-The Rust and C# elaborators also accept `(omega)` for Nat `Le` goals. It first
-searches up to 64 visible local facts for a path of `Le` hypotheses and composes it with checked
+The Rust and C# elaborators also accept `(omega)` for Nat `Le` and `Lt` goals.
+It normalizes `Lt a b` to `Le (succ a) b`, then searches up to 64 visible
+local facts for a path of order hypotheses and composes it with checked
 `leTrans` applications. If that fails, it can compose one visible fact with a
 closed numeric gap certified by `norm_num`. This is a bounded fragment of
 Presburger reasoning, not a complete `omega` procedure; all generated terms

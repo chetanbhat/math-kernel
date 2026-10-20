@@ -1482,12 +1482,26 @@ fn elab_omega_proof(
         if !matches!(raw, RawTerm::Atom(_)) && !matches!(raw, RawTerm::List(xs) if xs.len() == 1) {
             return Err("usage: (omega)".into());
         }
-        let (goal_head, goal_left, goal_right) = raw_binary_args(expected)
-            .ok_or("omega supports Nat Le goals with one closed numeric gap")?;
-        if !matches!(goal_head, RawTerm::Atom(h) if h == "Le") {
-            return Err("omega supports Nat Le goals with one closed numeric gap".into());
-        }
         let atom = |name: &str| RawTerm::Atom(name.into());
+        let order_endpoints = |ty: &RawTerm| -> Option<(RawTerm, RawTerm)> {
+            let (head, left, right) = raw_binary_args(ty)?;
+            match head {
+                RawTerm::Atom(name) if name == "Le" => Some((left.clone(), right.clone())),
+                RawTerm::Atom(name) if name == "Lt" => Some((
+                    RawTerm::List(vec![atom("succ"), left.clone()]), right.clone())),
+                _ => None,
+            }
+        };
+        let (goal_head, _, _) = raw_binary_args(expected)
+            .ok_or("omega supports Nat Le/Lt goals with one closed numeric gap")?;
+        let (goal_left, goal_right) = order_endpoints(expected)
+            .ok_or("omega supports Nat Le/Lt goals with one closed numeric gap")?;
+        if matches!(goal_head, RawTerm::Atom(h) if h == "Lt") {
+            let normalized_goal = RawTerm::List(vec![atom("app"),
+                RawTerm::List(vec![atom("app"), atom("Le"), goal_left]), goal_right]);
+            let proof = RawTerm::List(vec![atom("change"), normalized_goal, atom("omega")]);
+            return elab_proof(&proof, expected, &mut scope.clone(), &mut facts.clone());
+        }
         let mut edges: Vec<(RawTerm, RawTerm, String)> = Vec::new();
         for fact in facts.iter().rev() {
             if edges.len() >= 64 { break; }
@@ -1502,18 +1516,16 @@ fn elab_omega_proof(
             };
             if !visible { continue; }
             let Some(fact_raw) = fact.raw_ty.as_ref() else { continue; };
-            let Some((fact_head, fact_left, fact_right)) = raw_binary_args(fact_raw) else { continue; };
-            if matches!(fact_head, RawTerm::Atom(h) if h == "Le") {
-                edges.push((fact_left.clone(), fact_right.clone(), fact.name.clone()));
-            }
+            let Some((fact_left, fact_right)) = order_endpoints(fact_raw) else { continue; };
+            edges.push((fact_left, fact_right, fact.name.clone()));
         }
         let mut nodes = vec![goal_left.clone(), goal_right.clone()];
         for (from, to, _) in &edges {
             if !nodes.contains(from) { nodes.push(from.clone()); }
             if !nodes.contains(to) { nodes.push(to.clone()); }
         }
-        let start = nodes.iter().position(|node| node == goal_left).unwrap();
-        let finish = nodes.iter().position(|node| node == goal_right).unwrap();
+        let start = nodes.iter().position(|node| node == &goal_left).unwrap();
+        let finish = nodes.iter().position(|node| node == &goal_right).unwrap();
         let mut previous: Vec<Option<(usize, usize)>> = vec![None; nodes.len()];
         let mut visited = vec![false; nodes.len()];
         let mut queue = vec![start];
@@ -1556,8 +1568,7 @@ fn elab_omega_proof(
         }
         for fact in facts.iter().rev().take(64) {
             let Some(fact_raw) = fact.raw_ty.as_ref() else { continue; };
-            let Some((fact_head, fact_left, fact_right)) = raw_binary_args(fact_raw) else { continue; };
-            if !matches!(fact_head, RawTerm::Atom(h) if h == "Le") { continue; }
+            let Some((fact_left, fact_right)) = order_endpoints(fact_raw) else { continue; };
             let mut candidates: Vec<(RawTerm, RawTerm, RawTerm, bool)> = Vec::new();
             if fact_left == goal_left {
                 candidates.push((fact_right.clone(), fact_right.clone(), goal_right.clone(), true));
@@ -4768,6 +4779,8 @@ mod tests {
         elaborate_source(source).unwrap();
         let false_goal = format!("{source}\n(check (intro (intro omega)) (pi (n : Nat) (pi (h : (app (app Le n) 4)) (app (app Le 5) n))))");
         assert!(elaborate_source(&false_goal).is_err());
+        let false_strict_goal = format!("{source}\n(check (intro (intro omega)) (pi (n : Nat) (pi (h : (app (app Lt n) 4)) (app (app Lt 5) n))))");
+        assert!(elaborate_source(&false_strict_goal).is_err());
     }
 
     #[test]

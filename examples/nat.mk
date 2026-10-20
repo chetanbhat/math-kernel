@@ -808,6 +808,12 @@
 (check (norm_num) (app (app Lt 23) 42))
 (check (norm_num)
   (app (app Lt (app (app mul 2) 3)) (app (app pow 2) 4)))
+(check (intro (intro omega))
+  (pi (n : Nat) (pi (h : (app (app Lt n) 4)) (app (app Lt n) 9))))
+(check (intro (intro (intro omega)))
+  (pi (n : Nat)
+    (pi (h1 : (app (app Lt n) 4))
+      (pi (h2 : (app (app Le 4) 6)) (app (app Lt n) 6)))))
 (def ltIrrefl
   (pi (a : Nat) (pi (h : (app (app Lt a) a)) Empty))
   (intro (intro

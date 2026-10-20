@@ -1057,9 +1057,27 @@ public static class Syntax
         if (raw is RawTerm.Seq(var callItems) && callItems.Length != 1)
             throw new KernelException("usage: (omega)");
         var goal = RawBinaryArgs(expected);
-        if (goal is null || goal.Value.Head is not RawTerm.Atom("Le"))
-            throw new KernelException("omega supports Nat Le goals with one closed numeric gap");
+        if (goal is null || goal.Value.Head is not RawTerm.Atom("Le") and not RawTerm.Atom("Lt"))
+            throw new KernelException("omega supports Nat Le/Lt goals with one closed numeric gap");
         RawTerm Atom(string name) => new RawTerm.Atom(name);
+        (RawTerm Left, RawTerm Right)? OrderEndpoints(RawTerm type)
+        {
+            var relation = RawBinaryArgs(type);
+            if (relation is null) return null;
+            if (relation.Value.Head is RawTerm.Atom("Le")) return (relation.Value.Left, relation.Value.Right);
+            if (relation.Value.Head is RawTerm.Atom("Lt"))
+                return (new RawTerm.Seq([Atom("succ"), relation.Value.Left]), relation.Value.Right);
+            return null;
+        }
+        var goalEndpoints = OrderEndpoints(expected);
+        if (goalEndpoints is null) throw new KernelException("omega supports Nat Le/Lt goals with one closed numeric gap");
+        if (goal.Value.Head is RawTerm.Atom("Lt"))
+        {
+            RawTerm normalizedGoal = new RawTerm.Seq([Atom("app"),
+                new RawTerm.Seq([Atom("app"), Atom("Le"), goalEndpoints.Value.Left]), goalEndpoints.Value.Right]);
+            RawTerm normalizedProof = new RawTerm.Seq([Atom("change"), normalizedGoal, Atom("omega")]);
+            return ElabProof(normalizedProof, expected, new List<string>(scope), new List<LocalFact>(facts));
+        }
         var edges = new List<(RawTerm From, RawTerm To, string Proof)>();
         foreach (LocalFact fact in facts.AsEnumerable().Reverse())
         {
@@ -1070,18 +1088,18 @@ public static class Syntax
                     && !scope.Skip(fact.Depth).Contains(fact.Name)
                     && (fact.RawType is null || !scope.Skip(fact.Depth).Any(name => RawContainsFreeAtom(fact.RawType, name)));
             if (!visible || fact.RawType is null) continue;
-            var relation = RawBinaryArgs(fact.RawType);
-            if (relation is null || relation.Value.Head is not RawTerm.Atom("Le")) continue;
-            edges.Add((relation.Value.Left, relation.Value.Right, fact.Name));
+            var endpoints = OrderEndpoints(fact.RawType);
+            if (endpoints is null) continue;
+            edges.Add((endpoints.Value.Left, endpoints.Value.Right, fact.Name));
         }
-        var nodes = new List<RawTerm> { goal.Value.Left, goal.Value.Right };
+        var nodes = new List<RawTerm> { goalEndpoints.Value.Left, goalEndpoints.Value.Right };
         foreach (var edge in edges)
         {
-            if (!nodes.Contains(edge.From)) nodes.Add(edge.From);
-            if (!nodes.Contains(edge.To)) nodes.Add(edge.To);
+            if (!nodes.Any(node => RawTermsEqual(node, edge.From))) nodes.Add(edge.From);
+            if (!nodes.Any(node => RawTermsEqual(node, edge.To))) nodes.Add(edge.To);
         }
-        int start = nodes.FindIndex(node => node.Equals(goal.Value.Left));
-        int finish = nodes.FindIndex(node => node.Equals(goal.Value.Right));
+        int start = nodes.FindIndex(node => RawTermsEqual(node, goalEndpoints.Value.Left));
+        int finish = nodes.FindIndex(node => RawTermsEqual(node, goalEndpoints.Value.Right));
         var visited = new bool[nodes.Count];
         int?[] previousNode = new int?[nodes.Count];
         int?[] previousEdge = new int?[nodes.Count];
@@ -1092,8 +1110,8 @@ public static class Syntax
             int current = queue[cursor];
             for (int edgeIndex = 0; edgeIndex < edges.Count; edgeIndex++)
             {
-                if (!edges[edgeIndex].From.Equals(nodes[current])) continue;
-                int next = nodes.FindIndex(node => node.Equals(edges[edgeIndex].To));
+                if (!RawTermsEqual(edges[edgeIndex].From, nodes[current])) continue;
+                int next = nodes.FindIndex(node => RawTermsEqual(node, edges[edgeIndex].To));
                 if (next < 0 || visited[next]) continue;
                 visited[next] = true;
                 previousNode[next] = current;
@@ -1128,13 +1146,13 @@ public static class Syntax
         foreach (LocalFact fact in facts.AsEnumerable().Reverse().Take(64))
         {
             if (fact.RawType is null) continue;
-            var premise = RawBinaryArgs(fact.RawType);
-            if (premise is null || premise.Value.Head is not RawTerm.Atom("Le")) continue;
-            var (_, factLeft, factRight) = premise.Value;
+            var premise = OrderEndpoints(fact.RawType);
+            if (premise is null) continue;
+            RawTerm factLeft = premise.Value.Left, factRight = premise.Value.Right;
             var (_, goalLeft, goalRight) = goal.Value;
             var candidates = new List<(RawTerm Midpoint, RawTerm GapLeft, RawTerm GapRight, bool FactFirst)>();
-            if (factLeft.Equals(goalLeft)) candidates.Add((factRight, factRight, goalRight, true));
-            if (factRight.Equals(goalRight)) candidates.Add((factLeft, goalLeft, factLeft, false));
+            if (RawTermsEqual(factLeft, goalEndpoints.Value.Left)) candidates.Add((factRight, factRight, goalEndpoints.Value.Right, true));
+            if (RawTermsEqual(factRight, goalEndpoints.Value.Right)) candidates.Add((factLeft, goalEndpoints.Value.Left, factLeft, false));
             foreach (var candidate in candidates)
             {
                 ulong? leftValue = NatValue(candidate.GapLeft), rightValue = NatValue(candidate.GapRight);
