@@ -3586,3 +3586,92 @@
       (lam (center : (Fin n))
         (refl Nat (finValue n center))))))
 )
+
+; Restrict a value-respecting clique to an initial index segment.
+(def graphValueCliqueRestrict
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (k : Nat) (pi (r : Nat) (pi (bound : (Le r k))
+      (pi (clique : (GraphValueClique n G k))
+        (GraphValueClique n G r)))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (k : Nat) (lam (r : Nat) (lam (bound : (Le r k))
+      (lam (clique : (GraphValueClique n G k))
+        (pair (GraphValueClique n G r)
+          (graphValueSelectionRestrict k n r bound (fst clique))
+          (pair
+            (Sigma (injective :
+              (FinInjective r n
+                (graphValueSelectionFunction r n
+                  (graphValueSelectionRestrict k n r bound (fst clique)))))
+              (pi (i : (Fin r)) (pi (j : (Fin r))
+                (pi (different : (Not (Eq Nat (finValue r i) (finValue r j))))
+                  (G
+                    (finValue n (graphValueSelectionFunction r n
+                      (graphValueSelectionRestrict k n r bound (fst clique)) i))
+                    (finValue n (graphValueSelectionFunction r n
+                      (graphValueSelectionRestrict k n r bound (fst clique)) j)))))))
+            (lam (i : (Fin r)) (lam (j : (Fin r))
+              (lam (same : (Eq Nat
+                (finValue n (graphValueSelectionFunction r n
+                  (graphValueSelectionRestrict k n r bound (fst clique)) i))
+                (finValue n (graphValueSelectionFunction r n
+                  (graphValueSelectionRestrict k n r bound (fst clique)) j))))
+                (finEmbedInjective r k bound i j
+                  (app (app (fst (snd clique))
+                    (finEmbed r k bound i))
+                    (finEmbed r k bound j) same)))))
+            (lam (i : (Fin r)) (lam (j : (Fin r))
+              (lam (different : (Not (Eq Nat (finValue r i) (finValue r j))))
+                (app (app (app (snd (snd clique))
+                  (finEmbed r k bound i))
+                  (finEmbed r k bound j))
+                  (lam (same : (Eq Nat
+                    (finValue k (finEmbed r k bound i))
+                    (finValue k (finEmbed r k bound j))))
+                    (different (finEmbedInjective r k bound i j same)))))))))))))))
+)
+
+
+; Restrict a value-respecting independent set to an initial index segment.
+(def graphValueIndependentRestrict
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (k : Nat) (pi (r : Nat) (pi (bound : (Le r k))
+      (pi (clique : (GraphValueIndependentSet n G k))
+        (GraphValueIndependentSet n G r)))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (k : Nat) (lam (r : Nat) (lam (bound : (Le r k))
+      (lam (clique : (GraphValueIndependentSet n G k))
+        (pair (GraphValueIndependentSet n G r)
+          (graphValueSelectionRestrict k n r bound (fst clique))
+          (pair
+            (Sigma (injective :
+              (FinInjective r n
+                (graphValueSelectionFunction r n
+                  (graphValueSelectionRestrict k n r bound (fst clique)))))
+              (pi (i : (Fin r)) (pi (j : (Fin r))
+                (pi (different : (Not (Eq Nat (finValue r i) (finValue r j))))
+                  (Not (G
+                    (finValue n (graphValueSelectionFunction r n
+                      (graphValueSelectionRestrict k n r bound (fst clique)) i))
+                    (finValue n (graphValueSelectionFunction r n
+                      (graphValueSelectionRestrict k n r bound (fst clique)) j))))))))
+            (lam (i : (Fin r)) (lam (j : (Fin r))
+              (lam (same : (Eq Nat
+                (finValue n (graphValueSelectionFunction r n
+                  (graphValueSelectionRestrict k n r bound (fst clique)) i))
+                (finValue n (graphValueSelectionFunction r n
+                  (graphValueSelectionRestrict k n r bound (fst clique)) j))))
+                (finEmbedInjective r k bound i j
+                  (app (app (fst (snd clique))
+                    (finEmbed r k bound i))
+                    (finEmbed r k bound j) same)))))
+            (lam (i : (Fin r)) (lam (j : (Fin r))
+              (lam (different : (Not (Eq Nat (finValue r i) (finValue r j))))
+                (app (app (app (snd (snd clique))
+                  (finEmbed r k bound i))
+                  (finEmbed r k bound j))
+                  (lam (same : (Eq Nat
+                    (finValue k (finEmbed r k bound i))
+                    (finValue k (finEmbed r k bound j))))
+                    (different (finEmbedInjective r k bound i j same)))))))))))))))
+)

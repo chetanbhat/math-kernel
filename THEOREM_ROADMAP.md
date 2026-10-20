@@ -273,10 +273,14 @@ label for either an earlier index or the center, and
 and final inputs. `graphValueSelectionAppend` packages the result as a
 value-respecting selection on the enlarged finite index type, and
 `graphValueSelectionAppendLastValue` proves that the new final index maps to
-the selected center. Rust and C# both check this append interface. The current graph Ramsey theorem
-still uses the earlier selection types; migration, neighborhood membership
-propagation, and the center-extension proofs for the value-respecting
-interface remain ahead.
+the selected center. `graphValueCliqueRestrict` and
+`graphValueIndependentRestrict` now restrict value-respecting clique and
+independent-set certificates to any smaller initial index range, preserving
+injectivity and the pairwise edge or non-edge property. Rust and C# check the
+complete append and restriction interfaces. The current Ramsey theorem still
+uses the earlier selection types; migration, neighborhood membership
+propagation, and center-extension proofs for the value-respecting interface
+remain ahead.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
