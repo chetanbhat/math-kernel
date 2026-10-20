@@ -336,3 +336,14 @@
           (finZeroEmpty (fst below))))
       (lam (last : (Eq Nat (finValue (succ zero) i) zero)) last)
       (finSuccSplit zero i))))
+
+; Any two indices below one have equal numeric values.
+(def finOneEqual
+  (pi (i : (Fin (succ zero))) (pi (j : (Fin (succ zero)))
+    (Eq Nat (finValue (succ zero) i) (finValue (succ zero) j))))
+  (lam (i : (Fin (succ zero))) (lam (j : (Fin (succ zero)))
+    (eqTrans Nat (finValue (succ zero) i) zero
+      (finValue (succ zero) j)
+      (finOneValue i)
+      (eqSymm Nat (finValue (succ zero) j) zero (finOneValue j)))))
+)

@@ -230,10 +230,11 @@ and adjacency. `graphCliqueRestrict` packages these facts as a smaller clique
 whenever `r ≤ k`. `graphIndependentRestrictVertices`,
 `graphIndependentRestrictInjective`, `graphIndependentRestrictNonadjacent`,
 and `graphIndependentRestrict` prove the matching restriction theorem for
-independent sets. `finOneValue` now proves that every index below one has
-numeric value zero, by splitting an index below `0+1` into the impossible
-below-zero case or the final value zero. Rust and C# check this proof. It is a
-finite-index fact for future size-one graph witnesses; graph-neighborhood
+independent sets. `finOneValue` proves that every index below one has numeric value zero, by
+splitting an index below `0+1` into the impossible below-zero case or the final
+value zero. `finOneEqual` derives that any two such indices have equal values.
+Rust and C# check both proofs. They are finite-index facts for future size-one
+graph witnesses; graph-neighborhood
 lemmas and the positive-parameter Ramsey induction remain outstanding.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
