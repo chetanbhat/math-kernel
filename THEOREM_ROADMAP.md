@@ -333,10 +333,15 @@ constructor. `graphNeighborhoodCliqueToGraphClique` preserves a neighborhood
 clique's selected vertices and injectivity while translating its pair edges to
 the original graph. `graphNeighborhoodCliqueExtendCenter` then adds the center
 vertex, using simplicity to rule out selecting the center twice and symmetry
-to supply the reverse center edges. Rust and C# check these terms generated
-from the same source. The remaining Ramsey work is to extend an independent
-set from the non-neighbors, prove the recursive numerical bound, and assemble
-both branches into the general theorem.
+to supply the reverse center edges. For the other branch,
+`graphComplementAdjacency` treats non-edges as edges of the complement.
+`graphValueIndependentAppendFromCenterNonedges` reuses the same four-case
+append proof on that complement, and
+`graphNonNeighborhoodIndependentExtendCenter` supplies its premises from the
+non-neighbor membership facts and graph symmetry. Rust and C# check these terms
+generated from the same source. The remaining Ramsey work is to prove the
+recursive numerical bound and assemble both extensions into the general
+theorem.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

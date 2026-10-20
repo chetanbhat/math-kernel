@@ -4718,3 +4718,79 @@
           (graphNeighborhoodCliqueSelectedCenterEdge n G simple center k clique)
           (graphNeighborhoodCliqueCenterEdge n G center k clique))))))))
 )
+
+; The graph whose edges are precisely the original graph's non-edges.
+(def graphComplementAdjacency
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (GraphAdjacency n)))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (i : Nat) (lam (j : Nat) (Not (G i j))))))
+)
+
+; Append a vertex when it has no edge to or from the selected independent set.
+(def graphValueIndependentAppendFromCenterNonedges
+  (pi (k : Nat) (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (independent : (GraphValueIndependentSet n G k))
+      (pi (center : (Fin n))
+        (pi (avoidsCenter : (pi (a : (Fin k))
+          (Not (Eq Nat
+            (finValue n (graphValueSelectionFunction k n (fst independent) a))
+            (finValue n center)))))
+          (pi (oldToCenter : (pi (a : (Fin k))
+            (Not (G
+              (finValue n (graphValueSelectionFunction k n (fst independent) a))
+              (finValue n center)))))
+            (pi (centerToOld : (pi (a : (Fin k))
+              (Not (G (finValue n center)
+                (finValue n (graphValueSelectionFunction k n (fst independent) a))))))
+              (GraphValueIndependentSet n G (succ k))))))))))
+  (lam (k : Nat) (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (independent : (GraphValueIndependentSet n G k))
+      (lam (center : (Fin n))
+        (lam (avoidsCenter : (pi (a : (Fin k))
+          (Not (Eq Nat
+            (finValue n (graphValueSelectionFunction k n (fst independent) a))
+            (finValue n center)))))
+          (lam (oldToCenter : (pi (a : (Fin k))
+            (Not (G
+              (finValue n (graphValueSelectionFunction k n (fst independent) a))
+              (finValue n center)))))
+            (lam (centerToOld : (pi (a : (Fin k))
+              (Not (G (finValue n center)
+                (finValue n (graphValueSelectionFunction k n (fst independent) a))))))
+              (graphValueCliqueAppendFromComponents k n
+                (graphComplementAdjacency n G) (fst independent) center
+                (fst (snd independent)) avoidsCenter
+                (graphValueAppendEdgesFromSplits k n
+                  (graphComplementAdjacency n G) (fst independent) center
+                  (snd (snd independent)) oldToCenter centerToOld))))))))))
+)
+
+; Add the chosen non-neighbor to an independent set from the non-neighborhood.
+(def graphNonNeighborhoodIndependentExtendCenter
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G)) (pi (center : (Fin n))
+      (pi (k : Nat)
+        (pi (independent : (GraphNonNeighborhoodIndependent n G center k))
+          (GraphValueIndependentSet n G (succ k))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (simple : (GraphSimple n G)) (lam (center : (Fin n))
+      (lam (k : Nat)
+        (lam (independent : (GraphNonNeighborhoodIndependent n G center k))
+          (graphValueIndependentAppendFromCenterNonedges k n G
+            (fst independent) center
+            (lam (i : (Fin k))
+              (lam (same : (Eq Nat
+                (finValue n (graphValueSelectionFunction k n
+                  (fst (fst independent)) i))
+                (finValue n center)))
+                (graphNonNeighborhoodIndependentAvoidsCenter n G center k
+                  independent i
+                  (eqSymm Nat
+                    (finValue n (graphValueSelectionFunction k n
+                      (fst (fst independent)) i))
+                    (finValue n center) same))))
+            (graphNonNeighborhoodIndependentNoSelectedCenterEdge n G simple
+              center k independent)
+            (graphNonNeighborhoodIndependentNoCenterEdge n G center k
+              independent))))))))
+)
