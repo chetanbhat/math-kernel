@@ -477,9 +477,11 @@ the data and counting layer. `SpernerEven` and `SpernerOdd` encode parity with
 explicit witnesses, and `spernerParityCases` proves by induction that every
 natural count has one of these forms. `spernerFinTwoValueCases` now proves
 from `finSuccSplit` and `finOneValue` that every index below two has value
-zero or one; Rust and C# check this lemma in the shared generated source. The
-next local step is to lift the same classification to all three colors, then
-prove the parity of the marked-edge count for an arbitrary small triangle.
+zero or one. `spernerColorValueCases` lifts this result to the actual color
+type and proves that every color is zero, one, or two. Rust and C# check both
+lemmas in the shared generated source. The next local step is to use this
+classification to prove the parity of the marked-edge count for an arbitrary
+small triangle.
 Mesh incidence consistency, the
 boundary transition count, the interior-edge pairing argument, and the general
 parity proof of a rainbow triangle remain open.

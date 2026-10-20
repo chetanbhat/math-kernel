@@ -8613,6 +8613,93 @@
           last))
       (finSuccSplit (succ zero) i))))
 
+; Every color in Fin 3 has one of the three numeral values.
+(def spernerColorValueCases
+  (pi (color : SpernerColor)
+    (Sum
+      (Eq Nat (spernerColorValue color) zero)
+      (Sum
+        (Eq Nat (spernerColorValue color) (succ zero))
+        (Eq Nat (spernerColorValue color) (succ (succ zero))))))
+  (lam (color : SpernerColor)
+    (sumRec
+      (lam (split :
+        (Sum
+          (Sigma (j : (Fin (succ (succ zero))))
+            (Eq Nat (finValue (succ (succ zero)) j)
+              (finValue (succ (succ (succ zero))) color)))
+          (Eq Nat (finValue (succ (succ (succ zero))) color)
+            (succ (succ zero)))))
+        (Sum
+          (Eq Nat (spernerColorValue color) zero)
+          (Sum
+            (Eq Nat (spernerColorValue color) (succ zero))
+            (Eq Nat (spernerColorValue color) (succ (succ zero))))))
+      (lam (earlier :
+        (Sigma (j : (Fin (succ (succ zero))))
+          (Eq Nat (finValue (succ (succ zero)) j)
+            (finValue (succ (succ (succ zero))) color))))
+        (sumRec
+          (lam (cases :
+            (Sum
+              (Eq Nat (finValue (succ (succ zero)) (fst earlier)) zero)
+              (Eq Nat (finValue (succ (succ zero)) (fst earlier)) (succ zero))))
+            (Sum
+              (Eq Nat (spernerColorValue color) zero)
+              (Sum
+                (Eq Nat (spernerColorValue color) (succ zero))
+                (Eq Nat (spernerColorValue color) (succ (succ zero))))))
+          (lam (isZero :
+            (Eq Nat (finValue (succ (succ zero)) (fst earlier)) zero))
+            (inl
+              (Sum
+                (Eq Nat (spernerColorValue color) zero)
+                (Sum
+                  (Eq Nat (spernerColorValue color) (succ zero))
+                  (Eq Nat (spernerColorValue color) (succ (succ zero)))))
+              (eqTrans Nat (spernerColorValue color)
+                (finValue (succ (succ zero)) (fst earlier)) zero
+                (eqSymm Nat
+                  (finValue (succ (succ zero)) (fst earlier))
+                  (finValue (succ (succ (succ zero))) color)
+                  (snd earlier))
+                isZero)))
+          (lam (isOne :
+            (Eq Nat (finValue (succ (succ zero)) (fst earlier)) (succ zero)))
+            (inr
+              (Sum
+                (Eq Nat (spernerColorValue color) zero)
+                (Sum
+                  (Eq Nat (spernerColorValue color) (succ zero))
+                  (Eq Nat (spernerColorValue color) (succ (succ zero)))))
+              (inl
+                (Sum
+                  (Eq Nat (spernerColorValue color) (succ zero))
+                  (Eq Nat (spernerColorValue color) (succ (succ zero))))
+                (eqTrans Nat (spernerColorValue color)
+                  (finValue (succ (succ zero)) (fst earlier)) (succ zero)
+                  (eqSymm Nat
+                    (finValue (succ (succ zero)) (fst earlier))
+                    (finValue (succ (succ (succ zero))) color)
+                    (snd earlier))
+                  isOne))))
+          (spernerFinTwoValueCases (fst earlier))))
+      (lam (last :
+        (Eq Nat (finValue (succ (succ (succ zero))) color)
+          (succ (succ zero))))
+        (inr
+          (Sum
+            (Eq Nat (spernerColorValue color) zero)
+            (Sum
+              (Eq Nat (spernerColorValue color) (succ zero))
+              (Eq Nat (spernerColorValue color) (succ (succ zero)))))
+          (inr
+            (Sum
+              (Eq Nat (spernerColorValue color) (succ zero))
+              (Eq Nat (spernerColorValue color) (succ (succ zero))))
+            last)))
+      (finSuccSplit (succ (succ zero)) color))))
+
 ; Boundary incidence records which outer simplex side contains a vertex.
 (def SpernerBoundaryIncidence
   (pi (n : Nat) (Type 0))
