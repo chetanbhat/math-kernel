@@ -205,6 +205,9 @@ component bounds, allowing those theorems to combine a local order fact with a
 closed numeric gap. These monotonicity steps are closed transitively over the
 bounded visible arithmetic subterms, so a checked edge can be lifted through
 nested additions and multiplications using previously generated checked edges.
+Shared additive terms can also be canceled repeatedly from these generated
+edges, so nested common summands reduce through the checked left and right
+cancellation theorems.
 It lifts visible order facts through up to eight successor layers
 with the checked `leSucc` theorem when matching
 endpoints occur in the goal or context, and cancels matching successor layers

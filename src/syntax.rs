@@ -1740,33 +1740,33 @@ fn elab_omega_proof(
                 }
             }
         }
-        for edge_index in 0..base_edge_count {
-            if edges.len() >= 1024 { break; }
-            let (from, to, proof_name, _) = edges[edge_index].clone();
-            let Some(proof_name) = proof_name else { continue; };
-            let (Some((RawTerm::Atom(from_op), from_left, common_from)),
-                Some((RawTerm::Atom(to_op), to_left, common_to))) =
-                (raw_binary_args(&from), raw_binary_args(&to)) else { continue; };
-            if from_op != "add" || to_op != "add" || common_from != common_to
-                || !additive_candidates.contains(from_left) || !additive_candidates.contains(to_left) { continue; }
-            let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
-            let proof = [from_left.clone(), to_left.clone(), common_from.clone(), atom(&proof_name)]
-                .into_iter().fold(atom("leAddRightCancel"), app);
-            edges.push((from_left.clone(), to_left.clone(), None, Some(proof)));
-        }
-        for edge_index in 0..base_edge_count {
-            if edges.len() >= 1024 { break; }
-            let (from, to, proof_name, _) = edges[edge_index].clone();
-            let Some(proof_name) = proof_name else { continue; };
-            let (Some((RawTerm::Atom(from_op), common_from, from_right)),
-                Some((RawTerm::Atom(to_op), common_to, to_right))) =
-                (raw_binary_args(&from), raw_binary_args(&to)) else { continue; };
-            if from_op != "add" || to_op != "add" || common_from != common_to
-                || !additive_candidates.contains(from_right) || !additive_candidates.contains(to_right) { continue; }
-            let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
-            let proof = [from_right.clone(), to_right.clone(), common_from.clone(), atom(&proof_name)]
-                .into_iter().fold(atom("leAddLeftCancel"), app);
-            edges.push((from_right.clone(), to_right.clone(), None, Some(proof)));
+        loop {
+            let source_count = edges.len();
+            for edge_index in 0..source_count {
+                if edges.len() >= 1024 { break; }
+                let (from, to, proof_name, proof_term) = edges[edge_index].clone();
+                let Some(base_proof) = proof_term.or_else(|| proof_name.map(|name| atom(&name))) else { continue; };
+                let (Some((RawTerm::Atom(from_op), from_left, common_from)),
+                    Some((RawTerm::Atom(to_op), to_left, common_to))) =
+                    (raw_binary_args(&from), raw_binary_args(&to)) else { continue; };
+                if from_op == "add" && to_op == "add" && common_from == common_to
+                    && additive_candidates.contains(from_left) && additive_candidates.contains(to_left)
+                    && !edges.iter().any(|(edge_from, edge_to, _, _)| edge_from == from_left && edge_to == to_left) {
+                    let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+                    let proof = [from_left.clone(), to_left.clone(), common_from.clone(), base_proof.clone()]
+                        .into_iter().fold(atom("leAddRightCancel"), app);
+                    edges.push((from_left.clone(), to_left.clone(), None, Some(proof)));
+                }
+                if from_op == "add" && to_op == "add" && from_left == to_left && common_from != common_to
+                    && additive_candidates.contains(common_from) && additive_candidates.contains(common_to)
+                    && !edges.iter().any(|(edge_from, edge_to, _, _)| edge_from == common_from && edge_to == common_to) {
+                    let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+                    let proof = [common_from.clone(), common_to.clone(), from_left.clone(), base_proof]
+                        .into_iter().fold(atom("leAddLeftCancel"), app);
+                    edges.push((common_from.clone(), common_to.clone(), None, Some(proof)));
+                }
+            }
+            if edges.len() == source_count || edges.len() >= 1024 { break; }
         }
         let successor_edge_limit = if generated_nodes.len() <= 130 { 1024 } else { 0 };
         let successor_source_count = edges.len();
@@ -5257,6 +5257,8 @@ mod tests {
         assert!(elaborate_source(&false_additive_reverse).is_err());
         let false_additive_cancellation_reverse = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le (app (app add a) c)) (app (app add b) c))) (app (app Le b) a))))))");
         assert!(elaborate_source(&false_additive_cancellation_reverse).is_err());
+        let false_nested_additive_cancellation_reverse = format!("{source}\n(check (intro (intro (intro (intro (intro omega)))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (h : (app (app Le (app (app add (app (app add a) c)) d)) (app (app add (app (app add b) c)) d))) (app (app Le b) a)))))))");
+        assert!(elaborate_source(&false_nested_additive_cancellation_reverse).is_err());
         let false_left_additive_cancellation_reverse = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le (app (app add c) a)) (app (app add c) b))) (app (app Le b) a))))))");
         assert!(elaborate_source(&false_left_additive_cancellation_reverse).is_err());
         let false_componentwise_addition = format!("{source}\n(check (intro (intro (intro (intro (intro (intro omega))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (hab : (app (app Le a) b)) (pi (hcd : (app (app Le c) d) (app (app Le (app (app add b) d)) (app (app add a) c))))))))))");

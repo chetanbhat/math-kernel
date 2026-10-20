@@ -1326,41 +1326,42 @@ public static class Syntax
                 }
             }
         }
-        for (int edgeIndex = 0; edgeIndex < baseEdgeCount; edgeIndex++)
+        while (true)
         {
-            if (edges.Count >= 1024) break;
-            var edge = edges[edgeIndex];
-            if (edge.Proof is not string proofName) continue;
-            var from = RawBinaryArgs(edge.From);
-            var to = RawBinaryArgs(edge.To);
-            if (from is null || to is null
-                || from.Value.Head is not RawTerm.Atom("add")
-                || to.Value.Head is not RawTerm.Atom("add")
-                || !RawTermsEqual(from.Value.Right, to.Value.Right)
-                || !additiveCandidates.Any(node => RawTermsEqual(node, from.Value.Left))
-                || !additiveCandidates.Any(node => RawTermsEqual(node, to.Value.Left))) continue;
-            RawTerm proof = new[] { from.Value.Left, to.Value.Left, from.Value.Right, Atom(proofName) }
-                .Aggregate(Atom("leAddRightCancel"), (function, argument) =>
-                    new RawTerm.Seq([Atom("app"), function, argument]));
-            edges.Add((from.Value.Left, to.Value.Left, null, proof));
-        }
-        for (int edgeIndex = 0; edgeIndex < baseEdgeCount; edgeIndex++)
-        {
-            if (edges.Count >= 1024) break;
-            var edge = edges[edgeIndex];
-            if (edge.Proof is not string proofName) continue;
-            var from = RawBinaryArgs(edge.From);
-            var to = RawBinaryArgs(edge.To);
-            if (from is null || to is null
-                || from.Value.Head is not RawTerm.Atom("add")
-                || to.Value.Head is not RawTerm.Atom("add")
-                || !RawTermsEqual(from.Value.Left, to.Value.Left)
-                || !additiveCandidates.Any(node => RawTermsEqual(node, from.Value.Right))
-                || !additiveCandidates.Any(node => RawTermsEqual(node, to.Value.Right))) continue;
-            RawTerm proof = new[] { from.Value.Right, to.Value.Right, from.Value.Left, Atom(proofName) }
-                .Aggregate(Atom("leAddLeftCancel"), (function, argument) =>
-                    new RawTerm.Seq([Atom("app"), function, argument]));
-            edges.Add((from.Value.Right, to.Value.Right, null, proof));
+            int sourceCount = edges.Count;
+            for (int edgeIndex = 0; edgeIndex < sourceCount; edgeIndex++)
+            {
+                if (edges.Count >= 1024) break;
+                var edge = edges[edgeIndex];
+                RawTerm? baseProof = edge.ProofTerm ?? (edge.Proof is string proofName ? Atom(proofName) : null);
+                if (baseProof is null) continue;
+                var from = RawBinaryArgs(edge.From);
+                var to = RawBinaryArgs(edge.To);
+                if (from is null || to is null
+                    || from.Value.Head is not RawTerm.Atom("add")
+                    || to.Value.Head is not RawTerm.Atom("add")) continue;
+                if (RawTermsEqual(from.Value.Right, to.Value.Right)
+                    && additiveCandidates.Any(node => RawTermsEqual(node, from.Value.Left))
+                    && additiveCandidates.Any(node => RawTermsEqual(node, to.Value.Left))
+                    && !edges.Any(existing => RawTermsEqual(existing.From, from.Value.Left) && RawTermsEqual(existing.To, to.Value.Left)))
+                {
+                    RawTerm proof = new[] { from.Value.Left, to.Value.Left, from.Value.Right, baseProof }
+                        .Aggregate(Atom("leAddRightCancel"), (function, argument) =>
+                            new RawTerm.Seq([Atom("app"), function, argument]));
+                    edges.Add((from.Value.Left, to.Value.Left, null, proof));
+                }
+                if (RawTermsEqual(from.Value.Left, to.Value.Left)
+                    && additiveCandidates.Any(node => RawTermsEqual(node, from.Value.Right))
+                    && additiveCandidates.Any(node => RawTermsEqual(node, to.Value.Right))
+                    && !edges.Any(existing => RawTermsEqual(existing.From, from.Value.Right) && RawTermsEqual(existing.To, to.Value.Right)))
+                {
+                    RawTerm proof = new[] { from.Value.Right, to.Value.Right, from.Value.Left, baseProof }
+                        .Aggregate(Atom("leAddLeftCancel"), (function, argument) =>
+                            new RawTerm.Seq([Atom("app"), function, argument]));
+                    edges.Add((from.Value.Right, to.Value.Right, null, proof));
+                }
+            }
+            if (edges.Count == sourceCount || edges.Count >= 1024) break;
         }
         int successorSourceCount = edges.Count;
         for (int edgeIndex = 0; edgeIndex < successorSourceCount; edgeIndex++)
