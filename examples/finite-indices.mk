@@ -10130,6 +10130,127 @@
                 labels binary startsAtZero pathLength)))))))
 )
 
+(def SpernerBinaryPrefix
+  (pi (labels : (pi (position : Nat) Nat))
+    (pi (pathLength : Nat) Prop))
+  (lam (labels : (pi (position : Nat) Nat))
+    (lam (pathLength : Nat)
+      (pi (position : Nat)
+        (pi (bound : (Le position pathLength))
+          (SpernerBinaryValue (labels position))))))
+)
+
+(def spernerCountParityTracksBinaryPrefix
+  (pi (labels : (pi (position : Nat) Nat))
+    (pi (startsAtZero : (Eq Nat (labels zero) zero))
+      (pi (pathLength : Nat)
+        (pi (binaryPrefix : (SpernerBinaryPrefix labels pathLength))
+          (SpernerCountParityMatchesLabel labels pathLength)))))
+  (lam (labels : (pi (position : Nat) Nat))
+    (lam (startsAtZero : (Eq Nat (labels zero) zero))
+      (lam (pathLength : Nat)
+        (lam (binaryPrefix : (SpernerBinaryPrefix labels pathLength))
+          ((natRec
+          (lam (length : Nat)
+            (pi (binaryPrefix : (SpernerBinaryPrefix labels length))
+              (SpernerCountParityMatchesLabel labels length)))
+          (lam (_ : (SpernerBinaryPrefix labels zero))
+            (spernerCountParityAtZero labels startsAtZero))
+          (lam (length : Nat)
+            (lam (previous :
+              (pi (binaryPrefix : (SpernerBinaryPrefix labels length))
+                (SpernerCountParityMatchesLabel labels length)))
+              (lam (binaryPrefix :
+                (SpernerBinaryPrefix labels (succ length)))
+                (sumRec
+                  (lam (_ :
+                    (Sum
+                      (Eq Nat (labels length) (labels (succ length)))
+                      (Not (Eq Nat (labels length) (labels (succ length))))))
+                    (SpernerCountParityMatchesLabel labels (succ length)))
+                  (lam (same :
+                    (Eq Nat (labels length) (labels (succ length))))
+                    (spernerCountParitySameLabelStep
+                      labels length same
+                      (previous
+                        (lam (position : Nat)
+                          (lam (bound : (Le position length))
+                            (binaryPrefix position
+                              (leTrans position length (succ length)
+                                bound (leSelfSucc length)))))
+                        )))
+                  (lam (different :
+                    (Not (Eq Nat (labels length) (labels (succ length)))))
+                    (sumRec
+                      (lam (_ :
+                        (Sum
+                          (And (Eq Nat (labels length) zero)
+                            (Eq Nat (labels (succ length)) (succ zero)))
+                          (And (Eq Nat (labels length) (succ zero))
+                            (Eq Nat (labels (succ length)) zero))))
+                        (SpernerCountParityMatchesLabel labels (succ length)))
+                      (lam (up :
+                        (And (Eq Nat (labels length) zero)
+                          (Eq Nat (labels (succ length)) (succ zero))))
+                        (spernerCountParityUpLabelStep
+                          labels length up
+                          (previous
+                            (lam (position : Nat)
+                              (lam (bound : (Le position length))
+                                (binaryPrefix position
+                                  (leTrans position length (succ length)
+                                    bound (leSelfSucc length))))))))
+                      (lam (down :
+                        (And (Eq Nat (labels length) (succ zero))
+                          (Eq Nat (labels (succ length)) zero)))
+                        (spernerCountParityDownLabelStep
+                          labels length down
+                          (previous
+                            (lam (position : Nat)
+                              (lam (bound : (Le position length))
+                                (binaryPrefix position
+                                  (leTrans position length (succ length)
+                                    bound (leSelfSucc length))))))))
+                      (spernerBinaryUnequalLabelsAlternate
+                        (labels length) (labels (succ length))
+                        (binaryPrefix length (leSelfSucc length))
+                        (binaryPrefix (succ length) (leRefl (succ length)))
+                        different)))
+                  (eqDec (labels length) (labels (succ length)))))))
+          pathLength) binaryPrefix)))))
+)
+
+(def spernerTransitionCountOddFromBinaryPrefix
+  (pi (labels : (pi (position : Nat) Nat))
+    (pi (startsAtZero : (Eq Nat (labels zero) zero))
+      (pi (pathLength : Nat)
+        (pi (binaryPrefix : (SpernerBinaryPrefix labels pathLength))
+          (pi (endsAtOne : (Eq Nat (labels pathLength) (succ zero)))
+            (SpernerOdd (SpernerTransitionCount labels pathLength)))))))
+  (lam (labels : (pi (position : Nat) Nat))
+    (lam (startsAtZero : (Eq Nat (labels zero) zero))
+      (lam (pathLength : Nat)
+        (lam (binaryPrefix : (SpernerBinaryPrefix labels pathLength))
+          (lam (endsAtOne : (Eq Nat (labels pathLength) (succ zero)))
+            (sumRec
+              (lam (_ : (SpernerCountParityMatchesLabel labels pathLength))
+                (SpernerOdd (SpernerTransitionCount labels pathLength)))
+              (lam (evenCase :
+                (Sigma (labelIsZero : (Eq Nat (labels pathLength) zero))
+                  (SpernerEven (SpernerTransitionCount labels pathLength))))
+                (emptyRec
+                  (SpernerOdd (SpernerTransitionCount labels pathLength))
+                  (spernerZeroOneEqualitiesImpossible
+                    (labels pathLength) (fst evenCase) endsAtOne)))
+              (lam (oddCase :
+                (Sigma (labelIsOne :
+                  (Eq Nat (labels pathLength) (succ zero)))
+                  (SpernerOdd (SpernerTransitionCount labels pathLength))))
+                (snd oddCase))
+              (spernerCountParityTracksBinaryPrefix
+                labels startsAtZero pathLength binaryPrefix)))))))
+)
+
 (def spernerBinaryPathTransitionParityIsOdd
   (pi (labels : (pi (position : Nat) Nat))
     (pi (pathLength : Nat)
@@ -11161,6 +11282,35 @@
 )
 
 ; The boundary side's proper labels and corner incidences yield odd parity.
+; Restrict the boundary path's finite-indexed color facts to every numeric
+; position within the path prefix.
+(def spernerBoundaryPathBinaryPrefix
+  (pi (vertexCount : Nat) (pi (pathLength : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (boundary : (SpernerBoundaryIncidence vertexCount))
+        (pi (proper : (SpernerProperBoundaryLabeling vertexCount labels boundary))
+          (pi (vertices : (pi (position : Nat) (Fin vertexCount)))
+            (pi (onSide : (SpernerBoundaryPathVertexLaw vertexCount pathLength
+              vertices boundary spernerCornerTwo))
+              (SpernerBinaryPrefix
+                (SpernerBoundaryPathColorSequence vertexCount labels vertices)
+                pathLength))))))))
+  (lam (vertexCount : Nat) (lam (pathLength : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (boundary : (SpernerBoundaryIncidence vertexCount))
+        (lam (proper : (SpernerProperBoundaryLabeling vertexCount labels boundary))
+          (lam (vertices : (pi (position : Nat) (Fin vertexCount)))
+            (lam (onSide : (SpernerBoundaryPathVertexLaw vertexCount pathLength
+              vertices boundary spernerCornerTwo))
+              (lam (position : Nat)
+                (lam (bound : (Le position pathLength))
+                  (spernerBoundaryPathHasBinaryLabels
+                    vertexCount pathLength labels boundary proper vertices onSide
+                    (finIntro (succ pathLength) position
+                      (leSucc position pathLength bound))))))))))))
+)
+
+
 (def spernerBoundaryPathHasOddTransitionParity
   (pi (vertexCount : Nat) (pi (pathLength : Nat)
     (pi (labels : (SpernerVertexLabeling vertexCount))
@@ -11208,6 +11358,60 @@
                               vertices start finish endpointLaw
                               startOnSideOne startOnSideTwo
                               finishOnSideZero finishOnSideTwo))
+                            (snd (spernerBoundaryPathCornerEndpointLabels
+                              vertexCount pathLength labels boundary proper
+                              vertices start finish endpointLaw
+                              startOnSideOne startOnSideTwo
+                              finishOnSideZero finishOnSideTwo)))))))))))))))))
+)
+
+; The numeric transition count on the proper boundary path is odd.
+(def spernerBoundaryPathTransitionCountOdd
+  (pi (vertexCount : Nat) (pi (pathLength : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (boundary : (SpernerBoundaryIncidence vertexCount))
+        (pi (proper : (SpernerProperBoundaryLabeling vertexCount labels boundary))
+          (pi (vertices : (pi (position : Nat) (Fin vertexCount)))
+            (pi (onSide : (SpernerBoundaryPathVertexLaw vertexCount pathLength
+              vertices boundary spernerCornerTwo))
+              (pi (start : (Fin vertexCount)) (pi (finish : (Fin vertexCount))
+                (pi (endpointLaw : (SpernerBoundaryPathEndpointLaw
+                  vertexCount pathLength vertices start finish))
+                  (pi (startOnSideOne : (boundary start spernerCornerOne))
+                    (pi (startOnSideTwo : (boundary start spernerCornerTwo))
+                      (pi (finishOnSideZero : (boundary finish spernerCornerZero))
+                        (pi (finishOnSideTwo : (boundary finish spernerCornerTwo))
+                          (SpernerOdd
+                            (SpernerTransitionCount
+                              (SpernerBoundaryPathColorSequence
+                                vertexCount labels vertices)
+                              pathLength))))))))))))))))
+  (lam (vertexCount : Nat) (lam (pathLength : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (boundary : (SpernerBoundaryIncidence vertexCount))
+        (lam (proper : (SpernerProperBoundaryLabeling vertexCount labels boundary))
+          (lam (vertices : (pi (position : Nat) (Fin vertexCount)))
+            (lam (onSide : (SpernerBoundaryPathVertexLaw vertexCount pathLength
+              vertices boundary spernerCornerTwo))
+              (lam (start : (Fin vertexCount)) (lam (finish : (Fin vertexCount))
+                (lam (endpointLaw : (SpernerBoundaryPathEndpointLaw
+                  vertexCount pathLength vertices start finish))
+                  (lam (startOnSideOne : (boundary start spernerCornerOne))
+                    (lam (startOnSideTwo : (boundary start spernerCornerTwo))
+                      (lam (finishOnSideZero : (boundary finish spernerCornerZero))
+                        (lam (finishOnSideTwo : (boundary finish spernerCornerTwo))
+                          (spernerTransitionCountOddFromBinaryPrefix
+                            (SpernerBoundaryPathColorSequence
+                              vertexCount labels vertices)
+                            (fst (spernerBoundaryPathCornerEndpointLabels
+                              vertexCount pathLength labels boundary proper
+                              vertices start finish endpointLaw
+                              startOnSideOne startOnSideTwo
+                              finishOnSideZero finishOnSideTwo))
+                            pathLength
+                            (spernerBoundaryPathBinaryPrefix
+                              vertexCount pathLength labels boundary proper
+                              vertices onSide)
                             (snd (spernerBoundaryPathCornerEndpointLabels
                               vertexCount pathLength labels boundary proper
                               vertices start finish endpointLaw
