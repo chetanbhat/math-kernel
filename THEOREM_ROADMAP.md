@@ -180,6 +180,8 @@ when given a size bound, and `finEmbedInjective` proves this inclusion
 preserves distinct inputs. The resulting `finNoInjectionLarger` says that for
 any `n < m`, no injective function maps `Fin m` into `Fin n`: restrict a
 hypothetical injection to the first `n+1` inputs and apply the successor case.
-This gives the general finite-size counting obstruction needed to prove that
-some two inputs share an output. Next, formalize and use that collision form in
-the Ramsey and Arrow foundations.
+`finInjectionBound` packages the contrapositive as a direct size inequality:
+if `Fin m` injects into `Fin n`, then `m ≤ n`. These are checked by Rust and
+C#. A positive collision-witness version remains useful for constructive
+applications; next we will derive or formalize that form, then use it in the
+Ramsey and Arrow foundations.

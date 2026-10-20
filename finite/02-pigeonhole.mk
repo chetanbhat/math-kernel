@@ -279,3 +279,20 @@
                     (finEmbed (succ n) m smaller j) same))))))
             (finNoInjectionSuccessor n restricted restrictedInjective)))))))
 ))
+
+; An injective map between finite ranges cannot increase their size.
+(def finInjectionBound
+  (pi (m : Nat) (pi (n : Nat)
+    (pi (f : (FinFunction m (Fin n)))
+      (pi (injective : (FinInjective m n f)) (Le m n)))))
+  (lam (m : Nat) (lam (n : Nat)
+    (lam (f : (FinFunction m (Fin n)))
+      (lam (injective : (FinInjective m n f))
+        (sumRec
+          (lam (_case : (Sum (Le m n) (Lt n m))) (Le m n))
+          (lam (bound : (Le m n)) bound)
+          (lam (tooLarge : (Lt n m))
+            (emptyRec (Le m n)
+              (finNoInjectionLarger n m tooLarge f injective)))
+          (leOrGt m n))))))
+)
