@@ -133,3 +133,13 @@
               b))))
       a)))
 
+
+; A strict step cannot point back below a non-strict bound.
+(def leLtFalse
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (ab : (Le a b)) (pi (ba : (Lt b a)) Empty))))
+  (lam (a : Nat) (lam (b : Nat)
+    (lam (ab : (Le a b)) (lam (ba : (Lt b a))
+      (ltIrrefl a
+        (leTrans (succ a) (succ b) a (leSucc a b ab) ba))))))
+)

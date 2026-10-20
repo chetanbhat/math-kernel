@@ -1828,6 +1828,113 @@
         (natPredicatePartition3CountsTotal P Q R partition n)))))))
 )
 
+; Rearrange a sum of three witnessed bounds without changing its value.
+(def natAddTripleRearrange
+  (pi (p : Nat) (pi (x : Nat) (pi (q : Nat) (pi (y : Nat)
+    (pi (r : Nat) (pi (z : Nat)
+      (Eq Nat
+        (add (add p x) (add (add q y) (add r z)))
+        (add (add p (add q r)) (add x (add y z))))))))))
+  (intro (intro (intro (intro (intro (intro (ring)))))))
+)
+
+; Componentwise upper bounds add to an upper bound on a three-part total.
+(def natAddTripleLeOfComponents
+  (pi (p : Nat) (pi (q : Nat) (pi (r : Nat)
+    (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+      (pi (hp : (Le p a)) (pi (hq : (Le q b)) (pi (hr : (Le r c))
+        (Le (add p (add q r)) (add a (add b c))))))))))))
+  (lam (p : Nat) (lam (q : Nat) (lam (r : Nat)
+    (lam (a : Nat) (lam (b : Nat) (lam (c : Nat)
+      (lam (hp : (Le p a)) (lam (hq : (Le q b)) (lam (hr : (Le r c))
+        (pair (Le (add p (add q r)) (add a (add b c)))
+          (add (fst hp) (add (fst hq) (fst hr)))
+          (eqTrans Nat
+              (add (add p (add q r))
+                (add (fst hp) (add (fst hq) (fst hr))))
+              (add (add p (fst hp))
+                (add (add q (fst hq)) (add r (fst hr))))
+              (add a (add b c))
+              (eqSymm Nat
+                (add (add p (fst hp))
+                  (add (add q (fst hq)) (add r (fst hr))))
+                (add (add p (add q r))
+                  (add (fst hp) (add (fst hq) (fst hr))))
+                (natAddTripleRearrange p (fst hp) q (fst hq) r (fst hr)))
+              (eqTrans Nat
+                (add (add p (fst hp))
+                  (add (add q (fst hq)) (add r (fst hr))))
+                (add a (add (add q (fst hq)) (add r (fst hr))))
+                (add a (add b c))
+                (congr Nat Nat
+                  (lam (pValue : Nat)
+                    (add pValue
+                      (add (add q (fst hq)) (add r (fst hr)))))
+                  (add p (fst hp)) a (snd hp))
+                (eqTrans Nat
+                  (add a (add (add q (fst hq)) (add r (fst hr))))
+                  (add a (add b (add r (fst hr))))
+                  (add a (add b c))
+                  (congr Nat Nat
+                    (lam (qValue : Nat)
+                      (add a (add qValue (add r (fst hr)))))
+                    (add q (fst hq)) b (snd hq))
+                  (congr Nat Nat
+                    (lam (rValue : Nat) (add a (add b rValue)))
+                    (add r (fst hr)) c (snd hr))))))))))))))
+)
+)
+
+; If the total is above three equal bounds, one component is above its bound.
+(def natTriplePigeonhole
+  (pi (p : Nat) (pi (q : Nat) (pi (r : Nat) (pi (k : Nat)
+    (pi (above : (Lt (add k (add k k)) (add p (add q r))))
+      (Sum (Lt k p) (Sum (Lt k q) (Lt k r))))))))
+  (lam (p : Nat) (lam (q : Nat) (lam (r : Nat) (lam (k : Nat)
+    (lam (above : (Lt (add k (add k k)) (add p (add q r))))
+      (sumRec
+        (lam (_p : (Sum (Le p k) (Lt k p)))
+          (Sum (Lt k p) (Sum (Lt k q) (Lt k r))))
+        (lam (pBound : (Le p k))
+          (sumRec
+            (lam (_q : (Sum (Le q k) (Lt k q)))
+              (Sum (Lt k p) (Sum (Lt k q) (Lt k r))))
+            (lam (qBound : (Le q k))
+              (sumRec
+                (lam (_r : (Sum (Le r k) (Lt k r)))
+                  (Sum (Lt k p) (Sum (Lt k q) (Lt k r))))
+                (lam (rBound : (Le r k))
+                  (emptyRec
+                    (Sum (Lt k p) (Sum (Lt k q) (Lt k r)))
+                    (leLtFalse
+                      (add p (add q r)) (add k (add k k))
+                      (natAddTripleLeOfComponents p q r k k k
+                        pBound qBound rBound)
+                      above)))
+                (lam (rLarge : (Lt k r))
+                  (inr (Sum (Lt k p) (Sum (Lt k q) (Lt k r)))
+                    (inr (Sum (Lt k q) (Lt k r)) rLarge)))
+                (leOrGt r k)))
+            (lam (qLarge : (Lt k q))
+              (inr (Sum (Lt k p) (Sum (Lt k q) (Lt k r)))
+                (inl (Sum (Lt k q) (Lt k r)) qLarge)))
+            (leOrGt q k)))
+        (lam (pLarge : (Lt k p))
+          (inl (Sum (Lt k p) (Sum (Lt k q) (Lt k r))) pLarge))
+        (leOrGt p k))))))))
+
+; Transport a strict upper endpoint across a proved equality.
+(def ltTransportRight
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (same : (Eq Nat b c)) (pi (below : (Lt a b)) (Lt a c))))))
+  (lam (a : Nat) (lam (b : Nat) (lam (c : Nat)
+    (lam (same : (Eq Nat b c)) (lam (below : (Lt a b))
+      (pair (Lt a c) (fst below)
+        (eqTrans Nat (add (succ a) (fst below)) b c
+          (snd below) same))))))
+)
+)
+
 ; Count labels below n failing the same predicate.
 (def natPredicatePrefixComplementCount
   (pi (P : NatPredicate) (pi (decision : (NatPredicateDecision P))
