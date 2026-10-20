@@ -1277,6 +1277,8 @@ public static class SelfTest
                 Syntax.ElaborateSource(nat + "\n(check (intro (intro omega)) (pi (n : Nat) (pi (h : (app (app Lt n) 4)) (app (app Lt 5) n))))\n"));
             ExpectFail("omega_rejects_unjustified_nat_equality", () =>
                 Syntax.ElaborateSource(nat + "\n(check (intro (intro omega)) (pi (a : Nat) (pi (h : (app (app Le a) 4)) (Eq Nat a 4))))\n"));
+            ExpectFail("omega_rejects_reversed_multiplication_monotonicity", () =>
+                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro (intro omega)))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le b) c)) (app (app Le (app (app mul c) a)) (app (app mul b) a))))))\n"));
             ExpectFail("norm_num_rejects_false_equality_goal", () =>
                 Syntax.ElaborateSource(nat + "\n(check (norm_num) (Eq Nat 1 2))\n"));
             ExpectFail("norm_num_rejects_values_above_certificate_bound", () =>

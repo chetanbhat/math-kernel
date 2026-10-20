@@ -1559,13 +1559,21 @@ fn elab_omega_proof(
             let (from, to, proof_name, _) = edges[edge_index].clone();
             for candidate in &additive_candidates {
                 if edges.len() >= 1024 { break; }
-                let Some((RawTerm::Atom(head), left, suffix)) = raw_binary_args(candidate) else { continue; };
-                if head != "add" || left != &from { continue; }
+                let Some((RawTerm::Atom(operator), left, right)) = raw_binary_args(candidate) else { continue; };
+                let (lemma, proof_args) = if operator == "add" && left == &from {
+                    ("leAddLeftMono", vec![from.clone(), to.clone(), right.clone()])
+                } else if operator == "mul" && left == &from {
+                    ("leMulRightMono", vec![from.clone(), to.clone(), right.clone()])
+                } else if operator == "mul" && right == &from {
+                    ("leMulLeftMono", vec![from.clone(), to.clone(), left.clone()])
+                } else { continue; };
                 let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
                 let derived_left = candidate.clone();
-                let derived_right = app(app(atom("add"), to.clone()), suffix.clone());
-                let proof = [from.clone(), to.clone(), suffix.clone(), atom(proof_name.as_deref().unwrap())]
-                    .into_iter().fold(atom("leAddLeftMono"), app);
+                let derived_right = app(app(atom(operator), if left == &from { to.clone() } else { left.clone() }),
+                    if left == &from { right.clone() } else { to.clone() });
+                let mut proof_args = proof_args;
+                proof_args.push(atom(proof_name.as_deref().unwrap()));
+                let proof = proof_args.into_iter().fold(atom(lemma), app);
                 edges.push((derived_left, derived_right, None, Some(proof)));
             }
         }
@@ -4873,6 +4881,8 @@ mod tests {
         assert!(elaborate_source(&false_strict_goal).is_err());
         let false_equality = format!("{source}\n(check (intro (intro omega)) (pi (a : Nat) (pi (h : (app (app Le a) 4)) (Eq Nat a 4))))");
         assert!(elaborate_source(&false_equality).is_err());
+        let false_multiplication = format!("{source}\n(check (intro (intro (intro (intro omega)))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le b) c)) (app (app Le (app (app mul c) a)) (app (app mul b) a))))))");
+        assert!(elaborate_source(&false_multiplication).is_err());
     }
 
     #[test]

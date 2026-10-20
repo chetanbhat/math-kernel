@@ -1129,12 +1129,35 @@ public static class Syntax
             {
                 if (edges.Count >= 1024) break;
                 var addition = RawBinaryArgs(candidate);
-                if (addition is null || addition.Value.Head is not RawTerm.Atom("add")
-                    || !RawTermsEqual(addition.Value.Left, edge.From)) continue;
+                if (addition is null || addition.Value.Head is not RawTerm.Atom(var op)) continue;
+                string lemma;
+                RawTerm varyingArgument, derivedLeftArgument, derivedRightArgument;
+                if (op == "add" && RawTermsEqual(addition.Value.Left, edge.From))
+                {
+                    lemma = "leAddLeftMono";
+                    varyingArgument = addition.Value.Right;
+                    derivedLeftArgument = edge.To;
+                    derivedRightArgument = addition.Value.Right;
+                }
+                else if (op == "mul" && RawTermsEqual(addition.Value.Left, edge.From))
+                {
+                    lemma = "leMulRightMono";
+                    varyingArgument = addition.Value.Right;
+                    derivedLeftArgument = edge.To;
+                    derivedRightArgument = addition.Value.Right;
+                }
+                else if (op == "mul" && RawTermsEqual(addition.Value.Right, edge.From))
+                {
+                    lemma = "leMulLeftMono";
+                    varyingArgument = addition.Value.Left;
+                    derivedLeftArgument = addition.Value.Left;
+                    derivedRightArgument = edge.To;
+                }
+                else continue;
                 RawTerm derivedRight = new RawTerm.Seq([Atom("app"),
-                    new RawTerm.Seq([Atom("app"), Atom("add"), edge.To]), addition.Value.Right]);
-                RawTerm proof = new[] { edge.From, edge.To, addition.Value.Right, Atom(factName) }
-                    .Aggregate(Atom("leAddLeftMono"), (function, argument) =>
+                    new RawTerm.Seq([Atom("app"), Atom(op), derivedLeftArgument]), derivedRightArgument]);
+                RawTerm proof = new[] { edge.From, edge.To, varyingArgument, Atom(factName) }
+                    .Aggregate(Atom(lemma), (function, argument) =>
                         new RawTerm.Seq([Atom("app"), function, argument]));
                 edges.Add((candidate, derivedRight, null, proof));
             }
