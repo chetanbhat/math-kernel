@@ -1132,6 +1132,7 @@ public static class Syntax
         bool hasMulLtRightMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "mulLtRightMono");
         bool hasLtAddLeftMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "ltAddLeftMono");
         bool hasLtAddRightMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "ltAddRightMono");
+        bool hasLtAddRightCancel = facts.Any(fact => fact.Depth == 0 && fact.Name == "ltAddRightCancel");
         bool hasLeAddRight = facts.Any(fact => fact.Depth == 0 && fact.Name == "leAddRight");
         bool hasLeOfEq = facts.Any(fact => fact.Depth == 0 && fact.Name == "leOfEq");
         foreach (LocalFact fact in facts.AsEnumerable().Reverse())
@@ -1212,6 +1213,25 @@ public static class Syntax
                     edges.Add((derivedFrom, derivedTo, null, proof));
                 }
             }
+        }
+        foreach (var strictFact in strictAddFacts)
+        {
+            var left = RawBinaryArgs(strictFact.From);
+            var right = RawBinaryArgs(strictFact.To);
+            if (left is null || right is null
+                || left.Value.Head is not RawTerm.Atom("add")
+                || right.Value.Head is not RawTerm.Atom("add")) continue;
+            if (!RawTermsEqual(left.Value.Right, right.Value.Right) || !hasLtAddRightCancel) continue;
+            RawTerm a = left.Value.Left;
+            RawTerm b = right.Value.Left;
+            RawTerm common = left.Value.Right;
+            if (!additiveCandidates.Any(node => RawTermsEqual(node, a))
+                || !additiveCandidates.Any(node => RawTermsEqual(node, b))) continue;
+            RawTerm proof = new[] { a, b, common, Atom(strictFact.Proof) }
+                .Aggregate(Atom("ltAddRightCancel"), (function, argument) =>
+                    new RawTerm.Seq([Atom("app"), function, argument]));
+            RawTerm derivedFrom = new RawTerm.Seq([Atom("succ"), a]);
+            edges.Add((derivedFrom, b, null, proof));
         }
         if (hasMulLtMono || hasMulLtRightMono)
         foreach (var strictFact in strictMulFacts)

@@ -1444,6 +1444,21 @@
 (check (app (app (app (app ltAddLeftMono 1) 3) 4)
         (app (app leAddRight 2) 1))
   (app (app Lt (app (app add 4) 1)) (app (app add 4) 3)))
+(def ltAddRightCancel
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (h : (app (app Lt (app (app add a) c)) (app (app add b) c)))
+      (app (app Lt a) b)))))
+  (intro (intro (intro (intro
+    (change (app (app Le (succ a)) b)
+      (apply leAddRightCancel (succ a) b c
+        (transportData (lam (x : Nat) (app (app Le x) (app (app add b) c)))
+          (succ (app (app add a) c)) (app (app add (succ a)) c)
+          (eqSymm Nat (app (app add (succ a)) c) (succ (app (app add a) c))
+            (addSuccLeft a c)) h))))))))
+(check (intro (intro (intro (intro omega))))
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (h : (app (app Lt (app (app add a) c)) (app (app add b) c)))
+      (app (app Lt a) b))))))
 (check (intro (intro (intro (intro omega))))
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (h : (app (app Lt a) b))

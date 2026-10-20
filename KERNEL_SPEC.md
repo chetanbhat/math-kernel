@@ -216,7 +216,12 @@ endpoints occur in the goal or context, and cancels matching successor layers
 with checked `lePred` applications. Both directions are bounded to eight layers.
 Visible strict-order facts also lift through a matching common left or right
 summand using the checked `ltAddLeftMono` and `ltAddRightMono` theorems when
-both endpoints occur in the goal or context.
+both endpoints occur in the goal or context. When the checked strict
+cancellation lemma is declared, a strict fact with the same visible right
+additive term on both endpoints can also be canceled; the resulting strict
+edge joins the same bounded graph as ordinary order facts. This lemma is
+proved from the existing non-strict cancellation theorem and equality
+transport, so this adds no kernel rule.
 When checked strict multiplication monotonicity theorems are available,
 `omega` lifts a strict fact through a visible left or right multiplier with a
 local `Le 1 c` positivity bound. It adds `Le c (succ c)` bridges from checked
