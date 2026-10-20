@@ -9108,6 +9108,37 @@
         (Eq Nat left right) (eqDec left right) different))))
 )
 
+; Strictly increasing natural numbers cannot be equal.
+(def spernerLtNotEqual
+  (pi (left : Nat) (pi (right : Nat)
+    (pi (less : (Lt left right)) (Not (Eq Nat left right)))))
+  (lam (left : Nat) (lam (right : Nat) (lam (less : (Lt left right))
+    (lam (same : (Eq Nat left right))
+      (ltIrrefl right
+        (transportData (lam (value : Nat) (Lt value right))
+          left right same less))))))
+)
+
+; Replacing the selected number by an equal number preserves its equality
+; indicator at every index.
+(def spernerEqIndicatorRightCongruence
+  (pi (index : Nat) (pi (first : Nat) (pi (second : Nat)
+    (pi (same : (Eq Nat first second))
+      (Eq Nat
+        (spernerIndicator (Eq Nat index first) (eqDec index first))
+        (spernerIndicator (Eq Nat index second) (eqDec index second)))))))
+  (lam (index : Nat) (lam (first : Nat) (lam (second : Nat)
+    (lam (same : (Eq Nat first second))
+      (spernerIndicatorIff
+        (Eq Nat index first) (Eq Nat index second)
+        (eqDec index first) (eqDec index second)
+        (lam (indexEqualsFirst : (Eq Nat index first))
+          (eqTrans Nat index first second indexEqualsFirst same))
+        (lam (indexEqualsSecond : (Eq Nat index second))
+          (eqTrans Nat index second first indexEqualsSecond
+            (eqSymm Nat first second same))))))))
+)
+
 ; The identity labeling gives a checked concrete rainbow triangle with one
 ; marked edge, illustrating the local count used in the parity argument.
 (def spernerIdentityTriangleLabels SpernerTriangleLabels

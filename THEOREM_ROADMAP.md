@@ -686,8 +686,11 @@ incidences. `spernerIndicatorTrue` and `spernerIndicatorFalse` show that a
 checked proof or refutation forces a decidable indicator to one or zero;
 `spernerEqIndicatorTrue` and `spernerEqIndicatorFalse` specialize this to the
 kernel's natural-number equality decider. These facts are checked in Rust and
-C#. The next missing arithmetic fact is that a single selected index
-contributes exactly once to a finite sum of equality indicators.
+C#. `spernerLtNotEqual` turns strict order into a checked refutation of
+equality, and `spernerEqIndicatorRightCongruence` shows an equality indicator
+does not change when its selected value is replaced by an equal value. These
+support the finite-range induction. The single-selected-index sum theorem is
+still the next missing arithmetic fact.
 `SpernerMeshTriangleSideMarkedCountAt` isolates one chosen side position, and
 `spernerMeshTriangleMarkedCountAtIsThreeSideSum` proves that the three
 positions add to the full triangle count. The sequence
