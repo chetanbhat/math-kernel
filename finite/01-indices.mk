@@ -308,6 +308,84 @@
         (lam (i : (Fin (succ n)))
           (finSuccPredValue m (f i) (avoids i))))))))
 
+; If x is a successor and x < n+1, its predecessor is below n.
+(def finSuccPredBound
+  (pi (n : Nat) (pi (x : Nat) (pi (p : Nat)
+    (pi (isSucc : (Eq Nat x (succ p)))
+      (pi (bound : (Lt x (succ n))) (Lt p n))))))
+  (lam (n : Nat) (lam (x : Nat) (lam (p : Nat)
+    (lam (isSucc : (Eq Nat x (succ p)))
+      (lam (bound : (Lt x (succ n)))
+        (lePred (succ p) n
+          (transportData (lam (k : Nat) (Lt k (succ n)))
+            x (succ p) isSucc bound))))))))
+
+; Remove an arbitrary index: keep values below it and shift larger values down.
+(def finDeleteIndex
+  (pi (n : Nat) (pi (y : (Fin (succ n))) (pi (x : (Fin (succ n)))
+    (pi (different :
+      (Not (Eq Nat (finValue (succ n) x) (finValue (succ n) y))))
+      (Fin n)))))
+  (lam (n : Nat) (lam (y : (Fin (succ n))) (lam (x : (Fin (succ n)))
+    (lam (different :
+      (Not (Eq Nat (finValue (succ n) x) (finValue (succ n) y))))
+      (sumRec
+        (lam (_comparison :
+          (Sum
+            (Eq Nat (finValue (succ n) x) (finValue (succ n) y))
+            (Sum
+              (Lt (finValue (succ n) x) (finValue (succ n) y))
+              (Lt (finValue (succ n) y) (finValue (succ n) x)))))
+          (Fin n))
+        (lam (same :
+          (Eq Nat (finValue (succ n) x) (finValue (succ n) y)))
+          (emptyRec (Fin n) (different same)))
+        (lam (strict :
+          (Sum
+            (Lt (finValue (succ n) x) (finValue (succ n) y))
+            (Lt (finValue (succ n) y) (finValue (succ n) x))))
+          (sumRec
+            (lam (_direction :
+              (Sum
+                (Lt (finValue (succ n) x) (finValue (succ n) y))
+                (Lt (finValue (succ n) y) (finValue (succ n) x))))
+              (Fin n))
+            (lam (xBelow :
+              (Lt (finValue (succ n) x) (finValue (succ n) y)))
+              (finIntro n (finValue (succ n) x)
+                (leTrans
+                  (succ (finValue (succ n) x))
+                  (finValue (succ n) y) n xBelow
+                  (lePred (finValue (succ n) y) n
+                    (finBelow (succ n) y)))))
+            (lam (yBelow :
+              (Lt (finValue (succ n) y) (finValue (succ n) x)))
+              (sumRec
+                (lam (_shape :
+                  (Sum
+                    (Eq Nat (finValue (succ n) x) zero)
+                    (Sigma (p : Nat)
+                      (Eq Nat (finValue (succ n) x) (succ p)))))
+                  (Fin n))
+                (lam (xZero :
+                  (Eq Nat (finValue (succ n) x) zero))
+                  (emptyRec (Fin n)
+                    (notSuccLeZero (finValue (succ n) y)
+                      (transportData
+                        (lam (v : Nat)
+                          (Le (succ (finValue (succ n) y)) v))
+                        (finValue (succ n) x) zero xZero yBelow))))
+                (lam (xSucc :
+                  (Sigma (p : Nat)
+                    (Eq Nat (finValue (succ n) x) (succ p))))
+                  (finIntro n (fst xSucc)
+                    (finSuccPredBound n (finValue (succ n) x)
+                      (fst xSucc) (snd xSucc)
+                      (finBelow (succ n) x))))
+                (natCases (finValue (succ n) x))))
+            strict))
+        (finValueTrichotomy (succ n) x y)))))))
+
 ; Extend a property over all indices below n by checking its value at n.
 (def finSuccAll
   (pi (n : Nat)
