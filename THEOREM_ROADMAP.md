@@ -271,8 +271,9 @@ strictly below the final index. `graphAppendVertexLabel` describes the output
 label for either an earlier index or the center, and
 `graphValueAppendRespectsFromSplits` checks all four combinations of earlier
 and final inputs. `graphValueSelectionAppend` packages the result as a
-value-respecting selection on the enlarged finite index type. Rust and C# both
-check this complete append construction. The current graph Ramsey theorem
+value-respecting selection on the enlarged finite index type, and
+`graphValueSelectionAppendLastValue` proves that the new final index maps to
+the selected center. Rust and C# both check this append interface. The current graph Ramsey theorem
 still uses the earlier selection types; migration, neighborhood membership
 propagation, and the center-extension proofs for the value-respecting
 interface remain ahead.

@@ -3568,3 +3568,21 @@
             (graphValueAppendRespectsFromSplits k n selection center i j
               (finSuccSplit k i) (finSuccSplit k j) same)))))))))
 )
+
+
+; The appended selection sends the final index to the chosen center.
+(def graphValueSelectionAppendLastValue
+  (pi (k : Nat) (pi (n : Nat)
+    (pi (selection : (GraphValueSelection k n))
+      (pi (center : (Fin n))
+        (Eq Nat
+          (finValue n
+            (graphValueSelectionFunction (succ k) n
+              (graphValueSelectionAppend k n selection center)
+              (finLast k)))
+          (finValue n center))))))
+  (lam (k : Nat) (lam (n : Nat)
+    (lam (selection : (GraphValueSelection k n))
+      (lam (center : (Fin n))
+        (refl Nat (finValue n center))))))
+)
