@@ -471,9 +471,8 @@ The Sperner encoding has begun in `finite/04-sperner.mk`: colors are `Fin 3`,
 proper boundary labels are expressed through side incidences, and a finite
 mesh skeleton records triangle corners and edge endpoints. Both Rust and C#
 check these definitions. The marked edge test and count for one triangle are
-also defined using explicit equality decisions. A concrete triangle labeled
-`0, 1, 2` is checked to be rainbow with exactly one marked edge. This is still
-the data and counting layer. `SpernerEven` and `SpernerOdd` encode parity with
+also defined using explicit equality decisions. This is still the data and
+counting layer. `SpernerEven` and `SpernerOdd` encode parity with
 explicit witnesses, and `spernerParityCases` proves by induction that every
 natural count has one of these forms. `spernerFinTwoValueCases` now proves
 from `finSuccSplit` and `finOneValue` that every index below two has value
@@ -499,10 +498,12 @@ marked edges. `spernerValuesMarkedEdgeCountRotate` proves the local count is
 unchanged by cyclically rotating the three corners.
 `spernerValuesCountOneImpliesDistinct` then proves that a count of 1 forces
 all three numeric corner values to be different, by ruling out each possible
-repeated pair. `spernerTriangleCountOneImpliesDistinctValues` applies that
-result to any labeled triangle. The remaining local step is to connect these
-three distinct values to `SpernerRainbow` (injectivity of the labeling), and
-to prove the converse that a rainbow triangle has count 1.
+repeated pair. `SpernerRainbow` is now defined directly as distinct numeric
+colors at the three fixed corners. This avoids treating a function over
+proof-carrying finite indices as if injectivity automatically meant distinct
+corner values. `spernerTriangleCountOneImpliesDistinctValues` now concludes
+directly that the triangle is rainbow. The converse, that every rainbow
+triangle has count 1, remains open.
 Mesh incidence consistency, the
 boundary transition count, the interior-edge pairing argument, and the general
 parity proof of a rainbow triangle remain open.
