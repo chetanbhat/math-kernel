@@ -1,20 +1,21 @@
-; A graph relation on the vertices in Fin n.
+; A graph relation on numeric vertex labels below n.
+; Edges depend only on vertex values, not on proof witnesses in Fin.
 (def GraphAdjacency
   (pi (n : Nat) (Type 0))
-  (lam (n : Nat)
-    (pi (i : (Fin n)) (pi (j : (Fin n)) Prop))))
+  (lam (n : Nat) (pi (i : Nat) (pi (j : Nat) Prop))))
 
 ; Graph axioms are explicit inputs to theorem statements.
 (def GraphIrreflexive
   (pi (n : Nat) (pi (G : (GraphAdjacency n)) Prop))
   (lam (n : Nat) (lam (G : (GraphAdjacency n))
-    (pi (i : (Fin n)) (Not (G i i)))))
+    (pi (i : (Fin n)) (Not (G (finValue n i) (finValue n i))))))
 )
 (def GraphSymmetric
   (pi (n : Nat) (pi (G : (GraphAdjacency n)) Prop))
   (lam (n : Nat) (lam (G : (GraphAdjacency n))
     (pi (i : (Fin n)) (pi (j : (Fin n))
-      (pi (edge : (G i j)) (G j i))))))
+      (pi (edge : (G (finValue n i) (finValue n j)))
+        (G (finValue n j) (finValue n i)))))))
 )
 
 (def GraphSimple
@@ -33,7 +34,7 @@
         (pi (i : (Fin k)) (pi (j : (Fin k))
           (pi (different : (Not (Eq Nat
             (finValue k i) (finValue k j))))
-            (G (vertices i) (vertices j)))))))))
+            (G (finValue n (vertices i)) (finValue n (vertices j))))))))))
 )
 )
 
@@ -46,7 +47,7 @@
         (pi (i : (Fin k)) (pi (j : (Fin k))
           (pi (different : (Not (Eq Nat
             (finValue k i) (finValue k j))))
-            (Not (G (vertices i) (vertices j))))))))))
+            (Not (G (finValue n (vertices i)) (finValue n (vertices j)))))))))))
 )
 )
 
@@ -104,8 +105,8 @@
             (emptyRec (Fin n) (finZeroEmpty i)))))
           (pi (i : (Fin zero)) (pi (j : (Fin zero))
             (pi (different : (Not (Eq Nat (finValue zero i) (finValue zero j))))
-              (G (emptyRec (Fin n) (finZeroEmpty i))
-                 (emptyRec (Fin n) (finZeroEmpty j)))))))
+              (G (finValue n (emptyRec (Fin n) (finZeroEmpty i)))
+                 (finValue n (emptyRec (Fin n) (finZeroEmpty j))))))))
         (lam (i : (Fin zero)) (lam (j : (Fin zero))
           (lam (same : (Eq Nat
             (finValue n (emptyRec (Fin n) (finZeroEmpty i)))
@@ -115,8 +116,8 @@
         (lam (i : (Fin zero)) (lam (j : (Fin zero))
           (lam (different : (Not (Eq Nat (finValue zero i) (finValue zero j))))
             (emptyRec
-              (G (emptyRec (Fin n) (finZeroEmpty i))
-                 (emptyRec (Fin n) (finZeroEmpty j)))
+              (G (finValue n (emptyRec (Fin n) (finZeroEmpty i)))
+                 (finValue n (emptyRec (Fin n) (finZeroEmpty j))))
               (finZeroEmpty i))))))))
 )
 )
@@ -133,8 +134,8 @@
             (emptyRec (Fin n) (finZeroEmpty i)))))
           (pi (i : (Fin zero)) (pi (j : (Fin zero))
             (pi (different : (Not (Eq Nat (finValue zero i) (finValue zero j))))
-              (Not (G (emptyRec (Fin n) (finZeroEmpty i))
-                 (emptyRec (Fin n) (finZeroEmpty j))))))))
+              (Not (G (finValue n (emptyRec (Fin n) (finZeroEmpty i)))
+                 (finValue n (emptyRec (Fin n) (finZeroEmpty j)))))))))
         (lam (i : (Fin zero)) (lam (j : (Fin zero))
           (lam (same : (Eq Nat
             (finValue n (emptyRec (Fin n) (finZeroEmpty i)))
@@ -144,8 +145,8 @@
         (lam (i : (Fin zero)) (lam (j : (Fin zero))
           (lam (different : (Not (Eq Nat (finValue zero i) (finValue zero j))))
             (emptyRec
-              (Not (G (emptyRec (Fin n) (finZeroEmpty i))
-                 (emptyRec (Fin n) (finZeroEmpty j))))
+              (Not (G (finValue n (emptyRec (Fin n) (finZeroEmpty i)))
+                 (finValue n (emptyRec (Fin n) (finZeroEmpty j)))))
               (finZeroEmpty i))))))))
 )
 )
@@ -207,8 +208,8 @@
     (pi (bound : (Le r k)) (pi (clique : (GraphClique n G k))
       (pi (i : (Fin r)) (pi (j : (Fin r))
         (pi (different : (Not (Eq Nat (finValue r i) (finValue r j))))
-          (G (graphCliqueRestrictVertices n G k r bound clique i)
-             (graphCliqueRestrictVertices n G k r bound clique j)))))))))))
+          (G (finValue n (graphCliqueRestrictVertices n G k r bound clique i))
+             (finValue n (graphCliqueRestrictVertices n G k r bound clique j))))))))))))
   (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (k : Nat) (lam (r : Nat)
     (lam (bound : (Le r k)) (lam (clique : (GraphClique n G k))
       (lam (i : (Fin r)) (lam (j : (Fin r)) (lam (different :
@@ -237,8 +238,8 @@
             (FinInjective r n (graphCliqueRestrictVertices n G k r bound clique)) )
             (pi (i : (Fin r)) (pi (j : (Fin r))
               (pi (different : (Not (Eq Nat (finValue r i) (finValue r j))))
-                (G (graphCliqueRestrictVertices n G k r bound clique i)
-                   (graphCliqueRestrictVertices n G k r bound clique j))))))
+                (G (finValue n (graphCliqueRestrictVertices n G k r bound clique i))
+                   (finValue n (graphCliqueRestrictVertices n G k r bound clique j)))))))
           (graphCliqueRestrictInjective n G k r bound clique)
           (graphCliqueRestrictEdges n G k r bound clique))))))))))
 
@@ -277,8 +278,8 @@
     (pi (bound : (Le r k)) (pi (independent : (GraphIndependentSet n G k))
       (pi (i : (Fin r)) (pi (j : (Fin r))
         (pi (different : (Not (Eq Nat (finValue r i) (finValue r j))))
-          (Not (G (graphIndependentRestrictVertices n G k r bound independent i)
-                  (graphIndependentRestrictVertices n G k r bound independent j))))))))))))
+          (Not (G (finValue n (graphIndependentRestrictVertices n G k r bound independent i))
+                  (finValue n (graphIndependentRestrictVertices n G k r bound independent j)))))))))))))
   (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (k : Nat) (lam (r : Nat)
     (lam (bound : (Le r k)) (lam (independent : (GraphIndependentSet n G k))
       (lam (i : (Fin r)) (lam (j : (Fin r)) (lam (different :
@@ -310,8 +311,8 @@
               (pi (i : (Fin r)) (pi (j : (Fin r))
                 (pi (different : (Not (Eq Nat (finValue r i) (finValue r j))))
                   (Not (G
-                    (graphIndependentRestrictVertices n G k r bound independent i)
-                    (graphIndependentRestrictVertices n G k r bound independent j)))))))
+                    (finValue n (graphIndependentRestrictVertices n G k r bound independent i))
+                    (finValue n (graphIndependentRestrictVertices n G k r bound independent j))))))))
             (graphIndependentRestrictInjective n G k r bound independent)
             (graphIndependentRestrictNonadjacent n G k r bound independent))))))))))
 
@@ -374,13 +375,14 @@
     (pi (i : (Fin (succ zero))) (pi (j : (Fin (succ zero)))
       (pi (different : (Not (Eq Nat
         (finValue (succ zero) i) (finValue (succ zero) j))))
-        (G (graphCliqueOneVertices n G v i)
-           (graphCliqueOneVertices n G v j))))))))
+        (G (finValue n (graphCliqueOneVertices n G v i))
+           (finValue n (graphCliqueOneVertices n G v j)))))))))
   (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (v : (Fin n))
     (lam (i : (Fin (succ zero))) (lam (j : (Fin (succ zero)))
       (lam (different : (Not (Eq Nat
         (finValue (succ zero) i) (finValue (succ zero) j))))
-        (emptyRec (G v v) (different (finOneEqual i j))))))))))
+        (emptyRec (G (finValue n v) (finValue n v))
+          (different (finOneEqual i j))))))))))
 
 ; The one-vertex injection and clique condition packaged together.
 (def GraphCliqueOneCertificate
@@ -391,8 +393,8 @@
       (pi (i : (Fin (succ zero))) (pi (j : (Fin (succ zero)))
         (pi (different : (Not (Eq Nat
           (finValue (succ zero) i) (finValue (succ zero) j))))
-          (G (graphCliqueOneVertices n G v i)
-             (graphCliqueOneVertices n G v j)))))))))
+          (G (finValue n (graphCliqueOneVertices n G v i))
+             (finValue n (graphCliqueOneVertices n G v j))))))))))
 )
 
 (def graphCliqueOne
@@ -419,13 +421,14 @@
           (pi (i : (Fin (succ zero))) (pi (j : (Fin (succ zero)))
             (pi (different : (Not (Eq Nat
               (finValue (succ zero) i) (finValue (succ zero) j))))
-              (Not (G (graphCliqueOneVertices n G v i)
-                      (graphCliqueOneVertices n G v j)))))))
+              (Not (G (finValue n (graphCliqueOneVertices n G v i))
+                      (finValue n (graphCliqueOneVertices n G v j))))))))
         (graphCliqueOneInjective n G v)
         (lam (i : (Fin (succ zero))) (lam (j : (Fin (succ zero)))
           (lam (different : (Not (Eq Nat
             (finValue (succ zero) i) (finValue (succ zero) j))))
-            (emptyRec (Not (G v v)) (different (finOneEqual i j))))))))))
+            (emptyRec (Not (G (finValue n v) (finValue n v)))
+              (different (finOneEqual i j))))))))))
 ))
 
 ; A chosen vertex proves the Ramsey conclusion when the clique target is one.
@@ -476,4 +479,65 @@
       (lam (positive : (Lt zero n))
         (graphRamseyOneIndependent n G simple r
           (finIntro n zero positive)))))))
+)
+
+; The graph induced on vertices adjacent to a chosen center.
+; The relation uses numeric labels, so Fin proof witnesses cannot alter edges.
+(def GraphNeighborhoodAdjacency
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (center : (Fin n)) (GraphAdjacency n))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (center : (Fin n))
+    (lam (i : Nat) (lam (j : Nat)
+      (And (G i j)
+        (And (G (finValue n center) i) (G (finValue n center) j))))))))
+)
+
+; A neighborhood inherits simplicity from the original simple graph.
+(def graphNeighborhoodSimple
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G)) (pi (center : (Fin n))
+      (GraphSimple n (GraphNeighborhoodAdjacency n G center))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (simple : (GraphSimple n G)) (lam (center : (Fin n))
+      (pair (GraphSimple n (GraphNeighborhoodAdjacency n G center))
+        (lam (i : (Fin n))
+          (lam (edge :
+            (GraphNeighborhoodAdjacency n G center
+              (finValue n i) (finValue n i)))
+            ((fst simple) i (fst edge))))
+        (lam (i : (Fin n)) (lam (j : (Fin n))
+          (lam (edge :
+            (GraphNeighborhoodAdjacency n G center
+              (finValue n i) (finValue n j)))
+            (pair
+              (GraphNeighborhoodAdjacency n G center
+                (finValue n j) (finValue n i))
+              ((snd simple) i j (fst edge))
+              (pair
+                (And (G (finValue n center) (finValue n j))
+                     (G (finValue n center) (finValue n i)))
+                (snd (snd edge))
+                (fst (snd edge)))))))))))
+))
+
+; In a simple graph, a neighbor cannot have the center's numeric vertex value.
+(def graphNeighborhoodAvoidsCenter
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G)) (pi (center : (Fin n))
+      (pi (neighbor : (Fin n))
+        (pi (edge : (G (finValue n center) (finValue n neighbor)))
+          (pi (same : (Eq Nat (finValue n center) (finValue n neighbor)))
+            Empty)))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (simple : (GraphSimple n G)) (lam (center : (Fin n))
+      (lam (neighbor : (Fin n)) (lam (edge :
+        (G (finValue n center) (finValue n neighbor)))
+        (lam (same : (Eq Nat
+          (finValue n center) (finValue n neighbor)))
+          ((fst simple) center
+            (transport
+              (lam (x : Nat) (G (finValue n center) x))
+              (finValue n neighbor) (finValue n center)
+              (eqSymm Nat (finValue n center) (finValue n neighbor) same)
+              edge)))))))))
 )

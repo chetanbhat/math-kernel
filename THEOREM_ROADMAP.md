@@ -13,9 +13,11 @@ natural-number induction, strong induction, case analysis, and equality
 transport. The arithmetic library already represents finite sequences as a
 length plus a function `Nat -> Nat`, and contains bounded search proofs.
 There are no general user-declared inductive types, list/vector library, finite
-set library, or general computation model yet. The first graph layer now
-encodes finite adjacency, simple-graph assumptions, cliques, independent sets,
-and the positive-parameter Ramsey statement using finite indices.
+set library, or general computation model yet. The graph layer represents
+adjacency as a relation on natural-number vertex labels, while cliques and
+independent sets select labels through `Fin n`. Adjacency therefore depends on
+the vertex label, not on proof data carried by a finite index. The layer also
+includes simple-graph assumptions and the positive-parameter Ramsey statement.
 
 This is enough to encode finite objects using natural-number indices and
 predicates, but the encodings and their basic theorems must be built in the
@@ -208,7 +210,8 @@ pigeonhole theorem, then build finite graph and Ramsey infrastructure.
 
 ## Finite graph foundation (in progress)
 
-`finite/03-graphs.mk` adds `GraphAdjacency n` as a relation on `Fin n`,
+`finite/03-graphs.mk` adds `GraphAdjacency n` as a relation on natural-number
+labels, with finite indices used to select in-range vertices. It defines
 separate `GraphIrreflexive` and `GraphSymmetric` assumptions, and
 `GraphSimple` combining those laws. `GraphClique` and
 `GraphIndependentSet` encode finite selections by an injective map from a
@@ -241,8 +244,13 @@ one-vertex clique from any chosen graph vertex; `graphCliqueOne` packages it.
 whenever a vertex is supplied and either target size is one.
 `graphRamseyPositiveOneClique` and `graphRamseyPositiveOneIndependent` remove
 the supplied-vertex condition by constructing index zero from a positive
-vertex-count proof. The positive-parameter Ramsey induction and its
-neighborhood lemmas remain outstanding.
+vertex-count proof. `GraphNeighborhoodAdjacency` now defines the graph induced by vertices
+adjacent to a selected center. `graphNeighborhoodSimple` proves that this
+induced graph remains simple, and `graphNeighborhoodAvoidsCenter` proves that
+no neighbor has the center's numeric label, using irreflexivity and equality
+transport. Constructing extended clique and independent witnesses from these
+neighborhoods, then proving the positive-parameter Ramsey induction, remains
+outstanding.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
