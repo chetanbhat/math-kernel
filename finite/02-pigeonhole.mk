@@ -492,3 +492,63 @@
             ih))
         ))))
 )
+
+; Decide whether equality of one Nat pair implies equality of another.
+(def finEqImpDec
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat)
+    (Sum
+      (pi (same : (Eq Nat a b)) (Eq Nat c d))
+      (Not (pi (same : (Eq Nat a b)) (Eq Nat c d))))))))
+  (lam (a : Nat) (lam (b : Nat) (lam (c : Nat) (lam (d : Nat)
+    (sumRec
+      (lam (_rightDecision :
+        (Sum (Eq Nat c d) (Not (Eq Nat c d))))
+        (Sum
+          (pi (same : (Eq Nat a b)) (Eq Nat c d))
+          (Not (pi (same : (Eq Nat a b)) (Eq Nat c d)))))
+      (lam (sameRight : (Eq Nat c d))
+        (inl
+          (Sum
+            (pi (same : (Eq Nat a b)) (Eq Nat c d))
+            (Not (pi (same : (Eq Nat a b)) (Eq Nat c d))))
+          (lam (sameLeft : (Eq Nat a b)) sameRight)))
+      (lam (differentRight : (Not (Eq Nat c d)))
+        (sumRec
+          (lam (_leftDecision :
+            (Sum (Eq Nat a b) (Not (Eq Nat a b))))
+            (Sum
+              (pi (same : (Eq Nat a b)) (Eq Nat c d))
+              (Not (pi (same : (Eq Nat a b)) (Eq Nat c d)))))
+          (lam (sameLeft : (Eq Nat a b))
+            (inr
+              (Sum
+                (pi (same : (Eq Nat a b)) (Eq Nat c d))
+                (Not (pi (same : (Eq Nat a b)) (Eq Nat c d))))
+              (lam (implies :
+                (pi (same : (Eq Nat a b)) (Eq Nat c d)))
+                (differentRight (implies sameLeft)))))
+          (lam (differentLeft : (Not (Eq Nat a b)))
+            (inl
+              (Sum
+                (pi (same : (Eq Nat a b)) (Eq Nat c d))
+                (Not (pi (same : (Eq Nat a b)) (Eq Nat c d))))
+              (lam (sameLeft : (Eq Nat a b))
+                (emptyRec (Eq Nat c d) (differentLeft sameLeft)))))
+          (eqDec a b)))
+      (eqDec c d)))))
+)
+)
+
+; At a fixed input i, equal outputs must imply equality with input j.
+(def FinNatPairCondition
+  (pi (g : (pi (k : Nat) Nat)) (pi (i : Nat) (pi (j : Nat) Prop)))
+  (lam (g : (pi (k : Nat) Nat)) (lam (i : Nat) (lam (j : Nat)
+    (pi (sameOutput : (Eq Nat (g i) (g j))) (Eq Nat i j))))))
+
+(def finNatPairConditionDec
+  (pi (g : (pi (k : Nat) Nat)) (pi (i : Nat) (pi (j : Nat)
+    (Sum
+      (FinNatPairCondition g i j)
+      (Not (FinNatPairCondition g i j))))))
+  (lam (g : (pi (k : Nat) Nat)) (lam (i : Nat) (lam (j : Nat)
+    (finEqImpDec (g i) (g j) i j)))))
