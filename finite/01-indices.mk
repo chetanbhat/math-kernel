@@ -500,6 +500,99 @@
       (Not (Eq Nat (finValue (succ n) x) (finValue (succ n) y))))
       (snd (finDeleteIndexData n y x different)))))))
 
+; A natural number cannot be at least its own successor.
+(def finNoSuccLeSelf
+  (pi (n : Nat) (pi (impossible : (Le (succ n) n)) Empty))
+  (lam (n : Nat)
+    (natRec
+      (lam (k : Nat) (pi (impossible : (Le (succ k) k)) Empty))
+      (lam (impossible : (Le (succ zero) zero))
+        (notSuccLeZero zero impossible))
+      (lam (p : Nat)
+        (lam (ih : (pi (impossible : (Le (succ p) p)) Empty))
+          (lam (impossible : (Le (succ (succ p)) (succ p)))
+            (ih (lePred (succ p) p impossible)))))
+      n)))
+
+; On the before branch, equal deletion results imply equal original values.
+(def finDeleteBelowInjective
+  (pi (n : Nat) (pi (y : (Fin (succ n)))
+    (pi (x1 : (Fin (succ n))) (pi (x2 : (Fin (succ n)))
+      (pi (below1 :
+        (Lt (finValue (succ n) x1) (finValue (succ n) y)))
+        (pi (below2 :
+          (Lt (finValue (succ n) x2) (finValue (succ n) y)))
+          (pi (same :
+            (Eq Nat
+              (finValue n (finDeleteBelow n y x1 below1))
+              (finValue n (finDeleteBelow n y x2 below2))))
+            (Eq Nat (finValue (succ n) x1) (finValue (succ n) x2)))))))))
+  (lam (n : Nat) (lam (y : (Fin (succ n)))
+    (lam (x1 : (Fin (succ n))) (lam (x2 : (Fin (succ n)))
+      (lam (below1 :
+        (Lt (finValue (succ n) x1) (finValue (succ n) y)))
+        (lam (below2 :
+          (Lt (finValue (succ n) x2) (finValue (succ n) y)))
+          (lam (same :
+            (Eq Nat
+              (finValue n (finDeleteBelow n y x1 below1))
+              (finValue n (finDeleteBelow n y x2 below2))))
+            (eqTrans Nat
+              (finValue (succ n) x1)
+              (finValue n (finDeleteBelow n y x1 below1))
+              (finValue (succ n) x2)
+              (eqSymm Nat
+                (finValue n (finDeleteBelow n y x1 below1))
+                (finValue (succ n) x1)
+                (finDeleteBelowValue n y x1 below1))
+              (eqTrans Nat
+                (finValue n (finDeleteBelow n y x1 below1))
+                (finValue n (finDeleteBelow n y x2 below2))
+                (finValue (succ n) x2)
+                same
+                (finDeleteBelowValue n y x2 below2)))))))))))
+
+; On the after branch, equal deletion results imply equal original values.
+(def finDeleteAboveInjective
+  (pi (n : Nat) (pi (y : (Fin (succ n)))
+    (pi (x1 : (Fin (succ n))) (pi (x2 : (Fin (succ n)))
+      (pi (above1 :
+        (Lt (finValue (succ n) y) (finValue (succ n) x1)))
+        (pi (above2 :
+          (Lt (finValue (succ n) y) (finValue (succ n) x2)))
+          (pi (same :
+            (Eq Nat
+              (finValue n (finDeleteAbove n y x1 above1))
+              (finValue n (finDeleteAbove n y x2 above2))))
+            (Eq Nat (finValue (succ n) x1) (finValue (succ n) x2)))))))))
+  (lam (n : Nat) (lam (y : (Fin (succ n)))
+    (lam (x1 : (Fin (succ n))) (lam (x2 : (Fin (succ n)))
+      (lam (above1 :
+        (Lt (finValue (succ n) y) (finValue (succ n) x1)))
+        (lam (above2 :
+          (Lt (finValue (succ n) y) (finValue (succ n) x2)))
+          (lam (same :
+            (Eq Nat
+              (finValue n (finDeleteAbove n y x1 above1))
+              (finValue n (finDeleteAbove n y x2 above2))))
+            (eqTrans Nat
+              (finValue (succ n) x1)
+              (succ (finValue n (finDeleteAbove n y x1 above1)))
+              (finValue (succ n) x2)
+              (eqSymm Nat
+                (succ (finValue n (finDeleteAbove n y x1 above1)))
+                (finValue (succ n) x1)
+                (finDeleteAboveValue n y x1 above1))
+              (eqTrans Nat
+                (succ (finValue n (finDeleteAbove n y x1 above1)))
+                (succ (finValue n (finDeleteAbove n y x2 above2)))
+                (finValue (succ n) x2)
+                (succCong
+                  (finValue n (finDeleteAbove n y x1 above1))
+                  (finValue n (finDeleteAbove n y x2 above2))
+                  same)
+                (finDeleteAboveValue n y x2 above2)))))))))))
+
 ; Expose the before/after case selected by arbitrary-index deletion.
 (def finDeleteIndexOrder
   (pi (n : Nat) (pi (y : (Fin (succ n))) (pi (x : (Fin (succ n)))

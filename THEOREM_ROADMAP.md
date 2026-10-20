@@ -150,5 +150,10 @@ before/after comparison for any input known to differ from the removed index;
 `FinDeleteValueCert` proving which case applies and how the numeric value
 relates to the original. `finDeleteIndex` is defined as the first projection,
 and `finDeleteIndexCertificate` exposes the matching proof for that exact
-output. Rust and C# check the shared generated example. The next step is to
-use these certificates to prove deletion is one-to-one and onto.
+output. `finNoSuccLeSelf` proves by induction that no natural number is at
+least its successor. `finDeleteBelowInjective` and
+`finDeleteAboveInjective` prove the deletion branches are each one-to-one
+when both inputs fall on the same side of the removed index. Rust and C# check
+the shared generated example, and the full verification suite passes. The
+remaining injectivity case is when the two inputs lie on opposite sides;
+after that, prove the map is onto.
