@@ -9152,6 +9152,71 @@
     (pi (edge : (Fin edgeCount))
       (FinFunction (succ (succ zero)) (Fin vertexCount))))))
 
+(def spernerEndpointZero
+  (Fin (succ (succ zero)))
+  (finIntro (succ (succ zero)) zero
+    (pair (Le (succ zero) (succ (succ zero))) (succ zero)
+      (refl Nat (succ (succ zero))))))
+(def spernerEndpointOne
+  (Fin (succ (succ zero)))
+  (finIntro (succ (succ zero)) (succ zero)
+    (pair (Le (succ (succ zero)) (succ (succ zero))) zero
+      (refl Nat (succ (succ zero))))))
+
+; Endpoint order is irrelevant when an edge is matched to its two vertices.
+(def SpernerEdgeEndpointsMatch
+  (pi (edgeCount : Nat) (pi (vertexCount : Nat)
+    (pi (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+      (pi (edge : (Fin edgeCount))
+        (pi (left : (Fin vertexCount)) (pi (right : (Fin vertexCount)) Prop))))))
+  (lam (edgeCount : Nat) (lam (vertexCount : Nat)
+    (lam (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+      (lam (edge : (Fin edgeCount)) (lam (left : (Fin vertexCount))
+        (lam (right : (Fin vertexCount))
+          (Or
+            (And
+              (Eq Nat (finValue vertexCount left)
+                (finValue vertexCount (app (endpoints edge) spernerEndpointZero)))
+              (Eq Nat (finValue vertexCount right)
+                (finValue vertexCount (app (endpoints edge) spernerEndpointOne))))
+            (And
+              (Eq Nat (finValue vertexCount left)
+                (finValue vertexCount (app (endpoints edge) spernerEndpointOne)))
+              (Eq Nat (finValue vertexCount right)
+                (finValue vertexCount (app (endpoints edge) spernerEndpointZero))))))))))))
+
+; Each triangle side must connect the corresponding pair of triangle corners.
+(def SpernerTriangleEdgeConsistency
+  (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)
+    (pi (triangleVertices :
+      (SpernerTriangleVertexSystem triangleCount vertexCount))
+      (pi (triangleEdges :
+        (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (pi (endpoints :
+          (SpernerEdgeEndpointSystem edgeCount vertexCount)) Prop))))))
+  (lam (vertexCount : Nat) (lam (triangleCount : Nat) (lam (edgeCount : Nat)
+    (lam (triangleVertices :
+      (SpernerTriangleVertexSystem triangleCount vertexCount))
+      (lam (triangleEdges :
+        (SpernerTriangleEdgeSystem triangleCount edgeCount))
+        (lam (endpoints :
+          (SpernerEdgeEndpointSystem edgeCount vertexCount))
+          (pi (triangle : (Fin triangleCount))
+            (And
+              (SpernerEdgeEndpointsMatch edgeCount vertexCount endpoints
+                (app (triangleEdges triangle) spernerCornerZero)
+                (app (triangleVertices triangle) spernerCornerZero)
+                (app (triangleVertices triangle) spernerCornerOne))
+              (And
+                (SpernerEdgeEndpointsMatch edgeCount vertexCount endpoints
+                  (app (triangleEdges triangle) spernerCornerOne)
+                  (app (triangleVertices triangle) spernerCornerOne)
+                  (app (triangleVertices triangle) spernerCornerTwo))
+                (SpernerEdgeEndpointsMatch edgeCount vertexCount endpoints
+                  (app (triangleEdges triangle) spernerCornerTwo)
+                  (app (triangleVertices triangle) spernerCornerTwo)
+                  (app (triangleVertices triangle) spernerCornerZero))))))))))))
+
 ; A finite mesh skeleton records all triangle corners, triangle edge slots,
 ; and edge endpoints. Geometric and incidence laws are separate propositions.
 (def SpernerFiniteMesh

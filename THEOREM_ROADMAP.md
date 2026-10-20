@@ -508,8 +508,13 @@ directly that the triangle is rainbow. The reverse direction is checked too:
 remaining color orders. `spernerTriangleRainbowImpliesCountOne` applies that
 result to any labeled triangle. Together, these lemmas show that a small
 triangle is rainbow exactly when its marked-edge count is one. Mesh incidence
-consistency, the boundary transition count, the interior-edge pairing
-argument, and the general parity proof of a rainbow triangle remain open.
+consistency now has an explicit contract in `SpernerTriangleEdgeConsistency`:
+the three edge slots of each triangle must join its three corresponding corner
+pairs, with endpoint order ignored. The contract compares finite-index values,
+so its meaning does not depend on which bound witnesses were stored in the
+indices. It has not yet been connected to the global count. The boundary
+transition count, the interior-edge pairing argument, and the general parity
+proof of a rainbow triangle remain open.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
