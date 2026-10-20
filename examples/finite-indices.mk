@@ -2206,3 +2206,52 @@
               (finNoInjectionLarger n m tooLarge f injective)))
           (leOrGt m n))))))
 )
+
+; A collision is an explicit pair of distinct inputs with equal output values.
+(def FinCollision
+  (pi (n : Nat) (pi (m : Nat)
+    (pi (f : (FinFunction n (Fin m))) (Type 0))))
+  (lam (n : Nat) (lam (m : Nat) (lam (f : (FinFunction n (Fin m)))
+    (Sigma (i : (Fin n))
+      (Sigma (j : (Fin n))
+        (Sigma (different : (Not (Eq Nat
+          (finValue n i) (finValue n j))))
+          (Eq Nat (finValue m (f i)) (finValue m (f j))))))))))
+
+; If a function has no collision, it is injective.
+(def finNoCollisionInjective
+  (pi (n : Nat) (pi (m : Nat)
+    (pi (f : (FinFunction n (Fin m)))
+      (pi (noCollision : (pi (collision : (FinCollision n m f)) Empty))
+        (FinInjective n m f)))))
+  (lam (n : Nat) (lam (m : Nat) (lam (f : (FinFunction n (Fin m)))
+    (lam (noCollision : (pi (collision : (FinCollision n m f)) Empty))
+      (lam (i : (Fin n)) (lam (j : (Fin n))
+        (lam (sameOutput : (Eq Nat
+          (finValue m (f i)) (finValue m (f j))))
+          (sumRec
+            (lam (_decision :
+              (Sum
+                (Eq Nat (finValue n i) (finValue n j))
+                (Not (Eq Nat (finValue n i) (finValue n j)))))
+              (Eq Nat (finValue n i) (finValue n j)))
+            (lam (sameInput : (Eq Nat (finValue n i) (finValue n j)))
+              sameInput)
+            (lam (differentInput :
+              (Not (Eq Nat (finValue n i) (finValue n j))))
+              (emptyRec (Eq Nat (finValue n i) (finValue n j))
+                (noCollision
+                  (pair (FinCollision n m f) i
+                    (pair
+                      (Sigma (j : (Fin n))
+                        (Sigma (different : (Not (Eq Nat
+                          (finValue n i) (finValue n j))))
+                          (Eq Nat (finValue m (f i)) (finValue m (f j)))))
+                      j
+                      (pair
+                        (Sigma (different : (Not (Eq Nat
+                          (finValue n i) (finValue n j))))
+                          (Eq Nat (finValue m (f i)) (finValue m (f j))))
+                        differentInput sameOutput))))))
+            (eqDec (finValue n i) (finValue n j)))))))))
+))

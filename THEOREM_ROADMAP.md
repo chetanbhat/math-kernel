@@ -181,7 +181,11 @@ preserves distinct inputs. The resulting `finNoInjectionLarger` says that for
 any `n < m`, no injective function maps `Fin m` into `Fin n`: restrict a
 hypothetical injection to the first `n+1` inputs and apply the successor case.
 `finInjectionBound` packages the contrapositive as a direct size inequality:
-if `Fin m` injects into `Fin n`, then `m ≤ n`. These are checked by Rust and
-C#. A positive collision-witness version remains useful for constructive
-applications; next we will derive or formalize that form, then use it in the
-Ramsey and Arrow foundations.
+if `Fin m` injects into `Fin n`, then `m ≤ n`. `FinCollision` records an
+explicit pair of different inputs with equal output values, and
+`finNoCollisionInjective` proves that the absence of such a witness implies
+injectivity. Thus a no-collision assumption is impossible when `n < m`.
+The Rust and C# kernels check these definitions and proofs. Turning that
+constructive negation into a concrete collision witness still requires a
+checked decision/search procedure; that is the next finite-foundation step
+before applying pigeonhole to Ramsey and Arrow.
