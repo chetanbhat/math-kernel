@@ -655,9 +655,16 @@ indicator for each path position, and
 `spernerBoundaryPathMarkedEdgeSumEqualsTransitionCount` proves that its finite
 sum equals the numeric transition count, and
 `spernerBoundaryPathMarkedEdgeSumOdd` transports the oddness to that sum. Thus
-the boundary marked-edge total is now known to be odd. The next step is to
-connect this boundary total to
-triangle-side incidences; the general Sperner theorem is still not proved.
+the boundary marked-edge total is now known to be odd. The three lemmas
+`spernerTriangleFirstSideIndicatorMatchesMeshEdge`,
+`spernerTriangleSecondSideIndicatorMatchesMeshEdge`, and
+`spernerTriangleThirdSideIndicatorMatchesMeshEdge` use
+`SpernerTriangleEdgeConsistency` to match each triangle-side indicator with
+the corresponding edge-endpoint indicator, including the wraparound side from
+corner two to corner zero. This establishes local triangle-to-mesh alignment;
+finite summation over triangle sides and the one-versus-two edge incidence
+accounting remain to be proved. The general Sperner theorem is still not
+proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
