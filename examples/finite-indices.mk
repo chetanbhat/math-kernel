@@ -7258,3 +7258,46 @@
           (natPredicateComplementDecision
             (GraphCenterNeighborPredicate m G center)
             (graphCenterNeighborPredicateDecision m G center decision)) m))))))
+
+; A clique in the selected neighbor graph is a clique in the full neighborhood.; A clique in the selected neighbor graph is a clique in the full neighborhood.
+(def graphCenterNeighborSelectionClique
+  (pi (n : Nat) (pi (G : (GraphAdjacency (succ n)))
+    (pi (center : (Fin (succ n))) (pi (k : Nat)
+      (pi (selection : (GraphValuePredicateSelection k (succ n)
+        (GraphCenterNeighborPredicate n G center)))
+        (pi (r : Nat)
+          (pi (clique : (GraphValueClique k
+            (graphValueSelectionInducedAdjacency k (succ n)
+              (GraphNeighborhoodAdjacency (succ n) G center) (fst selection)) r))
+            (GraphNeighborhoodClique (succ n) G center r))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency (succ n)))
+    (lam (center : (Fin (succ n))) (lam (k : Nat)
+      (lam (selection : (GraphValuePredicateSelection k (succ n)
+        (GraphCenterNeighborPredicate n G center)))
+        (lam (r : Nat)
+          (lam (clique : (GraphValueClique k
+            (graphValueSelectionInducedAdjacency k (succ n)
+              (GraphNeighborhoodAdjacency (succ n) G center) (fst selection)) r))
+            (let (mapped : (GraphValuePredicateClique (succ n)
+              (GraphNeighborhoodAdjacency (succ n) G center)
+              (GraphCenterNeighborPredicate n G center) r) :=
+              (graphValuePredicateSelectionInducedCliqueMap k (succ n)
+                (GraphNeighborhoodAdjacency (succ n) G center)
+                (GraphCenterNeighborPredicate n G center)
+                selection r clique))
+              (pair (GraphNeighborhoodClique (succ n) G center r)
+                (fst mapped)
+                (lam (i : (Fin r))
+                  (graphTransportProp
+                    (GraphCenterNeighborPredicate n G center
+                      (finValue (succ n)
+                        (graphValueSelectionFunction r (succ n)
+                          (fst (fst mapped)) i)))
+                    (GraphNeighborhoodVertex (succ n) G center
+                      (graphValueSelectionFunction r (succ n)
+                        (fst (fst mapped)) i))
+                    (graphCenterNeighborPredicateValue n G center
+                      (graphValueSelectionFunction r (succ n)
+                        (fst (fst mapped)) i))
+                    (app (snd mapped) i))))))))))))
+)
