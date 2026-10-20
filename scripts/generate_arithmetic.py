@@ -757,6 +757,22 @@ def gcd_library():
       (And (Divides g b) (Bezout a b g)))))))
 
 ''')
+    # Keep these polynomial rearrangements as ordinary checked declarations.
+    def emit_ring(name,args,claim,comment):
+        proof='(ring)'
+        for _ in args: proof=f'(intro {proof})'
+        out.append(f'; {comment}\n(def {name}\n  {pi(args,claim)}\n  {proof})\n\n')
+    aa,qq,rr,gg,uu,vv,xx,yy='a','q','r','g','u','v','x','y'
+    emit_ring('gcdBezoutLeftArithmetic',
+      [(aa,'Nat'),(qq,'Nat'),(rr,'Nat'),(gg,'Nat'),(uu,'Nat'),(vv,'Nat'),(xx,'Nat')],
+      eq(add(gg,add(mul(aa,add(vv,mul(qq,xx))),mul(add(mul(aa,qq),rr),uu))),
+         add(add(gg,add(mul(rr,uu),mul(aa,vv))),add(mul(mul(aa,qq),uu),mul(mul(aa,qq),xx)))),
+      'Polynomial rearrangement for the left side of the Euclidean Bezout step.')
+    emit_ring('gcdBezoutRightArithmetic',
+      [(aa,'Nat'),(qq,'Nat'),(rr,'Nat'),(uu,'Nat'),(xx,'Nat'),(yy,'Nat')],
+      eq(add(add(mul(rr,xx),mul(aa,yy)),add(mul(mul(aa,qq),uu),mul(mul(aa,qq),xx))),
+         add(mul(aa,add(yy,mul(qq,uu))),mul(add(mul(aa,qq),rr),xx))),
+      'Polynomial rearrangement for the right side of the Euclidean Bezout step.')
     # Use unique quantified names in the dependent pair type to avoid captures.
     def pack_bezout(a,b,g,u,v,x,y,e):
         claim=lambda U,V,X,Y:eq(add(g,add(mul(a,U),mul(b,V))),add(mul(a,X),mul(b,Y)))
@@ -793,9 +809,9 @@ def gcd_library():
     old_e='old_e'
     e=trans(lhs,lhs_sub,rhs,
       cong('w',add(g,add(mul(a,U),mul('w',V))),b,add(mul(a,q),r),sym(add(mul(a,q),r),b,dm_eq)),
-      trans(lhs_sub,mid1,rhs,ring(lhs_sub,mid1),
+      trans(lhs_sub,mid1,rhs,app('gcdBezoutLeftArithmetic',a,q,r,g,u,v,x),
         trans(mid1,mid2,rhs,app('addCongLeft',old_lhs,old_rhs,extra,old_e),
-          trans(mid2,rhs_sub,rhs,ring(mid2,rhs_sub),
+          trans(mid2,rhs_sub,rhs,app('gcdBezoutRightArithmetic',a,q,r,u,x,y),
             cong('w',add(mul(a,X),mul('w',Y)),add(mul(a,q),r),b,dm_eq)))))
     body=pack_gcd(a,b,g,old_ga,new_gb,pack_bezout(a,b,g,U,V,X,Y,e))
     # Local names keep the generated algebraic proof small and readable.

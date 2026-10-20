@@ -202,8 +202,11 @@ generated strict-to-nonstrict, strict additive, positive-multiplier, and
 strict multiplication order theorems, plus the divisibility difference theorem
 that cancels quotient witnesses. The strict multiplication theorem composes two
 ring certificates with a checked congruence step; the divisibility theorem
-composes `ring` with checked congruence and cancellation. They also cover the
-power bound and a false polynomial identity.
+composes `ring` with checked congruence and cancellation. The Euclidean gcd
+library now proves its two universally quantified Bézout rearrangements with
+`ring`, then composes them with the recursive Bézout witness using checked
+congruence and transitivity. They also cover the power bound and a false
+polynomial identity.
 The Rust and C# surface elaborators accept `(calc (step MID PROOF)...
 (done PROOF))`, lowering an equality chain to nested checked transitivity.
 For a binary relation, `(calc (via TRANSITIVITY)... )` accepts the same step
