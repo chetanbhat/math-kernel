@@ -669,6 +669,10 @@
 (check (norm_num) (Prop.Exists (n : Nat) (Eq Nat n 3)))
 (check (norm_num) (Prop.Exists (n : Nat) (Eq Nat n 300)))
 (check (norm_num) (Prop.Exists (n : Nat) (Eq Nat n (app (app add 2) 3))))
+(check (intro (intro omega))
+  (pi (n : Nat) (pi (hn : (app (app Le n) 4)) (app (app Le n) 9))))
+(check (intro (intro omega))
+  (pi (n : Nat) (pi (hn : (app (app Le 4) n)) (app (app Le 2) n))))
 (def leAntisymm
   (pi (a : Nat) (pi (b : Nat)
     (pi (ab : (app (app Le a) b))

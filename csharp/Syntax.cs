@@ -1048,6 +1048,49 @@ public static class Syntax
     private static bool RingPolyEqual(List<List<RawTerm>> a, List<List<RawTerm>> b) =>
         a.Count == b.Count && a.Zip(b).All(pair => RingCompare(pair.First, pair.Second) == 0);
 
+    /// <summary>Compose one visible Nat order fact with a closed numeric gap; the kernel checks every result.</summary>
+    private static Term? ElabOmegaProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        bool invoked = raw is RawTerm.Atom("omega")
+            || raw is RawTerm.Seq(var call) && call.Length > 0 && call[0] is RawTerm.Atom("omega");
+        if (!invoked) return null;
+        if (raw is RawTerm.Seq(var callItems) && callItems.Length != 1)
+            throw new KernelException("usage: (omega)");
+        var goal = RawBinaryArgs(expected);
+        if (goal is null || goal.Value.Head is not RawTerm.Atom("Le"))
+            throw new KernelException("omega supports Nat Le goals with one closed numeric gap");
+        RawTerm Atom(string name) => new RawTerm.Atom(name);
+        foreach (LocalFact fact in facts.AsEnumerable().Reverse())
+        {
+            if (fact.RawType is null) continue;
+            var premise = RawBinaryArgs(fact.RawType);
+            if (premise is null || premise.Value.Head is not RawTerm.Atom("Le")) continue;
+            var (_, factLeft, factRight) = premise.Value;
+            var (_, goalLeft, goalRight) = goal.Value;
+            var candidates = new List<(RawTerm Midpoint, RawTerm GapLeft, RawTerm GapRight, bool FactFirst)>();
+            if (factLeft.Equals(goalLeft)) candidates.Add((factRight, factRight, goalRight, true));
+            if (factRight.Equals(goalRight)) candidates.Add((factLeft, goalLeft, factLeft, false));
+            foreach (var candidate in candidates)
+            {
+                ulong? leftValue = NatValue(candidate.GapLeft), rightValue = NatValue(candidate.GapRight);
+                if (leftValue is null || rightValue is null || leftValue.Value > rightValue.Value) continue;
+                string gapName = FreshAnonymousName(expected, scope);
+                RawTerm gapType = new RawTerm.Seq([Atom("app"),
+                    new RawTerm.Seq([Atom("app"), Atom("Le"), candidate.GapLeft]), candidate.GapRight]);
+                RawTerm gapLocal = Atom(gapName);
+                RawTerm firstProof = candidate.FactFirst ? Atom(fact.Name) : gapLocal;
+                RawTerm secondProof = candidate.FactFirst ? gapLocal : Atom(fact.Name);
+                RawTerm body = new RawTerm.Seq([Atom("apply"), Atom("leTrans"),
+                    goalLeft, candidate.Midpoint, goalRight, firstProof, secondProof]);
+                RawTerm proof = new RawTerm.Seq([Atom("have"),
+                    new RawTerm.Seq([Atom(gapName), Atom(":"), gapType]), Atom("norm_num"), body]);
+                try { return ElabProof(proof, expected, new List<string>(scope), new List<LocalFact>(facts)); }
+                catch (KernelException) { }
+            }
+        }
+        throw new KernelException("omega could not compose a visible Nat order fact with a closed numeric gap");
+    }
+
     /// <summary>Build bounded Nat certificates from closed literals; the kernel checks every result.</summary>
     private static Term? ElabNormNumProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
@@ -2878,6 +2921,7 @@ public static class Syntax
             ?? ElabInductionProof(raw, expected, scope, facts)
             ?? ElabStrongInductionProof(raw, expected, scope, facts)
             ?? ElabNatCasesProof(raw, expected, scope, facts)
+            ?? ElabOmegaProof(raw, expected, scope, facts)
             ?? ElabNormNumProof(raw, expected, scope, facts)
             ?? ElabRingProof(raw, expected, scope, facts)
             ?? ElabRflProof(raw, expected, scope, facts)

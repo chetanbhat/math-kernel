@@ -1467,6 +1467,65 @@ fn elab_ring_proof(raw: &RawTerm, expected: &RawTerm, scope: &mut Vec<String>, f
 
 fn nat_literal_raw(value: u64) -> RawTerm { RawTerm::Atom(value.to_string()) }
 
+/// Compose one visible Nat order fact with a closed arithmetic gap. Every
+/// generated application is elaborated and checked by the ordinary kernel.
+fn elab_omega_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    let invoked = matches!(raw, RawTerm::Atom(h) if h == "omega")
+        || matches!(raw, RawTerm::List(xs) if xs.len() == 1 && matches!(&xs[0], RawTerm::Atom(h) if h == "omega"));
+    if !invoked { return None; }
+    Some((|| {
+        if !matches!(raw, RawTerm::Atom(_)) && !matches!(raw, RawTerm::List(xs) if xs.len() == 1) {
+            return Err("usage: (omega)".into());
+        }
+        let (goal_head, goal_left, goal_right) = raw_binary_args(expected)
+            .ok_or("omega supports Nat Le goals with one closed numeric gap")?;
+        if !matches!(goal_head, RawTerm::Atom(h) if h == "Le") {
+            return Err("omega supports Nat Le goals with one closed numeric gap".into());
+        }
+        let atom = |name: &str| RawTerm::Atom(name.into());
+        for fact in facts.iter().rev() {
+            let Some(fact_raw) = fact.raw_ty.as_ref() else { continue; };
+            let Some((fact_head, fact_left, fact_right)) = raw_binary_args(fact_raw) else { continue; };
+            if !matches!(fact_head, RawTerm::Atom(h) if h == "Le") { continue; }
+            let mut candidates: Vec<(RawTerm, RawTerm, RawTerm, bool)> = Vec::new();
+            if fact_left == goal_left {
+                candidates.push((fact_right.clone(), fact_right.clone(), goal_right.clone(), true));
+            }
+            if fact_right == goal_right {
+                candidates.push((fact_left.clone(), goal_left.clone(), fact_left.clone(), false));
+            }
+            for (midpoint, gap_left, gap_right, fact_first) in candidates {
+                let (Some(left_value), Some(right_value)) = (raw_nat_value(&gap_left), raw_nat_value(&gap_right)) else { continue; };
+                if left_value > right_value { continue; }
+                let fact_proof = atom(&fact.name);
+                let gap_name = fresh_anonymous_name(expected, scope);
+                let gap_type = RawTerm::List(vec![atom("app"),
+                    RawTerm::List(vec![atom("app"), atom("Le"), gap_left]), gap_right]);
+                let gap_local = atom(&gap_name);
+                let (first_proof, second_proof) = if fact_first {
+                    (fact_proof, gap_local)
+                } else {
+                    (gap_local, fact_proof)
+                };
+                let body = RawTerm::List(vec![atom("apply"), atom("leTrans"),
+                    goal_left.clone(), midpoint, goal_right.clone(), first_proof, second_proof]);
+                let proof = RawTerm::List(vec![atom("have"),
+                    RawTerm::List(vec![atom(&gap_name), atom(":"), gap_type]),
+                    atom("norm_num"), body]);
+                if let Ok(term) = elab_proof(&proof, expected, &mut scope.clone(), &mut facts.clone()) {
+                    return Ok(term);
+                }
+            }
+        }
+        Err("omega could not compose a visible Nat order fact with a closed numeric gap".into())
+    })())
+}
+
 /// Construct small, closed Nat certificates. The generated reflexivity and
 /// existential witness terms are still checked by the ordinary kernel.
 fn elab_norm_num_proof(
@@ -4164,6 +4223,9 @@ fn elab_proof(
     if let Some(result) = elab_nat_cases_proof(raw, expected, scope, facts) {
         return result;
     }
+    if let Some(result) = elab_omega_proof(raw, expected, scope, facts) {
+        return result;
+    }
     if let Some(result) = elab_norm_num_proof(raw, expected, scope, facts) {
         return result;
     }
@@ -4632,6 +4694,14 @@ mod tests {
         let auto_false = "(check (auto) (Eq Nat 2 3))";
         let error = elaborate_source(&auto_false).unwrap_err();
         assert!(error.contains("auto could not find a proof"), "{error}");
+    }
+
+    #[test]
+    fn omega_composes_local_order_facts_with_checked_numeric_gaps() {
+        let source = include_str!("../examples/nat.mk");
+        elaborate_source(source).unwrap();
+        let false_goal = format!("{source}\n(check (intro (intro omega)) (pi (n : Nat) (pi (h : (app (app Le n) 4)) (app (app Le 5) n))))");
+        assert!(elaborate_source(&false_goal).is_err());
     }
 
     #[test]

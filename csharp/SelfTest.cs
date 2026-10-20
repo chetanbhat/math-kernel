@@ -1271,6 +1271,8 @@ public static class SelfTest
                     "\n(check (calc (via leTrans) (step 4 (app (app leAddRight 1) 2)) (done (app (app leAddRight 3) 3))) (app (app Le 1) 6))\n"));
             ExpectFail("norm_num_rejects_false_order_goal", () =>
                 Syntax.ElaborateSource(nat + "\n(check (norm_num) (app (app Le 9) 3))\n"));
+            ExpectFail("omega_rejects_unjustified_order_goal", () =>
+                Syntax.ElaborateSource(nat + "\n(check (intro (intro omega)) (pi (n : Nat) (pi (h : (app (app Le n) 4)) (app (app Le 5) n))))\n"));
             ExpectFail("norm_num_rejects_false_equality_goal", () =>
                 Syntax.ElaborateSource(nat + "\n(check (norm_num) (Eq Nat 1 2))\n"));
             ExpectFail("norm_num_rejects_values_above_certificate_bound", () =>
