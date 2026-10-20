@@ -1,0 +1,76 @@
+; A graph relation on the vertices in Fin n.
+(def GraphAdjacency
+  (pi (n : Nat) (Type 0))
+  (lam (n : Nat)
+    (pi (i : (Fin n)) (pi (j : (Fin n)) Prop))))
+
+; Graph axioms are explicit inputs to theorem statements.
+(def GraphIrreflexive
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) Prop))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (pi (i : (Fin n)) (Not (G i i)))))
+)
+
+(def GraphSymmetric
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) Prop))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (pi (i : (Fin n)) (pi (j : (Fin n))
+      (pi (edge : (G i j)) (G j i))))))
+)
+
+(def GraphSimple
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) Prop))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (Sigma (irreflexive : (GraphIrreflexive n G))
+      (GraphSymmetric n G))))
+)
+
+; A clique is an injective choice of vertices with every distinct pair adjacent.
+(def GraphClique
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (k : Nat) (Type 0))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (k : Nat)
+    (Sigma (vertices : (FinFunction k (Fin n)))
+      (Sigma (injective : (FinInjective k n vertices))
+        (pi (i : (Fin k)) (pi (j : (Fin k))
+          (pi (different : (Not (Eq Nat
+            (finValue k i) (finValue k j))))
+            (G (vertices i) (vertices j)))))))))
+)
+)
+
+; An independent set is an injective choice with no edges between distinct vertices.
+(def GraphIndependentSet
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (k : Nat) (Type 0))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (k : Nat)
+    (Sigma (vertices : (FinFunction k (Fin n)))
+      (Sigma (injective : (FinInjective k n vertices))
+        (pi (i : (Fin k)) (pi (j : (Fin k))
+          (pi (different : (Not (Eq Nat
+            (finValue k i) (finValue k j))))
+            (Not (G (vertices i) (vertices j))))))))))
+)
+)
+
+; The finite Ramsey conclusion for one graph and two target sizes.
+(def GraphRamseyConclusion
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G))
+      (pi (r : Nat) (pi (s : Nat) (Type 0))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (simple : (GraphSimple n G)) (lam (r : Nat) (lam (s : Nat)
+      (Sum (GraphClique n G r) (GraphIndependentSet n G s))))))
+)
+)
+
+
+; The finite Ramsey theorem statement for positive clique and independent sizes.
+(def FiniteRamseyStatement
+  (pi (r : Nat) (pi (s : Nat) (Type 0)))
+  (lam (r : Nat) (lam (s : Nat)
+    (pi (rPositive : (Lt zero r))
+      (pi (sPositive : (Lt zero s))
+        (Sigma (N : Nat)
+          (pi (G : (GraphAdjacency N))
+            (pi (simple : (GraphSimple N G))
+              (GraphRamseyConclusion N G simple r s))))))))
+)

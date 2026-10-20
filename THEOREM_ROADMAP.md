@@ -13,7 +13,9 @@ natural-number induction, strong induction, case analysis, and equality
 transport. The arithmetic library already represents finite sequences as a
 length plus a function `Nat -> Nat`, and contains bounded search proofs.
 There are no general user-declared inductive types, list/vector library, finite
-set library, graph library, or general computation model yet.
+set library, or general computation model yet. The first graph layer now
+encodes finite adjacency, simple-graph assumptions, cliques, independent sets,
+and the positive-parameter Ramsey statement using finite indices.
 
 This is enough to encode finite objects using natural-number indices and
 predicates, but the encodings and their basic theorems must be built in the
@@ -202,3 +204,24 @@ every equal-output pair has equal inputs, or an explicit in-range collision.
 Rust and C# check the same generated source, and full repository verification
 passes. The next step is to use this constructive witness with the finite
 pigeonhole theorem, then build finite graph and Ramsey infrastructure.
+
+
+## Finite graph foundation (in progress)
+
+`finite/03-graphs.mk` adds `GraphAdjacency n` as a relation on `Fin n`,
+separate `GraphIrreflexive` and `GraphSymmetric` assumptions, and
+`GraphSimple` combining those laws. `GraphClique` and
+`GraphIndependentSet` encode finite selections by an injective map from a
+smaller `Fin k`; the definitions require all distinct selected pairs to be
+adjacent or nonadjacent, respectively. `GraphRamseyConclusion` and
+`FiniteRamseyStatement` make the theorem's conclusion and its assumptions
+explicit: for positive `r` and `s`, there is a size `N` that works for every
+simple graph on `Fin N`. These definitions are checked by Rust and C#. They
+are an encoding only; the Ramsey proof and the restriction/neighbor lemmas
+needed by its induction remain outstanding.
+
+The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
+independent Lean development is under `metatheory/`; its build and axiom audit
+are included in full verification. This provides substantial independent
+metatheory evidence, while formal correspondence of the Lean judgments to
+both executable kernels remains an open obligation.
