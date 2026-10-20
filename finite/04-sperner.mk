@@ -2266,6 +2266,43 @@
           count))))
 )
 
+(def spernerFiniteSumCongruence
+  (pi (left : (pi (index : Nat) Nat))
+    (pi (right : (pi (index : Nat) Nat))
+      (pi (sameAtEachIndex :
+        (pi (index : Nat) (Eq Nat (left index) (right index))))
+        (pi (count : Nat)
+          (Eq Nat (SpernerFiniteSum left count)
+            (SpernerFiniteSum right count))))))
+  (lam (left : (pi (index : Nat) Nat))
+    (lam (right : (pi (index : Nat) Nat))
+      (lam (sameAtEachIndex :
+        (pi (index : Nat) (Eq Nat (left index) (right index))))
+        (lam (count : Nat)
+          (natRec
+            (lam (length : Nat)
+              (Eq Nat (SpernerFiniteSum left length)
+                (SpernerFiniteSum right length)))
+            (refl Nat zero)
+            (lam (index : Nat)
+              (lam (previousSame :
+                (Eq Nat (SpernerFiniteSum left index)
+                  (SpernerFiniteSum right index)))
+                (eqTrans Nat
+                  (add (SpernerFiniteSum left index) (left index))
+                  (add (SpernerFiniteSum right index) (left index))
+                  (add (SpernerFiniteSum right index) (right index))
+                  (addCongLeft
+                    (SpernerFiniteSum left index)
+                    (SpernerFiniteSum right index)
+                    (left index) previousSame)
+                  (addCongRight
+                    (left index) (right index)
+                    (SpernerFiniteSum right index)
+                    (sameAtEachIndex index)))))
+            count)))))
+)
+
 (def spernerIdentityTriangleRainbow
   (SpernerRainbow spernerIdentityTriangleLabels)
   (spernerTriangleCountOneImpliesDistinctValues

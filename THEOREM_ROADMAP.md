@@ -646,7 +646,11 @@ label facts into this prefix form, and `spernerBoundaryPathTransitionCountOdd`
 proves the numeric boundary transition count is odd from the proper-labeling
 and corner conditions. The remaining geometric bridge is to connect this
 boundary edge count to triangle-side incidences; the general Sperner theorem
-is not yet proved.
+is not yet proved. The generic lemma `spernerFiniteSumCongruence` now proves
+that pointwise equal natural-number sequences have equal finite sums, which
+supports the next edge-to-transition sum comparison. A checked local equality
+between each binary path edge's marked indicator and its transition indicator
+is still needed before those sums can be identified.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
