@@ -184,8 +184,9 @@ hypothetical injection to the first `n+1` inputs and apply the successor case.
 if `Fin m` injects into `Fin n`, then `m ≤ n`. `FinCollision` records an
 explicit pair of different inputs with equal output values, and
 `finNoCollisionInjective` proves that the absence of such a witness implies
-injectivity. Thus a no-collision assumption is impossible when `n < m`.
+injectivity. `finNoCollisionImpossible` applies the size theorem to show
+that when `n < m`, even a proof that no collision exists leads to contradiction.
 The Rust and C# kernels check these definitions and proofs. Turning that
-constructive negation into a concrete collision witness still requires a
-checked decision/search procedure; that is the next finite-foundation step
+constructive double negation into a concrete collision witness still requires
+a checked decision/search procedure; that is the next finite-foundation step
 before applying pigeonhole to Ramsey and Arrow.

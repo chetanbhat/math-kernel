@@ -2255,3 +2255,22 @@
                         differentInput sameOutput))))))
             (eqDec (finValue n i) (finValue n j)))))))))
 ))
+
+; With more inputs than outputs, one cannot prove that collisions are impossible.
+(def finNoCollisionImpossible
+  (pi (n : Nat)
+    (pi (m : Nat)
+      (pi (larger : (Lt n m))
+        (pi (f : (FinFunction m (Fin n)))
+          (pi (noCollision :
+            (pi (collision : (FinCollision m n f)) Empty))
+            Empty)))))
+  (lam (n : Nat)
+    (lam (m : Nat)
+      (lam (larger : (Lt n m))
+        (lam (f : (FinFunction m (Fin n)))
+          (lam (noCollision :
+            (pi (collision : (FinCollision m n f)) Empty))
+            (finNoInjectionLarger n m larger f
+              (finNoCollisionInjective m n f noCollision)))))))
+)
