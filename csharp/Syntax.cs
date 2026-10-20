@@ -1062,6 +1062,20 @@ public static class Syntax
             : expected;
         if (expected is RawTerm.Seq(var conjunction) && conjunction.Length == 3 && conjunction[0] is RawTerm.Atom("Prop.And"))
             return ElabProof(new RawTerm.Seq([new RawTerm.Atom("split"), new RawTerm.Atom("norm_num"), new RawTerm.Atom("norm_num")]), expected, scope, facts);
+        if (expected is RawTerm.Seq(var existential) && existential.Length == 3
+            && existential[0] is RawTerm.Atom("Prop.Exists")
+            && existential[1] is RawTerm.Seq(var existsBinder) && existsBinder.Length == 3
+            && existsBinder[1] is RawTerm.Atom(":") && existsBinder[2] is RawTerm.Atom("Nat"))
+        {
+            for (ulong value = 0; value <= 32; value++)
+            {
+                RawTerm witnessCandidate = NatRaw(value);
+                RawTerm existentialProof = new RawTerm.Seq([new RawTerm.Atom("exists"), witnessCandidate, new RawTerm.Atom("norm_num")]);
+                try { return ElabProof(existentialProof, expected, new List<string>(scope), new List<LocalFact>(facts)); }
+                catch (KernelException) { }
+            }
+            throw new KernelException("norm_num found no Nat witness from 0 through 32");
+        }
         if (expected is RawTerm.Seq(var disjunction) && disjunction.Length == 3 && disjunction[0] is RawTerm.Atom("Prop.Or"))
         {
             foreach (string side in new[] { "left", "right" })

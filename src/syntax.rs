@@ -1495,6 +1495,23 @@ fn elab_norm_num_proof(
             let proof = RawTerm::List(vec![atom("split"), child.clone(), child]);
             return elab_proof(&proof, expected, scope, facts);
         }
+        if let RawTerm::List(xs) = expected {
+            if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "Prop.Exists") {
+                if let RawTerm::List(binder) = &xs[1] {
+                    if binder.len() == 3 && matches!(&binder[1], RawTerm::Atom(h) if h == ":")
+                        && matches!(&binder[2], RawTerm::Atom(h) if h == "Nat") {
+                        for value in 0..=32u64 {
+                            let witness = nat_literal_raw(value);
+                            let proof = RawTerm::List(vec![RawTerm::Atom("exists".into()), witness, RawTerm::Atom("norm_num".into())]);
+                            if let Ok(term) = elab_proof(&proof, expected, &mut scope.clone(), &mut facts.clone()) {
+                                return Ok(term);
+                            }
+                        }
+                        return Err("norm_num found no Nat witness from 0 through 32".into());
+                    }
+                }
+            }
+        }
         if matches!(expected, RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "Prop.Or")) {
             let atom = |name: &str| RawTerm::Atom(name.into());
             for side in ["left", "right"] {
