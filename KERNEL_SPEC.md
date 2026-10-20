@@ -207,6 +207,10 @@ with checked `lePred` applications. Both directions are bounded to eight layers.
 Visible strict-order facts also lift through a matching common left or right
 summand using the checked `ltAddLeftMono` and `ltAddRightMono` theorems when
 both endpoints occur in the goal or context.
+When the checked `mulLtMono` theorem is available, `omega` also lifts a strict
+fact through a visible multiplier with a local `Le 1 c` positivity bound;
+the strict result is still emitted only when both multiplied endpoints occur
+among the goal or context.
 Numeric edges are introduced as local propositions proved by `norm_num`, and
 the path is composed with checked `leTrans` applications. The graph is bounded
 to 130 vertices and 4096 edges. This is a bounded fragment of

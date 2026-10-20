@@ -1340,6 +1340,8 @@ public static class SelfTest
                     "\n(check (by_contra h (app (app eqDec 2) 3) zero) (Eq Nat 2 3))\n"));
             string arithmetic = File.ReadAllText(Path.Combine(examples, "prime-factorization.mk"));
             string composite = File.ReadAllText(Path.Combine(examples, "..", "tests", "fixtures", "prime-four.mk"));
+            ExpectFail("omega_rejects_reversed_strict_positive_multiplication", () =>
+                Syntax.ElaborateSource(arithmetic + "\n(check (intro (intro (intro (intro (intro omega))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (positive : (Le 1 c)) (pi (h : (Lt a b)) (Lt (mul c b) (mul c a)))))))\n"));
             ExpectFail("rejects_composite_prime_certificate", () =>
                 Syntax.ElaborateSource(arithmetic + composite));
             ExpectFail("rejects_wrong_factorization_product", () =>

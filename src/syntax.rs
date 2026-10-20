@@ -1537,6 +1537,11 @@ fn elab_omega_proof(
         // Numeric edges are materialized below as local `have` proofs.
         let mut edges: Vec<(RawTerm, RawTerm, Option<String>, Option<RawTerm>)> = Vec::new();
         let mut strict_add_facts = Vec::new();
+        let mut strict_mul_facts = Vec::new();
+        let mut positive_multipliers = Vec::new();
+        let has_mul_lt_mono = facts.iter().any(|fact| fact.depth == 0 && fact.name == "mulLtMono");
+        let has_lt_add_left_mono = facts.iter().any(|fact| fact.depth == 0 && fact.name == "ltAddLeftMono");
+        let has_lt_add_right_mono = facts.iter().any(|fact| fact.depth == 0 && fact.name == "ltAddRightMono");
         for fact in facts.iter().rev() {
             if edges.len() >= 64 { break; }
             let visible = if fact.depth == 0 {
@@ -1553,6 +1558,9 @@ fn elab_omega_proof(
             if let Some((RawTerm::Atom(head), left, right)) = raw_binary_args(fact_raw) {
                 if head == "Lt" {
                     strict_add_facts.push((left.clone(), right.clone(), fact.name.clone()));
+                    strict_mul_facts.push((left.clone(), right.clone(), fact.name.clone()));
+                } else if head == "Le" && raw_nat_value(left) == Some(1) {
+                    positive_multipliers.push((right.clone(), fact.name.clone()));
                 }
             }
             let Some((fact_left, fact_right)) = order_endpoints(fact_raw) else { continue; };
@@ -1580,6 +1588,7 @@ fn elab_omega_proof(
                 let add = |left: RawTerm, right: RawTerm| RawTerm::List(vec![atom("app"),
                     RawTerm::List(vec![atom("app"), atom("add"), left]), right]);
                 for (left, lemma) in [(false, "ltAddRightMono"), (true, "ltAddLeftMono")] {
+                    if (left && !has_lt_add_left_mono) || (!left && !has_lt_add_right_mono) { continue; }
                     let (derived_from, derived_to) = if left {
                         (RawTerm::List(vec![atom("succ"), add(common.clone(), from.clone())]), add(common.clone(), to.clone()))
                     } else {
@@ -1590,6 +1599,24 @@ fn elab_omega_proof(
                     let proof = [from.clone(), to.clone(), common.clone(), atom(proof_name)]
                         .into_iter().fold(atom(lemma), app);
                     edges.push((derived_from, derived_to, None, Some(proof)));
+                }
+            }
+        }
+        if has_mul_lt_mono {
+            for (from, to, strict_proof) in &strict_mul_facts {
+                for (multiplier, positive_proof) in &positive_multipliers {
+                    for application_syntax in [false, true] {
+                        let multiply = |left: RawTerm, right: RawTerm| if application_syntax {
+                            RawTerm::List(vec![atom("app"), RawTerm::List(vec![atom("app"), atom("mul"), left]), right])
+                        } else { RawTerm::List(vec![atom("mul"), left, right]) };
+                        let derived_from = RawTerm::List(vec![atom("succ"), multiply(multiplier.clone(), from.clone())]);
+                        let derived_to = multiply(multiplier.clone(), to.clone());
+                        if !additive_candidates.contains(&derived_from) || !additive_candidates.contains(&derived_to) { continue; }
+                        let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+                        let proof = [from.clone(), to.clone(), multiplier.clone(), atom(positive_proof), atom(strict_proof)]
+                            .into_iter().fold(atom("mulLtMono"), app);
+                        edges.push((derived_from, derived_to, None, Some(proof)));
+                    }
                 }
             }
         }
@@ -5124,6 +5151,9 @@ mod tests {
         assert!(elaborate_source(&false_strict_addition).is_err());
         let false_strict_left_addition = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Lt a) b)) (app (app Lt (app (app add c) b)) (app (app add c) a))))))");
         assert!(elaborate_source(&false_strict_left_addition).is_err());
+        let prime_arithmetic = include_str!("../examples/prime-factorization.mk");
+        let false_strict_multiplication = format!("{prime_arithmetic}\n(check (intro (intro (intro (intro (intro omega))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (positive : (Le 1 c)) (pi (h : (Lt a b)) (Lt (mul c b) (mul c a)))))))");
+        assert!(elaborate_source(&false_strict_multiplication).is_err());
         let false_commuted_additive_reverse = format!("{source}\n(check (intro (intro omega)) (pi (a : Nat) (pi (b : Nat) (app (app Le (app (app add b) a)) a))))");
         assert!(elaborate_source(&false_commuted_additive_reverse).is_err());
         let false_zero_reverse = format!("{source}\n(check omega (app (app Le 1) 0))");

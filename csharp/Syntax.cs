@@ -1105,6 +1105,11 @@ public static class Syntax
         }
         var edges = new List<(RawTerm From, RawTerm To, string? Proof, RawTerm? ProofTerm)>();
         var strictAddFacts = new List<(RawTerm From, RawTerm To, string Proof)>();
+        var strictMulFacts = new List<(RawTerm From, RawTerm To, string Proof)>();
+        var positiveMultipliers = new List<(RawTerm Multiplier, string Proof)>();
+        bool hasMulLtMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "mulLtMono");
+        bool hasLtAddLeftMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "ltAddLeftMono");
+        bool hasLtAddRightMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "ltAddRightMono");
         foreach (LocalFact fact in facts.AsEnumerable().Reverse())
         {
             if (edges.Count >= 64) break;
@@ -1116,7 +1121,13 @@ public static class Syntax
             if (!visible || fact.RawType is null) continue;
             var rawRelation = RawBinaryArgs(fact.RawType);
             if (rawRelation is not null && rawRelation.Value.Head is RawTerm.Atom("Lt"))
+            {
                 strictAddFacts.Add((rawRelation.Value.Left, rawRelation.Value.Right, fact.Name));
+                strictMulFacts.Add((rawRelation.Value.Left, rawRelation.Value.Right, fact.Name));
+            }
+            else if (rawRelation is not null && rawRelation.Value.Head is RawTerm.Atom("Le")
+                && rawRelation.Value.Left is RawTerm.Atom("1"))
+                positiveMultipliers.Add((rawRelation.Value.Right, fact.Name));
             var endpoints = OrderEndpoints(fact.RawType);
             if (endpoints is null) continue;
             RawTerm factLeft = endpoints.Value.Left, factRight = endpoints.Value.Right;
@@ -1148,6 +1159,7 @@ public static class Syntax
                     new RawTerm.Seq([Atom("app"), Atom("add"), left]), right]);
                 foreach (bool left in new[] { false, true })
                 {
+                    if ((left && !hasLtAddLeftMono) || (!left && !hasLtAddRightMono)) continue;
                     string lemma = left ? "ltAddLeftMono" : "ltAddRightMono";
                     RawTerm derivedFrom = new RawTerm.Seq([Atom("succ"), left
                         ? Add(common, strictFact.From) : Add(strictFact.From, common)]);
@@ -1160,6 +1172,24 @@ public static class Syntax
                     edges.Add((derivedFrom, derivedTo, null, proof));
                 }
             }
+        }
+        if (hasMulLtMono)
+        foreach (var strictFact in strictMulFacts)
+        foreach (var positive in positiveMultipliers)
+        foreach (bool applicationSyntax in new[] { false, true })
+        {
+            RawTerm Multiply(RawTerm left, RawTerm right) => applicationSyntax
+                ? new RawTerm.Seq([Atom("app"), new RawTerm.Seq([Atom("app"), Atom("mul"), left]), right])
+                : new RawTerm.Seq([Atom("mul"), left, right]);
+            RawTerm derivedFrom = new RawTerm.Seq([Atom("succ"), Multiply(positive.Multiplier, strictFact.From)]);
+            RawTerm derivedTo = Multiply(positive.Multiplier, strictFact.To);
+            if (!additiveCandidates.Any(node => RawTermsEqual(node, derivedFrom))
+                || !additiveCandidates.Any(node => RawTermsEqual(node, derivedTo))) continue;
+            RawTerm proof = new[] { strictFact.From, strictFact.To, positive.Multiplier,
+                    Atom(positive.Proof), Atom(strictFact.Proof) }
+                .Aggregate(Atom("mulLtMono"), (function, argument) =>
+                    new RawTerm.Seq([Atom("app"), function, argument]));
+            edges.Add((derivedFrom, derivedTo, null, proof));
         }
         foreach (string op in new[] { "add", "mul" })
         {

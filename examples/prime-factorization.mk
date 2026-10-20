@@ -1010,6 +1010,12 @@
                       ring
                       (mulCongRight (add (succ a) (fst ab)) b c (snd ab)))))))))))))
 
+; `omega` lifts a strict bound through a visible positive multiplier.
+(check (intro (intro (intro (intro (intro omega)))))
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
+    (pi (positive : (Le 1 c)) (pi (h : (Lt a b))
+      (Lt (mul c a) (mul c b))))))))
+
 ; Cancel a positive multiplier in a non-strict order comparison.
 (def mulLeCancel
   (pi (a : Nat)
