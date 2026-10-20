@@ -502,11 +502,14 @@ repeated pair. `SpernerRainbow` is now defined directly as distinct numeric
 colors at the three fixed corners. This avoids treating a function over
 proof-carrying finite indices as if injectivity automatically meant distinct
 corner values. `spernerTriangleCountOneImpliesDistinctValues` now concludes
-directly that the triangle is rainbow. The converse, that every rainbow
-triangle has count 1, remains open.
-Mesh incidence consistency, the
-boundary transition count, the interior-edge pairing argument, and the general
-parity proof of a rainbow triangle remain open.
+directly that the triangle is rainbow. The reverse direction is checked too:
+`spernerValuesDistinctImpliesCountOne` splits each corner value into 0, 1, or
+2, uses distinctness to rule out repeated-color cases, and checks the six
+remaining color orders. `spernerTriangleRainbowImpliesCountOne` applies that
+result to any labeled triangle. Together, these lemmas show that a small
+triangle is rainbow exactly when its marked-edge count is one. Mesh incidence
+consistency, the boundary transition count, the interior-edge pairing
+argument, and the general parity proof of a rainbow triangle remain open.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
