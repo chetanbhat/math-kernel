@@ -859,6 +859,21 @@ def primes_library():
         (Or (Eq Nat d 1) (Eq Nat d p)))))))
 
 ''')
+    def emit_ring(name,args,claim,comment):
+        proof='(ring)'
+        for _ in args: proof=f'(intro {proof})'
+        out.append(f'; {comment}\n(def {name}\n  {pi(args,claim)}\n  {proof})\n\n')
+    pp,aa,bb,uu,vv,xx,yy='p','a','b','u','v','x','y'
+    emit_ring('euclidBezoutProductLeft',
+      [(pp,'Nat'),(aa,'Nat'),(bb,'Nat'),(uu,'Nat'),(vv,'Nat')],
+      eq(add(bb,add(mul(pp,mul(uu,bb)),mul(mul(aa,bb),vv))),
+         mul(add('1',add(mul(pp,uu),mul(aa,vv))),bb)),
+      'Distribute the multiplier across the left Bezout expression.')
+    emit_ring('euclidBezoutProductRight',
+      [(pp,'Nat'),(aa,'Nat'),(bb,'Nat'),(xx,'Nat'),(yy,'Nat')],
+      eq(mul(add(mul(pp,xx),mul(aa,yy)),bb),
+         add(mul(pp,mul(xx,bb)),mul(mul(aa,bb),yy))),
+      'Distribute the multiplier across the right Bezout expression.')
     p,a,b='p','a','b'
     emit('primePositive',[(p,'Nat'),('hp',prime(p))],le('1',p),app('ltToLe','1',p,app('fst','hp')),
       'Every prime is positive.')
@@ -874,10 +889,10 @@ def primes_library():
     # Under g=1, multiply Bezout by b and rearrange to b+A=B.
     lhs=add(b,A); mid1=mul(add('1',add(mul(p,u),mul(a,v))),b)
     mid2=mul(old_lhs,b); mid3=mul(old_rhs,b)
-    e=trans(lhs,mid1,B,ring(lhs,mid1),
+    e=trans(lhs,mid1,B,app('euclidBezoutProductLeft',p,a,b,u,v),
       trans(mid1,mid2,B,
         cong('w',mul(add('w',add(mul(p,u),mul(a,v))),b),'1',g,sym(g,'1','g1')),
-        trans(mid2,mid3,B,app('mulCongLeft',old_lhs,old_rhs,b,'be_eq'),ring(mid3,B))))
+        trans(mid2,mid3,B,app('mulCongLeft',old_lhs,old_rhs,b,'be_eq'),app('euclidBezoutProductRight',p,a,b,x,y))))
     pA=app('dividesAdd',p,mul(p,mul(u,b)),mul(mul(a,b),v),
       app('dividesMul',p,p,mul(u,b),app('dividesRefl',p)),app('dividesMul',p,mul(a,b),v,'pab'))
     pB=app('dividesAdd',p,mul(p,mul(x,b)),mul(mul(a,b),y),

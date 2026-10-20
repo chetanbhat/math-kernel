@@ -205,8 +205,9 @@ ring certificates with a checked congruence step; the divisibility theorem
 composes `ring` with checked congruence and cancellation. The Euclidean gcd
 library now proves its two universally quantified Bézout rearrangements with
 `ring`, then composes them with the recursive Bézout witness using checked
-congruence and transitivity. They also cover the power bound and a false
-polynomial identity.
+congruence and transitivity. Euclid's prime-divides-product proof likewise
+uses two general checked distributive lemmas around its supplied Bezout
+witness. The suite also covers the power bound and a false polynomial identity.
 The Rust and C# surface elaborators accept `(calc (step MID PROOF)...
 (done PROOF))`, lowering an equality chain to nested checked transitivity.
 For a binary relation, `(calc (via TRANSITIVITY)... )` accepts the same step
