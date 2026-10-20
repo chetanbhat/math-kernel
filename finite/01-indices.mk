@@ -218,6 +218,96 @@
         (leSuccCases (succ (finValue (succ n) i)) n
           (finBelow (succ n) i))))))
 
+; If an index is not the final one, recover an index below n with the same value.
+(def finSuccPred
+  (pi (n : Nat) (pi (i : (Fin (succ n)))
+    (pi (notLast : (Not (Eq Nat (finValue (succ n) i) n)))
+      (Sigma (j : (Fin n))
+        (Eq Nat (finValue n j) (finValue (succ n) i))))))
+  (lam (n : Nat) (lam (i : (Fin (succ n)))
+    (lam (notLast : (Not (Eq Nat (finValue (succ n) i) n)))
+      (sumRec
+        (lam (_case :
+          (Sum
+            (Sigma (j : (Fin n))
+              (Eq Nat (finValue n j) (finValue (succ n) i)))
+            (Eq Nat (finValue (succ n) i) n)))
+          (Sigma (j : (Fin n))
+            (Eq Nat (finValue n j) (finValue (succ n) i))))
+        (lam (earlier :
+          (Sigma (j : (Fin n))
+            (Eq Nat (finValue n j) (finValue (succ n) i))))
+          earlier)
+        (lam (atLast : (Eq Nat (finValue (succ n) i) n))
+          (emptyRec
+            (Sigma (j : (Fin n))
+              (Eq Nat (finValue n j) (finValue (succ n) i)))
+            (notLast atLast)))
+        (finSuccSplit n i))))))
+
+(def finSuccPredIndex
+  (pi (n : Nat) (pi (i : (Fin (succ n)))
+    (pi (notLast : (Not (Eq Nat (finValue (succ n) i) n))) (Fin n))))
+  (lam (n : Nat) (lam (i : (Fin (succ n)))
+    (lam (notLast : (Not (Eq Nat (finValue (succ n) i) n)))
+      (fst (finSuccPred n i notLast))))))
+
+(def finSuccPredValue
+  (pi (n : Nat) (pi (i : (Fin (succ n)))
+    (pi (notLast : (Not (Eq Nat (finValue (succ n) i) n)))
+      (Eq Nat (finValue n (finSuccPredIndex n i notLast))
+        (finValue (succ n) i)))))
+  (lam (n : Nat) (lam (i : (Fin (succ n)))
+    (lam (notLast : (Not (Eq Nat (finValue (succ n) i) n)))
+      (sumRec
+        (lam (_case :
+          (Sum
+            (Sigma (j : (Fin n))
+              (Eq Nat (finValue n j) (finValue (succ n) i)))
+            (Eq Nat (finValue (succ n) i) n)))
+          (Eq Nat (finValue n (finSuccPredIndex n i notLast))
+            (finValue (succ n) i)))
+        (lam (earlier :
+          (Sigma (j : (Fin n))
+            (Eq Nat (finValue n j) (finValue (succ n) i))))
+          (snd (finSuccPred n i notLast)))
+        (lam (atLast : (Eq Nat (finValue (succ n) i) n))
+          (emptyRec
+            (Eq Nat (finValue n (finSuccPredIndex n i notLast))
+              (finValue (succ n) i))
+            (notLast atLast)))
+        (finSuccSplit n i))))))
+
+; A function that avoids the final output can be viewed as taking values below m.
+(def finDropLastMap
+  (pi (n : Nat) (pi (m : Nat)
+    (pi (f : (pi (i : (Fin (succ n))) (Fin (succ m))))
+      (pi (avoids : (pi (i : (Fin (succ n)))
+        (Not (Eq Nat (finValue (succ m) (f i)) m))))
+        (pi (i : (Fin (succ n))) (Fin m))))))
+  (lam (n : Nat) (lam (m : Nat)
+    (lam (f : (pi (i : (Fin (succ n))) (Fin (succ m))))
+      (lam (avoids : (pi (i : (Fin (succ n)))
+        (Not (Eq Nat (finValue (succ m) (f i)) m))))
+        (lam (i : (Fin (succ n)))
+          (finSuccPredIndex m (f i) (avoids i))))))))
+
+(def finDropLastMapValue
+  (pi (n : Nat) (pi (m : Nat)
+    (pi (f : (pi (i : (Fin (succ n))) (Fin (succ m))))
+      (pi (avoids : (pi (i : (Fin (succ n)))
+        (Not (Eq Nat (finValue (succ m) (f i)) m))))
+        (pi (i : (Fin (succ n)))
+          (Eq Nat
+            (finValue m (finDropLastMap n m f avoids i))
+            (finValue (succ m) (f i))))))))
+  (lam (n : Nat) (lam (m : Nat)
+    (lam (f : (pi (i : (Fin (succ n))) (Fin (succ m))))
+      (lam (avoids : (pi (i : (Fin (succ n)))
+        (Not (Eq Nat (finValue (succ m) (f i)) m))))
+        (lam (i : (Fin (succ n)))
+          (finSuccPredValue m (f i) (avoids i))))))))
+
 ; Extend a property over all indices below n by checking its value at n.
 (def finSuccAll
   (pi (n : Nat)

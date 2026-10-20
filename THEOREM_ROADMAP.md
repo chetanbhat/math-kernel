@@ -130,5 +130,8 @@ lemmas say weakening preserves values, is injective on values, and never
 produces the last index. `finValueTrichotomy` compares any two indices and
 proves their values are equal, ordered the first way, or ordered the other
 way. Rust and C# both check the generated standalone example. These order
-facts are prerequisites for finite pigeonhole reasoning; the general
-pigeonhole theorem is still open.
+facts are prerequisites for finite pigeonhole reasoning. `finSuccPred`
+removes the final index when given evidence that it is not the final one,
+and `finDropLastMap` applies that operation to every output of a finite
+function that avoids the final codomain value. The general pigeonhole theorem
+is still open.
