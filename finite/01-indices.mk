@@ -514,6 +514,36 @@
             (ih (lePred (succ p) p impossible)))))
       n)))
 
+; Opposite-side values cannot agree after decrementing the upper side.
+(def finDeleteNoCrossValues
+  (pi (low : Nat) (pi (middle : Nat) (pi (high : Nat)
+    (pi (lowOut : Nat) (pi (highOut : Nat)
+      (pi (lowBelow : (Lt low middle))
+        (pi (highAbove : (Lt middle high))
+          (pi (lowValue : (Eq Nat lowOut low))
+            (pi (highValue : (Eq Nat (succ highOut) high))
+              (pi (sameOutput : (Eq Nat lowOut highOut)) Empty))))))))))
+  (lam (low : Nat) (lam (middle : Nat) (lam (high : Nat)
+    (lam (lowOut : Nat) (lam (highOut : Nat)
+      (lam (lowBelow : (Lt low middle))
+        (lam (highAbove : (Lt middle high))
+          (lam (lowValue : (Eq Nat lowOut low))
+            (lam (highValue : (Eq Nat (succ highOut) high))
+              (lam (sameOutput : (Eq Nat lowOut highOut))
+                (finNoSuccLeSelf low
+                  (leTrans (succ low) middle low lowBelow
+                    (lePred middle low
+                      (transportData
+                        (lam (endpoint : Nat) (Le (succ middle) endpoint))
+                        high (succ low)
+                        (eqTrans Nat high (succ highOut) (succ low)
+                          (eqSymm Nat (succ highOut) high highValue)
+                          (succCong highOut low
+                            (eqTrans Nat highOut lowOut low
+                              (eqSymm Nat lowOut highOut sameOutput)
+                              lowValue)))
+                        highAbove)))))))))))))))
+
 ; On the before branch, equal deletion results imply equal original values.
 (def finDeleteBelowInjective
   (pi (n : Nat) (pi (y : (Fin (succ n)))
@@ -592,6 +622,136 @@
                   (finValue n (finDeleteAbove n y x2 above2))
                   same)
                 (finDeleteAboveValue n y x2 above2)))))))))))
+
+; Two deletion certificates plus equal outputs determine equal input values.
+(def finDeleteCertsInjective
+  (pi (n : Nat) (pi (y : (Fin (succ n)))
+    (pi (x1 : (Fin (succ n))) (pi (x2 : (Fin (succ n)))
+      (pi (out1 : (Fin n)) (pi (out2 : (Fin n))
+        (pi (cert1 : (FinDeleteValueCert n y x1 out1))
+          (pi (cert2 : (FinDeleteValueCert n y x2 out2))
+            (pi (same : (Eq Nat (finValue n out1) (finValue n out2)))
+              (Eq Nat (finValue (succ n) x1) (finValue (succ n) x2)))))))))))
+  (lam (n : Nat) (lam (y : (Fin (succ n)))
+    (lam (x1 : (Fin (succ n))) (lam (x2 : (Fin (succ n)))
+      (lam (out1 : (Fin n)) (lam (out2 : (Fin n))
+        (lam (cert1 : (FinDeleteValueCert n y x1 out1))
+          (lam (cert2 : (FinDeleteValueCert n y x2 out2))
+            (lam (same :
+              (Eq Nat (finValue n out1) (finValue n out2)))
+              (sumRec
+                (lam (_cert1 : (FinDeleteValueCert n y x1 out1))
+                  (Eq Nat (finValue (succ n) x1) (finValue (succ n) x2)))
+                (lam (before1 :
+                  (Sigma (below :
+                    (Lt (finValue (succ n) x1) (finValue (succ n) y)))
+                    (Eq Nat (finValue n out1) (finValue (succ n) x1))))
+                  (sumRec
+                    (lam (_cert2 : (FinDeleteValueCert n y x2 out2))
+                      (Eq Nat (finValue (succ n) x1) (finValue (succ n) x2)))
+                    (lam (before2 :
+                      (Sigma (below :
+                        (Lt (finValue (succ n) x2) (finValue (succ n) y)))
+                        (Eq Nat (finValue n out2) (finValue (succ n) x2))))
+                      (eqTrans Nat
+                        (finValue (succ n) x1)
+                        (finValue n out1)
+                        (finValue (succ n) x2)
+                        (eqSymm Nat (finValue n out1)
+                          (finValue (succ n) x1) (snd before1))
+                        (eqTrans Nat
+                          (finValue n out1) (finValue n out2)
+                          (finValue (succ n) x2)
+                          same (snd before2))))
+                    (lam (after2 :
+                      (Sigma (above :
+                        (Lt (finValue (succ n) y) (finValue (succ n) x2)))
+                        (Eq Nat (succ (finValue n out2))
+                          (finValue (succ n) x2))))
+                      (emptyRec
+                        (Eq Nat (finValue (succ n) x1)
+                          (finValue (succ n) x2))
+                        (finDeleteNoCrossValues
+                          (finValue (succ n) x1)
+                          (finValue (succ n) y)
+                          (finValue (succ n) x2)
+                          (finValue n out1) (finValue n out2)
+                          (fst before1) (fst after2)
+                          (snd before1) (snd after2) same)))
+                    cert2))
+                (lam (after1 :
+                  (Sigma (above :
+                    (Lt (finValue (succ n) y) (finValue (succ n) x1)))
+                    (Eq Nat (succ (finValue n out1))
+                      (finValue (succ n) x1))))
+                  (sumRec
+                    (lam (_cert2 : (FinDeleteValueCert n y x2 out2))
+                      (Eq Nat (finValue (succ n) x1) (finValue (succ n) x2)))
+                    (lam (before2 :
+                      (Sigma (below :
+                        (Lt (finValue (succ n) x2) (finValue (succ n) y)))
+                        (Eq Nat (finValue n out2) (finValue (succ n) x2))))
+                      (emptyRec
+                        (Eq Nat (finValue (succ n) x1)
+                          (finValue (succ n) x2))
+                        (finDeleteNoCrossValues
+                          (finValue (succ n) x2)
+                          (finValue (succ n) y)
+                          (finValue (succ n) x1)
+                          (finValue n out2) (finValue n out1)
+                          (fst before2) (fst after1)
+                          (snd before2) (snd after1)
+                          (eqSymm Nat (finValue n out1)
+                            (finValue n out2) same))))
+                    (lam (after2 :
+                      (Sigma (above :
+                        (Lt (finValue (succ n) y) (finValue (succ n) x2)))
+                        (Eq Nat (succ (finValue n out2))
+                          (finValue (succ n) x2))))
+                      (eqTrans Nat
+                        (finValue (succ n) x1)
+                        (succ (finValue n out1))
+                        (finValue (succ n) x2)
+                        (eqSymm Nat (succ (finValue n out1))
+                          (finValue (succ n) x1) (snd after1))
+                        (eqTrans Nat
+                          (succ (finValue n out1))
+                          (succ (finValue n out2))
+                          (finValue (succ n) x2)
+                          (succCong (finValue n out1)
+                            (finValue n out2) same)
+                          (snd after2))))
+                    cert2))
+                cert1)))))))))))
+
+(def finDeleteIndexInjective
+  (pi (n : Nat) (pi (y : (Fin (succ n)))
+    (pi (x1 : (Fin (succ n))) (pi (x2 : (Fin (succ n)))
+      (pi (different1 :
+        (Not (Eq Nat (finValue (succ n) x1) (finValue (succ n) y))))
+        (pi (different2 :
+          (Not (Eq Nat (finValue (succ n) x2) (finValue (succ n) y))))
+          (pi (same :
+            (Eq Nat
+              (finValue n (finDeleteIndex n y x1 different1))
+              (finValue n (finDeleteIndex n y x2 different2))))
+            (Eq Nat (finValue (succ n) x1) (finValue (succ n) x2)))))))))
+  (lam (n : Nat) (lam (y : (Fin (succ n)))
+    (lam (x1 : (Fin (succ n))) (lam (x2 : (Fin (succ n)))
+      (lam (different1 :
+        (Not (Eq Nat (finValue (succ n) x1) (finValue (succ n) y))))
+        (lam (different2 :
+          (Not (Eq Nat (finValue (succ n) x2) (finValue (succ n) y))))
+          (lam (same :
+            (Eq Nat
+              (finValue n (finDeleteIndex n y x1 different1))
+              (finValue n (finDeleteIndex n y x2 different2))))
+            (finDeleteCertsInjective n y x1 x2
+              (finDeleteIndex n y x1 different1)
+              (finDeleteIndex n y x2 different2)
+              (finDeleteIndexCertificate n y x1 different1)
+              (finDeleteIndexCertificate n y x2 different2)
+              same)))))))))
 
 ; Expose the before/after case selected by arbitrary-index deletion.
 (def finDeleteIndexOrder

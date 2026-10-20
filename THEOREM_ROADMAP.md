@@ -153,7 +153,11 @@ and `finDeleteIndexCertificate` exposes the matching proof for that exact
 output. `finNoSuccLeSelf` proves by induction that no natural number is at
 least its successor. `finDeleteBelowInjective` and
 `finDeleteAboveInjective` prove the deletion branches are each one-to-one
-when both inputs fall on the same side of the removed index. Rust and C# check
-the shared generated example, and the full verification suite passes. The
-remaining injectivity case is when the two inputs lie on opposite sides;
-after that, prove the map is onto.
+when both inputs fall on the same side of the removed index.
+`finDeleteNoCrossValues` rules out equal outputs when the inputs lie on
+opposite sides, and `finDeleteCertsInjective` combines all four branch pairs.
+The resulting `finDeleteIndexInjective` theorem proves that the general map is
+one-to-one on indices other than the removed index. Rust and C# check the
+shared generated example, and the full verification suite passes. The next
+step is to prove the map is onto, completing the finite-index deletion
+bijection needed for pigeonhole arguments.
