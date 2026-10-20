@@ -692,12 +692,13 @@ kernel's natural-number equality decider. These facts are checked in Rust and
 C#. `spernerLtNotEqual` turns strict order into a checked refutation of
 equality, and `spernerEqIndicatorRightCongruence` shows an equality indicator
 does not change when its selected value is replaced by an equal value. These
-support the finite-range induction. The single-selected-index sum theorem is
-now proved as `spernerFiniteSumEqIndicatorInRange`: when a selected value is in
-the finite range, its equality indicators sum to exactly one. The proof splits
-the range after the selected value, uses the successor-prefix result for the
-one matching position, and proves every later position contributes zero.
-Rust, C#, and the full verification gate accept this theorem.
+support the finite-range induction. `spernerFiniteSumEqIndicatorInRange`
+proves that when a selected value is in the finite range, its equality
+indicators sum to exactly one. `spernerFiniteSumMulLeft` moves a fixed
+contribution through a finite sum, and
+`spernerFiniteSumWeightedEqIndicatorInRange` proves that weighting the
+selected equality indicator by that contribution returns the contribution
+exactly once. Rust, C#, and the full verification gate accept these theorems.
 `SpernerMeshTriangleSideMarkedCountAt` isolates one chosen side position, and
 `spernerMeshTriangleMarkedCountAtIsThreeSideSum` proves that the three
 positions add to the full triangle count. The sequence

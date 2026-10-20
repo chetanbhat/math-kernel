@@ -2562,6 +2562,56 @@
           count))))
 )
 
+; A fixed multiplier can be moved outside a finite sum.
+(def spernerFiniteSumMulLeft
+  (pi (scalar : Nat) (pi (values : (pi (index : Nat) Nat))
+    (pi (count : Nat)
+      (Eq Nat
+        (SpernerFiniteSum
+          (lam (index : Nat) (mul scalar (values index))) count)
+        (mul scalar (SpernerFiniteSum values count))))))
+  (lam (scalar : Nat) (lam (values : (pi (index : Nat) Nat))
+    (lam (count : Nat)
+      (natRec
+        (lam (length : Nat)
+          (Eq Nat
+            (SpernerFiniteSum
+              (lam (index : Nat) (mul scalar (values index))) length)
+            (mul scalar (SpernerFiniteSum values length))))
+        (refl Nat zero)
+        (lam (index : Nat)
+          (lam (previous :
+            (Eq Nat
+              (SpernerFiniteSum
+                (lam (position : Nat) (mul scalar (values position))) index)
+              (mul scalar (SpernerFiniteSum values index))))
+            (eqTrans Nat
+              (add
+                (SpernerFiniteSum
+                  (lam (position : Nat)
+                    (mul scalar (values position))) index)
+                (mul scalar (values index)))
+              (add
+                (mul scalar (SpernerFiniteSum values index))
+                (mul scalar (values index)))
+              (mul scalar
+                (add (SpernerFiniteSum values index) (values index)))
+              (addCongLeft
+                (SpernerFiniteSum
+                  (lam (position : Nat)
+                    (mul scalar (values position))) index)
+                (mul scalar (SpernerFiniteSum values index))
+                (mul scalar (values index)) previous)
+              (eqSymm Nat
+                (mul scalar
+                  (add (SpernerFiniteSum values index) (values index)))
+                (add
+                  (mul scalar (SpernerFiniteSum values index))
+                  (mul scalar (values index)))
+                (mulAddRight scalar
+                  (SpernerFiniteSum values index) (values index))))))
+        count)))))
+
 ; A finite sum of zeros is zero.
 (def spernerFiniteSumZero
   (pi (count : Nat)
@@ -3192,6 +3242,60 @@
                   (addCongLeft firstOne secondOne firstTwo sameOne)
                   (addCongRight firstTwo secondTwo secondOne sameTwo))))))))))))
 )
+)
+
+; Weighting the one selected equality test by a fixed contribution returns
+; that contribution.
+(def spernerFiniteSumWeightedEqIndicatorInRange
+  (pi (contribution : Nat) (pi (selected : Nat) (pi (count : Nat)
+    (pi (bound : (Le (succ selected) count))
+      (Eq Nat
+        (SpernerFiniteSum
+          (lam (index : Nat)
+            (mul contribution
+              (spernerIndicator (Eq Nat index selected)
+                (eqDec index selected))))
+          count)
+        contribution)))))
+  (lam (contribution : Nat) (lam (selected : Nat)
+    (lam (count : Nat) (lam (bound : (Le (succ selected) count))
+      (eqTrans Nat
+        (SpernerFiniteSum
+          (lam (index : Nat)
+            (mul contribution
+              (spernerIndicator (Eq Nat index selected)
+                (eqDec index selected))))
+          count)
+        (mul contribution
+          (SpernerFiniteSum
+            (lam (index : Nat)
+              (spernerIndicator (Eq Nat index selected)
+                (eqDec index selected)))
+            count))
+        contribution
+        (spernerFiniteSumMulLeft contribution
+          (lam (index : Nat)
+            (spernerIndicator (Eq Nat index selected)
+              (eqDec index selected)))
+          count)
+        (eqTrans Nat
+          (mul contribution
+            (SpernerFiniteSum
+              (lam (index : Nat)
+                (spernerIndicator (Eq Nat index selected)
+                  (eqDec index selected)))
+              count))
+          (mul contribution (succ zero))
+          contribution
+          (mulCongRight
+            (SpernerFiniteSum
+              (lam (index : Nat)
+                (spernerIndicator (Eq Nat index selected)
+                  (eqDec index selected)))
+              count)
+            (succ zero) contribution
+            (spernerFiniteSumEqIndicatorInRange selected count bound))
+          (mulOneRight contribution)))))))
 )
 
 (def spernerIdentityTriangleRainbow
