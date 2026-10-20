@@ -1183,8 +1183,11 @@ public static class Syntax
                 : new RawTerm.Seq([Atom("mul"), left, right]);
             RawTerm derivedFrom = new RawTerm.Seq([Atom("succ"), Multiply(positive.Multiplier, strictFact.From)]);
             RawTerm derivedTo = Multiply(positive.Multiplier, strictFact.To);
-            if (!additiveCandidates.Any(node => RawTermsEqual(node, derivedFrom))
-                || !additiveCandidates.Any(node => RawTermsEqual(node, derivedTo))) continue;
+            int needed = (generatedNodes.Any(node => RawTermsEqual(node, derivedFrom)) ? 0 : 1)
+                + (generatedNodes.Any(node => RawTermsEqual(node, derivedTo)) ? 0 : 1);
+            if (generatedNodes.Count + needed > 130) continue;
+            if (!generatedNodes.Any(node => RawTermsEqual(node, derivedFrom))) generatedNodes.Add(derivedFrom);
+            if (!generatedNodes.Any(node => RawTermsEqual(node, derivedTo))) generatedNodes.Add(derivedTo);
             RawTerm proof = new[] { strictFact.From, strictFact.To, positive.Multiplier,
                     Atom(positive.Proof), Atom(strictFact.Proof) }
                 .Aggregate(Atom("mulLtMono"), (function, argument) =>
@@ -1204,14 +1207,20 @@ public static class Syntax
                     if (edges.Count >= 1024) break;
                     var second = edges[secondIndex];
                     if (second.Proof is not string secondName) continue;
-                    RawTerm derivedLeft = new RawTerm.Seq([Atom("app"), new RawTerm.Seq([Atom("app"), Atom(op), first.From]), second.From]);
-                    RawTerm derivedRight = new RawTerm.Seq([Atom("app"), new RawTerm.Seq([Atom("app"), Atom(op), first.To]), second.To]);
-                    if (!additiveCandidates.Any(node => RawTermsEqual(node, derivedLeft))
-                        || !additiveCandidates.Any(node => RawTermsEqual(node, derivedRight))) continue;
-                    RawTerm proof = new[] { first.From, first.To, second.From, second.To, Atom(firstName), Atom(secondName) }
-                        .Aggregate(Atom(lemma), (function, argument) =>
-                            new RawTerm.Seq([Atom("app"), function, argument]));
-                    edges.Add((derivedLeft, derivedRight, null, proof));
+                    foreach (bool applicationSyntax in new[] { false, true })
+                    {
+                        RawTerm Binary(RawTerm left, RawTerm right) => applicationSyntax
+                            ? new RawTerm.Seq([Atom("app"), new RawTerm.Seq([Atom("app"), Atom(op), left]), right])
+                            : new RawTerm.Seq([Atom(op), left, right]);
+                        RawTerm derivedLeft = Binary(first.From, second.From);
+                        RawTerm derivedRight = Binary(first.To, second.To);
+                        if (!additiveCandidates.Any(node => RawTermsEqual(node, derivedLeft))
+                            || !additiveCandidates.Any(node => RawTermsEqual(node, derivedRight))) continue;
+                        RawTerm proof = new[] { first.From, first.To, second.From, second.To, Atom(firstName), Atom(secondName) }
+                            .Aggregate(Atom(lemma), (function, argument) =>
+                                new RawTerm.Seq([Atom("app"), function, argument]));
+                        edges.Add((derivedLeft, derivedRight, null, proof));
+                    }
                 }
             }
         }
@@ -1300,7 +1309,8 @@ public static class Syntax
                     new RawTerm.Seq([Atom("app"), function, argument]));
             edges.Add((from.Value.Right, to.Value.Right, null, proof));
         }
-        for (int edgeIndex = 0; edgeIndex < baseEdgeCount; edgeIndex++)
+        int successorSourceCount = edges.Count;
+        for (int edgeIndex = 0; edgeIndex < successorSourceCount; edgeIndex++)
         {
             if (edges.Count >= 1024) break;
             var edge = edges[edgeIndex];
@@ -1312,7 +1322,7 @@ public static class Syntax
                 probeFrom = new RawTerm.Seq([Atom("succ"), probeFrom]);
                 probeTo = new RawTerm.Seq([Atom("succ"), probeTo]);
                 if (additiveCandidates.Any(node => RawTermsEqual(node, probeFrom))
-                    && additiveCandidates.Any(node => RawTermsEqual(node, probeTo))) successorDepth = layer;
+                    || additiveCandidates.Any(node => RawTermsEqual(node, probeTo))) successorDepth = layer;
             }
             RawTerm previousFrom = edge.From, previousTo = edge.To, previousProof = Atom(proofName);
             for (int depth = 0; depth < successorDepth; depth++)
@@ -1382,6 +1392,7 @@ public static class Syntax
                 edges.Add((from, to, null, proof));
             }
         }
+        int monotonicityStart = edges.Count;
         for (int edgeIndex = 0; edgeIndex < baseEdgeCount; edgeIndex++)
         {
             if (edges.Count >= 1024) break;
@@ -1416,13 +1427,49 @@ public static class Syntax
                     derivedRightArgument = edge.To;
                 }
                 else continue;
-                RawTerm derivedRight = new RawTerm.Seq([Atom("app"),
-                    new RawTerm.Seq([Atom("app"), Atom(op), derivedLeftArgument]), derivedRightArgument]);
-                if (!additiveCandidates.Any(node => RawTermsEqual(node, derivedRight))) continue;
+                bool applicationSyntax = candidate is RawTerm.Seq(var syntax) && syntax.Length > 0 && syntax[0] is RawTerm.Atom("app");
+                RawTerm derivedRight = applicationSyntax
+                    ? new RawTerm.Seq([Atom("app"), new RawTerm.Seq([Atom("app"), Atom(op), derivedLeftArgument]), derivedRightArgument])
+                    : new RawTerm.Seq([Atom(op), derivedLeftArgument, derivedRightArgument]);
+                if (!generatedNodes.Any(node => RawTermsEqual(node, derivedRight)) && generatedNodes.Count >= 130) continue;
+                if (!generatedNodes.Any(node => RawTermsEqual(node, derivedRight))) generatedNodes.Add(derivedRight);
                 RawTerm proof = new[] { edge.From, edge.To, varyingArgument, Atom(factName) }
                     .Aggregate(Atom(lemma), (function, argument) =>
                         new RawTerm.Seq([Atom("app"), function, argument]));
                 edges.Add((candidate, derivedRight, null, proof));
+            }
+        }
+        int monotonicityEnd = edges.Count;
+        for (int edgeIndex = monotonicityStart; edgeIndex < monotonicityEnd; edgeIndex++)
+        {
+            if (edges.Count >= 1024) break;
+            var edge = edges[edgeIndex];
+            if (edge.ProofTerm is not RawTerm baseProof) continue;
+            RawTerm probeFrom = edge.From, probeTo = edge.To;
+            int depth = 0;
+            for (int layer = 1; layer <= 8; layer++)
+            {
+                probeFrom = new RawTerm.Seq([Atom("succ"), probeFrom]);
+                probeTo = new RawTerm.Seq([Atom("succ"), probeTo]);
+                if (additiveCandidates.Any(node => RawTermsEqual(node, probeFrom))
+                    || additiveCandidates.Any(node => RawTermsEqual(node, probeTo))) depth = layer;
+            }
+            RawTerm previousFrom = edge.From, previousTo = edge.To, proof = baseProof;
+            for (int layer = 0; layer < depth; layer++)
+            {
+                RawTerm liftedFrom = new RawTerm.Seq([Atom("succ"), previousFrom]);
+                RawTerm liftedTo = new RawTerm.Seq([Atom("succ"), previousTo]);
+                int needed = (generatedNodes.Any(node => RawTermsEqual(node, liftedFrom)) ? 0 : 1)
+                    + (generatedNodes.Any(node => RawTermsEqual(node, liftedTo)) ? 0 : 1);
+                if (generatedNodes.Count + needed > 130) break;
+                proof = new[] { previousFrom, previousTo, proof }
+                    .Aggregate(Atom("leSucc"), (function, argument) =>
+                        new RawTerm.Seq([Atom("app"), function, argument]));
+                edges.Add((liftedFrom, liftedTo, null, proof));
+                if (!generatedNodes.Any(node => RawTermsEqual(node, liftedFrom))) generatedNodes.Add(liftedFrom);
+                if (!generatedNodes.Any(node => RawTermsEqual(node, liftedTo))) generatedNodes.Add(liftedTo);
+                previousFrom = liftedFrom;
+                previousTo = liftedTo;
             }
         }
         foreach (RawTerm from in additiveCandidates)

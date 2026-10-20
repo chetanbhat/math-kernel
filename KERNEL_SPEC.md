@@ -211,6 +211,10 @@ When the checked `mulLtMono` theorem is available, `omega` also lifts a strict
 fact through a visible multiplier with a local `Le 1 c` positivity bound;
 the strict result is still emitted only when both multiplied endpoints occur
 among the goal or context.
+Checked monotonicity certificates can introduce bounded intermediate graph
+vertices and then lift those edges through successors. This allows mixed
+strict and non-strict product bounds to compose even when the intermediate
+product is absent from the source.
 Numeric edges are introduced as local propositions proved by `norm_num`, and
 the path is composed with checked `leTrans` applications. The graph is bounded
 to 130 vertices and 4096 edges. This is a bounded fragment of
