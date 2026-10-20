@@ -223,8 +223,13 @@ and `graphIndependentZero` prove the empty witnesses in any finite graph.
 `graphRamseyZeroClique` and `graphRamseyZeroIndependent` use them to prove the
 Ramsey disjunction when either target size is zero, giving the induction's
 zero cases. These constructions eliminate impossible indices through the
-existing Empty rule. The positive-parameter Ramsey proof and the
-restriction/neighbor lemmas needed by its induction remain outstanding.
+existing Empty rule. `graphCliqueRestrictVertices` selects the initial
+`Fin r` segment of a clique on `Fin k`; `graphCliqueRestrictInjective` and
+`graphCliqueRestrictEdges` prove that this selection retains distinct vertices
+and adjacency. `graphCliqueRestrict` packages these facts as a smaller clique
+whenever `r ≤ k`. Rust and C# check the whole construction. The corresponding
+independent-set restriction and neighborhood lemmas remain outstanding, as
+does the positive-parameter Ramsey induction.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

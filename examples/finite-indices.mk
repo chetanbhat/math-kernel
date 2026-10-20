@@ -2631,7 +2631,6 @@
   (lam (n : Nat) (lam (G : (GraphAdjacency n))
     (pi (i : (Fin n)) (Not (G i i)))))
 )
-
 (def GraphSymmetric
   (pi (n : Nat) (pi (G : (GraphAdjacency n)) Prop))
   (lam (n : Nat) (lam (G : (GraphAdjacency n))
@@ -2794,3 +2793,72 @@
       (inr (Sum (GraphClique n G r) (GraphIndependentSet n G zero))
         (graphIndependentZero n G))))))
 )
+
+; Restrict the chosen vertices of a clique along the finite initial embedding.
+(def graphCliqueRestrictVertices
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (k : Nat) (pi (r : Nat)
+    (pi (bound : (Le r k))
+      (pi (clique : (GraphClique n G k)) (FinFunction r (Fin n))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (k : Nat) (lam (r : Nat)
+    (lam (bound : (Le r k)) (lam (clique : (GraphClique n G k))
+      (lam (i : (Fin r))
+        (app (fst clique) (finEmbed r k bound i)))))))))
+)
+
+; The restricted vertex choice remains injective.
+(def graphCliqueRestrictInjective
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (k : Nat) (pi (r : Nat)
+    (pi (bound : (Le r k)) (pi (clique : (GraphClique n G k))
+      (FinInjective r n (graphCliqueRestrictVertices n G k r bound clique))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (k : Nat) (lam (r : Nat)
+    (lam (bound : (Le r k)) (lam (clique : (GraphClique n G k))
+      (lam (i : (Fin r)) (lam (j : (Fin r))
+        (lam (same : (Eq Nat
+          (finValue n (graphCliqueRestrictVertices n G k r bound clique i))
+          (finValue n (graphCliqueRestrictVertices n G k r bound clique j))))
+          (finEmbedInjective r k bound i j
+            (app (app (fst (snd clique)) (finEmbed r k bound i))
+              (finEmbed r k bound j) same))))))))))
+)
+ )
+
+; Distinct selected indices still have adjacent images in the original clique.
+(def graphCliqueRestrictEdges
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (k : Nat) (pi (r : Nat)
+    (pi (bound : (Le r k)) (pi (clique : (GraphClique n G k))
+      (pi (i : (Fin r)) (pi (j : (Fin r))
+        (pi (different : (Not (Eq Nat (finValue r i) (finValue r j))))
+          (G (graphCliqueRestrictVertices n G k r bound clique i)
+             (graphCliqueRestrictVertices n G k r bound clique j)))))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (k : Nat) (lam (r : Nat)
+    (lam (bound : (Le r k)) (lam (clique : (GraphClique n G k))
+      (lam (i : (Fin r)) (lam (j : (Fin r)) (lam (different :
+        (Not (Eq Nat (finValue r i) (finValue r j))))
+        (app (app (app (snd (snd clique)) (finEmbed r k bound i))
+          (finEmbed r k bound j))
+          (lam (same : (Eq Nat (finValue k (finEmbed r k bound i))
+            (finValue k (finEmbed r k bound j))))
+            (different (finEmbedInjective r k bound i j same)))))))))))
+)
+)
+)
+
+
+; A clique on k vertices contains one on every size r <= k.
+(def graphCliqueRestrict
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (k : Nat) (pi (r : Nat)
+    (pi (bound : (Le r k))
+      (pi (clique : (GraphClique n G k)) (GraphClique n G r)))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (k : Nat) (lam (r : Nat)
+    (lam (bound : (Le r k)) (lam (clique : (GraphClique n G k))
+      (pair (GraphClique n G r)
+        (graphCliqueRestrictVertices n G k r bound clique)
+        (pair
+          (Sigma (injective :
+            (FinInjective r n (graphCliqueRestrictVertices n G k r bound clique)) )
+            (pi (i : (Fin r)) (pi (j : (Fin r))
+              (pi (different : (Not (Eq Nat (finValue r i) (finValue r j))))
+                (G (graphCliqueRestrictVertices n G k r bound clique i)
+                   (graphCliqueRestrictVertices n G k r bound clique j))))))
+          (graphCliqueRestrictInjective n G k r bound clique)
+          (graphCliqueRestrictEdges n G k r bound clique))))))))))
