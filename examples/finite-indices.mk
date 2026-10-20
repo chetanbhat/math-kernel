@@ -3862,6 +3862,67 @@
           (inl (Sum (Lt k p) (Sum (Lt k q) (Lt k r))) pLarge))
         (leOrGt p k))))))))
 
+; Rearrange two witnessed natural-number bounds.
+(def natAddPairRearrange
+  (pi (p : Nat) (pi (x : Nat) (pi (q : Nat) (pi (y : Nat)
+    (Eq Nat
+      (add (add p q) (add x y))
+      (add (add p x) (add q y)))))))
+  (intro (intro (intro (intro (ring)))))
+)
+
+; Componentwise bounds add to a bound on a two-part total.
+(def natAddPairLeOfComponents
+  (pi (p : Nat) (pi (q : Nat) (pi (a : Nat) (pi (b : Nat)
+    (pi (hp : (Le p a)) (pi (hq : (Le q b))
+      (Le (add p q) (add a b))))))))
+  (lam (p : Nat) (lam (q : Nat) (lam (a : Nat) (lam (b : Nat)
+    (lam (hp : (Le p a)) (lam (hq : (Le q b))
+      (pair (Le (add p q) (add a b)) (add (fst hp) (fst hq))
+        (eqTrans Nat
+          (add (add p q) (add (fst hp) (fst hq)))
+          (add (add p (fst hp)) (add q (fst hq)))
+          (add a b)
+          (natAddPairRearrange p (fst hp) q (fst hq))
+          (eqTrans Nat
+            (add (add p (fst hp)) (add q (fst hq)))
+            (add a (add q (fst hq)))
+            (add a b)
+            (congr Nat Nat
+              (lam (x : Nat) (add x (add q (fst hq))))
+              (add p (fst hp)) a (snd hp))
+            (congr Nat Nat (lam (y : Nat) (add a y))
+              (add q (fst hq)) b (snd hq))))))))))
+)
+)
+
+; If two classes total more than twice a bound, one class exceeds it.
+(def natPairPigeonhole
+  (pi (p : Nat) (pi (q : Nat) (pi (k : Nat)
+    (pi (above : (Lt (add k k) (add p q)))
+      (Sum (Lt k p) (Lt k q))))))
+  (lam (p : Nat) (lam (q : Nat) (lam (k : Nat)
+    (lam (above : (Lt (add k k) (add p q)))
+      (sumRec
+        (lam (_p : (Sum (Le p k) (Lt k p)))
+          (Sum (Lt k p) (Lt k q)))
+        (lam (pBound : (Le p k))
+          (sumRec
+            (lam (_q : (Sum (Le q k) (Lt k q)))
+              (Sum (Lt k p) (Lt k q)))
+            (lam (qBound : (Le q k))
+              (emptyRec (Sum (Lt k p) (Lt k q))
+                (leLtFalse (add p q) (add k k)
+                  (natAddPairLeOfComponents p q k k pBound qBound)
+                  above)))
+            (lam (qLarge : (Lt k q))
+              (inr (Sum (Lt k p) (Lt k q)) qLarge))
+            (leOrGt q k)))
+        (lam (pLarge : (Lt k p))
+          (inl (Sum (Lt k p) (Lt k q)) pLarge))
+        (leOrGt p k))))))
+)
+
 ; Transport a strict upper endpoint across a proved equality.
 (def ltTransportRight
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
