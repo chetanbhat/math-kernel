@@ -1283,6 +1283,10 @@ public static class SelfTest
                 Syntax.ElaborateSource(nat + "\n(check (norm_num) (Prop.And (Eq Nat 1 1) (Eq Nat 2 3)))\n"));
             ExpectFail("norm_num_rejects_false_disjunction", () =>
                 Syntax.ElaborateSource(nat + "\n(check (norm_num) (Prop.Or (Eq Nat 1 2) (Prop.Not (Eq Nat 3 3))))\n"));
+            ExpectFail("norm_num_rejects_false_implication", () =>
+                Syntax.ElaborateSource(nat + "\n(check (norm_num) (Prop.Imp (Eq Nat 1 1) (Eq Nat 2 3)))\n"));
+            ExpectFail("norm_num_rejects_false_iff", () =>
+                Syntax.ElaborateSource(nat + "\n(check (norm_num) (Prop.Iff (Eq Nat 1 1) (Eq Nat 2 3)))\n"));
             ExpectFail("auto_rejects_unproved_goal", () =>
                 Syntax.ElaborateSource("(check (auto) (Eq Nat 2 3))\n"));
             ExpectFail("strong_induction_rejects_ill_typed_step", () =>

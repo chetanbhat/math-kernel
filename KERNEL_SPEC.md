@@ -170,8 +170,9 @@ still checked by the ordinary kernel, including definitional conversion.
 The Rust and C# elaborators accept `(norm_num)` for closed Nat equalities,
 `Le`/`Lt` goals, closed Nat disequalities, `Divides` goals whose definition is
 a Sigma quotient with an equality `mul d q = n`, and constructive `Prop.And`
-and `Prop.Or` goals whose components can be certified recursively. Numeral
-expressions may use `zero`, `succ`, `add`,
+and `Prop.Or` goals, `Prop.Imp` goals by introduction, and `Prop.Iff` goals by
+checking both directions. Connective components are certified recursively.
+Numeral expressions may use `zero`, `succ`, `add`,
 `mul`, `pow`, and truncated subtraction `sub` (where `a - b` is zero when
 `b > a`), with all evaluated values bounded by 10000. Equality goals
 reduce to `rfl`; successful order goals use the previously declared

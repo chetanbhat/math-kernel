@@ -1505,6 +1505,25 @@ fn elab_norm_num_proof(
             }
             return Err("norm_num could not prove either disjunct".into());
         }
+        if let RawTerm::List(xs) = expected {
+            if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "Prop.Imp") {
+                let name = fresh_anonymous_name(expected, scope);
+                let pi = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+                    RawTerm::List(vec![RawTerm::Atom(name), RawTerm::Atom(":".into()), xs[1].clone()]),
+                    xs[2].clone()]);
+                let proof = RawTerm::List(vec![RawTerm::Atom("intro".into()), RawTerm::Atom("norm_num".into())]);
+                return elab_proof(&proof, &pi, &mut scope.clone(), &mut facts.clone());
+            }
+            if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "Prop.Iff") {
+                let atom = |name: &str| RawTerm::Atom(name.into());
+                let implication = |left: &RawTerm, right: &RawTerm| RawTerm::List(vec![atom("Prop.Imp"), left.clone(), right.clone()]);
+                let conjunction = RawTerm::List(vec![atom("Prop.And"), implication(&xs[1], &xs[2]), implication(&xs[2], &xs[1])]);
+                let branch = || atom("norm_num");
+                let split = RawTerm::List(vec![atom("split"), branch(), branch()]);
+                let proof = RawTerm::List(vec![atom("change"), conjunction, split]);
+                return elab_proof(&proof, expected, scope, facts);
+            }
+        }
         if let RawTerm::List(xs) = &normalized_expected {
             if xs.len() == 4 && matches!(&xs[0], RawTerm::Atom(h) if h == "Eq")
                 && matches!(&xs[1], RawTerm::Atom(h) if h == "Nat") {
@@ -4575,6 +4594,10 @@ mod tests {
         let false_disjunction = format!("{source}\n(check (norm_num) (Prop.Or (Eq Nat 1 2) (Prop.Not (Eq Nat 3 3))))");
         let error = elaborate_source(&false_disjunction).unwrap_err();
         assert!(error.contains("could not prove either disjunct"), "{error}");
+        let false_implication = format!("{source}\n(check (norm_num) (Prop.Imp (Eq Nat 1 1) (Eq Nat 2 3)))");
+        assert!(elaborate_source(&false_implication).is_err());
+        let false_iff = format!("{source}\n(check (norm_num) (Prop.Iff (Eq Nat 1 1) (Eq Nat 2 3)))");
+        assert!(elaborate_source(&false_iff).is_err());
         let auto_false = "(check (auto) (Eq Nat 2 3))";
         let error = elaborate_source(&auto_false).unwrap_err();
         assert!(error.contains("auto could not find a proof"), "{error}");

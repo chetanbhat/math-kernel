@@ -154,14 +154,16 @@ require("Rust bounded Nat arithmetic certificates", rust,
         '"sub" => Some(a.saturating_sub(b))',
         '"succInjective"', '"zeroNotSucc"', '"succNotZero"',
         '"norm_num disequality certificate exceeds 256 successor cancellations"',
-        '"norm_num found the order goal false', '"Prop.And"', '"Prop.Or"', '"split".into()')
+        '"norm_num found the order goal false', '"Prop.And"', '"Prop.Or"', '"Prop.Imp"', '"Prop.Iff"',
+        '"split".into()', '"intro".into()', '"pair".into()')
 require("C# bounded Nat arithmetic certificates", csharp,
         "ElabNormNumProof(RawTerm raw, RawTerm expected", "private const ulong NormNumMax = 10_000",
         "NatValue(", 'new RawTerm.Atom("leAddRight")', 'relation == "Divides"',
         'new RawTerm.Atom("mul")', 'case "sub": result = left.Value >= right.Value ? left.Value - right.Value : 0;',
         'Atom("succInjective")', 'Atom("zeroNotSucc")', 'Atom("succNotZero")',
         'norm_num disequality certificate exceeds 256 successor cancellations',
-        "norm_num found the order goal false", 'Atom("Prop.And")', 'Atom("Prop.Or")', 'Atom("split")')
+        "norm_num found the order goal false", 'Atom("Prop.And")', 'Atom("Prop.Or")',
+        'Atom("Prop.Imp")', 'Atom("Prop.Iff")', 'Atom("split")', 'Atom("intro")', 'Atom("pair")')
 require("Rust checked Nat ring certificates", rust,
         "fn elab_ring_proof(", "fn ring_normalize(", 'kind == "pow" || kind == "Pow"',
         "*n <= 64", "ring certificate exceeds its normalization budget",

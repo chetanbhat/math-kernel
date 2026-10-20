@@ -664,6 +664,8 @@
 (check (norm_num)
   (Prop.Or (Eq Nat 1 2)
     (Prop.And (Eq Nat 2 2) (Prop.Not (Eq Nat 2 3)))))
+(check (norm_num) (Prop.Imp (Eq Nat 1 2) (Eq Nat 3 3)))
+(check (norm_num) (Prop.Iff (Eq Nat 1 1) (Eq Nat 2 2)))
 (def leAntisymm
   (pi (a : Nat) (pi (b : Nat)
     (pi (ab : (app (app Le a) b))

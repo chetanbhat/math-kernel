@@ -1072,6 +1072,24 @@ public static class Syntax
             }
             throw new KernelException("norm_num could not prove either disjunct");
         }
+        if (expected is RawTerm.Seq(var implication) && implication.Length == 3 && implication[0] is RawTerm.Atom("Prop.Imp"))
+        {
+            string name = FreshAnonymousName(expected, scope);
+            RawTerm piGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
+                new RawTerm.Seq([new RawTerm.Atom(name), new RawTerm.Atom(":"), implication[1]]), implication[2]]);
+            RawTerm piProof = new RawTerm.Seq([new RawTerm.Atom("intro"), new RawTerm.Atom("norm_num")]);
+            return ElabProof(piProof, piGoal, new List<string>(scope), new List<LocalFact>(facts));
+        }
+        if (expected is RawTerm.Seq(var iff) && iff.Length == 3 && iff[0] is RawTerm.Atom("Prop.Iff"))
+        {
+            RawTerm Implication(RawTerm left, RawTerm right) => new RawTerm.Seq([new RawTerm.Atom("Prop.Imp"), left, right]);
+            RawTerm iffConjunction = new RawTerm.Seq([new RawTerm.Atom("Prop.And"),
+                Implication(iff[1], iff[2]), Implication(iff[2], iff[1])]);
+            RawTerm Branch() => new RawTerm.Atom("norm_num");
+            RawTerm iffSplit = new RawTerm.Seq([new RawTerm.Atom("split"), Branch(), Branch()]);
+            RawTerm iffProof = new RawTerm.Seq([new RawTerm.Atom("change"), iffConjunction, iffSplit]);
+            return ElabProof(iffProof, expected, scope, facts);
+        }
         if (normalizedExpected is RawTerm.Seq(var eq) && eq.Length == 4 && eq[0] is RawTerm.Atom("Eq") && eq[1] is RawTerm.Atom("Nat"))
         {
             ulong left = NatValue(eq[2]) ?? throw new KernelException("norm_num supports closed Nat expressions up to 10000");
