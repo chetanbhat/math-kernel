@@ -250,32 +250,85 @@
   (Fin (succ (succ (succ zero))))
   (finLast (succ (succ zero))))
 
+; The same edge test can be computed from the numeric color values alone.
+(def SpernerMarkedValues01
+  (pi (left : Nat) (pi (right : Nat) Prop))
+  (lam (left : Nat) (lam (right : Nat)
+    (Or
+      (And (Eq Nat left zero) (Eq Nat right (succ zero)))
+      (And (Eq Nat left (succ zero)) (Eq Nat right zero))))))
+(def spernerMarkedValuesDecision
+  (pi (left : Nat) (pi (right : Nat)
+    (Sum (SpernerMarkedValues01 left right)
+      (Not (SpernerMarkedValues01 left right)))))
+  (lam (left : Nat) (lam (right : Nat)
+    (spernerOrDecision
+      (And (Eq Nat left zero) (Eq Nat right (succ zero)))
+      (And (Eq Nat left (succ zero)) (Eq Nat right zero))
+      (spernerAndDecision
+        (Eq Nat left zero) (Eq Nat right (succ zero))
+        (eqDec left zero) (eqDec right (succ zero)))
+      (spernerAndDecision
+        (Eq Nat left (succ zero)) (Eq Nat right zero)
+        (eqDec left (succ zero)) (eqDec right zero))))))
+(def spernerValuesMarkedEdgeCount
+  (pi (first : Nat) (pi (second : Nat) (pi (third : Nat) Nat)))
+  (lam (first : Nat) (lam (second : Nat) (lam (third : Nat)
+    (add
+      (spernerIndicator
+        (SpernerMarkedValues01 first second)
+        (spernerMarkedValuesDecision first second))
+      (add
+        (spernerIndicator
+          (SpernerMarkedValues01 second third)
+          (spernerMarkedValuesDecision second third))
+        (spernerIndicator
+          (SpernerMarkedValues01 third first)
+          (spernerMarkedValuesDecision third first))))))))
+
+; Replacing each endpoint value by an equal numeral preserves the count.
+(def spernerValuesMarkedEdgeCountCongruence
+  (pi (first : Nat) (pi (second : Nat) (pi (third : Nat)
+    (pi (firstValue : Nat) (pi (secondValue : Nat) (pi (thirdValue : Nat)
+      (pi (sameFirst : (Eq Nat first firstValue))
+        (pi (sameSecond : (Eq Nat second secondValue))
+          (pi (sameThird : (Eq Nat third thirdValue))
+            (Eq Nat
+              (spernerValuesMarkedEdgeCount first second third)
+              (spernerValuesMarkedEdgeCount firstValue secondValue thirdValue)))))))))))
+  (lam (first : Nat) (lam (second : Nat) (lam (third : Nat)
+    (lam (firstValue : Nat) (lam (secondValue : Nat) (lam (thirdValue : Nat)
+      (lam (sameFirst : (Eq Nat first firstValue))
+        (lam (sameSecond : (Eq Nat second secondValue))
+          (lam (sameThird : (Eq Nat third thirdValue))
+            (eqTrans Nat
+              (spernerValuesMarkedEdgeCount first second third)
+              (spernerValuesMarkedEdgeCount firstValue second third)
+              (spernerValuesMarkedEdgeCount firstValue secondValue thirdValue)
+              (congr Nat Nat
+                (lam (value : Nat)
+                  (spernerValuesMarkedEdgeCount value second third))
+                first firstValue sameFirst)
+              (eqTrans Nat
+                (spernerValuesMarkedEdgeCount firstValue second third)
+                (spernerValuesMarkedEdgeCount firstValue secondValue third)
+                (spernerValuesMarkedEdgeCount firstValue secondValue thirdValue)
+                (congr Nat Nat
+                  (lam (value : Nat)
+                    (spernerValuesMarkedEdgeCount firstValue value third))
+                  second secondValue sameSecond)
+                (congr Nat Nat
+                  (lam (value : Nat)
+                    (spernerValuesMarkedEdgeCount firstValue secondValue value))
+                  third thirdValue sameThird)))))))))))))
+
 (def spernerTriangleMarkedEdgeCount
   (pi (labels : SpernerTriangleLabels) Nat)
   (lam (labels : SpernerTriangleLabels)
-    (add
-      (spernerIndicator
-        (SpernerMarkedEdge01
-          (app labels spernerCornerZero)
-          (app labels spernerCornerOne))
-        (spernerMarkedEdgeDecision
-          (app labels spernerCornerZero)
-          (app labels spernerCornerOne)))
-      (add
-        (spernerIndicator
-          (SpernerMarkedEdge01
-            (app labels spernerCornerOne)
-            (app labels spernerCornerTwo))
-          (spernerMarkedEdgeDecision
-            (app labels spernerCornerOne)
-            (app labels spernerCornerTwo)))
-        (spernerIndicator
-          (SpernerMarkedEdge01
-            (app labels spernerCornerTwo)
-            (app labels spernerCornerZero))
-          (spernerMarkedEdgeDecision
-            (app labels spernerCornerTwo)
-            (app labels spernerCornerZero))))))
+    (spernerValuesMarkedEdgeCount
+      (spernerColorValue (app labels spernerCornerZero))
+      (spernerColorValue (app labels spernerCornerOne))
+      (spernerColorValue (app labels spernerCornerTwo))))
 )
 
 ; The identity labeling gives a checked concrete rainbow triangle with one

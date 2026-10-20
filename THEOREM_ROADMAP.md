@@ -486,7 +486,11 @@ edge's endpoints preserves its marked status, which makes the count
 independent of how each edge is oriented in the mesh data.
 `spernerMarkedEdge01Distinct` proves that a marked edge has different colors
 at its endpoints. It derives the contradiction from equality transitivity and
-the checked fact that zero is not one.
+the checked fact that zero is not one. The count is now factored through
+`spernerValuesMarkedEdgeCount`, a function of the three numeric corner colors;
+`spernerValuesMarkedEdgeCountCongruence` proves that replacing those values by
+equal numerals preserves the count. This creates a checked bridge from the
+three-color cases to concrete edge-count calculations.
 Mesh incidence consistency, the
 boundary transition count, the interior-edge pairing argument, and the general
 parity proof of a rainbow triangle remain open.
