@@ -356,6 +356,17 @@ as a finite vertex selection. The next prerequisite is that enumeration and
 its restriction/injectivity facts so the graph induction can apply to each
 class.
 
+The graph library now defines `GraphValuePredicateSelection` for an injective
+finite selection whose vertices satisfy a natural-number predicate.
+`graphValuePredicateSelectionWeaken` proves that such a selection remains valid
+when the available vertex range grows by one: each old selected label is
+carried forward, injectivity is preserved, and predicate membership is
+transported across the finite-index weakening. The complementary append case
+is still needed to add the newly available vertex when it satisfies the
+predicate. Once these two cases are available, induction can build a selection
+of exactly the predicate count and its complement count, which is the bridge
+from `natPredicatePrefixCountsPartition` to the Ramsey neighborhood size split.
+
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
 are included in full verification. This provides substantial independent
