@@ -259,10 +259,12 @@ alone do not establish that an existing selection is preserved. To keep this
 obligation explicit without changing kernel rules, `GraphValueSelection` now
 packages a finite vertex map with a proof that equal numeric input labels give
 equal numeric output labels. `GraphValueClique` and
-`GraphValueIndependentSet` use these value-respecting selections, and empty
-and singleton value-respecting selections are checked by both kernels. The
-current graph Ramsey theorem still uses the earlier selection types; migration
-and center-extension proofs for the value-respecting interface remain ahead.
+`GraphValueIndependentSet` use these value-respecting selections. Empty and
+singleton selections are checked by both kernels, and
+`graphValueSelectionRestrict` restricts such a selection to an initial segment
+while preserving its respect proof. The current graph Ramsey theorem still
+uses the earlier selection types; migration and center-extension proofs for
+the value-respecting interface remain ahead.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

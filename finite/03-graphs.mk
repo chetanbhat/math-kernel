@@ -675,3 +675,30 @@
                             (finValue (succ zero) j)))
           (refl Nat (finValue n v))))))))
 )
+
+; Restrict a value-respecting finite vertex selection to an initial segment.
+(def graphValueSelectionRestrict
+  (pi (k : Nat) (pi (n : Nat) (pi (r : Nat)
+    (pi (bound : (Le r k))
+      (pi (selection : (GraphValueSelection k n))
+        (GraphValueSelection r n))))))
+  (lam (k : Nat) (lam (n : Nat) (lam (r : Nat)
+    (lam (bound : (Le r k)) (lam (selection : (GraphValueSelection k n))
+      (pair (GraphValueSelection r n)
+        (lam (i : (Fin r))
+          (graphValueSelectionFunction k n selection
+            (finEmbed r k bound i)))
+        (lam (i : (Fin r)) (lam (j : (Fin r))
+          (lam (same : (Eq Nat (finValue r i) (finValue r j)))
+            (graphValueSelectionRespectsValues k n selection
+              (finEmbed r k bound i) (finEmbed r k bound j)
+              (eqTrans Nat
+                (finValue k (finEmbed r k bound i))
+                (finValue r i) (finValue k (finEmbed r k bound j))
+                (finEmbedValue r k bound i)
+                (eqTrans Nat (finValue r i) (finValue r j)
+                  (finValue k (finEmbed r k bound j))
+                  same
+                  (eqSymm Nat (finValue k (finEmbed r k bound j))
+                    (finValue r j) (finEmbedValue r k bound j))))))))))))))
+)
