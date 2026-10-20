@@ -196,7 +196,9 @@ polynomial cap, and 512-level input-depth cap bound certificate construction.
 The tactic cannot add axioms or bypass checking: every proof
 still goes through ordinary elaboration and the kernel. Regression cases
 cover commutativity, distributive expansion, numeral coefficients, small
-closed powers, the power bound, and a false polynomial identity.
+closed powers, expanded cubic binomial and power-of-product identities in the
+generated arithmetic example, the power bound, and a false polynomial
+identity.
 The Rust and C# surface elaborators accept `(calc (step MID PROOF)...
 (done PROOF))`, lowering an equality chain to nested checked transitivity.
 For a binary relation, `(calc (via TRANSITIVITY)... )` accepts the same step

@@ -174,6 +174,9 @@ require("C# ring tactic regressions", csharp_tests, "ring_builds_checked_semirin
         "ring_rejects_false_polynomial_identity", "ring_keeps_large_powers_opaque")
 require("Generated arithmetic examples use the paired ring tactic",
         (ROOT / "arithmetic/05-ring-checks.mk").read_text(), " ring)" , "ringExample0", "ringExample1", "ringExample2")
+require("Generated arithmetic powers exercise polynomial normalization",
+        (ROOT / "examples/prime-factorization.mk").read_text(),
+        "ringPowerBinomialCube", "ringPowerProductCube")
 require("Rust strong-induction application sugar", rust,
         "fn elab_strong_induction_proof(", 'h == "strong_induction"',
         'let strong_name = if is_prop', '"strongInductionProp"', '"strongInduction"',

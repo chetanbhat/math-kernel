@@ -8937,3 +8937,18 @@
 (check (refl Nat (Count 3 twelveFactors 3)) (Eq Nat (Count 3 twelveFactors 3) 1))
 (check (refl Nat (Count 3 twelveFactors 5)) (Eq Nat (Count 3 twelveFactors 5) zero))
 
+; Larger power identities exercise bounded Rust/C# ring normalization.
+(def ringPowerBinomialCube
+  (pi (a : Nat) (pi (b : Nat)
+    (Eq Nat
+      (Pow (add a b) 3)
+      (add
+        (add (Pow a 3) (mul 3 (mul (Pow a 2) b)))
+        (add (mul 3 (mul a (Pow b 2))) (Pow b 3))))))
+  (intro (intro ring)))
+
+(def ringPowerProductCube
+  (pi (a : Nat) (pi (b : Nat)
+    (Eq Nat (Pow (mul a b) 3) (mul (Pow a 3) (Pow b 3)))))
+  (intro (intro ring)))
+

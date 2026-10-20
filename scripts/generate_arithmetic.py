@@ -1506,6 +1506,22 @@ def generated_sources():
     combined+='; Sources: arithmetic/*.mk. Proofs are checked by the unchanged term language.\n\n'
     combined+='; ===== 01-foundations.mk =====\n'+foundation.read_text()+'\n'
     for path,source in sources.items(): combined+='; ===== '+path.name+' =====\n'+source+'\n'
+    combined+='''; Larger power identities exercise bounded Rust/C# ring normalization.
+(def ringPowerBinomialCube
+  (pi (a : Nat) (pi (b : Nat)
+    (Eq Nat
+      (Pow (add a b) 3)
+      (add
+        (add (Pow a 3) (mul 3 (mul (Pow a 2) b)))
+        (add (mul 3 (mul a (Pow b 2))) (Pow b 3))))))
+  (intro (intro ring)))
+
+(def ringPowerProductCube
+  (pi (a : Nat) (pi (b : Nat)
+    (Eq Nat (Pow (mul a b) 3) (mul (Pow a 3) (Pow b 3)))))
+  (intro (intro ring)))
+
+'''
     sources[ROOT/'examples/prime-factorization.mk']=combined
     sources[ROOT/'tests/fixtures/prime-four.mk']=(
       '; Deliberately invalid primality certificate: 2 divides 4. The kernels must reject it.\n'
