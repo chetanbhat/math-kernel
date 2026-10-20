@@ -3352,3 +3352,44 @@
           (lam (last : (Eq Nat (finValue (succ k) i) k)) center)
           split)))))))
 )
+
+; Earlier cases preserve output-value equality from the original selection.
+(def graphValueAppendEarlierEarlier
+  (pi (k : Nat) (pi (n : Nat)
+    (pi (selection : (GraphValueSelection k n))
+      (pi (center : (Fin n)) (pi (i : (Fin (succ k)))
+        (pi (j : (Fin (succ k)))
+          (pi (earlierI :
+            (Sigma (a : (Fin k))
+              (Eq Nat (finValue k a) (finValue (succ k) i))))
+            (pi (earlierJ :
+              (Sigma (b : (Fin k))
+                (Eq Nat (finValue k b) (finValue (succ k) j))))
+              (pi (same : (Eq Nat (finValue (succ k) i)
+                                      (finValue (succ k) j)))
+                (Eq Nat
+                  (finValue n (app (graphValueSelectionFunction k n selection)
+                    (fst earlierI)))
+                  (finValue n (app (graphValueSelectionFunction k n selection)
+                    (fst earlierJ)))))))))))))
+  (lam (k : Nat) (lam (n : Nat) (lam (selection : (GraphValueSelection k n))
+    (lam (center : (Fin n)) (lam (i : (Fin (succ k)))
+      (lam (j : (Fin (succ k))) (lam (earlierI :
+        (Sigma (a : (Fin k))
+          (Eq Nat (finValue k a) (finValue (succ k) i))))
+        (lam (earlierJ :
+          (Sigma (b : (Fin k))
+            (Eq Nat (finValue k b) (finValue (succ k) j))))
+          (lam (same : (Eq Nat (finValue (succ k) i)
+                                  (finValue (succ k) j)))
+            (graphValueSelectionRespectsValues k n selection
+              (fst earlierI) (fst earlierJ)
+              (eqTrans Nat (finValue k (fst earlierI))
+                (finValue (succ k) i) (finValue k (fst earlierJ))
+                (snd earlierI)
+                (eqTrans Nat (finValue (succ k) i)
+                  (finValue (succ k) j) (finValue k (fst earlierJ))
+                  same
+                  (eqSymm Nat (finValue k (fst earlierJ))
+                    (finValue (succ k) j) (snd earlierJ))))))))))))))
+)

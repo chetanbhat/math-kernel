@@ -264,8 +264,10 @@ singleton selections are checked by both kernels, and
 `graphValueSelectionRestrict` restricts such a selection to an initial segment
 while preserving its respect proof. `GraphAppendSplit` and
 `graphAppendVertexFromSplit` now define the raw finite-index operation that
-chooses an earlier vertex or the new center. The value-respect proof for that
-operation remains to be packaged. The current graph Ramsey theorem still uses
+chooses an earlier vertex or the new center. `graphValueAppendEarlierEarlier`
+proves that when both inputs select earlier vertices, the output labels remain
+equal whenever the enlarged input labels are equal. The mixed earlier/final
+cases and final/final case are still needed to package the complete value-respect proof. The current graph Ramsey theorem still uses
 the earlier selection types; migration and center-extension proofs for the
 value-respecting interface remain ahead.
 
