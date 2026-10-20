@@ -253,6 +253,14 @@ selected vertex belongs to the relevant neighborhood. This membership evidence
 is necessary because a singleton selection has no distinct pair from which to
 infer membership. The Ramsey induction still needs to construct and propagate
 these subset witnesses, then extend the appropriate witness by the center.
+There is an additional finite-index obstacle: `FinFunction k A` currently
+accepts an entire proof-carrying `Fin k` value, and `finSuccSplit` may produce
+a new index with the same numeric value but different bound evidence. A
+function can in principle distinguish those inputs in this intensional core,
+so the split alone does not prove that an existing selection is preserved.
+Before center extension, the finite layer needs either a checked extensionality
+theorem for `Fin`, or a canonical value-based representation for finite
+functions; this also affects how graph vertex selections are modeled.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
