@@ -154,14 +154,14 @@ require("Rust bounded Nat arithmetic certificates", rust,
         '"sub" => Some(a.saturating_sub(b))',
         '"succInjective"', '"zeroNotSucc"', '"succNotZero"',
         '"norm_num disequality certificate exceeds 256 successor cancellations"',
-        '"norm_num found the order goal false')
+        '"norm_num found the order goal false', '"Prop.And"', '"Prop.Or"', '"split".into()')
 require("C# bounded Nat arithmetic certificates", csharp,
         "ElabNormNumProof(RawTerm raw, RawTerm expected", "private const ulong NormNumMax = 10_000",
         "NatValue(", 'new RawTerm.Atom("leAddRight")', 'relation == "Divides"',
         'new RawTerm.Atom("mul")', 'case "sub": result = left.Value >= right.Value ? left.Value - right.Value : 0;',
         'Atom("succInjective")', 'Atom("zeroNotSucc")', 'Atom("succNotZero")',
         'norm_num disequality certificate exceeds 256 successor cancellations',
-        "norm_num found the order goal false")
+        "norm_num found the order goal false", 'Atom("Prop.And")', 'Atom("Prop.Or")', 'Atom("split")')
 require("Rust checked Nat ring certificates", rust,
         "fn elab_ring_proof(", "fn ring_normalize(", 'kind == "pow" || kind == "Pow"',
         "*n <= 64", "ring certificate exceeds its normalization budget",
@@ -579,5 +579,5 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
 
-print("Proof-sugar guard passed: Rust/C# goal-directed and local Nat induction including strong induction, constructive by-cases and by-contradiction over explicit decisions, context-aware assumption/contradiction/apply/auto search, goal and hypothesis simp/rewrite, bounded dependent apply search, Nat/Sum/Unit/equality elimination, equality and relational calc, bounded closed-Nat norm_num equality/order/disequality/divisibility certificates and Nat polynomial ring certificates, have, specialize, obtain, change, Sigma construction, and capture-aware rewriting are covered by regressions.")
+print("Proof-sugar guard passed: Rust/C# goal-directed and local Nat induction including strong induction, constructive by-cases and by-contradiction over explicit decisions, context-aware assumption/contradiction/apply/auto search, goal and hypothesis simp/rewrite, bounded dependent apply search, Nat/Sum/Unit/equality elimination, equality and relational calc, bounded closed-Nat norm_num equality/order/disequality/divisibility and constructive connective certificates, Nat polynomial ring certificates, have, specialize, obtain, change, Sigma construction, and capture-aware rewriting are covered by regressions.")
 print("This source guard and shared examples are regression evidence, not a proof of arbitrary parser refinement.")

@@ -1489,6 +1489,22 @@ fn elab_norm_num_proof(
                     RawTerm::Atom("Empty".into())]),
             _ => expected.clone(),
         };
+        if matches!(expected, RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "Prop.And")) {
+            let atom = |name: &str| RawTerm::Atom(name.into());
+            let child = atom("norm_num");
+            let proof = RawTerm::List(vec![atom("split"), child.clone(), child]);
+            return elab_proof(&proof, expected, scope, facts);
+        }
+        if matches!(expected, RawTerm::List(xs) if xs.len() == 3 && matches!(&xs[0], RawTerm::Atom(h) if h == "Prop.Or")) {
+            let atom = |name: &str| RawTerm::Atom(name.into());
+            for side in ["left", "right"] {
+                let proof = RawTerm::List(vec![atom(side), atom("norm_num")]);
+                if let Ok(proof) = elab_proof(&proof, expected, &mut scope.clone(), &mut facts.clone()) {
+                    return Ok(proof);
+                }
+            }
+            return Err("norm_num could not prove either disjunct".into());
+        }
         if let RawTerm::List(xs) = &normalized_expected {
             if xs.len() == 4 && matches!(&xs[0], RawTerm::Atom(h) if h == "Eq")
                 && matches!(&xs[1], RawTerm::Atom(h) if h == "Nat") {
@@ -4554,6 +4570,11 @@ mod tests {
         let equal_disequality = format!("{source}\n(check (norm_num) (pi (h : (Eq Nat 3 3)) Empty))");
         let error = elaborate_source(&equal_disequality).unwrap_err();
         assert!(error.contains("found equal Nat values"), "{error}");
+        let false_conjunction = format!("{source}\n(check (norm_num) (Prop.And (Eq Nat 1 1) (Eq Nat 2 3)))");
+        assert!(elaborate_source(&false_conjunction).is_err());
+        let false_disjunction = format!("{source}\n(check (norm_num) (Prop.Or (Eq Nat 1 2) (Prop.Not (Eq Nat 3 3))))");
+        let error = elaborate_source(&false_disjunction).unwrap_err();
+        assert!(error.contains("could not prove either disjunct"), "{error}");
         let auto_false = "(check (auto) (Eq Nat 2 3))";
         let error = elaborate_source(&auto_false).unwrap_err();
         assert!(error.contains("auto could not find a proof"), "{error}");

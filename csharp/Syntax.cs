@@ -1060,6 +1060,18 @@ public static class Syntax
             ? new RawTerm.Seq([new RawTerm.Atom("pi"),
                 new RawTerm.Seq([new RawTerm.Atom("_not"), new RawTerm.Atom(":"), not[1]]), new RawTerm.Atom("Empty")])
             : expected;
+        if (expected is RawTerm.Seq(var conjunction) && conjunction.Length == 3 && conjunction[0] is RawTerm.Atom("Prop.And"))
+            return ElabProof(new RawTerm.Seq([new RawTerm.Atom("split"), new RawTerm.Atom("norm_num"), new RawTerm.Atom("norm_num")]), expected, scope, facts);
+        if (expected is RawTerm.Seq(var disjunction) && disjunction.Length == 3 && disjunction[0] is RawTerm.Atom("Prop.Or"))
+        {
+            foreach (string side in new[] { "left", "right" })
+            {
+                try { return ElabProof(new RawTerm.Seq([new RawTerm.Atom(side), new RawTerm.Atom("norm_num")]),
+                    expected, new List<string>(scope), new List<LocalFact>(facts)); }
+                catch (KernelException) { }
+            }
+            throw new KernelException("norm_num could not prove either disjunct");
+        }
         if (normalizedExpected is RawTerm.Seq(var eq) && eq.Length == 4 && eq[0] is RawTerm.Atom("Eq") && eq[1] is RawTerm.Atom("Nat"))
         {
             ulong left = NatValue(eq[2]) ?? throw new KernelException("norm_num supports closed Nat expressions up to 10000");

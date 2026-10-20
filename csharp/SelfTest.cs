@@ -1279,6 +1279,10 @@ public static class SelfTest
                 Syntax.ElaborateSource(nat + "\n(check (norm_num) (app (app Divides 5) 12))\n"));
             ExpectFail("norm_num_rejects_false_disequality", () =>
                 Syntax.ElaborateSource(nat + "\n(check (norm_num) (pi (h : (Eq Nat 3 3)) Empty))\n"));
+            ExpectFail("norm_num_rejects_false_conjunction", () =>
+                Syntax.ElaborateSource(nat + "\n(check (norm_num) (Prop.And (Eq Nat 1 1) (Eq Nat 2 3)))\n"));
+            ExpectFail("norm_num_rejects_false_disjunction", () =>
+                Syntax.ElaborateSource(nat + "\n(check (norm_num) (Prop.Or (Eq Nat 1 2) (Prop.Not (Eq Nat 3 3))))\n"));
             ExpectFail("auto_rejects_unproved_goal", () =>
                 Syntax.ElaborateSource("(check (auto) (Eq Nat 2 3))\n"));
             ExpectFail("strong_induction_rejects_ill_typed_step", () =>

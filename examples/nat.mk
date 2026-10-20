@@ -659,6 +659,11 @@
 (check (norm_num) (app (app Divides 0) 0))
 (check (norm_num)
   (app (app Le (app (app add 2) 3)) (app (app mul 4) 2)))
+(check (norm_num)
+  (Prop.And (Eq Nat 1 1) (Prop.Not (Eq Nat 2 3))))
+(check (norm_num)
+  (Prop.Or (Eq Nat 1 2)
+    (Prop.And (Eq Nat 2 2) (Prop.Not (Eq Nat 2 3)))))
 (def leAntisymm
   (pi (a : Nat) (pi (b : Nat)
     (pi (ab : (app (app Le a) b))
