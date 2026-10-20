@@ -10076,6 +10076,139 @@
                   (onSide position))))))))))
 )
 
+; Corner side incidences plus the endpoint value equations fix the path labels.
+(def spernerBoundaryPathCornerEndpointLabels
+  (pi (vertexCount : Nat) (pi (pathLength : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (boundary : (SpernerBoundaryIncidence vertexCount))
+        (pi (proper : (SpernerProperBoundaryLabeling vertexCount labels boundary))
+          (pi (vertices : (pi (position : Nat) (Fin vertexCount)))
+            (pi (start : (Fin vertexCount)) (pi (finish : (Fin vertexCount))
+              (pi (endpointLaw : (SpernerBoundaryPathEndpointLaw
+                vertexCount pathLength vertices start finish))
+                (pi (startOnSideOne : (boundary start spernerCornerOne))
+                  (pi (startOnSideTwo : (boundary start spernerCornerTwo))
+                    (pi (finishOnSideZero : (boundary finish spernerCornerZero))
+                      (pi (finishOnSideTwo : (boundary finish spernerCornerTwo))
+                        (And
+                          (Eq Nat
+                            (spernerColorValue
+                              (app labels (finValue vertexCount (vertices zero))))
+                            zero)
+                          (Eq Nat
+                            (spernerColorValue
+                              (app labels (finValue vertexCount (vertices pathLength))))
+                            (succ zero))))))))))))))))
+  (lam (vertexCount : Nat) (lam (pathLength : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (boundary : (SpernerBoundaryIncidence vertexCount))
+        (lam (proper : (SpernerProperBoundaryLabeling vertexCount labels boundary))
+          (lam (vertices : (pi (position : Nat) (Fin vertexCount)))
+            (lam (start : (Fin vertexCount)) (lam (finish : (Fin vertexCount))
+              (lam (endpointLaw : (SpernerBoundaryPathEndpointLaw
+                vertexCount pathLength vertices start finish))
+                (lam (startOnSideOne : (boundary start spernerCornerOne))
+                  (lam (startOnSideTwo : (boundary start spernerCornerTwo))
+                    (lam (finishOnSideZero : (boundary finish spernerCornerZero))
+                      (lam (finishOnSideTwo : (boundary finish spernerCornerTwo))
+                        (pair
+                          (And
+                            (Eq Nat
+                              (spernerColorValue
+                                (app labels (finValue vertexCount (vertices zero))))
+                              zero)
+                            (Eq Nat
+                              (spernerColorValue
+                                (app labels (finValue vertexCount (vertices pathLength))))
+                              (succ zero)))
+                          (eqTrans Nat
+                            (spernerColorValue
+                              (app labels (finValue vertexCount (vertices zero))))
+                            (spernerColorValue (app labels (finValue vertexCount start)))
+                            zero
+                            (spernerVertexLabelsRespectValue vertexCount labels
+                              (vertices zero) start (fst endpointLaw))
+                            (spernerBoundaryCornerZeroHasColorZero vertexCount
+                              labels boundary proper start startOnSideOne startOnSideTwo))
+                          (eqTrans Nat
+                            (spernerColorValue
+                              (app labels (finValue vertexCount (vertices pathLength))))
+                            (spernerColorValue (app labels (finValue vertexCount finish)))
+                            (succ zero)
+                            (spernerVertexLabelsRespectValue vertexCount labels
+                              (vertices pathLength) finish (snd endpointLaw))
+                            (spernerBoundaryCornerOneHasColorOne vertexCount
+                              labels boundary proper finish finishOnSideZero finishOnSideTwo))))))))))))))))
+)
+
+(def SpernerBoundaryPathColorSequence
+  (pi (vertexCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (vertices : (pi (position : Nat) (Fin vertexCount)))
+        (pi (position : Nat) Nat))))
+  (lam (vertexCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (vertices : (pi (position : Nat) (Fin vertexCount)))
+        (lam (position : Nat)
+          (spernerColorValue
+            (app labels (finValue vertexCount (vertices position))))))))
+)
+
+; The boundary side's proper labels and corner incidences yield odd parity.
+(def spernerBoundaryPathHasOddTransitionParity
+  (pi (vertexCount : Nat) (pi (pathLength : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (boundary : (SpernerBoundaryIncidence vertexCount))
+        (pi (proper : (SpernerProperBoundaryLabeling vertexCount labels boundary))
+          (pi (vertices : (pi (position : Nat) (Fin vertexCount)))
+            (pi (onSide : (SpernerBoundaryPathVertexLaw vertexCount pathLength
+              vertices boundary spernerCornerTwo))
+              (pi (start : (Fin vertexCount)) (pi (finish : (Fin vertexCount))
+                (pi (endpointLaw : (SpernerBoundaryPathEndpointLaw
+                  vertexCount pathLength vertices start finish))
+                  (pi (startOnSideOne : (boundary start spernerCornerOne))
+                    (pi (startOnSideTwo : (boundary start spernerCornerTwo))
+                      (pi (finishOnSideZero : (boundary finish spernerCornerZero))
+                        (pi (finishOnSideTwo : (boundary finish spernerCornerTwo))
+                          (Eq Nat
+                            (SpernerBinaryTransitionParity
+                              (SpernerBoundaryPathColorSequence
+                                vertexCount labels vertices)
+                              pathLength)
+                            (succ zero))))))))))))))))
+  (lam (vertexCount : Nat) (lam (pathLength : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (boundary : (SpernerBoundaryIncidence vertexCount))
+        (lam (proper : (SpernerProperBoundaryLabeling vertexCount labels boundary))
+          (lam (vertices : (pi (position : Nat) (Fin vertexCount)))
+            (lam (onSide : (SpernerBoundaryPathVertexLaw vertexCount pathLength
+              vertices boundary spernerCornerTwo))
+              (lam (start : (Fin vertexCount)) (lam (finish : (Fin vertexCount))
+                (lam (endpointLaw : (SpernerBoundaryPathEndpointLaw
+                  vertexCount pathLength vertices start finish))
+                  (lam (startOnSideOne : (boundary start spernerCornerOne))
+                    (lam (startOnSideTwo : (boundary start spernerCornerTwo))
+                      (lam (finishOnSideZero : (boundary finish spernerCornerZero))
+                        (lam (finishOnSideTwo : (boundary finish spernerCornerTwo))
+                          (spernerBinaryPathTransitionParityIsOdd
+                            (SpernerBoundaryPathColorSequence
+                              vertexCount labels vertices)
+                            pathLength
+                            (spernerBoundaryPathHasBinaryLabels
+                              vertexCount pathLength labels boundary proper
+                              vertices onSide)
+                            (fst (spernerBoundaryPathCornerEndpointLabels
+                              vertexCount pathLength labels boundary proper
+                              vertices start finish endpointLaw
+                              startOnSideOne startOnSideTwo
+                              finishOnSideZero finishOnSideTwo))
+                            (snd (spernerBoundaryPathCornerEndpointLabels
+                              vertexCount pathLength labels boundary proper
+                              vertices start finish endpointLaw
+                              startOnSideOne startOnSideTwo
+                              finishOnSideZero finishOnSideTwo)))))))))))))))))
+)
+
 ; Each triangle side must connect the corresponding pair of triangle corners.
 (def SpernerTriangleEdgeConsistency
   (pi (vertexCount : Nat) (pi (triangleCount : Nat) (pi (edgeCount : Nat)

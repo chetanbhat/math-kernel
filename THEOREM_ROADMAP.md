@@ -576,9 +576,14 @@ flipping that state. This is a checked parity-state argument, rather than a
 separately defined numeric transition count. The new
 `spernerBoundaryPathHasBinaryLabels` derives the pointwise binary condition
 from proper labeling and the path's side-membership law, for every listed
-path vertex. The endpoint colors are still assumptions: the next step is to
-derive them from the corner incidences and path endpoints, then connect this
-path parity state to the global mesh incidence count.
+path vertex. `spernerBoundaryPathCornerEndpointLabels` derives the first and
+last path colors from the endpoint value equations and the two adjacent side
+incidences at each corner. The combined theorem
+`spernerBoundaryPathHasOddTransitionParity` now proves the side's parity state
+directly from those binary-label and endpoint contracts. It still takes a
+boundary path and its corner side incidences as inputs; these have not yet
+been constructed from the mesh edge list. The global step that relates the
+odd boundary contribution to the total marked-edge count also remains.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
