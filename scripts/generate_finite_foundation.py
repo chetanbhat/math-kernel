@@ -16,6 +16,7 @@ SOURCES = [
     ROOT / "finite/01-indices.mk",
     ROOT / "finite/02-pigeonhole.mk",
     ROOT / "finite/03-graphs.mk",
+    ROOT / "finite/04-sperner.mk",
 ]
 OUTPUT = ROOT / "examples/finite-indices.mk"
 
