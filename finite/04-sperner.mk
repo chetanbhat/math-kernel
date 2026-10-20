@@ -2438,6 +2438,71 @@
             count)))))
 )
 
+(def spernerFiniteSumCongruenceBelowCount
+  (pi (left : (pi (index : Nat) Nat))
+    (pi (right : (pi (index : Nat) Nat))
+      (pi (count : Nat)
+        (pi (sameBelowCount :
+          (pi (index : Nat)
+            (pi (belowCount : (Lt index count))
+              (Eq Nat (left index) (right index)))))
+          (Eq Nat (SpernerFiniteSum left count)
+            (SpernerFiniteSum right count))))))
+  (lam (left : (pi (index : Nat) Nat))
+    (lam (right : (pi (index : Nat) Nat))
+      (lam (count : Nat)
+        (lam (sameBelowCount :
+          (pi (index : Nat)
+            (pi (belowCount : (Lt index count))
+              (Eq Nat (left index) (right index)))))
+          ((natRec
+          (lam (length : Nat)
+            (pi (sameBelowLength :
+              (pi (index : Nat)
+                (pi (belowLength : (Lt index length))
+                  (Eq Nat (left index) (right index)))))
+              (Eq Nat (SpernerFiniteSum left length)
+                (SpernerFiniteSum right length))))
+          (lam (_ :
+            (pi (index : Nat)
+              (pi (belowZero : (Lt index zero))
+                (Eq Nat (left index) (right index)))))
+            (refl Nat zero))
+          (lam (length : Nat)
+            (lam (previous :
+              (pi (sameBelowLength :
+                (pi (index : Nat)
+                  (pi (belowLength : (Lt index length))
+                    (Eq Nat (left index) (right index)))))
+                (Eq Nat (SpernerFiniteSum left length)
+                  (SpernerFiniteSum right length))))
+              (lam (sameBelowNext :
+                (pi (index : Nat)
+                  (pi (belowNext : (Lt index (succ length)))
+                    (Eq Nat (left index) (right index)))))
+                (eqTrans Nat
+                  (add (SpernerFiniteSum left length) (left length))
+                  (add (SpernerFiniteSum right length) (left length))
+                  (add (SpernerFiniteSum right length) (right length))
+                  (addCongLeft
+                    (SpernerFiniteSum left length)
+                    (SpernerFiniteSum right length)
+                    (left length)
+                    (previous
+                      (lam (index : Nat)
+                        (lam (belowLength : (Lt index length))
+                          (sameBelowNext index
+                            (leTrans (succ index) length (succ length)
+                              belowLength (leSelfSucc length)))))))
+                  (addCongRight
+                    (left length) (right length)
+                    (SpernerFiniteSum right length)
+                    (sameBelowNext length
+                      (leRefl (succ length))))))))
+          count)
+          sameBelowCount)))))
+)
+
 (def spernerIdentityTriangleRainbow
   (SpernerRainbow spernerIdentityTriangleLabels)
   (spernerTriangleCountOneImpliesDistinctValues
@@ -3524,6 +3589,120 @@
                           (binaryPrefix
                             (succ (finValue pathLength position))
                             (finBelow pathLength position))))))))))))))))
+)
+
+(def SpernerBoundaryPathMarkedEdgeSequence
+  (pi (vertexCount : Nat) (pi (edgeCount : Nat)
+    (pi (labels : (SpernerVertexLabeling vertexCount))
+      (pi (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+        (pi (edges : (pi (position : Nat) (Fin edgeCount)))
+          (pi (position : Nat) Nat))))))
+  (lam (vertexCount : Nat) (lam (edgeCount : Nat)
+    (lam (labels : (SpernerVertexLabeling vertexCount))
+      (lam (endpoints : (SpernerEdgeEndpointSystem edgeCount vertexCount))
+        (lam (edges : (pi (position : Nat) (Fin edgeCount)))
+          (lam (position : Nat)
+            (SpernerMarkedIndicator
+              (SpernerVertexColorValue vertexCount labels
+                (app (endpoints (edges position)) spernerEndpointZero))
+              (SpernerVertexColorValue vertexCount labels
+                (app (endpoints (edges position)) spernerEndpointOne)))))))))
+)
+
+(def spernerBoundaryPathMarkedEdgeSumEqualsTransitionCount
+  (pi (vertexCount : Nat) (pi (edgeCount : Nat) (pi (triangleCount : Nat)
+    (pi (pathLength : Nat)
+      (pi (labels : (SpernerVertexLabeling vertexCount))
+        (pi (triangleEdges :
+          (SpernerTriangleEdgeSystem triangleCount edgeCount))
+          (pi (endpoints :
+            (SpernerEdgeEndpointSystem edgeCount vertexCount))
+            (pi (vertices : (pi (position : Nat) (Fin vertexCount)))
+              (pi (edges : (pi (position : Nat) (Fin edgeCount)))
+                (pi (edgeLaw : (SpernerBoundaryPathEdgeLaw triangleCount
+                  edgeCount vertexCount pathLength triangleEdges endpoints
+                  vertices edges))
+                  (pi (binaryPrefix :
+                    (SpernerBinaryPrefix
+                      (SpernerBoundaryPathColorSequence
+                        vertexCount labels vertices)
+                      pathLength))
+                    (Eq Nat
+                      (SpernerFiniteSum
+                        (SpernerBoundaryPathMarkedEdgeSequence
+                          vertexCount edgeCount labels endpoints edges)
+                        pathLength)
+                      (SpernerTransitionCount
+                        (SpernerBoundaryPathColorSequence
+                          vertexCount labels vertices)
+                        pathLength)))))))))))))
+  (lam (vertexCount : Nat) (lam (edgeCount : Nat) (lam (triangleCount : Nat)
+    (lam (pathLength : Nat)
+      (lam (labels : (SpernerVertexLabeling vertexCount))
+        (lam (triangleEdges :
+          (SpernerTriangleEdgeSystem triangleCount edgeCount))
+          (lam (endpoints :
+            (SpernerEdgeEndpointSystem edgeCount vertexCount))
+            (lam (vertices : (pi (position : Nat) (Fin vertexCount)))
+              (lam (edges : (pi (position : Nat) (Fin edgeCount)))
+                (lam (edgeLaw : (SpernerBoundaryPathEdgeLaw triangleCount
+                  edgeCount vertexCount pathLength triangleEdges endpoints
+                  vertices edges))
+                  (lam (binaryPrefix :
+                    (SpernerBinaryPrefix
+                      (SpernerBoundaryPathColorSequence
+                        vertexCount labels vertices)
+                      pathLength))
+                    (eqTrans Nat
+                      (SpernerFiniteSum
+                        (SpernerBoundaryPathMarkedEdgeSequence
+                          vertexCount edgeCount labels endpoints edges)
+                        pathLength)
+                      (SpernerFiniteSum
+                        (lam (position : Nat)
+                          (spernerTransitionIndicator
+                            (SpernerBoundaryPathColorSequence
+                              vertexCount labels vertices position)
+                            (SpernerBoundaryPathColorSequence
+                              vertexCount labels vertices (succ position))
+                            (eqDec
+                              (SpernerBoundaryPathColorSequence
+                                vertexCount labels vertices position)
+                              (SpernerBoundaryPathColorSequence
+                                vertexCount labels vertices (succ position)))))
+                        pathLength)
+                      (SpernerTransitionCount
+                        (SpernerBoundaryPathColorSequence
+                          vertexCount labels vertices)
+                        pathLength)
+                      (spernerFiniteSumCongruenceBelowCount
+                        (SpernerBoundaryPathMarkedEdgeSequence
+                          vertexCount edgeCount labels endpoints edges)
+                        (lam (position : Nat)
+                          (spernerTransitionIndicator
+                            (SpernerBoundaryPathColorSequence
+                              vertexCount labels vertices position)
+                            (SpernerBoundaryPathColorSequence
+                              vertexCount labels vertices (succ position))
+                            (eqDec
+                              (SpernerBoundaryPathColorSequence
+                                vertexCount labels vertices position)
+                              (SpernerBoundaryPathColorSequence
+                                vertexCount labels vertices (succ position)))))
+                        pathLength
+                        (lam (position : Nat)
+                          (lam (below : (Lt position pathLength))
+                            (spernerBoundaryPathEdgeMatchesTransitionIndicator
+                              vertexCount edgeCount triangleCount pathLength
+                              labels triangleEdges endpoints vertices edges
+                              edgeLaw binaryPrefix
+                              (finIntro pathLength position below)))))
+                      (refl Nat
+                        (SpernerTransitionCount
+                          (SpernerBoundaryPathColorSequence
+                            vertexCount labels vertices)
+                          pathLength)))))))))))))
+)
 )
 
 (def spernerSharedEdgeSidesHaveSameIndicator

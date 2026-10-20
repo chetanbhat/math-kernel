@@ -648,10 +648,14 @@ and corner conditions. `spernerMarkedIndicatorEqualsTransitionForBinaryValues`
 proves that for two binary labels, a marked edge contributes exactly when the
 labels differ. `spernerBoundaryPathEdgeMatchesTransitionIndicator` combines
 that local fact with the edge-endpoint law and finite-prefix labels at every
-listed path edge. `spernerFiniteSumCongruence` is available to sum pointwise
-equal sequences. The next step is to sum this per-edge equality and connect the
-boundary total to triangle-side incidences; the general Sperner theorem is
-still not proved.
+listed path edge. `spernerFiniteSumCongruence` sums pointwise-equal sequences, and
+`spernerFiniteSumCongruenceBelowCount` needs equality only at indices below the
+finite bound. `SpernerBoundaryPathMarkedEdgeSequence` records the marked-edge
+indicator for each path position, and
+`spernerBoundaryPathMarkedEdgeSumEqualsTransitionCount` proves that its finite
+sum equals the numeric transition count. Thus the boundary marked-edge total
+is now known to be odd. The next step is to connect this boundary total to
+triangle-side incidences; the general Sperner theorem is still not proved.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
