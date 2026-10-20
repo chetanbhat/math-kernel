@@ -1558,8 +1558,8 @@ fn elab_omega_proof(
             if !additive_candidates.contains(from) { additive_candidates.push(from.clone()); }
             if !additive_candidates.contains(to) { additive_candidates.push(to.clone()); }
         }
-        let mut successor_nodes = additive_candidates.clone();
-        let successor_edge_limit = if successor_nodes.len() <= 130 { 1024 } else { 0 };
+        let mut generated_nodes = additive_candidates.clone();
+        let successor_edge_limit = if generated_nodes.len() <= 130 { 1024 } else { 0 };
         for edge_index in 0..base_edge_count {
             if edges.len() >= successor_edge_limit { break; }
             let (from, to, proof_name, _) = edges[edge_index].clone();
@@ -1579,16 +1579,52 @@ fn elab_omega_proof(
             for _ in 0..depth {
                 let lifted_from = RawTerm::List(vec![atom("succ"), previous_from.clone()]);
                 let lifted_to = RawTerm::List(vec![atom("succ"), previous_to.clone()]);
-                let needed = usize::from(!successor_nodes.contains(&lifted_from))
-                    + usize::from(!successor_nodes.contains(&lifted_to));
-                if successor_nodes.len() + needed > 130 { break; }
+                let needed = usize::from(!generated_nodes.contains(&lifted_from))
+                    + usize::from(!generated_nodes.contains(&lifted_to));
+                if generated_nodes.len() + needed > 130 { break; }
                 let proof = [previous_from.clone(), previous_to.clone(), previous_proof]
                     .into_iter().fold(atom("leSucc"), app);
                 edges.push((lifted_from.clone(), lifted_to.clone(), None, Some(proof.clone())));
-                if !successor_nodes.contains(&lifted_from) { successor_nodes.push(lifted_from.clone()); }
-                if !successor_nodes.contains(&lifted_to) { successor_nodes.push(lifted_to.clone()); }
+                if !generated_nodes.contains(&lifted_from) { generated_nodes.push(lifted_from.clone()); }
+                if !generated_nodes.contains(&lifted_to) { generated_nodes.push(lifted_to.clone()); }
                 previous_from = lifted_from;
                 previous_to = lifted_to;
+                previous_proof = proof;
+            }
+        }
+        let predecessor = |term: &RawTerm| match term {
+            RawTerm::List(items) if items.len() == 2 && items[0] == atom("succ") => Some(items[1].clone()),
+            _ => None,
+        };
+        for edge_index in 0..base_edge_count {
+            if edges.len() >= 1024 { break; }
+            let (from, to, proof_name, _) = edges[edge_index].clone();
+            let Some(proof_name) = proof_name else { continue; };
+            let mut probe_from = from.clone();
+            let mut probe_to = to.clone();
+            let mut depth = 0;
+            for layer in 1..=8 {
+                let (Some(next_from), Some(next_to)) = (predecessor(&probe_from), predecessor(&probe_to)) else { break; };
+                probe_from = next_from;
+                probe_to = next_to;
+                if additive_candidates.contains(&probe_from) && additive_candidates.contains(&probe_to) { depth = layer; }
+            }
+            let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+            let mut previous_from = from;
+            let mut previous_to = to;
+            let mut previous_proof = atom(&proof_name);
+            for _ in 0..depth {
+                let (Some(pred_from), Some(pred_to)) = (predecessor(&previous_from), predecessor(&previous_to)) else { break; };
+                let needed = usize::from(!generated_nodes.contains(&pred_from))
+                    + usize::from(!generated_nodes.contains(&pred_to));
+                if generated_nodes.len() + needed > 130 { break; }
+                let proof = [pred_from.clone(), pred_to.clone(), previous_proof]
+                    .into_iter().fold(atom("lePred"), app);
+                edges.push((pred_from.clone(), pred_to.clone(), None, Some(proof.clone())));
+                if !generated_nodes.contains(&pred_from) { generated_nodes.push(pred_from.clone()); }
+                if !generated_nodes.contains(&pred_to) { generated_nodes.push(pred_to.clone()); }
+                previous_from = pred_from;
+                previous_to = pred_to;
                 previous_proof = proof;
             }
         }
@@ -4955,6 +4991,8 @@ mod tests {
         assert!(elaborate_source(&false_zero_reverse).is_err());
         let false_successor_reverse = format!("{source}\n(check (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (h : (app (app Le a) b)) (app (app Le (succ b)) (succ a)))))");
         assert!(elaborate_source(&false_successor_reverse).is_err());
+        let false_predecessor_reverse = format!("{source}\n(check (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (h : (app (app Le (succ a)) (succ b))) (app (app Le b) a)))))");
+        assert!(elaborate_source(&false_predecessor_reverse).is_err());
     }
 
     #[test]

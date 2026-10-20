@@ -195,7 +195,8 @@ It can introduce `Le a (add a k)` and `Le a (add k a)` with the checked
 `Lt` goals directly. It derives zero lower-bound edges through the checked
 `zeroLe` theorem for graph endpoints. It also lifts visible order facts through
 up to eight successor layers with the checked `leSucc` theorem when matching
-endpoints occur in the goal or context.
+endpoints occur in the goal or context, and cancels matching successor layers
+with checked `lePred` applications. Both directions are bounded to eight layers.
 Numeric edges are introduced as local propositions proved by `norm_num`, and
 the path is composed with checked `leTrans` applications. The graph is bounded
 to 130 vertices and 4096 edges. This is a bounded fragment of

@@ -1176,6 +1176,15 @@
             (symm (apply addSuccLeft a k))
             hk)
           (exists k (succInjective (app (app add a) k) b heq)))))))))
+; `omega` cancels matching successor layers with checked `lePred` applications.
+(check (intro (intro (intro omega)))
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (h : (app (app Le (succ a)) (succ b)))
+      (app (app Le a) b)))))
+(check (intro (intro (intro omega)))
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (h : (app (app Le (succ (succ a))) (succ (succ b))))
+      (app (app Le a) b)))))
 (def notSuccLeZero
   (pi (a : Nat) (pi (h : (app (app Le (succ a)) zero)) Empty))
   (intro (intro

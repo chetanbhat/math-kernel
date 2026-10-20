@@ -1125,7 +1125,7 @@ public static class Syntax
             if (!additiveCandidates.Any(node => RawTermsEqual(node, edge.From))) additiveCandidates.Add(edge.From);
             if (!additiveCandidates.Any(node => RawTermsEqual(node, edge.To))) additiveCandidates.Add(edge.To);
         }
-        var successorNodes = new List<RawTerm>(additiveCandidates);
+        var generatedNodes = new List<RawTerm>(additiveCandidates);
         for (int edgeIndex = 0; edgeIndex < baseEdgeCount; edgeIndex++)
         {
             if (edges.Count >= 1024) break;
@@ -1145,17 +1145,54 @@ public static class Syntax
             {
                 RawTerm liftedFrom = new RawTerm.Seq([Atom("succ"), previousFrom]);
                 RawTerm liftedTo = new RawTerm.Seq([Atom("succ"), previousTo]);
-                int needed = (successorNodes.Any(node => RawTermsEqual(node, liftedFrom)) ? 0 : 1)
-                    + (successorNodes.Any(node => RawTermsEqual(node, liftedTo)) ? 0 : 1);
-                if (successorNodes.Count + needed > 130) break;
+                int needed = (generatedNodes.Any(node => RawTermsEqual(node, liftedFrom)) ? 0 : 1)
+                    + (generatedNodes.Any(node => RawTermsEqual(node, liftedTo)) ? 0 : 1);
+                if (generatedNodes.Count + needed > 130) break;
                 RawTerm proof = new[] { previousFrom, previousTo, previousProof }
                     .Aggregate(Atom("leSucc"), (function, argument) =>
                         new RawTerm.Seq([Atom("app"), function, argument]));
                 edges.Add((liftedFrom, liftedTo, null, proof));
-                if (!successorNodes.Any(node => RawTermsEqual(node, liftedFrom))) successorNodes.Add(liftedFrom);
-                if (!successorNodes.Any(node => RawTermsEqual(node, liftedTo))) successorNodes.Add(liftedTo);
+                if (!generatedNodes.Any(node => RawTermsEqual(node, liftedFrom))) generatedNodes.Add(liftedFrom);
+                if (!generatedNodes.Any(node => RawTermsEqual(node, liftedTo))) generatedNodes.Add(liftedTo);
                 previousFrom = liftedFrom;
                 previousTo = liftedTo;
+                previousProof = proof;
+            }
+        }
+        RawTerm? Predecessor(RawTerm term) => term is RawTerm.Seq(var items)
+            && items.Length == 2 && items[0] is RawTerm.Atom("succ") ? items[1] : null;
+        for (int edgeIndex = 0; edgeIndex < baseEdgeCount; edgeIndex++)
+        {
+            if (edges.Count >= 1024) break;
+            var edge = edges[edgeIndex];
+            if (edge.Proof is not string proofName) continue;
+            RawTerm probeFrom = edge.From, probeTo = edge.To;
+            int predecessorDepth = 0;
+            for (int layer = 1; layer <= 8; layer++)
+            {
+                RawTerm? nextFrom = Predecessor(probeFrom), nextTo = Predecessor(probeTo);
+                if (nextFrom is null || nextTo is null) break;
+                probeFrom = nextFrom;
+                probeTo = nextTo;
+                if (additiveCandidates.Any(node => RawTermsEqual(node, probeFrom))
+                    && additiveCandidates.Any(node => RawTermsEqual(node, probeTo))) predecessorDepth = layer;
+            }
+            RawTerm previousFrom = edge.From, previousTo = edge.To, previousProof = Atom(proofName);
+            for (int depth = 0; depth < predecessorDepth; depth++)
+            {
+                RawTerm? predFrom = Predecessor(previousFrom), predTo = Predecessor(previousTo);
+                if (predFrom is null || predTo is null) break;
+                int needed = (generatedNodes.Any(node => RawTermsEqual(node, predFrom)) ? 0 : 1)
+                    + (generatedNodes.Any(node => RawTermsEqual(node, predTo)) ? 0 : 1);
+                if (generatedNodes.Count + needed > 130) break;
+                RawTerm proof = new[] { predFrom, predTo, previousProof }
+                    .Aggregate(Atom("lePred"), (function, argument) =>
+                        new RawTerm.Seq([Atom("app"), function, argument]));
+                edges.Add((predFrom, predTo, null, proof));
+                if (!generatedNodes.Any(node => RawTermsEqual(node, predFrom))) generatedNodes.Add(predFrom);
+                if (!generatedNodes.Any(node => RawTermsEqual(node, predTo))) generatedNodes.Add(predTo);
+                previousFrom = predFrom;
+                previousTo = predTo;
                 previousProof = proof;
             }
         }
