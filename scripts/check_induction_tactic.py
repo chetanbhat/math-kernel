@@ -312,6 +312,10 @@ require("C# equality rewriting", csharp,
         "ElabTerm(motiveGoal, scope)", "int? selected = equalityGoal", "new Term.EqRec(", "RawTermsEqual(raw, fromRaw)")
 require("C# rewrite syntax comparison is structural", csharp,
         "private static bool RawTermsEqual(", "a.Zip(b).All(pair => RawTermsEqual(pair.First, pair.Second))")
+require("Rust nested rewrite match and miss regressions", rust,
+        "fn rewrite_matches_nested_terms_and_rejects_absent_nested_terms", "rewrite FROM does not occur")
+require("C# nested rewrite miss regression", csharp_tests,
+        "rewrite_rejects_absent_nested_subterm")
 require("Rust rewrite chains", rust,
         "fn elab_rw_chain_proof(", 'h == "rw" || h == "rw-rhs"', '"rewrite-rhs" } else { "rewrite"',
         "elab_proof(&expanded, expected, scope, facts)")

@@ -1251,6 +1251,9 @@ public static class SelfTest
                     Syntax.ElaborateSource(File.ReadAllText(path)));
             }
             string nat = File.ReadAllText(Path.Combine(examples, "nat.mk"));
+            ExpectFail("rewrite_rejects_absent_nested_subterm", () =>
+                Syntax.ElaborateSource(nat +
+                    "\n(check (rewrite (Eq Nat (app (app add 0) 1) (app (app add 1) 0)) (app (app addComm 0) 1) rfl) (Eq Nat 8 8))\n"));
             ExpectFail("relational_calc_rejects_incompatible_midpoint", () =>
                 Syntax.ElaborateSource(nat +
                     "\n(check (calc (via leTrans) (step 4 (app (app leAddRight 1) 2)) (done (app (app leAddRight 3) 3))) (app (app Le 1) 6))\n"));

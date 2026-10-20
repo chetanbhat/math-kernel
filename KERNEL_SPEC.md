@@ -257,7 +257,9 @@ the explicit equality and resulting motive are checked by the kernel. The explic
 of the rewritten subterm. Replacement traverses term constructors, including
 applications and lambda, Pi, and Sigma binders. It skips let bodies and skips
 a binder body when that binder's name appears in either raw rewrite term, a
-conservative capture check. These are elaborator conveniences,
+conservative capture check. The C# surface matcher compares nested syntax
+structurally, matching Rust; shared regressions prove a nested rewrite succeeds
+and an absent nested expression is rejected. These are elaborator conveniences,
 not additions to the trusted typing rules, and their Rust/C# source
 correspondence is covered by shared examples and parity checks rather than a
 formal refinement theorem.

@@ -4662,6 +4662,16 @@ mod tests {
     }
 
     #[test]
+    fn rewrite_matches_nested_terms_and_rejects_absent_nested_terms() {
+        let source = include_str!("../examples/nat.mk");
+        let absent = format!(
+            "{source}\n(check (rewrite (Eq Nat (app (app add 0) 1) (app (app add 1) 0)) (app (app addComm 0) 1) rfl) (Eq Nat 8 8))"
+        );
+        let error = elaborate_source(&absent).unwrap_err();
+        assert!(error.contains("rewrite FROM does not occur"), "{error}");
+    }
+
+    #[test]
     fn rewrite_proof_sugar_transports_the_right_endpoint() {
         elaborate_source("(check (intro (intro (intro (intro (rewrite-rhs (Eq Nat x y) h rfl))))) (pi (f : (pi (n : Nat) Nat)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat (app f y) (app f x)))))))").unwrap();
     }
