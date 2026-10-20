@@ -633,6 +633,12 @@
   (intro
     (change (Prop.Exists (k : Nat) (Eq Nat (app (app add n) k) n))
       (exists zero rfl))))
+(def leOfEq
+  (pi (a : Nat) (pi (b : Nat) (pi (h : (Eq Nat a b)) (app (app Le a) b))))
+  (intro (intro (intro (rw ((Eq Nat a b) h) (apply leRefl b))))))
+(check (intro (intro (intro omega)))
+  (pi (a : Nat) (pi (b : Nat) (pi (h : (Eq Nat a b))
+    (app (app Le a) b)))))
 (def leAddRight
   (pi (a : Nat) (pi (b : Nat)
     (app (app Le a) (app (app add a) b))))

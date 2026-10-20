@@ -452,6 +452,9 @@
 
 ; a <= a.
 (def leRefl (pi (a : Nat) (Le a a)) (lam (a : Nat) (pair (Le a a) zero (refl Nat a))))
+(def leOfEq
+  (pi (a : Nat) (pi (b : Nat) (pi (h : (Eq Nat a b)) (Le a b))))
+  (intro (intro (intro (rw ((Eq Nat a b) h) (apply leRefl b))))))
 
 ; 0 <= b.
 (def zeroLe (pi (b : Nat) (Le zero b)) (lam (b : Nat) (pair (Le zero b) b (addZeroLeft b))))

@@ -190,6 +190,9 @@ local facts and closed numeric comparisons between their endpoints for a path.
 It also lifts a visible fact `Le b c` through checked `leAddLeftMono`,
 `leMulRightMono`, and `leMulLeftMono` theorem applications when corresponding
 addition or multiplication terms occur among the goal or context endpoints.
+Visible Nat equality facts contribute both order directions through the
+checked `leOfEq` and `eqSymm` theorems, allowing them to participate in order
+paths.
 It can introduce `Le a (add a k)` and `Le a (add k a)` with the checked
 `leAddRight` and `leAddComm` theorems, and closes reflexive `Le` and normalized
 `Lt` goals directly. It derives zero lower-bound edges through the checked

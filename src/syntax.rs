@@ -1198,6 +1198,31 @@ fn raw_binary_args(raw: &RawTerm) -> Option<(&RawTerm, &RawTerm, &RawTerm)> {
     }
 }
 
+fn raw_nat_equality_args(raw: &RawTerm) -> Option<(&RawTerm, &RawTerm)> {
+    if let RawTerm::List(xs) = raw {
+        if xs.len() == 4 && xs[0] == RawTerm::Atom("Eq".into()) && xs[1] == RawTerm::Atom("Nat".into()) {
+            return Some((&xs[2], &xs[3]));
+        }
+    }
+    fn spine<'a>(raw: &'a RawTerm, args: &mut Vec<&'a RawTerm>) -> &'a RawTerm {
+        if let RawTerm::List(xs) = raw {
+            if xs.len() == 3 && xs[0] == RawTerm::Atom("app".into()) {
+                let head = spine(&xs[1], args);
+                args.push(&xs[2]);
+                return head;
+            }
+        }
+        raw
+    }
+    let mut args = Vec::new();
+    let head = spine(raw, &mut args);
+    if matches!(head, RawTerm::Atom(name) if name == "Eq") && args.len() == 3
+        && matches!(args[0], RawTerm::Atom(name) if name == "Nat")
+    {
+        Some((args[1], args[2]))
+    } else { None }
+}
+
 // The ring tactic is only a certificate generator.  It recursively normalizes
 // Nat polynomials and emits equality proofs from the ordinary semiring
 // theorem library; `elab_proof` and the kernel check every generated step.
@@ -1543,6 +1568,7 @@ fn elab_omega_proof(
         let has_mul_lt_right_mono = facts.iter().any(|fact| fact.depth == 0 && fact.name == "mulLtRightMono");
         let has_lt_add_left_mono = facts.iter().any(|fact| fact.depth == 0 && fact.name == "ltAddLeftMono");
         let has_lt_add_right_mono = facts.iter().any(|fact| fact.depth == 0 && fact.name == "ltAddRightMono");
+        let has_le_of_eq = facts.iter().any(|fact| fact.depth == 0 && fact.name == "leOfEq");
         for fact in facts.iter().rev() {
             if edges.len() >= 64 { break; }
             let visible = if fact.depth == 0 {
@@ -1556,6 +1582,19 @@ fn elab_omega_proof(
             };
             if !visible { continue; }
             let Some(fact_raw) = fact.raw_ty.as_ref() else { continue; };
+            if has_le_of_eq {
+                if let Some((left, right)) = raw_nat_equality_args(fact_raw) {
+                    let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+                    let forward = [left.clone(), right.clone(), atom(&fact.name)]
+                        .into_iter().fold(atom("leOfEq"), app);
+                    let symmetry = [atom("Nat"), left.clone(), right.clone(), atom(&fact.name)]
+                        .into_iter().fold(atom("eqSymm"), app);
+                    let reverse = [right.clone(), left.clone(), symmetry]
+                        .into_iter().fold(atom("leOfEq"), app);
+                    edges.push((left.clone(), right.clone(), None, Some(forward)));
+                    edges.push((right.clone(), left.clone(), None, Some(reverse)));
+                }
+            }
             if let Some((RawTerm::Atom(head), left, right)) = raw_binary_args(fact_raw) {
                 if head == "Lt" {
                     strict_add_facts.push((left.clone(), right.clone(), fact.name.clone()));
@@ -5200,6 +5239,8 @@ mod tests {
         assert!(elaborate_source(&false_strict_goal).is_err());
         let false_equality = format!("{source}\n(check (intro (intro omega)) (pi (a : Nat) (pi (h : (app (app Le a) 4)) (Eq Nat a 4))))");
         assert!(elaborate_source(&false_equality).is_err());
+        let false_unrelated_equality_order = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (Eq Nat a b)) (app (app Le a) c))))))");
+        assert!(elaborate_source(&false_unrelated_equality_order).is_err());
         let false_multiplication = format!("{source}\n(check (intro (intro (intro (intro omega)))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le b) c)) (app (app Le (app (app mul c) a)) (app (app mul b) a))))))");
         assert!(elaborate_source(&false_multiplication).is_err());
         let false_additive_reverse = format!("{source}\n(check (intro (intro omega)) (pi (a : Nat) (pi (k : Nat) (app (app Le (app (app add a) k)) a))))");

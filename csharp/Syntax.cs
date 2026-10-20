@@ -813,6 +813,27 @@ public static class Syntax
         return null;
     }
 
+    private static (RawTerm Left, RawTerm Right)? RawNatEqualityArgs(RawTerm raw)
+    {
+        if (raw is RawTerm.Seq(var direct) && direct.Length == 4
+            && direct[0] is RawTerm.Atom("Eq") && direct[1] is RawTerm.Atom("Nat"))
+            return (direct[2], direct[3]);
+        RawTerm Spine(RawTerm term, List<RawTerm> arguments)
+        {
+            if (term is RawTerm.Seq(var items) && items.Length == 3 && items[0] is RawTerm.Atom("app"))
+            {
+                RawTerm head = Spine(items[1], arguments);
+                arguments.Add(items[2]);
+                return head;
+            }
+            return term;
+        }
+        var args = new List<RawTerm>();
+        RawTerm head = Spine(raw, args);
+        return head is RawTerm.Atom("Eq") && args.Count == 3 && args[0] is RawTerm.Atom("Nat")
+            ? (args[1], args[2]) : null;
+    }
+
     // Polynomial normalization only constructs equality certificates. The
     // ordinary elaborator and trusted kernel validate every emitted step.
     private const int RingListLimit = 512;
@@ -1112,6 +1133,7 @@ public static class Syntax
         bool hasLtAddLeftMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "ltAddLeftMono");
         bool hasLtAddRightMono = facts.Any(fact => fact.Depth == 0 && fact.Name == "ltAddRightMono");
         bool hasLeAddRight = facts.Any(fact => fact.Depth == 0 && fact.Name == "leAddRight");
+        bool hasLeOfEq = facts.Any(fact => fact.Depth == 0 && fact.Name == "leOfEq");
         foreach (LocalFact fact in facts.AsEnumerable().Reverse())
         {
             if (edges.Count >= 64) break;
@@ -1121,6 +1143,22 @@ public static class Syntax
                     && !scope.Skip(fact.Depth).Contains(fact.Name)
                     && (fact.RawType is null || !scope.Skip(fact.Depth).Any(name => RawContainsFreeAtom(fact.RawType, name)));
             if (!visible || fact.RawType is null) continue;
+            if (hasLeOfEq)
+            {
+                var natEquality = RawNatEqualityArgs(fact.RawType);
+                if (natEquality is not null)
+                {
+                    RawTerm App(RawTerm function, RawTerm argument) => new RawTerm.Seq([Atom("app"), function, argument]);
+                    RawTerm forward = new[] { natEquality.Value.Left, natEquality.Value.Right, Atom(fact.Name) }
+                        .Aggregate(Atom("leOfEq"), App);
+                    RawTerm symmetry = new[] { Atom("Nat"), natEquality.Value.Left, natEquality.Value.Right, Atom(fact.Name) }
+                        .Aggregate(Atom("eqSymm"), App);
+                    RawTerm reverse = new[] { natEquality.Value.Right, natEquality.Value.Left, symmetry }
+                        .Aggregate(Atom("leOfEq"), App);
+                    edges.Add((natEquality.Value.Left, natEquality.Value.Right, null, forward));
+                    edges.Add((natEquality.Value.Right, natEquality.Value.Left, null, reverse));
+                }
+            }
             var rawRelation = RawBinaryArgs(fact.RawType);
             if (rawRelation is not null && rawRelation.Value.Head is RawTerm.Atom("Lt"))
             {

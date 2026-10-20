@@ -1273,6 +1273,8 @@ public static class SelfTest
                 Syntax.ElaborateSource(nat + "\n(check (norm_num) (app (app Le 9) 3))\n"));
             ExpectFail("omega_rejects_unjustified_order_goal", () =>
                 Syntax.ElaborateSource(nat + "\n(check (intro (intro omega)) (pi (n : Nat) (pi (h : (app (app Le n) 4)) (app (app Le 5) n))))\n"));
+            ExpectFail("omega_rejects_unrelated_equality_order_goal", () =>
+                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (Eq Nat a b)) (app (app Le a) c))))))\n"));
             ExpectFail("omega_rejects_unjustified_strict_order_goal", () =>
                 Syntax.ElaborateSource(nat + "\n(check (intro (intro omega)) (pi (n : Nat) (pi (h : (app (app Lt n) 4)) (app (app Lt 5) n))))\n"));
             ExpectFail("omega_rejects_unjustified_nat_equality", () =>
