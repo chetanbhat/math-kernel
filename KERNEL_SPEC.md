@@ -146,9 +146,9 @@ regressions reject malformed decisions and refutations.
 The ordinary checker validates every generated term. These forms are untrusted
 syntax sugar: they add no typing rule or trusted kernel operation. Nested
 tactic forms elaborate recursively when they take proof children. The bounded
-`(auto)` form introduces Pi goals, tries both branches of Sum/Or goals, and
-tries the two components of Sigma/And goals. It then tries reflexivity,
-assumptions, and contradiction, searches up to 4096 visible local facts and
+`(auto)` form introduces Pi goals, tries both branches of Sum/Or goals, the two
+components of Sigma/And goals, and the `star` constructor for Unit. It then
+tries reflexivity, assumptions, and contradiction, searches up to 4096 visible local facts and
 earlier declarations for an exact proof, and tries up to 64 matching-conclusion
 theorem candidates whose premises can be discharged by the existing bounded
 apply search. Every candidate is checked against the goal by the ordinary

@@ -45,6 +45,7 @@
 (check (auto) (Prop.Or Prop.True Prop.False))
 (check (auto) (Prop.And Prop.True Prop.True))
 (check (auto) (pi (h : Prop.True) Prop.True))
+(check (auto) Unit)
 (def autoUsesLocalFact
   (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n)))
   (intro (intro (auto))))

@@ -2467,6 +2467,11 @@ public static class Syntax
                 new RawTerm.Atom("auto"), new RawTerm.Atom("auto")]));
             if (proof is not null) return proof;
         }
+        if (expected is RawTerm.Atom("Unit"))
+        {
+            Term? proof = TryCandidate(new RawTerm.Atom("star"));
+            if (proof is not null) return proof;
+        }
         foreach (string primitive in new[] { "rfl", "assumption", "contradiction" })
         {
             Term? proof = TryCandidate(new RawTerm.Atom(primitive));

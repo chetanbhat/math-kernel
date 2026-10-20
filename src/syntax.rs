@@ -3674,6 +3674,9 @@ fn elab_auto_proof(
             let candidate = RawTerm::List(vec![RawTerm::Atom("constructor".into()), RawTerm::Atom("auto".into()), RawTerm::Atom("auto".into())]);
             if let Some(proof) = try_candidate(&candidate) { return Ok(proof); }
         }
+        if matches!(expected, RawTerm::Atom(name) if name == "Unit") {
+            if let Some(proof) = try_candidate(&RawTerm::Atom("star".into())) { return Ok(proof); }
+        }
         for primitive in ["rfl", "assumption", "contradiction"] {
             if let Some(proof) = try_candidate(&RawTerm::Atom(primitive.into())) { return Ok(proof); }
         }
