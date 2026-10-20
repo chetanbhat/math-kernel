@@ -495,8 +495,14 @@ three-color cases to concrete edge-count calculations.
 `{0,1,2}` and proves the local count is exactly 0, 1, or 2. The
 `spernerTriangleMarkedEdgeCountCases` theorem applies that result to every
 small triangle. This establishes that no small triangle contributes three
-marked edges; the next step is to prove that a triangle contributes an odd
-count exactly when its three labels are distinct.
+marked edges. `spernerValuesMarkedEdgeCountRotate` proves the local count is
+unchanged by cyclically rotating the three corners.
+`spernerValuesCountOneImpliesDistinct` then proves that a count of 1 forces
+all three numeric corner values to be different, by ruling out each possible
+repeated pair. `spernerTriangleCountOneImpliesDistinctValues` applies that
+result to any labeled triangle. The remaining local step is to connect these
+three distinct values to `SpernerRainbow` (injectivity of the labeling), and
+to prove the converse that a rainbow triangle has count 1.
 Mesh incidence consistency, the
 boundary transition count, the interior-edge pairing argument, and the general
 parity proof of a rainbow triangle remain open.

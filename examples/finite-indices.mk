@@ -8668,6 +8668,167 @@
         (lam (thirdCases : (SpernerValueCases third))
           (sumRec (lam (_eFirstCases : (SpernerValueCases first)) (SpernerCountValueCases first second third)) (lam (eFirst0 : (Eq Nat first zero)) (sumRec (lam (_eSecondCases : (SpernerValueCases second)) (SpernerCountValueCases first second third)) (lam (eSecond0 : (Eq Nat second zero)) (sumRec (lam (_eThirdCases : (SpernerValueCases third)) (SpernerCountValueCases first second third)) (lam (eThird0 : (Eq Nat third zero)) (inl (SpernerCountValueCases first second third) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount zero zero zero) zero (spernerValuesMarkedEdgeCountCongruence first second third zero zero zero eFirst0 eSecond0 eThird0) (refl Nat zero)))) (lam (eThirdTail : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (sumRec (lam (_eThirdTailCases : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (SpernerCountValueCases first second third)) (lam (eThird1 : (Eq Nat third (succ zero))) (inr (SpernerCountValueCases first second third) (inr (Sum (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ zero)) (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ (succ zero)))) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount zero zero (succ zero)) (succ (succ zero)) (spernerValuesMarkedEdgeCountCongruence first second third zero zero (succ zero) eFirst0 eSecond0 eThird1) (refl Nat (succ (succ zero))))))) (lam (eThird2 : (Eq Nat third (succ (succ zero)))) (inl (SpernerCountValueCases first second third) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount zero zero (succ (succ zero))) zero (spernerValuesMarkedEdgeCountCongruence first second third zero zero (succ (succ zero)) eFirst0 eSecond0 eThird2) (refl Nat zero)))) eThirdTail)) thirdCases)) (lam (eSecondTail : (Sum (Eq Nat second (succ zero)) (Eq Nat second (succ (succ zero))))) (sumRec (lam (_eSecondTailCases : (Sum (Eq Nat second (succ zero)) (Eq Nat second (succ (succ zero))))) (SpernerCountValueCases first second third)) (lam (eSecond1 : (Eq Nat second (succ zero))) (sumRec (lam (_eThirdCases : (SpernerValueCases third)) (SpernerCountValueCases first second third)) (lam (eThird0 : (Eq Nat third zero)) (inr (SpernerCountValueCases first second third) (inr (Sum (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ zero)) (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ (succ zero)))) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount zero (succ zero) zero) (succ (succ zero)) (spernerValuesMarkedEdgeCountCongruence first second third zero (succ zero) zero eFirst0 eSecond1 eThird0) (refl Nat (succ (succ zero))))))) (lam (eThirdTail : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (sumRec (lam (_eThirdTailCases : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (SpernerCountValueCases first second third)) (lam (eThird1 : (Eq Nat third (succ zero))) (inr (SpernerCountValueCases first second third) (inr (Sum (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ zero)) (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ (succ zero)))) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount zero (succ zero) (succ zero)) (succ (succ zero)) (spernerValuesMarkedEdgeCountCongruence first second third zero (succ zero) (succ zero) eFirst0 eSecond1 eThird1) (refl Nat (succ (succ zero))))))) (lam (eThird2 : (Eq Nat third (succ (succ zero)))) (inr (SpernerCountValueCases first second third) (inl (Sum (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ zero)) (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ (succ zero)))) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount zero (succ zero) (succ (succ zero))) (succ zero) (spernerValuesMarkedEdgeCountCongruence first second third zero (succ zero) (succ (succ zero)) eFirst0 eSecond1 eThird2) (refl Nat (succ zero)))))) eThirdTail)) thirdCases)) (lam (eSecond2 : (Eq Nat second (succ (succ zero)))) (sumRec (lam (_eThirdCases : (SpernerValueCases third)) (SpernerCountValueCases first second third)) (lam (eThird0 : (Eq Nat third zero)) (inl (SpernerCountValueCases first second third) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount zero (succ (succ zero)) zero) zero (spernerValuesMarkedEdgeCountCongruence first second third zero (succ (succ zero)) zero eFirst0 eSecond2 eThird0) (refl Nat zero)))) (lam (eThirdTail : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (sumRec (lam (_eThirdTailCases : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (SpernerCountValueCases first second third)) (lam (eThird1 : (Eq Nat third (succ zero))) (inr (SpernerCountValueCases first second third) (inl (Sum (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ zero)) (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ (succ zero)))) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount zero (succ (succ zero)) (succ zero)) (succ zero) (spernerValuesMarkedEdgeCountCongruence first second third zero (succ (succ zero)) (succ zero) eFirst0 eSecond2 eThird1) (refl Nat (succ zero)))))) (lam (eThird2 : (Eq Nat third (succ (succ zero)))) (inl (SpernerCountValueCases first second third) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount zero (succ (succ zero)) (succ (succ zero))) zero (spernerValuesMarkedEdgeCountCongruence first second third zero (succ (succ zero)) (succ (succ zero)) eFirst0 eSecond2 eThird2) (refl Nat zero)))) eThirdTail)) thirdCases)) eSecondTail)) secondCases)) (lam (eFirstTail : (Sum (Eq Nat first (succ zero)) (Eq Nat first (succ (succ zero))))) (sumRec (lam (_eFirstTailCases : (Sum (Eq Nat first (succ zero)) (Eq Nat first (succ (succ zero))))) (SpernerCountValueCases first second third)) (lam (eFirst1 : (Eq Nat first (succ zero))) (sumRec (lam (_eSecondCases : (SpernerValueCases second)) (SpernerCountValueCases first second third)) (lam (eSecond0 : (Eq Nat second zero)) (sumRec (lam (_eThirdCases : (SpernerValueCases third)) (SpernerCountValueCases first second third)) (lam (eThird0 : (Eq Nat third zero)) (inr (SpernerCountValueCases first second third) (inr (Sum (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ zero)) (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ (succ zero)))) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount (succ zero) zero zero) (succ (succ zero)) (spernerValuesMarkedEdgeCountCongruence first second third (succ zero) zero zero eFirst1 eSecond0 eThird0) (refl Nat (succ (succ zero))))))) (lam (eThirdTail : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (sumRec (lam (_eThirdTailCases : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (SpernerCountValueCases first second third)) (lam (eThird1 : (Eq Nat third (succ zero))) (inr (SpernerCountValueCases first second third) (inr (Sum (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ zero)) (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ (succ zero)))) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount (succ zero) zero (succ zero)) (succ (succ zero)) (spernerValuesMarkedEdgeCountCongruence first second third (succ zero) zero (succ zero) eFirst1 eSecond0 eThird1) (refl Nat (succ (succ zero))))))) (lam (eThird2 : (Eq Nat third (succ (succ zero)))) (inr (SpernerCountValueCases first second third) (inl (Sum (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ zero)) (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ (succ zero)))) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount (succ zero) zero (succ (succ zero))) (succ zero) (spernerValuesMarkedEdgeCountCongruence first second third (succ zero) zero (succ (succ zero)) eFirst1 eSecond0 eThird2) (refl Nat (succ zero)))))) eThirdTail)) thirdCases)) (lam (eSecondTail : (Sum (Eq Nat second (succ zero)) (Eq Nat second (succ (succ zero))))) (sumRec (lam (_eSecondTailCases : (Sum (Eq Nat second (succ zero)) (Eq Nat second (succ (succ zero))))) (SpernerCountValueCases first second third)) (lam (eSecond1 : (Eq Nat second (succ zero))) (sumRec (lam (_eThirdCases : (SpernerValueCases third)) (SpernerCountValueCases first second third)) (lam (eThird0 : (Eq Nat third zero)) (inr (SpernerCountValueCases first second third) (inr (Sum (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ zero)) (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ (succ zero)))) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount (succ zero) (succ zero) zero) (succ (succ zero)) (spernerValuesMarkedEdgeCountCongruence first second third (succ zero) (succ zero) zero eFirst1 eSecond1 eThird0) (refl Nat (succ (succ zero))))))) (lam (eThirdTail : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (sumRec (lam (_eThirdTailCases : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (SpernerCountValueCases first second third)) (lam (eThird1 : (Eq Nat third (succ zero))) (inl (SpernerCountValueCases first second third) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount (succ zero) (succ zero) (succ zero)) zero (spernerValuesMarkedEdgeCountCongruence first second third (succ zero) (succ zero) (succ zero) eFirst1 eSecond1 eThird1) (refl Nat zero)))) (lam (eThird2 : (Eq Nat third (succ (succ zero)))) (inl (SpernerCountValueCases first second third) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount (succ zero) (succ zero) (succ (succ zero))) zero (spernerValuesMarkedEdgeCountCongruence first second third (succ zero) (succ zero) (succ (succ zero)) eFirst1 eSecond1 eThird2) (refl Nat zero)))) eThirdTail)) thirdCases)) (lam (eSecond2 : (Eq Nat second (succ (succ zero)))) (sumRec (lam (_eThirdCases : (SpernerValueCases third)) (SpernerCountValueCases first second third)) (lam (eThird0 : (Eq Nat third zero)) (inr (SpernerCountValueCases first second third) (inl (Sum (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ zero)) (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ (succ zero)))) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount (succ zero) (succ (succ zero)) zero) (succ zero) (spernerValuesMarkedEdgeCountCongruence first second third (succ zero) (succ (succ zero)) zero eFirst1 eSecond2 eThird0) (refl Nat (succ zero)))))) (lam (eThirdTail : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (sumRec (lam (_eThirdTailCases : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (SpernerCountValueCases first second third)) (lam (eThird1 : (Eq Nat third (succ zero))) (inl (SpernerCountValueCases first second third) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount (succ zero) (succ (succ zero)) (succ zero)) zero (spernerValuesMarkedEdgeCountCongruence first second third (succ zero) (succ (succ zero)) (succ zero) eFirst1 eSecond2 eThird1) (refl Nat zero)))) (lam (eThird2 : (Eq Nat third (succ (succ zero)))) (inl (SpernerCountValueCases first second third) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount (succ zero) (succ (succ zero)) (succ (succ zero))) zero (spernerValuesMarkedEdgeCountCongruence first second third (succ zero) (succ (succ zero)) (succ (succ zero)) eFirst1 eSecond2 eThird2) (refl Nat zero)))) eThirdTail)) thirdCases)) eSecondTail)) secondCases)) (lam (eFirst2 : (Eq Nat first (succ (succ zero)))) (sumRec (lam (_eSecondCases : (SpernerValueCases second)) (SpernerCountValueCases first second third)) (lam (eSecond0 : (Eq Nat second zero)) (sumRec (lam (_eThirdCases : (SpernerValueCases third)) (SpernerCountValueCases first second third)) (lam (eThird0 : (Eq Nat third zero)) (inl (SpernerCountValueCases first second third) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount (succ (succ zero)) zero zero) zero (spernerValuesMarkedEdgeCountCongruence first second third (succ (succ zero)) zero zero eFirst2 eSecond0 eThird0) (refl Nat zero)))) (lam (eThirdTail : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (sumRec (lam (_eThirdTailCases : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (SpernerCountValueCases first second third)) (lam (eThird1 : (Eq Nat third (succ zero))) (inr (SpernerCountValueCases first second third) (inl (Sum (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ zero)) (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ (succ zero)))) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount (succ (succ zero)) zero (succ zero)) (succ zero) (spernerValuesMarkedEdgeCountCongruence first second third (succ (succ zero)) zero (succ zero) eFirst2 eSecond0 eThird1) (refl Nat (succ zero)))))) (lam (eThird2 : (Eq Nat third (succ (succ zero)))) (inl (SpernerCountValueCases first second third) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount (succ (succ zero)) zero (succ (succ zero))) zero (spernerValuesMarkedEdgeCountCongruence first second third (succ (succ zero)) zero (succ (succ zero)) eFirst2 eSecond0 eThird2) (refl Nat zero)))) eThirdTail)) thirdCases)) (lam (eSecondTail : (Sum (Eq Nat second (succ zero)) (Eq Nat second (succ (succ zero))))) (sumRec (lam (_eSecondTailCases : (Sum (Eq Nat second (succ zero)) (Eq Nat second (succ (succ zero))))) (SpernerCountValueCases first second third)) (lam (eSecond1 : (Eq Nat second (succ zero))) (sumRec (lam (_eThirdCases : (SpernerValueCases third)) (SpernerCountValueCases first second third)) (lam (eThird0 : (Eq Nat third zero)) (inr (SpernerCountValueCases first second third) (inl (Sum (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ zero)) (Eq Nat (spernerValuesMarkedEdgeCount first second third) (succ (succ zero)))) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount (succ (succ zero)) (succ zero) zero) (succ zero) (spernerValuesMarkedEdgeCountCongruence first second third (succ (succ zero)) (succ zero) zero eFirst2 eSecond1 eThird0) (refl Nat (succ zero)))))) (lam (eThirdTail : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (sumRec (lam (_eThirdTailCases : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (SpernerCountValueCases first second third)) (lam (eThird1 : (Eq Nat third (succ zero))) (inl (SpernerCountValueCases first second third) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount (succ (succ zero)) (succ zero) (succ zero)) zero (spernerValuesMarkedEdgeCountCongruence first second third (succ (succ zero)) (succ zero) (succ zero) eFirst2 eSecond1 eThird1) (refl Nat zero)))) (lam (eThird2 : (Eq Nat third (succ (succ zero)))) (inl (SpernerCountValueCases first second third) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount (succ (succ zero)) (succ zero) (succ (succ zero))) zero (spernerValuesMarkedEdgeCountCongruence first second third (succ (succ zero)) (succ zero) (succ (succ zero)) eFirst2 eSecond1 eThird2) (refl Nat zero)))) eThirdTail)) thirdCases)) (lam (eSecond2 : (Eq Nat second (succ (succ zero)))) (sumRec (lam (_eThirdCases : (SpernerValueCases third)) (SpernerCountValueCases first second third)) (lam (eThird0 : (Eq Nat third zero)) (inl (SpernerCountValueCases first second third) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount (succ (succ zero)) (succ (succ zero)) zero) zero (spernerValuesMarkedEdgeCountCongruence first second third (succ (succ zero)) (succ (succ zero)) zero eFirst2 eSecond2 eThird0) (refl Nat zero)))) (lam (eThirdTail : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (sumRec (lam (_eThirdTailCases : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (SpernerCountValueCases first second third)) (lam (eThird1 : (Eq Nat third (succ zero))) (inl (SpernerCountValueCases first second third) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount (succ (succ zero)) (succ (succ zero)) (succ zero)) zero (spernerValuesMarkedEdgeCountCongruence first second third (succ (succ zero)) (succ (succ zero)) (succ zero) eFirst2 eSecond2 eThird1) (refl Nat zero)))) (lam (eThird2 : (Eq Nat third (succ (succ zero)))) (inl (SpernerCountValueCases first second third) (eqTrans Nat (spernerValuesMarkedEdgeCount first second third) (spernerValuesMarkedEdgeCount (succ (succ zero)) (succ (succ zero)) (succ (succ zero))) zero (spernerValuesMarkedEdgeCountCongruence first second third (succ (succ zero)) (succ (succ zero)) (succ (succ zero)) eFirst2 eSecond2 eThird2) (refl Nat zero)))) eThirdTail)) thirdCases)) eSecondTail)) secondCases)) eFirstTail)) firstCases))))))))
 
+(def spernerValuesEqualFirstCountNotOne
+  (pi (first : Nat) (pi (third : Nat)
+    (pi (firstCases : (SpernerValueCases first))
+      (pi (thirdCases : (SpernerValueCases third))
+        (Not (Eq Nat (spernerValuesMarkedEdgeCount first first third) (succ zero)))))))
+  (lam (first : Nat) (lam (third : Nat)
+    (lam (firstCases : (SpernerValueCases first))
+      (lam (thirdCases : (SpernerValueCases third))
+        (sumRec (lam (_eFirstCases : (SpernerValueCases first)) (Not (Eq Nat (spernerValuesMarkedEdgeCount first first third) (succ zero)))) (lam (eFirst0 : (Eq Nat first zero)) (sumRec (lam (_eThirdCases : (SpernerValueCases third)) (Not (Eq Nat (spernerValuesMarkedEdgeCount first first third) (succ zero)))) (lam (eThird0 : (Eq Nat third zero)) (lam (countOne : (Eq Nat (spernerValuesMarkedEdgeCount first first third) (succ zero))) (zeroNotSucc zero (eqTrans Nat zero (spernerValuesMarkedEdgeCount first first third) (succ zero) (eqSymm Nat (spernerValuesMarkedEdgeCount first first third) zero (eqTrans Nat (spernerValuesMarkedEdgeCount first first third) (spernerValuesMarkedEdgeCount zero zero zero) zero (spernerValuesMarkedEdgeCountCongruence first first third zero zero zero eFirst0 eFirst0 eThird0) (refl Nat zero))) countOne)))) (lam (eThirdTail : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (sumRec (lam (_eThirdTail : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (Not (Eq Nat (spernerValuesMarkedEdgeCount first first third) (succ zero)))) (lam (eThird1 : (Eq Nat third (succ zero))) (lam (countOne : (Eq Nat (spernerValuesMarkedEdgeCount first first third) (succ zero))) (succNotZero zero (succInjective (succ zero) zero (eqTrans Nat (succ (succ zero)) (spernerValuesMarkedEdgeCount first first third) (succ zero) (eqSymm Nat (spernerValuesMarkedEdgeCount first first third) (succ (succ zero)) (eqTrans Nat (spernerValuesMarkedEdgeCount first first third) (spernerValuesMarkedEdgeCount zero zero (succ zero)) (succ (succ zero)) (spernerValuesMarkedEdgeCountCongruence first first third zero zero (succ zero) eFirst0 eFirst0 eThird1) (refl Nat (succ (succ zero))))) countOne))))) (lam (eThird2 : (Eq Nat third (succ (succ zero)))) (lam (countOne : (Eq Nat (spernerValuesMarkedEdgeCount first first third) (succ zero))) (zeroNotSucc zero (eqTrans Nat zero (spernerValuesMarkedEdgeCount first first third) (succ zero) (eqSymm Nat (spernerValuesMarkedEdgeCount first first third) zero (eqTrans Nat (spernerValuesMarkedEdgeCount first first third) (spernerValuesMarkedEdgeCount zero zero (succ (succ zero))) zero (spernerValuesMarkedEdgeCountCongruence first first third zero zero (succ (succ zero)) eFirst0 eFirst0 eThird2) (refl Nat zero))) countOne)))) eThirdTail)) thirdCases)) (lam (eFirstTail : (Sum (Eq Nat first (succ zero)) (Eq Nat first (succ (succ zero))))) (sumRec (lam (_eFirstTail : (Sum (Eq Nat first (succ zero)) (Eq Nat first (succ (succ zero))))) (Not (Eq Nat (spernerValuesMarkedEdgeCount first first third) (succ zero)))) (lam (eFirst1 : (Eq Nat first (succ zero))) (sumRec (lam (_eThirdCases : (SpernerValueCases third)) (Not (Eq Nat (spernerValuesMarkedEdgeCount first first third) (succ zero)))) (lam (eThird0 : (Eq Nat third zero)) (lam (countOne : (Eq Nat (spernerValuesMarkedEdgeCount first first third) (succ zero))) (succNotZero zero (succInjective (succ zero) zero (eqTrans Nat (succ (succ zero)) (spernerValuesMarkedEdgeCount first first third) (succ zero) (eqSymm Nat (spernerValuesMarkedEdgeCount first first third) (succ (succ zero)) (eqTrans Nat (spernerValuesMarkedEdgeCount first first third) (spernerValuesMarkedEdgeCount (succ zero) (succ zero) zero) (succ (succ zero)) (spernerValuesMarkedEdgeCountCongruence first first third (succ zero) (succ zero) zero eFirst1 eFirst1 eThird0) (refl Nat (succ (succ zero))))) countOne))))) (lam (eThirdTail : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (sumRec (lam (_eThirdTail : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (Not (Eq Nat (spernerValuesMarkedEdgeCount first first third) (succ zero)))) (lam (eThird1 : (Eq Nat third (succ zero))) (lam (countOne : (Eq Nat (spernerValuesMarkedEdgeCount first first third) (succ zero))) (zeroNotSucc zero (eqTrans Nat zero (spernerValuesMarkedEdgeCount first first third) (succ zero) (eqSymm Nat (spernerValuesMarkedEdgeCount first first third) zero (eqTrans Nat (spernerValuesMarkedEdgeCount first first third) (spernerValuesMarkedEdgeCount (succ zero) (succ zero) (succ zero)) zero (spernerValuesMarkedEdgeCountCongruence first first third (succ zero) (succ zero) (succ zero) eFirst1 eFirst1 eThird1) (refl Nat zero))) countOne)))) (lam (eThird2 : (Eq Nat third (succ (succ zero)))) (lam (countOne : (Eq Nat (spernerValuesMarkedEdgeCount first first third) (succ zero))) (zeroNotSucc zero (eqTrans Nat zero (spernerValuesMarkedEdgeCount first first third) (succ zero) (eqSymm Nat (spernerValuesMarkedEdgeCount first first third) zero (eqTrans Nat (spernerValuesMarkedEdgeCount first first third) (spernerValuesMarkedEdgeCount (succ zero) (succ zero) (succ (succ zero))) zero (spernerValuesMarkedEdgeCountCongruence first first third (succ zero) (succ zero) (succ (succ zero)) eFirst1 eFirst1 eThird2) (refl Nat zero))) countOne)))) eThirdTail)) thirdCases)) (lam (eFirst2 : (Eq Nat first (succ (succ zero)))) (sumRec (lam (_eThirdCases : (SpernerValueCases third)) (Not (Eq Nat (spernerValuesMarkedEdgeCount first first third) (succ zero)))) (lam (eThird0 : (Eq Nat third zero)) (lam (countOne : (Eq Nat (spernerValuesMarkedEdgeCount first first third) (succ zero))) (zeroNotSucc zero (eqTrans Nat zero (spernerValuesMarkedEdgeCount first first third) (succ zero) (eqSymm Nat (spernerValuesMarkedEdgeCount first first third) zero (eqTrans Nat (spernerValuesMarkedEdgeCount first first third) (spernerValuesMarkedEdgeCount (succ (succ zero)) (succ (succ zero)) zero) zero (spernerValuesMarkedEdgeCountCongruence first first third (succ (succ zero)) (succ (succ zero)) zero eFirst2 eFirst2 eThird0) (refl Nat zero))) countOne)))) (lam (eThirdTail : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (sumRec (lam (_eThirdTail : (Sum (Eq Nat third (succ zero)) (Eq Nat third (succ (succ zero))))) (Not (Eq Nat (spernerValuesMarkedEdgeCount first first third) (succ zero)))) (lam (eThird1 : (Eq Nat third (succ zero))) (lam (countOne : (Eq Nat (spernerValuesMarkedEdgeCount first first third) (succ zero))) (zeroNotSucc zero (eqTrans Nat zero (spernerValuesMarkedEdgeCount first first third) (succ zero) (eqSymm Nat (spernerValuesMarkedEdgeCount first first third) zero (eqTrans Nat (spernerValuesMarkedEdgeCount first first third) (spernerValuesMarkedEdgeCount (succ (succ zero)) (succ (succ zero)) (succ zero)) zero (spernerValuesMarkedEdgeCountCongruence first first third (succ (succ zero)) (succ (succ zero)) (succ zero) eFirst2 eFirst2 eThird1) (refl Nat zero))) countOne)))) (lam (eThird2 : (Eq Nat third (succ (succ zero)))) (lam (countOne : (Eq Nat (spernerValuesMarkedEdgeCount first first third) (succ zero))) (zeroNotSucc zero (eqTrans Nat zero (spernerValuesMarkedEdgeCount first first third) (succ zero) (eqSymm Nat (spernerValuesMarkedEdgeCount first first third) zero (eqTrans Nat (spernerValuesMarkedEdgeCount first first third) (spernerValuesMarkedEdgeCount (succ (succ zero)) (succ (succ zero)) (succ (succ zero))) zero (spernerValuesMarkedEdgeCountCongruence first first third (succ (succ zero)) (succ (succ zero)) (succ (succ zero)) eFirst2 eFirst2 eThird2) (refl Nat zero))) countOne)))) eThirdTail)) thirdCases)) eFirstTail)) firstCases))))))
+
+(def SpernerValuesDistinct
+  (pi (first : Nat) (pi (second : Nat) (pi (third : Nat) Prop)))
+  (lam (first : Nat) (lam (second : Nat) (lam (third : Nat)
+    (And
+      (Not (Eq Nat first second))
+      (And (Not (Eq Nat second third)) (Not (Eq Nat third first))))))))
+
+(def spernerValuesMarkedEdgeCountRotate
+  (pi (first : Nat) (pi (second : Nat) (pi (third : Nat)
+    (Eq Nat
+      (spernerValuesMarkedEdgeCount first second third)
+      (spernerValuesMarkedEdgeCount second third first)))))
+  (lam (first : Nat) (lam (second : Nat) (lam (third : Nat)
+    (eqTrans Nat
+      (spernerValuesMarkedEdgeCount first second third)
+      (add
+        (add
+          (spernerIndicator (SpernerMarkedValues01 second third)
+            (spernerMarkedValuesDecision second third))
+          (spernerIndicator (SpernerMarkedValues01 third first)
+            (spernerMarkedValuesDecision third first)))
+        (spernerIndicator (SpernerMarkedValues01 first second)
+          (spernerMarkedValuesDecision first second)))
+      (spernerValuesMarkedEdgeCount second third first)
+      (addComm
+        (spernerIndicator (SpernerMarkedValues01 first second)
+          (spernerMarkedValuesDecision first second))
+        (add
+          (spernerIndicator (SpernerMarkedValues01 second third)
+            (spernerMarkedValuesDecision second third))
+          (spernerIndicator (SpernerMarkedValues01 third first)
+            (spernerMarkedValuesDecision third first))))
+      (addAssoc
+        (spernerIndicator (SpernerMarkedValues01 second third)
+          (spernerMarkedValuesDecision second third))
+        (spernerIndicator (SpernerMarkedValues01 third first)
+          (spernerMarkedValuesDecision third first))
+        (spernerIndicator (SpernerMarkedValues01 first second)
+          (spernerMarkedValuesDecision first second))))))))
+
+(def spernerValuesCountNotOneIfFirstTwoEqual
+  (pi (first : Nat) (pi (second : Nat) (pi (third : Nat)
+    (pi (firstCases : (SpernerValueCases first))
+      (pi (thirdCases : (SpernerValueCases third))
+        (pi (same : (Eq Nat first second))
+          (Not (Eq Nat
+            (spernerValuesMarkedEdgeCount first second third) (succ zero)))))))))
+  (lam (first : Nat) (lam (second : Nat) (lam (third : Nat)
+    (lam (firstCases : (SpernerValueCases first))
+      (lam (thirdCases : (SpernerValueCases third))
+        (lam (same : (Eq Nat first second))
+          (lam (countOne : (Eq Nat
+            (spernerValuesMarkedEdgeCount first second third) (succ zero)))
+            (spernerValuesEqualFirstCountNotOne first third firstCases thirdCases
+              (eqTrans Nat
+                (spernerValuesMarkedEdgeCount first first third)
+                (spernerValuesMarkedEdgeCount first second third)
+                (succ zero)
+                (eqSymm Nat
+                  (spernerValuesMarkedEdgeCount first second third)
+                  (spernerValuesMarkedEdgeCount first first third)
+                  (spernerValuesMarkedEdgeCountCongruence
+                    first second third first first third
+                    (refl Nat first)
+                    (eqSymm Nat first second same)
+                    (refl Nat third)))
+                countOne))))))))))
+
+(def spernerValuesCountNotOneIfSecondThirdEqual
+  (pi (first : Nat) (pi (second : Nat) (pi (third : Nat)
+    (pi (firstCases : (SpernerValueCases first))
+      (pi (secondCases : (SpernerValueCases second))
+        (pi (same : (Eq Nat second third))
+          (Not (Eq Nat
+            (spernerValuesMarkedEdgeCount first second third) (succ zero)))))))))
+  (lam (first : Nat) (lam (second : Nat) (lam (third : Nat)
+    (lam (firstCases : (SpernerValueCases first))
+      (lam (secondCases : (SpernerValueCases second))
+        (lam (same : (Eq Nat second third))
+          (lam (countOne : (Eq Nat
+            (spernerValuesMarkedEdgeCount first second third) (succ zero)))
+            (spernerValuesCountNotOneIfFirstTwoEqual second third first secondCases firstCases same
+              (eqTrans Nat
+                (spernerValuesMarkedEdgeCount second third first)
+                (spernerValuesMarkedEdgeCount first second third)
+                (succ zero)
+                (eqSymm Nat
+                  (spernerValuesMarkedEdgeCount first second third)
+                  (spernerValuesMarkedEdgeCount second third first)
+                  (spernerValuesMarkedEdgeCountRotate first second third))
+                countOne))))))))))
+
+(def spernerValuesCountNotOneIfThirdFirstEqual
+  (pi (first : Nat) (pi (second : Nat) (pi (third : Nat)
+    (pi (secondCases : (SpernerValueCases second))
+      (pi (thirdCases : (SpernerValueCases third))
+        (pi (same : (Eq Nat third first))
+          (Not (Eq Nat
+            (spernerValuesMarkedEdgeCount first second third) (succ zero)))))))))
+  (lam (first : Nat) (lam (second : Nat) (lam (third : Nat)
+    (lam (secondCases : (SpernerValueCases second))
+      (lam (thirdCases : (SpernerValueCases third))
+        (lam (same : (Eq Nat third first))
+          (lam (countOne : (Eq Nat
+            (spernerValuesMarkedEdgeCount first second third) (succ zero)))
+            (spernerValuesCountNotOneIfFirstTwoEqual third first second thirdCases secondCases same
+              (eqTrans Nat
+                (spernerValuesMarkedEdgeCount third first second)
+                (spernerValuesMarkedEdgeCount first second third)
+                (succ zero)
+                (eqSymm Nat
+                  (spernerValuesMarkedEdgeCount first second third)
+                  (spernerValuesMarkedEdgeCount third first second)
+                  (eqTrans Nat
+                    (spernerValuesMarkedEdgeCount first second third)
+                    (spernerValuesMarkedEdgeCount second third first)
+                    (spernerValuesMarkedEdgeCount third first second)
+                    (spernerValuesMarkedEdgeCountRotate first second third)
+                    (spernerValuesMarkedEdgeCountRotate second third first)))
+                countOne))))))))))
+
+(def spernerValuesCountOneImpliesDistinct
+  (pi (first : Nat) (pi (second : Nat) (pi (third : Nat)
+    (pi (firstCases : (SpernerValueCases first))
+      (pi (secondCases : (SpernerValueCases second))
+        (pi (thirdCases : (SpernerValueCases third))
+          (pi (countOne : (Eq Nat
+            (spernerValuesMarkedEdgeCount first second third) (succ zero)))
+            (SpernerValuesDistinct first second third))))))))
+  (lam (first : Nat) (lam (second : Nat) (lam (third : Nat)
+    (lam (firstCases : (SpernerValueCases first))
+      (lam (secondCases : (SpernerValueCases second))
+        (lam (thirdCases : (SpernerValueCases third))
+          (lam (countOne : (Eq Nat
+            (spernerValuesMarkedEdgeCount first second third) (succ zero)))
+            (pair
+              (SpernerValuesDistinct first second third)
+              (lam (sameFirst : (Eq Nat first second))
+                (spernerValuesCountNotOneIfFirstTwoEqual
+                  first second third firstCases thirdCases sameFirst countOne))
+              (pair
+                (And
+                  (Not (Eq Nat second third))
+                  (Not (Eq Nat third first)))
+                (lam (sameSecond : (Eq Nat second third))
+                  (spernerValuesCountNotOneIfSecondThirdEqual
+                    first second third firstCases secondCases sameSecond countOne))
+                (lam (sameThird : (Eq Nat third first))
+                  (spernerValuesCountNotOneIfThirdFirstEqual
+                    first second third secondCases thirdCases sameThird countOne))))))))))))
+
 (def spernerTriangleMarkedEdgeCount
   (pi (labels : SpernerTriangleLabels) Nat)
   (lam (labels : SpernerTriangleLabels)
@@ -8901,6 +9062,27 @@
       (spernerColorValueCases (app labels spernerCornerZero))
       (spernerColorValueCases (app labels spernerCornerOne))
       (spernerColorValueCases (app labels spernerCornerTwo)))))
+
+
+(def spernerTriangleCountOneImpliesDistinctValues
+  (pi (labels : SpernerTriangleLabels)
+    (pi (countOne : (Eq Nat
+      (spernerTriangleMarkedEdgeCount labels) (succ zero)))
+      (SpernerValuesDistinct
+        (spernerColorValue (app labels spernerCornerZero))
+        (spernerColorValue (app labels spernerCornerOne))
+        (spernerColorValue (app labels spernerCornerTwo)))))
+  (lam (labels : SpernerTriangleLabels)
+    (lam (countOne : (Eq Nat
+      (spernerTriangleMarkedEdgeCount labels) (succ zero)))
+      (spernerValuesCountOneImpliesDistinct
+        (spernerColorValue (app labels spernerCornerZero))
+        (spernerColorValue (app labels spernerCornerOne))
+        (spernerColorValue (app labels spernerCornerTwo))
+        (spernerColorValueCases (app labels spernerCornerZero))
+        (spernerColorValueCases (app labels spernerCornerOne))
+        (spernerColorValueCases (app labels spernerCornerTwo))
+        countOne))))
 
 
 ; Boundary incidence records which outer simplex side contains a vertex.
