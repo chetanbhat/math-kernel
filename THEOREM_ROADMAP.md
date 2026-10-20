@@ -284,11 +284,15 @@ value-respecting certificates, and
 restricting them. `graphNeighborhoodCliqueAvoidsCenter` derives that no selected
 neighbor is the center in a simple graph;
 `graphNonNeighborhoodIndependentAvoidsCenter` extracts the same exclusion from
-the non-neighborhood certificate. These are the premises needed to prove
-injectivity after appending the center. Rust and C# check the append,
-restriction, and center-exclusion interfaces. The main Ramsey statement and
-its induction proof still need to be migrated and developed; the actual
-center-extension proofs remain ahead.
+the non-neighborhood certificate. `graphNeighborhoodCliqueOriginalEdges`
+extracts the original-graph edges among selected neighbors, while
+`graphNeighborhoodCliqueCenterEdge` and
+`graphNeighborhoodCliqueSelectedCenterEdge` provide both orientations of the
+center edges. These facts supply the membership, separation, and edge
+premises for extending a clique by its center. Rust and C# check the append,
+restriction, and graph-edge interfaces. The main Ramsey statement and its
+induction proof still need to be migrated and developed; packaging all these
+facts into the append certificates remains ahead.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit

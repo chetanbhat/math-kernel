@@ -3742,3 +3742,51 @@
         (lam (i : (Fin k))
           (snd (app (snd independent) i)))))))
 ))
+
+
+; Every neighborhood-clique edge is also an edge of the original graph.
+(def graphNeighborhoodCliqueOriginalEdges
+  (pi (n : Nat) (pi (G : (GraphAdjacency n)) (pi (center : (Fin n))
+    (pi (k : Nat) (pi (clique : (GraphNeighborhoodClique n G center k))
+      (pi (i : (Fin k)) (pi (j : (Fin k))
+        (pi (different : (Not (Eq Nat (finValue k i) (finValue k j))))
+          (G
+            (finValue n (graphValueSelectionFunction k n (fst (fst clique)) i))
+            (finValue n (graphValueSelectionFunction k n (fst (fst clique)) j)))))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (center : (Fin n))
+    (lam (k : Nat) (lam (clique : (GraphNeighborhoodClique n G center k))
+      (lam (i : (Fin k)) (lam (j : (Fin k))
+        (lam (different : (Not (Eq Nat (finValue k i) (finValue k j))))
+          (fst (app (app (snd (snd (fst clique))) i) j different)))))))))
+))
+
+; Each chosen neighborhood vertex is joined to its center in the original graph.
+(def graphNeighborhoodCliqueCenterEdge
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (center : (Fin n)) (pi (k : Nat)
+      (pi (clique : (GraphNeighborhoodClique n G center k))
+        (pi (i : (Fin k))
+          (G (finValue n center)
+            (finValue n (graphValueSelectionFunction k n (fst (fst clique)) i)))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (center : (Fin n))
+    (lam (k : Nat) (lam (clique : (GraphNeighborhoodClique n G center k))
+      (lam (i : (Fin k)) (app (snd clique) i))))))
+))
+
+; Symmetry reverses the center edge when the appended index is first.
+(def graphNeighborhoodCliqueSelectedCenterEdge
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G))
+      (pi (center : (Fin n)) (pi (k : Nat)
+        (pi (clique : (GraphNeighborhoodClique n G center k))
+          (pi (i : (Fin k))
+            (G (finValue n
+                (graphValueSelectionFunction k n (fst (fst clique)) i))
+              (finValue n center)))))))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n)) (lam (simple : (GraphSimple n G))
+    (lam (center : (Fin n)) (lam (k : Nat)
+      (lam (clique : (GraphNeighborhoodClique n G center k)) (lam (i : (Fin k))
+        ((snd simple) center
+          (graphValueSelectionFunction k n (fst (fst clique)) i)
+          (graphNeighborhoodCliqueCenterEdge n G center k clique i)))))))
+)))
