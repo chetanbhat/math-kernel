@@ -196,7 +196,8 @@ It can introduce `Le a (add a k)` and `Le a (add k a)` with the checked
 `zeroLe` theorem for graph endpoints. It also cancels a shared visible left or
 right additive term with the checked `leAddLeftCancel` and `leAddRightCancel`
 theorems, and combines two visible component bounds through the checked
-`leAddMono` theorem when both summed endpoints occur among the goal or context.
+`leAddMono` and `leMulMono` theorems when both composed endpoints occur among
+the goal or context.
 It lifts visible order facts through up to eight successor layers
 with the checked `leSucc` theorem when matching
 endpoints occur in the goal or context, and cancels matching successor layers

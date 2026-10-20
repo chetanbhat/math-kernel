@@ -1126,24 +1126,28 @@ public static class Syntax
             if (!additiveCandidates.Any(node => RawTermsEqual(node, edge.To))) additiveCandidates.Add(edge.To);
         }
         var generatedNodes = new List<RawTerm>(additiveCandidates);
-        for (int firstIndex = 0; firstIndex < baseEdgeCount; firstIndex++)
+        foreach (string op in new[] { "add", "mul" })
         {
-            if (edges.Count >= 1024) break;
-            var first = edges[firstIndex];
-            if (first.Proof is not string firstName) continue;
-            for (int secondIndex = 0; secondIndex < baseEdgeCount; secondIndex++)
+            string lemma = op == "add" ? "leAddMono" : "leMulMono";
+            for (int firstIndex = 0; firstIndex < baseEdgeCount; firstIndex++)
             {
                 if (edges.Count >= 1024) break;
-                var second = edges[secondIndex];
-                if (second.Proof is not string secondName) continue;
-                RawTerm derivedLeft = new RawTerm.Seq([Atom("app"), new RawTerm.Seq([Atom("app"), Atom("add"), first.From]), second.From]);
-                RawTerm derivedRight = new RawTerm.Seq([Atom("app"), new RawTerm.Seq([Atom("app"), Atom("add"), first.To]), second.To]);
-                if (!additiveCandidates.Any(node => RawTermsEqual(node, derivedLeft))
-                    || !additiveCandidates.Any(node => RawTermsEqual(node, derivedRight))) continue;
-                RawTerm proof = new[] { first.From, first.To, second.From, second.To, Atom(firstName), Atom(secondName) }
-                    .Aggregate(Atom("leAddMono"), (function, argument) =>
-                        new RawTerm.Seq([Atom("app"), function, argument]));
-                edges.Add((derivedLeft, derivedRight, null, proof));
+                var first = edges[firstIndex];
+                if (first.Proof is not string firstName) continue;
+                for (int secondIndex = 0; secondIndex < baseEdgeCount; secondIndex++)
+                {
+                    if (edges.Count >= 1024) break;
+                    var second = edges[secondIndex];
+                    if (second.Proof is not string secondName) continue;
+                    RawTerm derivedLeft = new RawTerm.Seq([Atom("app"), new RawTerm.Seq([Atom("app"), Atom(op), first.From]), second.From]);
+                    RawTerm derivedRight = new RawTerm.Seq([Atom("app"), new RawTerm.Seq([Atom("app"), Atom(op), first.To]), second.To]);
+                    if (!additiveCandidates.Any(node => RawTermsEqual(node, derivedLeft))
+                        || !additiveCandidates.Any(node => RawTermsEqual(node, derivedRight))) continue;
+                    RawTerm proof = new[] { first.From, first.To, second.From, second.To, Atom(firstName), Atom(secondName) }
+                        .Aggregate(Atom(lemma), (function, argument) =>
+                            new RawTerm.Seq([Atom("app"), function, argument]));
+                    edges.Add((derivedLeft, derivedRight, null, proof));
+                }
             }
         }
         for (int edgeIndex = 0; edgeIndex < baseEdgeCount; edgeIndex++)

@@ -896,6 +896,19 @@
 (check (app (app (app (app leMulLeftMono 2) 3) 4)
         (app (app leAddRight 2) 1))
   (app (app Le (app (app mul 4) 2)) (app (app mul 4) 3)))
+(def leMulMono
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat)
+    (pi (hab : (app (app Le a) b)) (pi (hcd : (app (app Le c) d))
+      (app (app Le (app (app mul a) c)) (app (app mul b) d))))))))
+  (intro (intro (intro (intro (intro (intro
+    (app (app (app (app (app leTrans
+      (app (app mul a) c)) (app (app mul b) c)) (app (app mul b) d))
+      (app (app (app (app leMulRightMono a) b) c) hab))
+      (app (app (app (app leMulLeftMono c) d) b) hcd)))))))))
+(check (intro (intro (intro (intro (intro (intro omega))))))
+  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat)
+    (pi (hab : (app (app Le a) b)) (pi (hcd : (app (app Le c) d))
+      (app (app Le (app (app mul a) c)) (app (app mul b) d)))))))))
 (check (intro (intro (intro (intro omega))))
   (pi (a : Nat) (pi (b : Nat) (pi (c : Nat)
     (pi (h : (app (app Le b) c))
