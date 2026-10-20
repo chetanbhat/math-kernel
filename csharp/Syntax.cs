@@ -1098,6 +1098,11 @@ public static class Syntax
             RawTerm normalizedProof = new RawTerm.Seq([Atom("change"), normalizedGoal, Atom("omega")]);
             return ElabProof(normalizedProof, expected, new List<string>(scope), new List<LocalFact>(facts));
         }
+        if (RawTermsEqual(goalEndpoints.Value.Left, goalEndpoints.Value.Right))
+        {
+            RawTerm reflexive = new RawTerm.Seq([Atom("app"), Atom("leRefl"), goalEndpoints.Value.Left]);
+            return ElabProof(reflexive, expected, new List<string>(scope), new List<LocalFact>(facts));
+        }
         var edges = new List<(RawTerm From, RawTerm To, string? Proof, RawTerm? ProofTerm)>();
         foreach (LocalFact fact in facts.AsEnumerable().Reverse())
         {
@@ -1161,6 +1166,16 @@ public static class Syntax
                         new RawTerm.Seq([Atom("app"), function, argument]));
                 edges.Add((candidate, derivedRight, null, proof));
             }
+        }
+        foreach (RawTerm from in additiveCandidates)
+        foreach (RawTerm to in additiveCandidates)
+        {
+            var addition = RawBinaryArgs(to);
+            if (addition is null || addition.Value.Head is not RawTerm.Atom("add")
+                || !RawTermsEqual(addition.Value.Left, from) || edges.Count >= 1024) continue;
+            RawTerm proof = new RawTerm.Seq([Atom("app"),
+                new RawTerm.Seq([Atom("app"), Atom("leAddRight"), from]), addition.Value.Right]);
+            edges.Add((from, to, null, proof));
         }
         var nodes = new List<RawTerm> { goalEndpoints.Value.Left, goalEndpoints.Value.Right };
         foreach (var edge in edges)

@@ -1529,6 +1529,10 @@ fn elab_omega_proof(
             let proof = RawTerm::List(vec![atom("change"), normalized_goal, atom("omega")]);
             return elab_proof(&proof, expected, &mut scope.clone(), &mut facts.clone());
         }
+        if goal_left == goal_right {
+            let proof = RawTerm::List(vec![atom("app"), atom("leRefl"), goal_left]);
+            return elab_proof(&proof, expected, &mut scope.clone(), &mut facts.clone());
+        }
         // Edges are either visible hypotheses or closed numeric inequalities.
         // Numeric edges are materialized below as local `have` proofs.
         let mut edges: Vec<(RawTerm, RawTerm, Option<String>, Option<RawTerm>)> = Vec::new();
@@ -1575,6 +1579,15 @@ fn elab_omega_proof(
                 proof_args.push(atom(proof_name.as_deref().unwrap()));
                 let proof = proof_args.into_iter().fold(atom(lemma), app);
                 edges.push((derived_left, derived_right, None, Some(proof)));
+            }
+        }
+        for from in &additive_candidates {
+            for to in &additive_candidates {
+                let Some((RawTerm::Atom(head), left, amount)) = raw_binary_args(to) else { continue; };
+                if head != "add" || left != from || edges.len() >= 1024 { continue; }
+                let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+                let proof = app(app(atom("leAddRight"), from.clone()), amount.clone());
+                edges.push((from.clone(), to.clone(), None, Some(proof)));
             }
         }
         let mut nodes = vec![goal_left.clone(), goal_right.clone()];
@@ -4883,6 +4896,8 @@ mod tests {
         assert!(elaborate_source(&false_equality).is_err());
         let false_multiplication = format!("{source}\n(check (intro (intro (intro (intro omega)))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le b) c)) (app (app Le (app (app mul c) a)) (app (app mul b) a))))))");
         assert!(elaborate_source(&false_multiplication).is_err());
+        let false_additive_reverse = format!("{source}\n(check (intro (intro omega)) (pi (a : Nat) (pi (k : Nat) (app (app Le (app (app add a) k)) a))))");
+        assert!(elaborate_source(&false_additive_reverse).is_err());
     }
 
     #[test]
