@@ -128,6 +128,14 @@ application and `EmptyRec`; it does not invent a proof of inconsistency from
 arbitrary pairs of propositions. The shared example derives zero/successor
 disjointness from `NatRec` and `EqRec` and uses those checked lemmas with this
 search.
+The form `(by_cases P DECIDER TRUE_BRANCH FALSE_BRANCH)` eliminates an
+explicit `DECIDER : Sum P (Pi (_ : P), Empty)` with the existing `SumRec`.
+The branches are checked at `Pi (_ : P), GOAL` and
+`Pi (_ : P -> Empty), GOAL`; the target motive is constant in the decision.
+This is constructive case analysis: no excluded-middle axiom or kernel rule
+is introduced, and the kernel checks both branch terms and the supplied
+decision. The shared Nat example uses `eqDec` to prove `P or not P`; negative
+regressions reject an invalid decision and an ill-typed branch in both ports.
 The ordinary checker validates every generated term. These forms are untrusted
 syntax sugar: they add no typing rule or trusted kernel operation. Nested
 tactic forms elaborate recursively when they take proof children; automatic

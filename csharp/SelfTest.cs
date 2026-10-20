@@ -1216,6 +1216,12 @@ public static class SelfTest
             ExpectFail("strong_induction_rejects_ill_typed_step", () =>
                 Syntax.ElaborateSource(nat +
                     "\n(check (strong_induction (intro (intro zero))) (pi (n : Nat) (app (app Le n) n)))\n"));
+            ExpectFail("by_cases_rejects_invalid_decider", () =>
+                Syntax.ElaborateSource(nat +
+                    "\n(check (by_cases (Eq Nat 2 3) zero (intro (left assumption)) (intro (right assumption))) (Prop.Or (Eq Nat 2 3) (Prop.Not (Eq Nat 2 3))))\n"));
+            ExpectFail("by_cases_rejects_ill_typed_branch", () =>
+                Syntax.ElaborateSource(nat +
+                    "\n(check (by_cases (Eq Nat 2 3) (app (app eqDec 2) 3) (intro zero) (intro (right assumption))) (Prop.Or (Eq Nat 2 3) (Prop.Not (Eq Nat 2 3))))\n"));
             string arithmetic = File.ReadAllText(Path.Combine(examples, "prime-factorization.mk"));
             string composite = File.ReadAllText(Path.Combine(examples, "..", "tests", "fixtures", "prime-four.mk"));
             ExpectFail("rejects_composite_prime_certificate", () =>

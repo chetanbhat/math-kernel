@@ -1050,6 +1050,16 @@
     (lam (hne : (pi (_proof : (Eq Nat 2 3)) Empty)) 0)
     (app (app eqDec 2) 3)))
   (Eq Nat 0 0))
+(check
+  (by_cases (Eq Nat 2 3) (app (app eqDec 2) 3)
+    (intro (left assumption))
+    (intro (right assumption)))
+  (Prop.Or (Eq Nat 2 3) (Prop.Not (Eq Nat 2 3))))
+(check
+  (intro (by_cases (Eq Nat n 0) (app (app eqDec n) 0)
+    (intro (left assumption))
+    (intro (right assumption))))
+  (pi (n : Nat) (Prop.Or (Eq Nat n 0) (Prop.Not (Eq Nat n 0)))))
 (def leSuccCases
   (pi (a : Nat) (pi (b : Nat)
     (pi (h : (app (app Le a) (succ b)))

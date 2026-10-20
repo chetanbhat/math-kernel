@@ -871,6 +871,36 @@ public static class Syntax
     }
 
     /// <summary>Eliminate a local Sum fact through the existing SumRec.</summary>
+    /// <summary>Eliminate an explicit constructive decision Sum P (P -> Empty).</summary>
+    private static Term? ElabByCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
+    {
+        if (raw is not RawTerm.Seq(var items) || items.Length == 0
+            || items[0] is not RawTerm.Atom("by_cases")) return null;
+        if (items.Length != 5)
+            throw new KernelException("usage: (by_cases PROPOSITION DECIDER TRUE_BRANCH FALSE_BRANCH)");
+        Term propositionType = ElabTerm(items[1], scope);
+        string negName = FreshAnonymousName(raw, scope);
+        RawTerm notProposition = new RawTerm.Seq([new RawTerm.Atom("pi"),
+            new RawTerm.Seq([new RawTerm.Atom(negName), new RawTerm.Atom(":"), items[1]]),
+            new RawTerm.Atom("Empty")]);
+        Term sumType = new Term.Sum(propositionType, ElabTerm(notProposition, scope));
+        string motiveName = FreshAnonymousName(raw, scope);
+        scope.Add(motiveName);
+        Term motiveBody;
+        try { motiveBody = ElabTerm(expected, scope); }
+        finally { scope.RemoveAt(scope.Count - 1); }
+        Term motive = new Term.Lam(motiveName, sumType, motiveBody);
+        string branchName = FreshAnonymousName(raw, scope);
+        RawTerm leftGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
+            new RawTerm.Seq([new RawTerm.Atom(branchName), new RawTerm.Atom(":"), items[1]]), expected]);
+        RawTerm rightGoal = new RawTerm.Seq([new RawTerm.Atom("pi"),
+            new RawTerm.Seq([new RawTerm.Atom(branchName), new RawTerm.Atom(":"), notProposition]), expected]);
+        Term left = ElabProof(items[3], leftGoal, scope, facts);
+        Term right = ElabProof(items[4], rightGoal, scope, facts);
+        Term decider = ElabTerm(items[2], scope);
+        return new Term.SumRec(motive, left, right, decider);
+    }
+
     private static Term? ElabSumFactCasesProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)
     {
         if (raw is not RawTerm.Seq(var items) || items.Length is not (4 or 5) || items[0] is not RawTerm.Atom("cases")
@@ -2333,6 +2363,7 @@ public static class Syntax
             ?? ElabContradictionProof(raw, expected, scope, facts)
             ?? ElabAssumptionProof(raw, expected, scope, facts)
             ?? ElabIntroProof(raw, expected, scope, facts)
+            ?? ElabByCasesProof(raw, expected, scope, facts)
             ?? ElabSumFactCasesProof(raw, expected, scope, facts)
             ?? ElabNatFactCasesProof(raw, expected, scope, facts)
             ?? ElabEqualityCasesProof(raw, expected, scope, facts)

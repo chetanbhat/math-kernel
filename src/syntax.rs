@@ -38,6 +38,7 @@
 //! Proof sugar: `rfl` for equality goals, `(intro BODY)` for Pi goals,
 //! `(induction BASE STEP)`, `(cases ZERO_CASE SUCCESSOR_CASE)` for Nat,
 //! `(strong_induction STEP)` via the previously declared checked Nat theorem,
+//! `(by_cases P DECIDER TRUE_BRANCH FALSE_BRANCH)` over an explicit Sum decision,
 //! and local dependent `(induction NAT_FACT BASE STEP)` with an `ih` binder;
 //! local Nat cases may name the predecessor with `(as PREDECESSOR)`
 //! after `(generalize LOCAL_FACT...)`,
@@ -974,6 +975,43 @@ fn elab_strong_induction_proof(
             else { return Err("strong_induction motive must return Prop or Type 0".into()); };
         let strong = elab_term(&RawTerm::Atom(strong_name.into()), scope)?;
         Ok(Term::App(Box::new(Term::App(Box::new(strong), Box::new(family_term))), Box::new(step_term)))
+    })())
+}
+
+/// Eliminate an explicit constructive decision `Sum P (P -> Empty)`.
+fn elab_by_cases_proof(
+    raw: &RawTerm,
+    expected: &RawTerm,
+    scope: &mut Vec<String>,
+    facts: &mut Vec<LocalFact>,
+) -> Option<Result<Term, String>> {
+    let items = match raw {
+        RawTerm::List(xs) if !xs.is_empty() && matches!(&xs[0], RawTerm::Atom(h) if h == "by_cases") => xs,
+        _ => return None,
+    };
+    Some((|| {
+        if items.len() != 5 { return Err("usage: (by_cases PROPOSITION DECIDER TRUE_BRANCH FALSE_BRANCH)".into()); }
+        let proposition = &items[1];
+        let proposition_type = elab_term(proposition, scope)?;
+        let neg_name = fresh_anonymous_name(raw, scope);
+        let not_proposition = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+            RawTerm::List(vec![RawTerm::Atom(neg_name).into(), RawTerm::Atom(":".into()), proposition.clone()]),
+            RawTerm::Atom("Empty".into())]);
+        let sum_type = Term::Sum(Box::new(proposition_type.clone()), Box::new(elab_term(&not_proposition, scope)?));
+        let motive_name = fresh_anonymous_name(raw, scope);
+        scope.push(motive_name.clone());
+        let motive_body = elab_term(expected, scope);
+        scope.pop();
+        let motive = Term::Lam(motive_name, Box::new(sum_type), Box::new(motive_body?));
+        let branch_name = fresh_anonymous_name(raw, scope);
+        let left_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+            RawTerm::List(vec![RawTerm::Atom(branch_name.clone()), RawTerm::Atom(":".into()), proposition.clone()]), expected.clone()]);
+        let right_goal = RawTerm::List(vec![RawTerm::Atom("pi".into()),
+            RawTerm::List(vec![RawTerm::Atom(branch_name), RawTerm::Atom(":".into()), not_proposition]), expected.clone()]);
+        let left = elab_proof(&items[3], &left_goal, scope, facts)?;
+        let right = elab_proof(&items[4], &right_goal, scope, facts)?;
+        let decider = elab_term(&items[2], scope)?;
+        Ok(Term::SumRec(Box::new(motive), Box::new(left), Box::new(right), Box::new(decider)))
     })())
 }
 
@@ -3549,6 +3587,9 @@ fn elab_proof(
     if let Some(result) = elab_strong_induction_proof(raw, expected, scope, facts) {
         return result;
     }
+    if let Some(result) = elab_by_cases_proof(raw, expected, scope, facts) {
+        return result;
+    }
     if let Some(result) = elab_induction_proof(raw, expected, scope, facts) {
         return result;
     }
@@ -3979,6 +4020,22 @@ mod tests {
             "{source}\n(check (strong_induction (intro (intro zero))) (pi (n : Nat) (app (app Le n) n)))"
         );
         let error = elaborate_source(&invalid).unwrap_err();
+        assert!(error.contains("type mismatch"), "{error}");
+    }
+
+    #[test]
+    fn by_cases_checks_the_decider_and_both_branches() {
+        let source = include_str!("../examples/nat.mk");
+        elaborate_source(source).unwrap();
+        let invalid_decider = format!(
+            "{source}\n(check (by_cases (Eq Nat 2 3) zero (intro (left assumption)) (intro (right assumption))) (Prop.Or (Eq Nat 2 3) (Prop.Not (Eq Nat 2 3))))"
+        );
+        let error = elaborate_source(&invalid_decider).unwrap_err();
+        assert!(error.contains("type mismatch"), "{error}");
+        let invalid_branch = format!(
+            "{source}\n(check (by_cases (Eq Nat 2 3) (app (app eqDec 2) 3) (intro zero) (intro (right assumption))) (Prop.Or (Eq Nat 2 3) (Prop.Not (Eq Nat 2 3))))"
+        );
+        let error = elaborate_source(&invalid_branch).unwrap_err();
         assert!(error.contains("type mismatch"), "{error}");
     }
 
