@@ -171,6 +171,10 @@ self-map of `Fin n`, `finDeleteRestrict` removes the final input and its image;
 `finDeleteRestrictInjective` proves the reduced map stays injective, and
 `finDeleteRestrictPreimage` lifts its preimages back. Induction then proves
 `finInjectiveSurjective`: every injective self-map of a finite range is onto.
-This is checked by both kernels. The next step is to derive the full pigeonhole
-principle for maps between different finite sizes and apply it to the Ramsey
-and Arrow foundations.
+The new `finNoInjectionSuccessor` proves that no injective map exists from
+`Fin (n+1)` into `Fin n`: lift a hypothetical map into `Fin (n+1)`, use
+surjectivity to demand a preimage of the last index, then contradict that the
+lift always lands below the last index. The new declarations are checked by
+both kernels. This is the first strict-size pigeonhole case; next is extending
+it to arbitrary `Fin m -> Fin n` with `m > n`, then applying that result to the
+Ramsey and Arrow foundations.

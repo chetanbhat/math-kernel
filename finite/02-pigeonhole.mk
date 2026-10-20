@@ -190,3 +190,31 @@
                       (finValue (succ n) (f (finLast n))) same)))))
             strict))
         (finValueTrichotomy (succ n) j (f (finLast n)))))))))))
+
+; There is no injection from one more finite index into a smaller range.
+(def finNoInjectionSuccessor
+  (pi (n : Nat)
+    (pi (f : (FinFunction (succ n) (Fin n)))
+      (pi (injective : (FinInjective (succ n) n f)) Empty)))
+  (lam (n : Nat) (lam (f : (FinFunction (succ n) (Fin n)))
+    (lam (injective : (FinInjective (succ n) n f))
+      (let (lifted : (FinFunction (succ n) (Fin (succ n))) :=
+        (lam (i : (Fin (succ n))) (finWeaken n (f i))))
+        (let (liftedInjective : (FinInjective (succ n) (succ n) lifted) :=
+          (lam (i : (Fin (succ n))) (lam (j : (Fin (succ n)))
+            (lam (same : (Eq Nat
+              (finValue (succ n) (lifted i))
+              (finValue (succ n) (lifted j))))
+              (injective i j (finWeakenInjective n (f i) (f j) same))))))
+          (let (lastPreimage :
+            (Sigma (i : (Fin (succ n)))
+              (Eq Nat (finValue (succ n) (lifted i))
+                (finValue (succ n) (finLast n)))) :=
+            (finInjectiveSurjective (succ n) lifted liftedInjective
+              (finLast n)))
+            (finWeakenNotLast n (f (fst lastPreimage))
+              (eqTrans Nat
+                (finValue (succ n) (finWeaken n (f (fst lastPreimage))))
+                (finValue (succ n) (finLast n)) n
+                (snd lastPreimage) (finLastValue n)))))))))
+)
