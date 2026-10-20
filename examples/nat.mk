@@ -912,6 +912,15 @@
                 (step (succ (app (app add a) x))
                   (apply addSuccLeft a x))
                 (done (apply succCong (app (app add a) x) b hx))))))))))
+; `omega` lifts visible order hypotheses through the successor constructor.
+(check (intro (intro (intro omega)))
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (h : (app (app Le a) b))
+      (app (app Le (succ a)) (succ b))))))
+(check (intro (intro (intro omega)))
+  (pi (a : Nat) (pi (b : Nat)
+    (pi (h : (app (app Le a) b))
+      (app (app Le (succ (succ a))) (succ (succ b)))))))
 ; The witness-defined natural order is total. Induction on a reduces the
 ; successor/successor branch to the induction hypothesis, then leSucc lifts
 ; either ordering. The concrete checks exercise both disjuncts.

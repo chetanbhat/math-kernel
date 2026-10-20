@@ -1558,14 +1558,50 @@ fn elab_omega_proof(
             if !additive_candidates.contains(from) { additive_candidates.push(from.clone()); }
             if !additive_candidates.contains(to) { additive_candidates.push(to.clone()); }
         }
+        let mut successor_nodes = additive_candidates.clone();
+        let successor_edge_limit = if successor_nodes.len() <= 130 { 1024 } else { 0 };
+        for edge_index in 0..base_edge_count {
+            if edges.len() >= successor_edge_limit { break; }
+            let (from, to, proof_name, _) = edges[edge_index].clone();
+            let Some(proof_name) = proof_name else { continue; };
+            let mut probe_from = from.clone();
+            let mut probe_to = to.clone();
+            let mut depth = 0;
+            for layer in 1..=8 {
+                probe_from = RawTerm::List(vec![atom("succ"), probe_from]);
+                probe_to = RawTerm::List(vec![atom("succ"), probe_to]);
+                if additive_candidates.contains(&probe_from) && additive_candidates.contains(&probe_to) { depth = layer; }
+            }
+            let app = |f: RawTerm, arg: RawTerm| RawTerm::List(vec![atom("app"), f, arg]);
+            let mut previous_from = from;
+            let mut previous_to = to;
+            let mut previous_proof = atom(&proof_name);
+            for _ in 0..depth {
+                let lifted_from = RawTerm::List(vec![atom("succ"), previous_from.clone()]);
+                let lifted_to = RawTerm::List(vec![atom("succ"), previous_to.clone()]);
+                let needed = usize::from(!successor_nodes.contains(&lifted_from))
+                    + usize::from(!successor_nodes.contains(&lifted_to));
+                if successor_nodes.len() + needed > 130 { break; }
+                let proof = [previous_from.clone(), previous_to.clone(), previous_proof]
+                    .into_iter().fold(atom("leSucc"), app);
+                edges.push((lifted_from.clone(), lifted_to.clone(), None, Some(proof.clone())));
+                if !successor_nodes.contains(&lifted_from) { successor_nodes.push(lifted_from.clone()); }
+                if !successor_nodes.contains(&lifted_to) { successor_nodes.push(lifted_to.clone()); }
+                previous_from = lifted_from;
+                previous_to = lifted_to;
+                previous_proof = proof;
+            }
+        }
         let mut zero_candidates: Vec<_> = additive_candidates.iter()
             .filter(|node| raw_nat_value(node) == Some(0)).cloned().collect();
         if zero_candidates.is_empty() { zero_candidates.push(atom("zero")); }
-        for from in zero_candidates {
-            for to in &additive_candidates {
-                if edges.len() >= 1024 { break; }
-                let proof = RawTerm::List(vec![atom("app"), atom("zeroLe"), to.clone()]);
-                edges.push((from.clone(), to.clone(), None, Some(proof)));
+        if additive_candidates.len() + usize::from(!additive_candidates.contains(&zero_candidates[0])) <= 130 {
+            for from in zero_candidates {
+                for to in &additive_candidates {
+                    if edges.len() >= 1024 { break; }
+                    let proof = RawTerm::List(vec![atom("app"), atom("zeroLe"), to.clone()]);
+                    edges.push((from.clone(), to.clone(), None, Some(proof)));
+                }
             }
         }
         for edge_index in 0..base_edge_count {
@@ -1585,6 +1621,7 @@ fn elab_omega_proof(
                 let derived_left = candidate.clone();
                 let derived_right = app(app(atom(operator), if left == &from { to.clone() } else { left.clone() }),
                     if left == &from { right.clone() } else { to.clone() });
+                if !additive_candidates.contains(&derived_right) { continue; }
                 let mut proof_args = proof_args;
                 proof_args.push(atom(proof_name.as_deref().unwrap()));
                 let proof = proof_args.into_iter().fold(atom(lemma), app);
@@ -4916,6 +4953,8 @@ mod tests {
         assert!(elaborate_source(&false_commuted_additive_reverse).is_err());
         let false_zero_reverse = format!("{source}\n(check omega (app (app Le 1) 0))");
         assert!(elaborate_source(&false_zero_reverse).is_err());
+        let false_successor_reverse = format!("{source}\n(check (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (h : (app (app Le a) b)) (app (app Le (succ b)) (succ a)))))");
+        assert!(elaborate_source(&false_successor_reverse).is_err());
     }
 
     #[test]

@@ -1125,14 +1125,51 @@ public static class Syntax
             if (!additiveCandidates.Any(node => RawTermsEqual(node, edge.From))) additiveCandidates.Add(edge.From);
             if (!additiveCandidates.Any(node => RawTermsEqual(node, edge.To))) additiveCandidates.Add(edge.To);
         }
-        List<RawTerm> zeroCandidates = additiveCandidates.Where(node => NatValue(node) == 0).ToList();
-        if (zeroCandidates.Count == 0) zeroCandidates.Add(Atom("zero"));
-        foreach (RawTerm from in zeroCandidates)
-        foreach (RawTerm to in additiveCandidates)
+        var successorNodes = new List<RawTerm>(additiveCandidates);
+        for (int edgeIndex = 0; edgeIndex < baseEdgeCount; edgeIndex++)
         {
             if (edges.Count >= 1024) break;
-            RawTerm proof = new RawTerm.Seq([Atom("app"), Atom("zeroLe"), to]);
-            edges.Add((from, to, null, proof));
+            var edge = edges[edgeIndex];
+            if (edge.Proof is not string proofName) continue;
+            RawTerm probeFrom = edge.From, probeTo = edge.To;
+            int successorDepth = 0;
+            for (int layer = 1; layer <= 8; layer++)
+            {
+                probeFrom = new RawTerm.Seq([Atom("succ"), probeFrom]);
+                probeTo = new RawTerm.Seq([Atom("succ"), probeTo]);
+                if (additiveCandidates.Any(node => RawTermsEqual(node, probeFrom))
+                    && additiveCandidates.Any(node => RawTermsEqual(node, probeTo))) successorDepth = layer;
+            }
+            RawTerm previousFrom = edge.From, previousTo = edge.To, previousProof = Atom(proofName);
+            for (int depth = 0; depth < successorDepth; depth++)
+            {
+                RawTerm liftedFrom = new RawTerm.Seq([Atom("succ"), previousFrom]);
+                RawTerm liftedTo = new RawTerm.Seq([Atom("succ"), previousTo]);
+                int needed = (successorNodes.Any(node => RawTermsEqual(node, liftedFrom)) ? 0 : 1)
+                    + (successorNodes.Any(node => RawTermsEqual(node, liftedTo)) ? 0 : 1);
+                if (successorNodes.Count + needed > 130) break;
+                RawTerm proof = new[] { previousFrom, previousTo, previousProof }
+                    .Aggregate(Atom("leSucc"), (function, argument) =>
+                        new RawTerm.Seq([Atom("app"), function, argument]));
+                edges.Add((liftedFrom, liftedTo, null, proof));
+                if (!successorNodes.Any(node => RawTermsEqual(node, liftedFrom))) successorNodes.Add(liftedFrom);
+                if (!successorNodes.Any(node => RawTermsEqual(node, liftedTo))) successorNodes.Add(liftedTo);
+                previousFrom = liftedFrom;
+                previousTo = liftedTo;
+                previousProof = proof;
+            }
+        }
+        List<RawTerm> zeroCandidates = additiveCandidates.Where(node => NatValue(node) == 0).ToList();
+        if (zeroCandidates.Count == 0) zeroCandidates.Add(Atom("zero"));
+        if (additiveCandidates.Count + (additiveCandidates.Any(node => RawTermsEqual(node, zeroCandidates[0])) ? 0 : 1) <= 130)
+        {
+            foreach (RawTerm from in zeroCandidates)
+            foreach (RawTerm to in additiveCandidates)
+            {
+                if (edges.Count >= 1024) break;
+                RawTerm proof = new RawTerm.Seq([Atom("app"), Atom("zeroLe"), to]);
+                edges.Add((from, to, null, proof));
+            }
         }
         for (int edgeIndex = 0; edgeIndex < baseEdgeCount; edgeIndex++)
         {
@@ -1170,6 +1207,7 @@ public static class Syntax
                 else continue;
                 RawTerm derivedRight = new RawTerm.Seq([Atom("app"),
                     new RawTerm.Seq([Atom("app"), Atom(op), derivedLeftArgument]), derivedRightArgument]);
+                if (!additiveCandidates.Any(node => RawTermsEqual(node, derivedRight))) continue;
                 RawTerm proof = new[] { edge.From, edge.To, varyingArgument, Atom(factName) }
                     .Aggregate(Atom(lemma), (function, argument) =>
                         new RawTerm.Seq([Atom("app"), function, argument]));
