@@ -1558,6 +1558,16 @@ fn elab_omega_proof(
             if !additive_candidates.contains(from) { additive_candidates.push(from.clone()); }
             if !additive_candidates.contains(to) { additive_candidates.push(to.clone()); }
         }
+        let mut zero_candidates: Vec<_> = additive_candidates.iter()
+            .filter(|node| raw_nat_value(node) == Some(0)).cloned().collect();
+        if zero_candidates.is_empty() { zero_candidates.push(atom("zero")); }
+        for from in zero_candidates {
+            for to in &additive_candidates {
+                if edges.len() >= 1024 { break; }
+                let proof = RawTerm::List(vec![atom("app"), atom("zeroLe"), to.clone()]);
+                edges.push((from.clone(), to.clone(), None, Some(proof)));
+            }
+        }
         for edge_index in 0..base_edge_count {
             if edges.len() >= 1024 { break; }
             let (from, to, proof_name, _) = edges[edge_index].clone();
@@ -4904,6 +4914,8 @@ mod tests {
         assert!(elaborate_source(&false_additive_reverse).is_err());
         let false_commuted_additive_reverse = format!("{source}\n(check (intro (intro omega)) (pi (a : Nat) (pi (b : Nat) (app (app Le (app (app add b) a)) a))))");
         assert!(elaborate_source(&false_commuted_additive_reverse).is_err());
+        let false_zero_reverse = format!("{source}\n(check omega (app (app Le 1) 0))");
+        assert!(elaborate_source(&false_zero_reverse).is_err());
     }
 
     #[test]

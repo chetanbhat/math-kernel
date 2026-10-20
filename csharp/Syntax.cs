@@ -1125,6 +1125,15 @@ public static class Syntax
             if (!additiveCandidates.Any(node => RawTermsEqual(node, edge.From))) additiveCandidates.Add(edge.From);
             if (!additiveCandidates.Any(node => RawTermsEqual(node, edge.To))) additiveCandidates.Add(edge.To);
         }
+        List<RawTerm> zeroCandidates = additiveCandidates.Where(node => NatValue(node) == 0).ToList();
+        if (zeroCandidates.Count == 0) zeroCandidates.Add(Atom("zero"));
+        foreach (RawTerm from in zeroCandidates)
+        foreach (RawTerm to in additiveCandidates)
+        {
+            if (edges.Count >= 1024) break;
+            RawTerm proof = new RawTerm.Seq([Atom("app"), Atom("zeroLe"), to]);
+            edges.Add((from, to, null, proof));
+        }
         for (int edgeIndex = 0; edgeIndex < baseEdgeCount; edgeIndex++)
         {
             if (edges.Count >= 1024) break;

@@ -192,7 +192,8 @@ It also lifts a visible fact `Le b c` through checked `leAddLeftMono`,
 addition or multiplication terms occur among the goal or context endpoints.
 It can introduce `Le a (add a k)` and `Le a (add k a)` with the checked
 `leAddRight` and `leAddComm` theorems, and closes reflexive `Le` and normalized
-`Lt` goals directly.
+`Lt` goals directly. It derives zero lower-bound edges through the checked
+`zeroLe` theorem for graph endpoints.
 Numeric edges are introduced as local propositions proved by `norm_num`, and
 the path is composed with checked `leTrans` applications. The graph is bounded
 to 130 vertices and 4096 edges. This is a bounded fragment of

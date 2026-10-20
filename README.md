@@ -99,7 +99,7 @@ elaboration, and the kernel never sees them again.
   `intro`, Nat induction and cases, reflexivity, equality symmetry, and
   transitivity and equality `calc` chains, relational `calc` chains using an
   explicit transitivity theorem, bounded `(omega)` composition of Nat order
-  facts, closed numeric gaps, reflexivity, additive lower bounds, and
+  facts, closed numeric gaps, reflexivity, zero/additive lower bounds, and
   addition/multiplication monotonicity (including
   equality from two order bounds),
   and bounded `(norm_num)` certificates for
