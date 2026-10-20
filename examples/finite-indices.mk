@@ -2695,3 +2695,20 @@
             (pi (simple : (GraphSimple N G))
               (GraphRamseyConclusion N G simple r s))))))))
 )
+
+
+
+; Expose the two laws stored by GraphSimple for later graph arguments.
+(def graphSimpleIrreflexive
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G)) (GraphIrreflexive n G))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (simple : (GraphSimple n G)) (fst simple))))
+)
+
+(def graphSimpleSymmetric
+  (pi (n : Nat) (pi (G : (GraphAdjacency n))
+    (pi (simple : (GraphSimple n G)) (GraphSymmetric n G))))
+  (lam (n : Nat) (lam (G : (GraphAdjacency n))
+    (lam (simple : (GraphSimple n G)) (snd simple))))
+)

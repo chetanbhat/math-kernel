@@ -217,8 +217,9 @@ adjacent or nonadjacent, respectively. `GraphRamseyConclusion` and
 `FiniteRamseyStatement` make the theorem's conclusion and its assumptions
 explicit: for positive `r` and `s`, there is a size `N` that works for every
 simple graph on `Fin N`. These definitions are checked by Rust and C#. They
-are an encoding only; the Ramsey proof and the restriction/neighbor lemmas
-needed by its induction remain outstanding.
+are an encoding only. `graphSimpleIrreflexive` and `graphSimpleSymmetric`
+project the stored graph laws as checked reusable lemmas. The Ramsey proof and
+the restriction/neighbor lemmas needed by its induction remain outstanding.
 
 The written core specification is [KERNEL_SPEC.md](KERNEL_SPEC.md). The
 independent Lean development is under `metatheory/`; its build and axiom audit
