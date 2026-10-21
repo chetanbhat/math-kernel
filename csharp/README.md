@@ -9,7 +9,8 @@ for the definitional-equality fast path; errors throw
 Layout mirrors the Rust side: [Term.cs](Term.cs),
 [Kernel.cs](Kernel.cs) (reduction, equality),
 [Typer.cs](Typer.cs) (typing, pretty-printer),
-[Syntax.cs](Syntax.cs) (surface syntax),
+[Syntax.cs](Syntax.cs) (name-to-index elaborator),
+[TsSyntax.cs](TsSyntax.cs) (source frontend: lexer, parser, renderer),
 [Program.cs](Program.cs) (CLI), [SelfTest.cs](SelfTest.cs) (tests).
 
 ```sh

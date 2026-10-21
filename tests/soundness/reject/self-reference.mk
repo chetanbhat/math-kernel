@@ -1,1 +1,1 @@
-(def x Nat x)
+def x: Nat = x;

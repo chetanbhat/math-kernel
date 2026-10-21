@@ -66,7 +66,7 @@ that it reduces to a universe (`Sort(k)`):
 
 == Function Types: Validating Input and Output
 
-Now consider dependent function types: `(pi (x : A) B)`.
+Now consider dependent function types: `(x: A) => B`.
 
 Validating a function type requires three steps:
 1. The domain `A` must be a valid type in the current context (`sort_of`).
@@ -94,9 +94,9 @@ Notice the impredicative rule:
 #table(
   columns: (1fr, auto, auto, auto),
   [*Function type*], [*Domain level (i)*], [*Codomain level (j)*], [*Result universe*],
-  [`(pi (n : Nat) Nat)`], [1], [1], [`Type 0`],
-  [`(pi (n : Nat) (Eq Nat n n))`], [1], [0], [`Prop`],
-  [`(pi (A : (Type 0)) A)`], [2], [1], [`Type 1`],
+  [`(n: Nat) => Nat`], [1], [1], [`Type 0`],
+  [`(n: Nat) => Eq(Nat, n, n)`], [1], [0], [`Prop`],
+  [`(A: Type(0)) => A`], [2], [1], [`Type 1`],
 )
 
 In the third row, `A` has type `Type 0`, which has type `Type 1` (level 2).
@@ -106,13 +106,13 @@ The domain level is 2, so the resulting function type lives in `Type 1`.
 With the rules for function types in place, typing a lambda abstraction follows
 directly.
 
-Suppose we have `(lam (n : Nat) n)`.
+Suppose we have `(n: Nat) => n`.
 Here is the recipe:
 1. Validate the parameter type `Nat` using `sort_of`.
 2. Extend our context stack with `n : Nat`.
 3. Infer the type of the body `n` in that extended context. The body is just
    a variable of type `Nat`.
-4. Wrap the result in a `Pi` type: `(pi (n : Nat) Nat)`.
+4. Wrap the result in a `Pi` type: `(n: Nat) => Nat`.
 
 ```text
 term:           lam (n : Nat). n
@@ -121,9 +121,9 @@ inferred type:  pi (n : Nat). Nat
 ```
 
 What if the body's type depends on `n`?
-Suppose we check `(lam (n : Nat) (refl Nat n))`.
-The body infers `Eq Nat n n`. Wrapping that in a `Pi` produces:
-`(pi (n : Nat) (Eq Nat n n))`.
+Suppose we check `(n: Nat) => refl(Nat, n)`.
+The body infers `Eq(Nat, n, n)`. Wrapping that in a `Pi` produces:
+`(n: Nat) => Eq(Nat, n, n)`.
 The same typing rule handles both non-dependent and dependent functions
 uniformly.
 
@@ -150,10 +150,8 @@ An ordinary lambda introduces a variable whose value is unknown until someone
 calls the function. A `let` expression introduces a local variable whose value
 is known right now:
 
-```lisp
-(check
-  (let (n : Nat := zero) (refl Nat n))
-  (Eq Nat zero zero))
+```ts
+check(let n: Nat = zero; refl(Nat, n)): Eq(Nat, zero, zero);
 ```
 
 To type-check a `let`:
@@ -195,16 +193,14 @@ Let's break down those four arguments:
 
 Let's watch `natRec` compute a simple identity on numbers:
 
-```lisp
-(check
-  (natRec (lam (_ : Nat) Nat)
-          zero
-          (lam (p : Nat) (lam (r : Nat) (succ r)))
-          2)
-  Nat)
+```ts
+check(natRec((_: Nat) => Nat,
+             zero,
+             (p: Nat) => (r: Nat) => succ(r),
+             2)): Nat;
 ```
 
-Look at the motive: `(lam (_ : Nat) Nat)`. It ignores the number and always
+Look at the motive: `(_: Nat) => Nat`. It ignores the number and always
 returns `Nat`.
 Now watch the trace as the target `2` unrolls:
 

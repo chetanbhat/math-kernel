@@ -93,6 +93,12 @@ def semiring():
                    trans(succ(add(a,p)),succ(add(p,a)),add(succ(p),a),
                          app('succCong',add(a,p),add(p,a),'ih'),
                          sym(add(succ(p),a),succ(add(p,a)),app('addSuccLeft',p,a)))), 'a + b = b + a.')
+    emit('addSuccRight', nn, eq(add(a,succ(b)),succ(add(a,b))),
+         trans(add(a,succ(b)),succ(add(b,a)),succ(add(a,b)),
+               trans(add(a,succ(b)),add(succ(b),a),succ(add(b,a)),
+                     app('addComm',a,succ(b)),app('addSuccLeft',b,a)),
+               app('succCong',add(b,a),add(a,b),app('addComm',b,a))),
+         'A successor in the right addend also increments the sum.')
     emit('addCongLeft', [(a,'Nat'),(b,'Nat'),(c,'Nat'),('e',eq(a,b))],
          eq(add(a,c),add(b,c)),cong('v',add('v',c),a,b,'e'), 'Equality can be added to on the right.')
     emit('addCongRight', [(a,'Nat'),(b,'Nat'),(c,'Nat'),('e',eq(a,b))],
@@ -189,6 +195,12 @@ def order():
     le=lambda x,y:app('Le',x,y)
     lt=lambda x,y:app('Lt',x,y)
     emit('leRefl',[(a,'Nat')],le(a,a),app('pair',le(a,a),'zero',refl(a)),'a <= a.')
+    emit('leSelfSucc',[(a,'Nat')],le(a,succ(a)),
+         app('pair',le(a,succ(a)),succ('zero'),
+             trans(add(a,succ('zero')),succ(add(a,'zero')),succ(a),
+                   app('addSuccRight',a,'zero'),
+                   app('succCong',add(a,'zero'),a,app('addZeroRight',a)))),
+         'Every natural number is at most its successor.')
     emit('zeroLe',[(b,'Nat')],le('zero',b),app('pair',le('zero',b),b,app('addZeroLeft',b)),'0 <= b.')
     k=app('fst','h'); e=app('snd','h')
     emit('leSucc',nn+[('h',le(a,b))],le(succ(a),succ(b)),
@@ -325,6 +337,9 @@ def induction_library():
       lam([(q,'Nat'),('unused',result(succ(p),q))],rs),b))
     emit('eqDec',[(a,'Nat')],claim(a),induction(a,'v',claim,base,p,step),
       'Every two natural numbers are provably equal or provably unequal.')
+    emit('leLtFalse',[(a,'Nat'),(b,'Nat'),('ab',le(a,b)),('ba',lt(b,a))],'Empty',
+      app('ltIrrefl',a,app('leTrans',succ(a),succ(b),a,app('leSucc',a,b,'ab'),'ba')),
+      'A strict step cannot point back below a non-strict bound.')
     return ''.join(out)
 
 
@@ -357,6 +372,85 @@ def sexp(s):
 
 def show(t):
     return t if isinstance(t,str) else '('+' '.join(map(show,t))+')'
+
+
+TS_RENAMES={'strong_induction':'strongInduction','by_cases':'byCases',
+  'by_contra':'byContra','rewrite-rhs':'rewriteRhs','rw-rhs':'rwRhs',
+  'rw-in':'rwIn','simp-in':'simpIn','simp_all':'simpAll','norm_num':'normNum'}
+
+
+def _is_binder(node):
+    return (isinstance(node,(list,tuple)) and len(node)==3
+            and isinstance(node[0],str) and node[1]==':')
+
+
+def _is_let_block(node):
+    return (isinstance(node,(list,tuple)) and len(node)==5
+            and isinstance(node[0],str) and node[1]==':' and node[3]==':=')
+
+
+def ts_term(node,in_type):
+    """Render an s-expression tree in the TypeScript surface syntax.
+
+    This mirrors the Rust ``ts_syntax::render_term`` exactly (same slot
+    modes, same renames, same escapes) so its output parses back to the
+    identical ``RawTerm``. ``mini-kernel --to-ts`` implements the same
+    mapping; the regeneration gate byte-compares the two renderers.
+    """
+    if isinstance(node,str):
+        return node
+    items=list(node)
+    if not items:
+        return '()'
+    head=items[0]
+    if isinstance(head,str):
+        if head in ('pi','lam') and len(items)==3 and _is_binder(items[1]):
+            name,ann=items[1][0],ts_term(items[1][2],True)
+            arrow=f'({name}: {ann})'
+            if head=='pi':
+                body=ts_term(items[2],True)
+                return f'{arrow} => {body}' if in_type else f'pi({arrow} => {body})'
+            body=ts_term(items[2],False)
+            return f'{arrow} => {body}' if not in_type else f'lam({arrow} => {body})'
+        if head=='let' and len(items)==3 and _is_let_block(items[1]):
+            name,ty,val=items[1][0],ts_term(items[1][2],True),ts_term(items[1][4],False)
+            return f'let {name}: {ty} = {val}; {ts_term(items[2],in_type)}'
+        if head in ('Sigma','Prop.Forall','Prop.Exists') and len(items)==3 and _is_binder(items[1]):
+            name,ann=items[1][0],ts_term(items[1][2],True)
+            return f'{head}(({name}: {ann}) => {ts_term(items[2],True)})'
+        if head=='have' and len(items)==4 and _is_binder(items[1]):
+            name,ty=items[1][0],ts_term(items[1][2],True)
+            return f'have({name}: {ty}, {ts_term(items[2],False)}, {ts_term(items[3],False)})'
+        if (head=='have' and len(items)==3 and isinstance(items[1],(list,tuple))
+                and len(items[1])==3 and isinstance(items[1][0],str) and items[1][1]==':='):
+            name,val=items[1][0],ts_term(items[1][2],False)
+            return f'have({name} = {val}, {ts_term(items[2],False)})'
+        if head=='obtain' and len(items)>=5 and all(_is_binder(b) for b in items[1:-2]):
+            binders=', '.join(f'{b[0]}: {ts_term(b[2],True)}' for b in items[1:-2])
+            return f'obtain({ts_term(items[-2],False)}, ({binders}) => {ts_term(items[-1],False)})'
+        if head=='intro' and len(items) in (2,3):
+            return 'intro('+', '.join(ts_term(a,False) for a in items[1:])+')'
+        if head=='induction' and len(items) in (3,4,5):
+            return 'induction('+', '.join(ts_term(a,False) for a in items[1:])+')'
+        if head=='change' and len(items)==3:
+            return f'change({ts_term(items[1],True)}, {ts_term(items[2],False)})'
+        callee=TS_RENAMES.get(head,head)
+        return callee+'('+', '.join(ts_term(a,False) for a in items[1:])+')'
+    return '('+', '.join(ts_term(a,False) for a in items)+')'
+
+
+def ts_decl(node):
+    """Render one top-level s-expression declaration in TypeScript syntax."""
+    if isinstance(node,str):
+        return ts_term(node,False)
+    items=list(node)
+    if isinstance(items[0],str) and items[0]=='def' and len(items)==4:
+        return f'def {items[1]}: {ts_term(items[2],True)} = {ts_term(items[3],False)};'
+    if isinstance(items[0],str) and items[0]=='axiom' and len(items)==3:
+        return f'axiom {items[1]}: {ts_term(items[2],True)};'
+    if isinstance(items[0],str) and items[0]=='check' and len(items)==3:
+        return f'check({ts_term(items[1],False)}): {ts_term(items[2],True)};'
+    return ts_term(node,False)
 
 
 def product(factors):
@@ -1568,16 +1662,28 @@ def lower_connectives(node):
 
 
 def format_source(source):
+    """Render builder output in the TypeScript surface syntax.
+
+    The builders still assemble s-expression trees (parsed by ``sexp`` and
+    lowered by ``lower_connectives`` exactly as before); only the final
+    rendering changed from parenthesized pretty-printing to ``ts_decl``.
+    Standalone ``;`` comment lines become ``//`` comments; trailing
+    ``;`` comments were already dropped by the splitter below.
+    """
     parts=[]; pending=[]; depth=0
     for line in source.splitlines():
         code=line.split(';',1)[0]
         if not pending and not code.strip():
-            parts.append(line)
+            if line.lstrip().startswith(';'):
+                i=line.index(';')
+                parts.append(line[:i]+'//'+line[i+1:])
+            else:
+                parts.append(line)
             continue
         pending.append(code)
         depth+=code.count('(')-code.count(')')
         if depth==0:
-            parts.append(format_expression(lower_connectives(sexp(' '.join(pending)))))
+            parts.append(ts_decl(lower_connectives(sexp(' '.join(pending)))))
             pending=[]
         elif depth<0: raise ValueError('Unbalanced generated proof')
     if pending: raise ValueError('Unclosed generated proof')
@@ -1597,29 +1703,18 @@ def generated_sources():
       ('16-concrete-examples.mk',numerical_certificates)]
     sources={ROOT/'arithmetic'/name:format_source(generate()) for name,generate in generators}
     foundation=ROOT/'arithmetic/01-foundations.mk'
-    combined='; Generated standalone example. Rebuild with python3 scripts/generate_arithmetic.py\n'
-    combined+='; Sources: arithmetic/*.mk. Proofs are checked by the unchanged term language.\n\n'
-    combined+='; ===== 01-foundations.mk =====\n'+foundation.read_text()+'\n'
-    for path,source in sources.items(): combined+='; ===== '+path.name+' =====\n'+source+'\n'
-    combined+='''; Larger power identities exercise bounded Rust/C# ring normalization.
-(def ringPowerBinomialCube
-  (pi (a : Nat) (pi (b : Nat)
-    (Eq Nat
-      (Pow (add a b) 3)
-      (add
-        (add (Pow a 3) (mul 3 (mul (Pow a 2) b)))
-        (add (mul 3 (mul a (Pow b 2))) (Pow b 3))))))
-  (intro (intro ring)))
-
-(def ringPowerProductCube
-  (pi (a : Nat) (pi (b : Nat)
-    (Eq Nat (Pow (mul a b) 3) (mul (Pow a 3) (Pow b 3)))))
-  (intro (intro ring)))
+    combined='// Generated standalone example. Rebuild with python3 scripts/generate_arithmetic.py\n'
+    combined+='// Sources: arithmetic/*.mk. Proofs are checked by the unchanged term language.\n\n'
+    combined+='// ===== 01-foundations.mk =====\n'+foundation.read_text()+'\n'
+    for path,source in sources.items(): combined+='// ===== '+path.name+' =====\n'+source+'\n'
+    combined+='''// Larger power identities exercise bounded Rust/C# ring normalization.
+def ringPowerBinomialCube: (a: Nat) => (b: Nat) => Eq(Nat, Pow(add(a, b), 3), add(add(Pow(a, 3), mul(3, mul(Pow(a, 2), b))), add(mul(3, mul(a, Pow(b, 2))), Pow(b, 3)))) = intro(intro(ring));
+def ringPowerProductCube: (a: Nat) => (b: Nat) => Eq(Nat, Pow(mul(a, b), 3), mul(Pow(a, 3), Pow(b, 3))) = intro(intro(ring));
 
 '''
     sources[ROOT/'examples/prime-factorization.mk']=combined
     sources[ROOT/'tests/fixtures/prime-four.mk']=(
-      '; Deliberately invalid primality certificate: 2 divides 4. The kernels must reject it.\n'
+      '// Deliberately invalid primality certificate: 2 divides 4. The kernels must reject it.\n'
       +format_source(prime_certificate(4,'fourIsPrime')))
     return sources
 

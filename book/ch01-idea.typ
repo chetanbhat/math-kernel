@@ -158,9 +158,10 @@ Before we dive in, let's establish a few friendly ground rules for our notation:
 - `A -> B` is an ordinary function type: give it an `A`, and it hands you back a `B`.
 - `(x : A) -> B(x)` is a *dependent* function type: the type of the result can
   actually mention the argument `x`!
-- `pi` is the type of a function; `lam` is the actual function body itself.
-- Code blocks marked `lisp` show our runnable `.mk` surface syntax (which uses
-  clean S-expressions).
+- An arrow in a type slot is the type of a function; an arrow in a term slot
+  is the actual function body itself.
+- Code blocks marked `ts` show our runnable `.mk` surface syntax (which uses
+  TypeScript-like calls, arrows, and braces).
 - Code blocks marked `text` show computation traces or conceptual diagrams.
 - Rust and C\# blocks show the actual production code from the repository.
 

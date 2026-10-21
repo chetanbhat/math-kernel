@@ -54,6 +54,14 @@ Global declarations are closed and checked against the preceding environment
 before insertion. Names are unique; axioms add an explicitly trusted
 assumption. Definitions are non-recursive and unfold by delta reduction.
 
+User-facing sources use the TypeScript-like surface syntax defined in
+`TYPESCRIPT_SYNTAX.md` (`def NAME: TYPE = BODY;`, `check(TERM): TYPE;`,
+calls, arrows, braces). Both frontends desugar to one shared raw tree before
+elaboration, so tactic shapes below (written in the legacy parenthesized
+spelling, e.g. `(intro BODY)`, `(calc (step MID PROOF) ... (done PROOF))`,
+`(have (NAME : TYPE) PROOF BODY)`) are the elaborator-level contract both
+syntaxes denote, not user-facing text.
+
 The surface proof form `(intro BODY)` recursively elaborates against an
 expected `Pi`/`Prop.Forall`: it introduces that type's binder, checks `BODY`
 against the codomain, and constructs an ordinary lambda. `(intro NAME BODY)`

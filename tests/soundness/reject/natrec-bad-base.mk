@@ -1,1 +1,1 @@
-(check (natRec (lam (_ : Nat) Nat) star (lam (n : Nat) (lam (ih : Nat) ih)) zero) Nat)
+check(natRec((_: Nat) => Nat, star, (n: Nat) => (ih: Nat) => ih, zero)): Nat;

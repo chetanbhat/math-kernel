@@ -1,1 +1,2 @@
-(def x Nat y) (def y Nat zero)
+def x: Nat = y;
+def y: Nat = zero;

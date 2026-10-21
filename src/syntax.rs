@@ -1,14 +1,15 @@
-//! Minimal S-expression surface syntax for the kernel.
+//! Name-to-index elaborator for the kernel (surface parsing lives in
+//! `ts_syntax`).
 //!
 //! # Why this file exists
 //!
 //! The kernel speaks de Bruijn indices; humans (and this file's tests) speak
-//! names. This module is the entire bridge: a tokenizer, a parenthesized
-//! tree parser, and an elaborator turning named surface terms into kernel
-//! `Term`s. It is deliberately *not* an elaborator in the Lean sense — no
-//! unification, no implicit arguments, no type inference beyond what the
-//! kernel does — so every type ascription the kernel needs must be written
-//! out by hand in the `.mk` file.
+//! names. This module is the entire bridge: an elaborator turning the named
+//! trees produced by the TypeScript-like frontend (`ts_syntax`, specified in
+//! `TYPESCRIPT_SYNTAX.md`) into kernel `Term`s. It is deliberately *not* an
+//! elaborator in the Lean sense — no unification, no implicit arguments, no
+//! type inference beyond what the kernel does — so every type ascription the
+//! kernel needs must be written out by hand in the `.mk` file.
 //!
 //! # File shape
 //!
@@ -17,58 +18,64 @@
 //! reference, exactly like Lean's environment):
 //!
 //! ```text
-//! (axiom NAME TYPE)      trusted assumption; TYPE must itself be a type
-//! (def NAME TYPE BODY)   BODY is checked against TYPE, then stored unfolded
-//! (check TERM TYPE)      anonymous obligation; checks TERM against TYPE
+//! axiom NAME: TYPE;       trusted assumption; TYPE must itself be a type
+//! def NAME: TYPE = BODY;  BODY is checked against TYPE, then stored unfolded
+//! check(TERM): TYPE;      anonymous obligation; checks TERM against TYPE
 //! ```
 //!
-//! # Term grammar (prefix, builtins fully applied)
+//! # Term grammar (TypeScript-like; builtins fully applied)
 //!
 //! ```text
-//! Prop | (Sort N) | (Type N) | NAME | 0, 1, 2, ...    sorts, names, Nat literals
-//! zero | (succ N) | Nat | (natRec M Z S N)
-//! (app F A) | (lam (X : T) B) | (pi (X : T) B) | (let (X : T := V) B)
-//! (Eq A X Y) | (refl A X) | (eqRec A L M H X E)
-//! Empty | (emptyRec M H) | Unit | star | (unitRec M H U)
-//! (Sigma (X : A) B) | (pair S A B) | (fst P) | (snd P)
-//! (Sum A B) | (inl S A) | (inr S B) | (sumRec M L R S)
-//! Prop aliases: Prop.True, Prop.False, (Prop.And A B), (Prop.Or A B),
-//! (Prop.Imp A B), (Prop.Iff A B), (Prop.Not A),
-//! (Prop.Forall (X : A) B), and (Prop.Exists (X : A) B)
-//! Proof sugar: `rfl` for equality goals, `(intro BODY)` for Pi goals,
-//! `(induction BASE STEP)`, `(cases ZERO_CASE SUCCESSOR_CASE)` for Nat,
-//! `(strong_induction STEP)` via the previously declared checked Nat theorem,
-//! `(by_cases P DECIDER TRUE_BRANCH FALSE_BRANCH)` over an explicit Sum decision,
-//! `(by_contra NAME DECIDER CONTRADICTION_PROOF)` for decidable goals,
-//! and local dependent `(induction NAT_FACT BASE STEP)` with an `ih` binder;
-//! bounded `(auto)` search over local facts and earlier declarations;
-//! local Nat cases may name the predecessor with `(as PREDECESSOR)`
-//! after `(generalize LOCAL_FACT...)`,
-//! `(casesEq EQUALITY_FACT BASE)` disambiguates equality elimination into
+//! Prop | Sort(N) | Type(N) | NAME | 0, 1, 2, ...    sorts, names, Nat literals
+//! zero | succ(N) | Nat | natRec(M, Z, S, N)
+//! F(A) | (X: T) => B (lam in term slots, pi in type slots) | let X: T = V; B
+//! The shapes below are the TypeScript surface forms (see
+//! `TYPESCRIPT_SYNTAX.md`); the frontend desugars them to raw trees —
+//! applying the nine head renames (`strongInduction` to `strong_induction`,
+//! etc.) — which the elaborator below matches on:
+//!
+//! ```text
+//! Eq(A, X, Y) | refl(A, X) | eqRec(A, L, M, H, X, E)
+//! Empty | emptyRec(M, H) | Unit | star | unitRec(M, H, U)
+//! Sigma((X: A) => B) | pair(S, A, B) | fst(P) | snd(P)
+//! Sum(A, B) | inl(S, A) | inr(S, B) | sumRec(M, L, R, S)
+//! Prop aliases: Prop.True, Prop.False, Prop.And(A, B), Prop.Or(A, B),
+//! Prop.Imp(A, B), Prop.Iff(A, B), Prop.Not(A),
+//! Prop.Forall((X: A) => B), and Prop.Exists((X: A) => B)
+//! Proof sugar: `rfl` for equality goals, `intro(BODY)` for Pi goals,
+//! `induction(BASE, STEP)`, `cases(ZERO_CASE, SUCCESSOR_CASE)` for Nat,
+//! `strongInduction(STEP)` via the previously declared checked Nat theorem,
+//! `byCases(P, DECIDER, TRUE_BRANCH, FALSE_BRANCH)` over an explicit Sum decision,
+//! `byContra(NAME, DECIDER, CONTRADICTION_PROOF)` for decidable goals,
+//! and local dependent `induction(NAT_FACT, BASE, STEP)` with an `ih` binder;
+//! bounded `auto` search over local facts and earlier declarations;
+//! local Nat cases may name the predecessor with `as(PREDECESSOR)`
+//! after `generalize(LOCAL_FACT...)`,
+//! `casesEq(EQUALITY_FACT, BASE)` disambiguates equality elimination into
 //! a goal that also matches an outer datatype-cases form,
-//! `(cases UNIT_CASE)` for Unit, `(cases)` for Empty, and
-//! `(cases LEFT_CASE RIGHT_CASE)` for Sum,
-//! `(calc (step MID PROOF)... (done PROOF))`, relational `(calc (via TRANS)... )`,
-//! bounded `(norm_num)` for closed Nat equality/order goals, typed or inferred `(have ...)`,
-//! and bounded Nat-polynomial `(ring)` certificates,
-//! `(specialize LOCAL_FUNCTION ARGUMENT... BODY)`,
-//! and `(obtain (WITNESS : TYPE) (EVIDENCE : BODY) PAIR BODY)`,
-//! `(change GOAL PROOF)`, `contradiction` from a local Empty fact or a
+//! `cases(UNIT_CASE)` for Unit, `cases()` for Empty, and
+//! `cases(LEFT_CASE, RIGHT_CASE)` for Sum,
+//! `calc(step(MID, PROOF)..., done(PROOF))`, relational `calc(via(TRANS)...)`,
+//! bounded `normNum` for closed Nat equality/order goals, typed or inferred `have(...)`,
+//! and bounded Nat-polynomial `ring` certificates,
+//! `specialize(LOCAL_FUNCTION, ARGUMENT..., BODY)`,
+//! and `obtain(PAIR, (WITNESS: TYPE, EVIDENCE: BODY) => BODY)`,
+//! `change(GOAL, PROOF)`, `contradiction` from a local Empty fact or a
 //! checked theorem whose premises can be discharged,
-//! `(apply FUNCTION ARGUMENT...)`, or
-//! `(apply LOCAL_OR_GLOBAL_FUNCTION)` with bounded premise search,
-//! `(rewrite (Eq B FROM TO) EQUALITY_PROOF BODY)`, local `(rw-in FACT EQ BODY)`,
-//! multi-step `(rw STEP...
-//! BODY)` / `(rw-rhs STEP... BODY)` chains (a step may name a local equality
-//! fact or give an explicit `((Eq B FROM TO) PROOF)` pair), and `(symm PROOF)`
-//! for equality symmetry. `(simp H...)` applies named local equalities in order;
-//! explicit `((Eq B FROM TO) PROOF)` hints can use applied global theorems.
-//! It then tries local assumption search and kernel-checked reflexivity.
+//! `apply(FUNCTION, ARGUMENT...)`, or
+//! `apply(LOCAL_OR_GLOBAL_FUNCTION)` with bounded premise search,
+//! `rewrite(Eq(B, FROM, TO), EQUALITY_PROOF, BODY)`, local `rwIn(FACT, EQ, BODY)`,
+//! multi-step `rw(STEP..., BODY)` / `rwRhs(STEP..., BODY)` chains (a step may
+//! name a local equality fact or give an explicit `(Eq(B, FROM, TO), PROOF)`
+//! pair), and `symm(PROOF)` for equality symmetry. `simp(H...)` applies named
+//! local equalities in order; explicit `(Eq(B, FROM, TO), PROOF)` hints can use
+//! applied global theorems. It then tries local assumption search and
+//! kernel-checked reflexivity.
 //! ```
 //!
-//! A list headed by anything else, e.g. `(add x y)`, is left-nested
-//! application of its elaborated head. `;` starts a line comment. Bare
-//! integers are `Nat` literals (`2` means `(succ (succ zero))`). The induction
+//! A call headed by anything else, e.g. `add(x, y)`, is left-nested
+//! application of its elaborated head. `//` starts a line comment. Bare
+//! integers are `Nat` literals (`2` means `succ(succ(zero))`). The induction
 //! introduction forms elaborate recursively from expected Pi types; Nat forms
 //! elaborate to `lam` plus `natRec`. `rfl` elaborates to `refl` using the
 //! endpoints of an expected `Eq` type.
@@ -77,14 +84,14 @@
 //!
 //! `elab_term` carries a `scope: Vec<String>` stack of enclosing binder
 //! names, outermost first. A name resolves to its position counted back
-//! from the end: in `(lam (x : Nat) (lam (y : Nat) x))`, elaborating the
+//! from the end: in `(x: Nat) => (y: Nat) => x`, elaborating the
 //! body `x` with `scope = ["x", "y"]` finds `x` one slot back, i.e.
 //! `Bound(1)`. Unknown names become global `Const`s (resolved against the
 //! environment later, during checking — so a typo surfaces as "unknown
 //! constant", not as a silent new axiom).
 //!
-//! Binder blocks are `(X : TYPE)` — and only `(X : TYPE := VALUE)` for
-//! `let`. There are no multi-binder shorthands: nest `lam`s instead.
+//! Binder blocks are `(X: TYPE)` — and only `(X: TYPE := VALUE)` for
+//! `let`. Multi-binder arrows nest.
 //!
 //! # Why some terms need type annotations
 //!
@@ -92,7 +99,7 @@
 //! dependent codomain cannot be reconstructed from the components;
 //! `inl`/`inr` need their `Sum` type because one side is missing; `refl`
 //! needs `A` because the equation's type is otherwise ambiguous. Writing
-//! `(pair S a b)` instead of `(pair a b)` is the price of a tiny kernel,
+//! `pair(S, a, b)` instead of `pair(a, b)` is the price of a tiny kernel,
 //! and a real elaborator's unification is exactly the machinery this file
 //! refuses to build.
 
@@ -140,138 +147,6 @@ pub enum RawDecl {
         term: RawTerm,
         ty: RawTerm,
     },
-}
-
-pub fn tokenize(src: &str) -> Result<Vec<String>, String> {
-    let mut toks = Vec::new();
-    let mut chars = src.chars().peekable();
-    while let Some(&c) = chars.peek() {
-        if c == ';' {
-            for c2 in chars.by_ref() {
-                if c2 == '\n' {
-                    break;
-                }
-            }
-        } else if c.is_whitespace() {
-            chars.next();
-        } else if c == '(' || c == ')' {
-            toks.push(c.to_string());
-            chars.next();
-        } else {
-            let mut atom = String::new();
-            while let Some(&d) = chars.peek() {
-                if d.is_whitespace() || d == '(' || d == ')' || d == ';' {
-                    break;
-                }
-                atom.push(d);
-                chars.next();
-            }
-            toks.push(atom);
-        }
-    }
-    Ok(toks)
-}
-
-struct Parser {
-    toks: Vec<String>,
-    pos: usize,
-}
-
-impl Parser {
-    fn peek(&self) -> Option<&str> {
-        self.toks.get(self.pos).map(String::as_str)
-    }
-
-    fn next(&mut self) -> Result<String, String> {
-        let t = self.toks.get(self.pos).cloned();
-        self.pos += 1;
-        t.ok_or_else(|| "unexpected end of input".to_string())
-    }
-
-    fn parse_term(&mut self, depth: usize) -> Result<RawTerm, String> {
-        if depth > MAX_SYNTAX_DEPTH {
-            return Err("maximum nesting depth exceeded".to_string());
-        }
-        let t = self.next()?;
-        if t == "(" {
-            let mut items = Vec::new();
-            loop {
-                match self.peek() {
-                    None => return Err("unclosed `(`".to_string()),
-                    Some(")") => {
-                        self.next()?;
-                        break;
-                    }
-                    Some(_) => items.push(self.parse_term(depth + 1)?),
-                }
-            }
-            Ok(RawTerm::List(items))
-        } else if t == ")" {
-            Err("unexpected `)`".to_string())
-        } else {
-            Ok(RawTerm::Atom(t))
-        }
-    }
-
-    fn parse_decl(&mut self) -> Result<RawDecl, String> {
-        match self.parse_term(0)? {
-            RawTerm::List(items) => {
-                let head = match items.first() {
-                    Some(RawTerm::Atom(h)) => h.clone(),
-                    _ => return Err("declaration must start with a keyword".to_string()),
-                };
-                match head.as_str() {
-                    "axiom" => {
-                        if items.len() != 3 {
-                            return Err("usage: (axiom NAME TYPE)".to_string());
-                        }
-                        Ok(RawDecl::Axiom {
-                            name: atom_name(&items[1])?,
-                            ty: items[2].clone(),
-                        })
-                    }
-                    "def" => {
-                        if items.len() != 4 {
-                            return Err("usage: (def NAME TYPE BODY)".to_string());
-                        }
-                        Ok(RawDecl::Def {
-                            name: atom_name(&items[1])?,
-                            ty: items[2].clone(),
-                            body: items[3].clone(),
-                        })
-                    }
-                    "check" => {
-                        if items.len() != 3 {
-                            return Err("usage: (check TERM TYPE)".to_string());
-                        }
-                        Ok(RawDecl::Check {
-                            term: items[1].clone(),
-                            ty: items[2].clone(),
-                        })
-                    }
-                    _ => Err(format!("unknown declaration keyword `{head}`")),
-                }
-            }
-            RawTerm::Atom(_) => Err("declaration must be a list".to_string()),
-        }
-    }
-}
-
-fn atom_name(r: &RawTerm) -> Result<String, String> {
-    match r {
-        RawTerm::Atom(n) => Ok(n.clone()),
-        RawTerm::List(_) => Err("expected a name".to_string()),
-    }
-}
-
-pub fn parse_file(src: &str) -> Result<Vec<RawDecl>, String> {
-    let toks = tokenize(src)?;
-    let mut p = Parser { toks, pos: 0 };
-    let mut decls = Vec::new();
-    while p.peek().is_some() {
-        decls.push(p.parse_decl()?);
-    }
-    Ok(decls)
 }
 
 fn nat_literal(n: u64) -> Result<Term, String> {
@@ -3205,9 +3080,14 @@ fn elab_symm_proof(
             Box::new(Term::Bound(1)),
             Box::new(shifted_rhs_2),
         );
+        // The motive target's type lives in the current context, so it
+        // must NOT be shifted (shifting here made `symm` reject any goal
+        // whose carrier mentions a bound variable with `unbound variable`).
+        // The inner uses below sit under one and two motive binders, so
+        // their +1/+2 shifts stay as they are.
         let motive = Term::Lam(
             "_symm_target".into(),
-            Box::new(shift(&ty, 0, 1)?),
+            Box::new(ty.clone()),
             Box::new(Term::Lam(
                 "_symm_eq".into(),
                 Box::new(inner_domain),
@@ -3281,9 +3161,11 @@ fn elab_trans_proof(
         let eq_binder_domain = Term::Eq(Box::new(a1), Box::new(lhs1), Box::new(Term::Bound(0)));
         let third_domain = Term::Eq(Box::new(a2), Box::new(Term::Bound(1)), Box::new(rhs2));
         let result = Term::Eq(Box::new(a3), Box::new(lhs3), Box::new(rhs3));
+        // Same scoping as `symm` above: the outer motive domain lives in
+        // the current context and must not be shifted.
         let trans_motive = Term::Lam(
             "_trans_target".into(),
-            Box::new(shift(&ty, 0, 1)?),
+            Box::new(ty.clone()),
             Box::new(Term::Lam(
                 "_trans_left".into(),
                 Box::new(eq_binder_domain),
@@ -4979,7 +4861,7 @@ fn elab_proof(
 /// never starve (or subsidize) another's. The first failure aborts with its
 /// 1-based declaration number, which is what the CLI prints.
 pub fn elaborate_source(src: &str) -> Result<(Env, Vec<String>), String> {
-    let decls = parse_file(src)?;
+    let decls = crate::ts_syntax::parse_file(src)?;
     let environment = Rc::new(RefCell::new(Env::new()));
     let mut log = Vec::new();
     let mut global_facts = Vec::new();
@@ -5062,26 +4944,13 @@ mod tests {
     #[test]
     fn ring_tactic_builds_kernel_checked_semiring_certificates() {
         let source = format!("{}\n{}", include_str!("../examples/prime-factorization.mk"),
-            r#"(def ringTacticExpansion
-  (pi (a : Nat) (pi (b : Nat) (Eq Nat (add a b) (add b a))))
-  (intro (intro (ring))))
-(def ringTacticDistribution
-  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat)
-    (Eq Nat (mul (add a b) (add c d))
-      (add (add (mul a c) (mul a d)) (add (mul b c) (mul b d))))))))
-  (intro (intro (intro (intro (ring))))))
-(def ringTacticNumeral
-  (pi (a : Nat) (Eq Nat (mul 2 a) (add a a)))
-  (intro (ring)))
-(def ringTacticPower
-  (pi (a : Nat) (Eq Nat (Pow a 2) (mul a a)))
-  (intro (ring)))
-(def ringTacticPower32
-  (pi (a : Nat) (Eq Nat (Pow a 32) (mul (Pow a 16) (Pow a 16))))
-  (intro (ring)))
-(def ringTacticPower64
-  (pi (a : Nat) (Eq Nat (Pow a 64) (mul (Pow a 32) (Pow a 32))))
-  (intro (ring)))"#);
+            r#"def ringTacticExpansion: (a: Nat) => (b: Nat) => Eq(Nat, add(a, b), add(b, a)) = intro(intro(ring()));
+def ringTacticDistribution: (a: Nat) => (b: Nat) => (c: Nat) => (d: Nat) => Eq(Nat, mul(add(a, b), add(c, d)), add(add(mul(a, c), mul(a, d)), add(mul(b, c), mul(b, d)))) = intro(intro(intro(intro(ring()))));
+def ringTacticNumeral: (a: Nat) => Eq(Nat, mul(2, a), add(a, a)) = intro(ring());
+def ringTacticPower: (a: Nat) => Eq(Nat, Pow(a, 2), mul(a, a)) = intro(ring());
+def ringTacticPower32: (a: Nat) => Eq(Nat, Pow(a, 32), mul(Pow(a, 16), Pow(a, 16))) = intro(ring());
+def ringTacticPower64: (a: Nat) => Eq(Nat, Pow(a, 64), mul(Pow(a, 32), Pow(a, 32))) = intro(ring());
+"#);
         std::thread::Builder::new()
             .stack_size(16 * 1024 * 1024)
             .spawn(move || elaborate_source(&source).map(|_| ()))
@@ -5089,19 +4958,19 @@ mod tests {
             .join()
             .expect("ring certificate thread")
             .expect("ring output is an ordinary checked equality certificate");
-        let false_identity = format!("{}\n(check (ring) (Eq Nat (add 1 1) 3))", include_str!("../examples/prime-factorization.mk"));
+        let false_identity = format!("{}\ncheck(ring()): Eq(Nat, add(1, 1), 3);\n", include_str!("../examples/prime-factorization.mk"));
         assert!(elaborate_source(&false_identity).unwrap_err().contains("ring could not prove"));
-        let unsupported_power = format!("{}\n(def ringPowerBound (pi (a : Nat) (Eq Nat (Pow a 65) (mul a a))) (intro (ring)))", include_str!("../examples/prime-factorization.mk"));
+        let unsupported_power = format!("{}\ndef ringPowerBound: (a: Nat) => Eq(Nat, Pow(a, 65), mul(a, a)) = intro(ring());\n", include_str!("../examples/prime-factorization.mk"));
         assert!(elaborate_source(&unsupported_power).unwrap_err().contains("ring could not prove"));
     }
 
     #[test]
     fn induction_proof_sugar_expands_to_natrec() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
-        let bad_ih = elaborate_source("(check (intro (induction n rfl (intro (intro assumption)))) (pi (n : Nat) (Eq Nat n n)))").unwrap_err();
+        let bad_ih = elaborate_source("check(intro(induction(n, rfl, intro(intro(assumption))))): (n: Nat) => Eq(Nat, n, n);\n").unwrap_err();
         assert!(bad_ih.contains("no local assumption") || bad_ih.contains("expected"), "{bad_ih}");
-        let declarations = parse_file(
-            "(check (induction (refl Nat zero) (lam (k : Nat) (lam (ih : (Eq Nat k k)) (refl Nat (succ k))))) (pi (n : Nat) (Eq Nat n n)))",
+        let declarations = crate::ts_syntax::parse_file(
+            "check(induction(refl(Nat, zero), (k: Nat) => (ih: Eq(Nat, k, k)) => refl(Nat, succ(k)))): (n: Nat) => Eq(Nat, n, n);\n",
         )
         .unwrap();
         let RawDecl::Check { term, ty } = &declarations[0] else {
@@ -5110,8 +4979,8 @@ mod tests {
         let actual = elab_induction_proof(term, ty, &mut Vec::new(), &mut Vec::new())
             .unwrap()
             .unwrap();
-        let direct_source = "(check (lam (n : Nat) (natRec (lam (n : Nat) (Eq Nat n n)) (refl Nat zero) (lam (k : Nat) (lam (ih : (Eq Nat k k)) (refl Nat (succ k)))) n)) (pi (n : Nat) (Eq Nat n n)))";
-        let direct_declarations = parse_file(direct_source).unwrap();
+        let direct_source = "check((n: Nat) => natRec((n: Nat) => Eq(Nat, n, n), refl(Nat, zero), (k: Nat) => (ih: Eq(Nat, k, k)) => refl(Nat, succ(k)), n)): (n: Nat) => Eq(Nat, n, n);\n";
+        let direct_declarations = crate::ts_syntax::parse_file(direct_source).unwrap();
         let RawDecl::Check { term, .. } = &direct_declarations[0] else {
             panic!("expected direct check declaration")
         };
@@ -5121,28 +4990,28 @@ mod tests {
 
     #[test]
     fn local_induction_expands_to_checked_natrec() {
-        let decls = parse_file("(check (induction n rfl (intro (intro (apply succCong n n ih)))) (Eq Nat n n))").unwrap();
+        let decls = crate::ts_syntax::parse_file("check(induction(n, rfl, intro(intro(apply(succCong, n, n, ih))))): Eq(Nat, n, n);\n").unwrap();
         let RawDecl::Check { term, ty } = &decls[0] else { panic!("expected check") };
         let mut scope = vec!["n".to_string()];
         let mut facts = vec![LocalFact { name: "n".into(), ty: Term::NatTy, depth: 1, raw_ty: Some(RawTerm::Atom("Nat".into())), environment: None, value: None }];
         let actual = elab_local_induction_proof(term, ty, &mut scope, &mut facts).unwrap().unwrap();
-        let direct = parse_file("(check (natRec (lam (__mini_kernel_anon_0 : Nat) (Eq Nat __mini_kernel_anon_0 __mini_kernel_anon_0)) (refl Nat zero) (lam (n : Nat) (lam (ih : (Eq Nat n n)) (app (app (app succCong n) n) ih))) n) (Eq Nat n n))").unwrap();
+        let direct = crate::ts_syntax::parse_file("check(natRec((__mini_kernel_anon_0: Nat) => Eq(Nat, __mini_kernel_anon_0, __mini_kernel_anon_0), refl(Nat, zero), (n: Nat) => (ih: Eq(Nat, n, n)) => app(app(app(succCong, n), n), ih), n)): Eq(Nat, n, n);\n").unwrap();
         let RawDecl::Check { term, .. } = &direct[0] else { panic!("expected direct check") };
         assert_eq!(actual, elab_term(term, &mut scope).unwrap());
     }
 
     #[test]
     fn nat_cases_can_name_the_successor_predecessor() {
-        let valid = "(check (intro (intro (cases n (generalize h) (as pred) (intro (refl Nat zero)) (intro (intro (refl Nat (succ pred))))))) (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n))))";
+        let valid = "check(intro(intro(cases(n, generalize(h), as(pred), intro(refl(Nat, zero)), intro(intro(refl(Nat, succ(pred)))))))): (n: Nat) => (h: Eq(Nat, n, n)) => Eq(Nat, n, n);\n";
         elaborate_source(valid).unwrap();
-        let shadowed = "(check (intro (intro (cases n (generalize h) (as n) (intro (refl Nat zero)) (intro (intro (refl Nat (succ n))))))) (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n))))";
+        let shadowed = "check(intro(intro(cases(n, generalize(h), as(n), intro(refl(Nat, zero)), intro(intro(refl(Nat, succ(n)))))))): (n: Nat) => (h: Eq(Nat, n, n)) => Eq(Nat, n, n);\n";
         let error = elaborate_source(shadowed).unwrap_err();
         assert!(error.contains("shadows an existing name"), "{error}");
     }
 
     #[test]
     fn induction_branch_proofs_are_checked_against_the_motive() {
-        let error = elaborate_source("(check (induction (refl Nat zero) (intro (intro (refl Nat n)))) (pi (n : Nat) (Eq Nat n n)))").unwrap_err();
+        let error = elaborate_source("check(induction(refl(Nat, zero), intro(intro(refl(Nat, n))))): (n: Nat) => Eq(Nat, n, n);\n").unwrap_err();
         assert!(
             error.contains("expected") || error.contains("inferred"),
             "{error}"
@@ -5170,16 +5039,16 @@ mod tests {
     #[test]
     fn induction_proof_sugar_requires_universal_expected_type() {
         let error =
-            elaborate_source("(check (induction zero (lam (n : Nat) (lam (ih : Nat) ih))) Nat)")
+            elaborate_source("check(induction(zero, (n: Nat) => (ih: Nat) => ih)): Nat;\n")
                 .unwrap_err();
         assert!(error.contains("expects an outer"), "{error}");
     }
 
     #[test]
     fn cases_proof_sugar_expands_to_natrec() {
-        elaborate_source("(check (intro (cases n rfl (intro rfl))) (pi (n : Nat) (Eq Nat n n)))").unwrap();
-        let declarations = parse_file(
-            "(check (cases (refl Nat zero) (lam (k : Nat) (refl Nat (succ k)))) (pi (n : Nat) (Eq Nat n n)))",
+        elaborate_source("check(intro(cases(n, rfl, intro(rfl)))): (n: Nat) => Eq(Nat, n, n);\n").unwrap();
+        let declarations = crate::ts_syntax::parse_file(
+            "check(cases(refl(Nat, zero), (k: Nat) => refl(Nat, succ(k)))): (n: Nat) => Eq(Nat, n, n);\n",
         )
         .unwrap();
         let RawDecl::Check { term, ty } = &declarations[0] else {
@@ -5188,8 +5057,8 @@ mod tests {
         let actual = elab_nat_cases_proof(term, ty, &mut Vec::new(), &mut Vec::new())
             .unwrap()
             .unwrap();
-        let direct_declarations = parse_file(
-            "(check (lam (n : Nat) (natRec (lam (n : Nat) (Eq Nat n n)) (refl Nat zero) (lam (_case : Nat) (lam (_ignored_ih : (app (lam (n : Nat) (Eq Nat n n)) _case)) ((lam (k : Nat) (refl Nat (succ k))) _case))) n)) (pi (n : Nat) (Eq Nat n n)))",
+        let direct_declarations = crate::ts_syntax::parse_file(
+            "check((n: Nat) => natRec((n: Nat) => Eq(Nat, n, n), refl(Nat, zero), (_case: Nat) => (_ignored_ih: app((n: Nat) => Eq(Nat, n, n), _case)) => ((k: Nat) => refl(Nat, succ(k)), _case), n)): (n: Nat) => Eq(Nat, n, n);\n",
         )
         .unwrap();
         let RawDecl::Check { term, .. } = &direct_declarations[0] else {
@@ -5201,7 +5070,7 @@ mod tests {
     #[test]
     fn nat_cases_branch_proofs_are_checked_against_the_motive() {
         let error = elaborate_source(
-            "(check (cases rfl (intro (refl Nat n))) (pi (n : Nat) (Eq Nat n n)))",
+            "check(cases(rfl, intro(refl(Nat, n)))): (n: Nat) => Eq(Nat, n, n);\n",
         )
         .unwrap_err();
         assert!(
@@ -5212,14 +5081,14 @@ mod tests {
 
     #[test]
     fn rfl_proof_sugar_uses_expected_equality() {
-        let declarations = parse_file("(check rfl (Eq Nat zero zero))").unwrap();
+        let declarations = crate::ts_syntax::parse_file("check(rfl): Eq(Nat, zero, zero);\n").unwrap();
         let RawDecl::Check { term, ty } = &declarations[0] else {
             panic!("expected check declaration")
         };
         let actual = elab_rfl_proof(term, ty, &mut Vec::new(), &mut Vec::new())
             .unwrap()
             .unwrap();
-        let direct_declarations = parse_file("(check (refl Nat zero) (Eq Nat zero zero))").unwrap();
+        let direct_declarations = crate::ts_syntax::parse_file("check(refl(Nat, zero)): Eq(Nat, zero, zero);\n").unwrap();
         let RawDecl::Check { term, .. } = &direct_declarations[0] else {
             panic!("expected direct check declaration")
         };
@@ -5228,31 +5097,31 @@ mod tests {
 
     #[test]
     fn rfl_proof_sugar_requires_equality_expected_type() {
-        let error = elaborate_source("(check rfl Nat)").unwrap_err();
+        let error = elaborate_source("check(rfl): Nat;\n").unwrap_err();
         assert!(error.contains("expects an equality goal"), "{error}");
     }
 
     #[test]
     fn exact_proof_form_elaborates_a_term_for_kernel_checking() {
-        elaborate_source("(check (exact (refl Nat 4)) (Eq Nat 4 4))").unwrap();
-        assert!(elaborate_source("(check (exact zero) (Eq Nat 0 0))").is_err());
-        assert!(elaborate_source("(check (exact zero extra) Nat)").is_err());
+        elaborate_source("check(exact(refl(Nat, 4))): Eq(Nat, 4, 4);\n").unwrap();
+        assert!(elaborate_source("check(exact(zero)): Eq(Nat, 0, 0);\n").is_err());
+        assert!(elaborate_source("check(exact(zero, extra)): Nat;\n").is_err());
     }
 
     #[test]
     fn intro_proof_sugar_expands_against_pi_goal() {
-        elaborate_source("(check (intro assumption) (pi (h : Nat) Nat))").unwrap();
+        elaborate_source("check(intro(assumption)): (h: Nat) => Nat;\n").unwrap();
         assert!(
-            elaborate_source("(check (intro assumption) (pi (h : Nat) (Eq Nat h h)))").is_err()
+            elaborate_source("check(intro(assumption)): (h: Nat) => Eq(Nat, h, h);\n").is_err()
         );
-        elaborate_source("(check (intro (intro (intro assumption))) (pi (P : Prop) (pi (hp : P) (pi (n : Nat) P))))").unwrap();
-        let declarations = parse_file("(check (intro rfl) (pi (n : Nat) (Eq Nat n n)))").unwrap();
+        elaborate_source("check(intro(intro(intro(assumption)))): (P: Prop) => (hp: P) => (n: Nat) => P;\n").unwrap();
+        let declarations = crate::ts_syntax::parse_file("check(intro(rfl)): (n: Nat) => Eq(Nat, n, n);\n").unwrap();
         let RawDecl::Check { term, ty } = &declarations[0] else {
             panic!("expected check declaration")
         };
         let actual = elab_proof(term, ty, &mut Vec::new(), &mut Vec::new()).unwrap();
         let direct_declarations =
-            parse_file("(check (lam (n : Nat) (refl Nat n)) (pi (n : Nat) (Eq Nat n n)))").unwrap();
+            crate::ts_syntax::parse_file("check((n: Nat) => refl(Nat, n)): (n: Nat) => Eq(Nat, n, n);\n").unwrap();
         let RawDecl::Check { term, .. } = &direct_declarations[0] else {
             panic!("expected direct check declaration")
         };
@@ -5261,40 +5130,40 @@ mod tests {
 
     #[test]
     fn contradiction_sugar_uses_checked_emptyrec_and_refutation_lemmas() {
-        elaborate_source("(def EmptyAlias Prop Empty) (check (intro contradiction) (pi (h : EmptyAlias) Nat))").unwrap();
-        assert!(elaborate_source("(check contradiction Nat)").unwrap_err().contains("no local contradiction"));
+        elaborate_source("def EmptyAlias: Prop = Empty;\ncheck(intro(contradiction)): (h: EmptyAlias) => Nat;\n").unwrap();
+        assert!(elaborate_source("check(contradiction): Nat;\n").unwrap_err().contains("no local contradiction"));
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
     }
 
     #[test]
     fn exists_proof_sugar_checks_dependent_pair() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
-        let error = elaborate_source("(check (exists zero zero) Nat)").unwrap_err();
+        let error = elaborate_source("check(exists(zero, zero)): Nat;\n").unwrap_err();
         assert!(error.contains("expects a `(Prop.Exists"), "{error}");
     }
 
     #[test]
     fn constructor_proof_sugar_infers_dependent_sigma_goal() {
-        elaborate_source("(check (constructor 2 rfl) (Sigma (n : Nat) (Eq Nat n n)))").unwrap();
-        elaborate_source("(check (constructor (lam (e : Empty) e) (lam (e : Empty) e)) (Prop.And Prop.True Prop.True))").unwrap();
-        assert!(elaborate_source("(check (constructor 2 rfl) (Eq Nat 2 2))").is_err());
+        elaborate_source("check(constructor(2, rfl)): Sigma((n: Nat) => Eq(Nat, n, n));\n").unwrap();
+        elaborate_source("check(constructor((e: Empty) => e, (e: Empty) => e)): Prop.And(Prop.True, Prop.True);\n").unwrap();
+        assert!(elaborate_source("check(constructor(2, rfl)): Eq(Nat, 2, 2);\n").is_err());
     }
 
     #[test]
     fn absurd_proof_sugar_checks_emptyrec() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
-        let error = elaborate_source("(check (absurd zero) Nat)").unwrap_err();
+        let error = elaborate_source("check(absurd(zero)): Nat;\n").unwrap_err();
         assert!(error.contains("inferred Nat"), "{error}");
     }
 
     #[test]
     fn sum_cases_proof_sugar_checks_sumrec() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
-        let error = elaborate_source("(check (cases zero zero) Nat)").unwrap_err();
+        let error = elaborate_source("check(cases(zero, zero)): Nat;\n").unwrap_err();
         assert!(error.contains("cases proof expects an outer"), "{error}");
-        assert!(elaborate_source("(check (cases (intro rfl) (intro rfl)) (pi (s : (Sum Nat Nat)) (Eq (Sum Nat Nat) s s)))").is_ok());
+        assert!(elaborate_source("check(cases(intro(rfl), intro(rfl))): (s: Sum(Nat, Nat)) => Eq(Sum(Nat, Nat), s, s);\n").is_ok());
         assert!(elaborate_source(
-            "(check (cases (intro rfl) (intro rfl)) (pi (s : (Sum Nat Nat)) Nat))"
+            "check(cases(intro(rfl), intro(rfl))): (s: Sum(Nat, Nat)) => Nat;\n"
         )
         .is_err());
     }
@@ -5302,14 +5171,14 @@ mod tests {
     #[test]
     fn disjunction_intro_sugar_checks_sum_injections() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
-        let error = elaborate_source("(check (left zero) Prop)").unwrap_err();
+        let error = elaborate_source("check(left(zero)): Prop;\n").unwrap_err();
         assert!(error.contains("left/right proof expects"), "{error}");
     }
 
     #[test]
     fn split_proof_sugar_checks_prop_and_pair() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
-        let error = elaborate_source("(check (split zero zero) Prop)").unwrap_err();
+        let error = elaborate_source("check(split(zero, zero)): Prop;\n").unwrap_err();
         assert!(
             error.contains("expects a `(Prop.And LEFT RIGHT)` goal"),
             "{error}"
@@ -5320,15 +5189,15 @@ mod tests {
     fn transitivity_proof_sugar_checks_via_eqrec() {
         let source = include_str!("../examples/nat.mk");
         elaborate_source(source).unwrap();
-        let error = elaborate_source("(check (trans zero rfl rfl) Nat)").unwrap_err();
+        let error = elaborate_source("check(trans(zero, rfl, rfl)): Nat;\n").unwrap_err();
         assert!(error.contains("expects an equality goal"), "{error}");
     }
 
     #[test]
     fn calc_proof_sugar_lowers_to_checked_transitivity() {
-        elaborate_source("(check (calc (step 4 rfl) (step 4 rfl) (done rfl)) (Eq Nat 4 4))")
+        elaborate_source("check(calc(step(4, rfl), step(4, rfl), done(rfl))): Eq(Nat, 4, 4);\n")
             .unwrap();
-        let error = elaborate_source("(check (calc (step 4 rfl) (done rfl)) Nat)").unwrap_err();
+        let error = elaborate_source("check(calc(step(4, rfl), done(rfl))): Nat;\n").unwrap_err();
         assert!(
             error.contains("calc proof expects an equality goal"),
             "{error}"
@@ -5340,7 +5209,7 @@ mod tests {
         let source = include_str!("../examples/nat.mk");
         elaborate_source(source).unwrap();
         let invalid = format!(
-            "{source}\n(check (calc (via leTrans) (step 4 (app (app leAddRight 1) 2)) (done (app (app leAddRight 3) 3))) (app (app Le 1) 6))"
+            "{source}\ncheck(calc(via(leTrans), step(4, app(app(leAddRight, 1), 2)), done(app(app(leAddRight, 3), 3)))): app(app(Le, 1), 6);\n"
         );
         let error = elaborate_source(&invalid).unwrap_err();
         assert!(error.contains("type mismatch"), "{error}");
@@ -5350,31 +5219,31 @@ mod tests {
     fn norm_num_rejects_false_closed_goals() {
         let source = include_str!("../examples/nat.mk");
         elaborate_source(source).unwrap();
-        let false_goal = format!("{source}\n(check (norm_num) (app (app Le 9) 3))");
+        let false_goal = format!("{source}\ncheck(normNum()): app(app(Le, 9), 3);\n");
         let error = elaborate_source(&false_goal).unwrap_err();
         assert!(error.contains("order goal false"), "{error}");
-        let unsupported = format!("{source}\n(check (norm_num) (Eq Nat 1 2))");
+        let unsupported = format!("{source}\ncheck(normNum()): Eq(Nat, 1, 2);\n");
         let error = elaborate_source(&unsupported).unwrap_err();
         assert!(error.contains("unequal Nat values"), "{error}");
-        let over_bound = format!("{source}\n(check (norm_num) (Eq Nat 10001 10001))");
+        let over_bound = format!("{source}\ncheck(normNum()): Eq(Nat, 10001, 10001);\n");
         let error = elaborate_source(&over_bound).unwrap_err();
         assert!(error.contains("closed Nat expressions up to 10000"), "{error}");
-        let nondivisor = format!("{source}\n(check (norm_num) (app (app Divides 5) 12))");
+        let nondivisor = format!("{source}\ncheck(normNum()): app(app(Divides, 5), 12);\n");
         let error = elaborate_source(&nondivisor).unwrap_err();
         assert!(error.contains("does not divide"), "{error}");
-        let equal_disequality = format!("{source}\n(check (norm_num) (pi (h : (Eq Nat 3 3)) Empty))");
+        let equal_disequality = format!("{source}\ncheck(normNum()): (h: Eq(Nat, 3, 3)) => Empty;\n");
         let error = elaborate_source(&equal_disequality).unwrap_err();
         assert!(error.contains("found equal Nat values"), "{error}");
-        let false_conjunction = format!("{source}\n(check (norm_num) (Prop.And (Eq Nat 1 1) (Eq Nat 2 3)))");
+        let false_conjunction = format!("{source}\ncheck(normNum()): Prop.And(Eq(Nat, 1, 1), Eq(Nat, 2, 3));\n");
         assert!(elaborate_source(&false_conjunction).is_err());
-        let false_disjunction = format!("{source}\n(check (norm_num) (Prop.Or (Eq Nat 1 2) (Prop.Not (Eq Nat 3 3))))");
+        let false_disjunction = format!("{source}\ncheck(normNum()): Prop.Or(Eq(Nat, 1, 2), Prop.Not(Eq(Nat, 3, 3)));\n");
         let error = elaborate_source(&false_disjunction).unwrap_err();
         assert!(error.contains("could not prove either disjunct"), "{error}");
-        let false_implication = format!("{source}\n(check (norm_num) (Prop.Imp (Eq Nat 1 1) (Eq Nat 2 3)))");
+        let false_implication = format!("{source}\ncheck(normNum()): Prop.Imp(Eq(Nat, 1, 1), Eq(Nat, 2, 3));\n");
         assert!(elaborate_source(&false_implication).is_err());
-        let false_iff = format!("{source}\n(check (norm_num) (Prop.Iff (Eq Nat 1 1) (Eq Nat 2 3)))");
+        let false_iff = format!("{source}\ncheck(normNum()): Prop.Iff(Eq(Nat, 1, 1), Eq(Nat, 2, 3));\n");
         assert!(elaborate_source(&false_iff).is_err());
-        let auto_false = "(check (auto) (Eq Nat 2 3))";
+        let auto_false = "check(auto()): Eq(Nat, 2, 3);\n";
         let error = elaborate_source(&auto_false).unwrap_err();
         assert!(error.contains("auto could not find a proof"), "{error}");
     }
@@ -5383,64 +5252,64 @@ mod tests {
     fn omega_composes_local_order_facts_with_checked_numeric_gaps() {
         let source = include_str!("../examples/nat.mk");
         elaborate_source(source).unwrap();
-        let false_goal = format!("{source}\n(check (intro (intro omega)) (pi (n : Nat) (pi (h : (app (app Le n) 4)) (app (app Le 5) n))))");
+        let false_goal = format!("{source}\ncheck(intro(intro(omega))): (n: Nat) => (h: app(app(Le, n), 4)) => app(app(Le, 5), n);\n");
         assert!(elaborate_source(&false_goal).is_err());
-        let false_strict_goal = format!("{source}\n(check (intro (intro omega)) (pi (n : Nat) (pi (h : (app (app Lt n) 4)) (app (app Lt 5) n))))");
+        let false_strict_goal = format!("{source}\ncheck(intro(intro(omega))): (n: Nat) => (h: app(app(Lt, n), 4)) => app(app(Lt, 5), n);\n");
         assert!(elaborate_source(&false_strict_goal).is_err());
-        let false_equality = format!("{source}\n(check (intro (intro omega)) (pi (a : Nat) (pi (h : (app (app Le a) 4)) (Eq Nat a 4))))");
+        let false_equality = format!("{source}\ncheck(intro(intro(omega))): (a: Nat) => (h: app(app(Le, a), 4)) => Eq(Nat, a, 4);\n");
         assert!(elaborate_source(&false_equality).is_err());
-        let false_unrelated_equality_order = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (Eq Nat a b)) (app (app Le a) c))))))");
+        let false_unrelated_equality_order = format!("{source}\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: Eq(Nat, a, b)) => app(app(Le, a), c);\n");
         assert!(elaborate_source(&false_unrelated_equality_order).is_err());
-        let false_multiplication = format!("{source}\n(check (intro (intro (intro (intro omega)))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le b) c)) (app (app Le (app (app mul c) a)) (app (app mul b) a))))))");
+        let false_multiplication = format!("{source}\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: app(app(Le, b), c)) => app(app(Le, app(app(mul, c), a)), app(app(mul, b), a));\n");
         assert!(elaborate_source(&false_multiplication).is_err());
-        let false_additive_reverse = format!("{source}\n(check (intro (intro omega)) (pi (a : Nat) (pi (k : Nat) (app (app Le (app (app add a) k)) a))))");
+        let false_additive_reverse = format!("{source}\ncheck(intro(intro(omega))): (a: Nat) => (k: Nat) => app(app(Le, app(app(add, a), k)), a);\n");
         assert!(elaborate_source(&false_additive_reverse).is_err());
-        let false_additive_cancellation_reverse = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le (app (app add a) c)) (app (app add b) c))) (app (app Le b) a))))))");
+        let false_additive_cancellation_reverse = format!("{source}\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: app(app(Le, app(app(add, a), c)), app(app(add, b), c))) => app(app(Le, b), a);\n");
         assert!(elaborate_source(&false_additive_cancellation_reverse).is_err());
-        let false_nested_additive_cancellation_reverse = format!("{source}\n(check (intro (intro (intro (intro (intro omega)))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (h : (app (app Le (app (app add (app (app add a) c)) d)) (app (app add (app (app add b) c)) d))) (app (app Le b) a)))))))");
+        let false_nested_additive_cancellation_reverse = format!("{source}\ncheck(intro(intro(intro(intro(intro(omega)))))): (a: Nat) => (b: Nat) => (c: Nat) => (d: Nat) => (h: app(app(Le, app(app(add, app(app(add, a), c)), d)), app(app(add, app(app(add, b), c)), d))) => app(app(Le, b), a);\n");
         assert!(elaborate_source(&false_nested_additive_cancellation_reverse).is_err());
-        let false_successor_additive_cancellation_reverse = format!("{source}\n(check (intro (intro (intro (intro omega)))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le (succ (app (app add a) c))) (succ (app (app add b) c))) (app (app Le b) a))))))");
+        let false_successor_additive_cancellation_reverse = format!("{source}\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: app(app(Le, succ(app(app(add, a), c))), succ(app(app(add, b), c)))) => app(app(Le, b), a);\n");
         assert!(elaborate_source(&false_successor_additive_cancellation_reverse).is_err());
-        let false_left_additive_cancellation_reverse = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le (app (app add c) a)) (app (app add c) b))) (app (app Le b) a))))))");
+        let false_left_additive_cancellation_reverse = format!("{source}\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: app(app(Le, app(app(add, c), a)), app(app(add, c), b))) => app(app(Le, b), a);\n");
         assert!(elaborate_source(&false_left_additive_cancellation_reverse).is_err());
-        let false_componentwise_addition = format!("{source}\n(check (intro (intro (intro (intro (intro (intro omega))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (hab : (app (app Le a) b)) (pi (hcd : (app (app Le c) d) (app (app Le (app (app add b) d)) (app (app add a) c))))))))))");
+        let false_componentwise_addition = format!("{source}\ncheck(intro(intro(intro(intro(intro(intro(omega))))))): (a: Nat) => (b: Nat) => (c: Nat) => (d: Nat) => (hab: app(app(Le, a), b)) => (hcd: app(app(Le, c), d)) => app(app(Le, app(app(add, b), d)), app(app(add, a), c));\n");
         assert!(elaborate_source(&false_componentwise_addition).is_err());
-        let false_componentwise_multiplication = format!("{source}\n(check (intro (intro (intro (intro (intro (intro omega))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (hab : (app (app Le a) b)) (pi (hcd : (app (app Le c) d)) (app (app Le (app (app mul b) d)) (app (app mul a) c))))))))))");
+        let false_componentwise_multiplication = format!("{source}\ncheck(intro(intro(intro(intro(intro(intro(omega))))))): (a: Nat) => (b: Nat) => (c: Nat) => (d: Nat) => (hab: app(app(Le, a), b)) => (hcd: app(app(Le, c), d)) => app(app(Le, app(app(mul, b), d)), app(app(mul, a), c));\n");
         assert!(elaborate_source(&false_componentwise_multiplication).is_err());
-        let false_mixed_addition = format!("{source}\n(check (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (hab : (app (app Le a) b)) (app (app Le (app (app add b) 5)) (app (app add a) 2)))))");
+        let false_mixed_addition = format!("{source}\ncheck(intro(intro(intro(omega)))): (a: Nat) => (b: Nat) => (hab: app(app(Le, a), b)) => app(app(Le, app(app(add, b), 5)), app(app(add, a), 2));\n");
         assert!(elaborate_source(&false_mixed_addition).is_err());
-        let false_mixed_multiplication = format!("{source}\n(check (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (hab : (app (app Le a) b)) (app (app Le (app (app mul b) 5)) (app (app mul a) 2)))))");
+        let false_mixed_multiplication = format!("{source}\ncheck(intro(intro(intro(omega)))): (a: Nat) => (b: Nat) => (hab: app(app(Le, a), b)) => app(app(Le, app(app(mul, b), 5)), app(app(mul, a), 2));\n");
         assert!(elaborate_source(&false_mixed_multiplication).is_err());
-        let false_strict_addition = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Lt a) b)) (app (app Lt (app (app add b) c)) (app (app add a) c))))))");
+        let false_strict_addition = format!("{source}\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: app(app(Lt, a), b)) => app(app(Lt, app(app(add, b), c)), app(app(add, a), c));\n");
         assert!(elaborate_source(&false_strict_addition).is_err());
-        let false_strict_left_addition = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Lt a) b)) (app (app Lt (app (app add c) b)) (app (app add c) a))))))");
+        let false_strict_left_addition = format!("{source}\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: app(app(Lt, a), b)) => app(app(Lt, app(app(add, c), b)), app(app(add, c), a));\n");
         assert!(elaborate_source(&false_strict_left_addition).is_err());
-        let false_strict_additive_cancellation_reverse = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Lt (app (app add a) c)) (app (app add b) c))) (app (app Lt b) a))))))");
+        let false_strict_additive_cancellation_reverse = format!("{source}\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: app(app(Lt, app(app(add, a), c)), app(app(add, b), c))) => app(app(Lt, b), a);\n");
         assert!(elaborate_source(&false_strict_additive_cancellation_reverse).is_err());
-        let false_strict_left_additive_cancellation_reverse = format!("{source}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Lt (app (app add c) a)) (app (app add c) b))) (app (app Lt b) a))))))");
+        let false_strict_left_additive_cancellation_reverse = format!("{source}\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: app(app(Lt, app(app(add, c), a)), app(app(add, c), b))) => app(app(Lt, b), a);\n");
         assert!(elaborate_source(&false_strict_left_additive_cancellation_reverse).is_err());
         let prime_arithmetic = include_str!("../examples/prime-factorization.mk");
-        let false_strict_multiplication = format!("{prime_arithmetic}\n(check (intro (intro (intro (intro (intro omega))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (positive : (Le 1 c)) (pi (h : (Lt a b)) (Lt (mul c b) (mul c a)))))))");
+        let false_strict_multiplication = format!("{prime_arithmetic}\ncheck(intro(intro(intro(intro(intro(omega)))))): (a: Nat) => (b: Nat) => (c: Nat) => (positive: Le(1, c)) => (h: Lt(a, b)) => Lt(mul(c, b), mul(c, a));\n");
         assert!(elaborate_source(&false_strict_multiplication).is_err());
-        let false_left_strict_multiplication_cancellation = format!("{prime_arithmetic}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (Lt (mul c a) (mul c b))) (Lt b a))))))");
+        let false_left_strict_multiplication_cancellation = format!("{prime_arithmetic}\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: Lt(mul(c, a), mul(c, b))) => Lt(b, a);\n");
         assert!(elaborate_source(&false_left_strict_multiplication_cancellation).is_err());
-        let false_right_strict_multiplication_cancellation = format!("{prime_arithmetic}\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (Lt (mul a c) (mul b c))) (Lt b a))))))");
+        let false_right_strict_multiplication_cancellation = format!("{prime_arithmetic}\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: Lt(mul(a, c), mul(b, c))) => Lt(b, a);\n");
         assert!(elaborate_source(&false_right_strict_multiplication_cancellation).is_err());
-        let false_left_non_strict_multiplication_cancellation = format!("{prime_arithmetic}\n(check (intro (intro (intro (intro (intro omega)))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (positive : (Le 1 c)) (pi (h : (Le (mul c a) (mul c b))) (Le b a)))))))");
+        let false_left_non_strict_multiplication_cancellation = format!("{prime_arithmetic}\ncheck(intro(intro(intro(intro(intro(omega)))))): (a: Nat) => (b: Nat) => (c: Nat) => (positive: Le(1, c)) => (h: Le(mul(c, a), mul(c, b))) => Le(b, a);\n");
         assert!(elaborate_source(&false_left_non_strict_multiplication_cancellation).is_err());
-        let false_right_non_strict_multiplication_cancellation = format!("{prime_arithmetic}\n(check (intro (intro (intro (intro (intro omega)))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (positive : (Le 1 c)) (pi (h : (Le (mul a c) (mul b c))) (Le b a)))))))");
+        let false_right_non_strict_multiplication_cancellation = format!("{prime_arithmetic}\ncheck(intro(intro(intro(intro(intro(omega)))))): (a: Nat) => (b: Nat) => (c: Nat) => (positive: Le(1, c)) => (h: Le(mul(a, c), mul(b, c))) => Le(b, a);\n");
         assert!(elaborate_source(&false_right_non_strict_multiplication_cancellation).is_err());
-        let false_mixed_product = format!("{prime_arithmetic}\n(check (intro (intro (intro (intro (intro (intro (intro omega))))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (hab : (Le a b)) (pi (hcd : (Lt c d)) (pi (positive : (Le 1 b)) (Lt (mul b d) (mul a c)))))))))");
+        let false_mixed_product = format!("{prime_arithmetic}\ncheck(intro(intro(intro(intro(intro(intro(intro(omega)))))))): (a: Nat) => (b: Nat) => (c: Nat) => (d: Nat) => (hab: Le(a, b)) => (hcd: Lt(c, d)) => (positive: Le(1, b)) => Lt(mul(b, d), mul(a, c));\n");
         assert!(elaborate_source(&false_mixed_product).is_err());
-        let false_strict_product = format!("{prime_arithmetic}\n(check (intro (intro (intro (intro (intro (intro (intro (intro omega)))))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (hab : (Lt a b)) (pi (hcd : (Lt c d)) (pi (positiveB : (Le 1 b)) (pi (positiveC : (Le 1 c)) (Lt (mul b d) (mul a c))))))))))");
+        let false_strict_product = format!("{prime_arithmetic}\ncheck(intro(intro(intro(intro(intro(intro(intro(intro(omega))))))))): (a: Nat) => (b: Nat) => (c: Nat) => (d: Nat) => (hab: Lt(a, b)) => (hcd: Lt(c, d)) => (positiveB: Le(1, b)) => (positiveC: Le(1, c)) => Lt(mul(b, d), mul(a, c));\n");
         assert!(elaborate_source(&false_strict_product).is_err());
-        let false_commuted_additive_reverse = format!("{source}\n(check (intro (intro omega)) (pi (a : Nat) (pi (b : Nat) (app (app Le (app (app add b) a)) a))))");
+        let false_commuted_additive_reverse = format!("{source}\ncheck(intro(intro(omega))): (a: Nat) => (b: Nat) => app(app(Le, app(app(add, b), a)), a);\n");
         assert!(elaborate_source(&false_commuted_additive_reverse).is_err());
-        let false_zero_reverse = format!("{source}\n(check omega (app (app Le 1) 0))");
+        let false_zero_reverse = format!("{source}\ncheck(omega): app(app(Le, 1), 0);\n");
         assert!(elaborate_source(&false_zero_reverse).is_err());
-        let false_successor_reverse = format!("{source}\n(check (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (h : (app (app Le a) b)) (app (app Le (succ b)) (succ a)))))");
+        let false_successor_reverse = format!("{source}\ncheck(intro(intro(intro(omega)))): (a: Nat) => (b: Nat) => (h: app(app(Le, a), b)) => app(app(Le, succ(b)), succ(a));\n");
         assert!(elaborate_source(&false_successor_reverse).is_err());
-        let false_predecessor_reverse = format!("{source}\n(check (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (h : (app (app Le (succ a)) (succ b))) (app (app Le b) a)))))");
+        let false_predecessor_reverse = format!("{source}\ncheck(intro(intro(intro(omega)))): (a: Nat) => (b: Nat) => (h: app(app(Le, succ(a)), succ(b))) => app(app(Le, b), a);\n");
         assert!(elaborate_source(&false_predecessor_reverse).is_err());
     }
 
@@ -5449,7 +5318,7 @@ mod tests {
         let source = include_str!("../examples/nat.mk");
         elaborate_source(source).unwrap();
         let invalid = format!(
-            "{source}\n(check (strong_induction (intro (intro zero))) (pi (n : Nat) (app (app Le n) n)))"
+            "{source}\ncheck(strongInduction(intro(intro(zero)))): (n: Nat) => app(app(Le, n), n);\n"
         );
         let error = elaborate_source(&invalid).unwrap_err();
         assert!(error.contains("type mismatch"), "{error}");
@@ -5460,12 +5329,12 @@ mod tests {
         let source = include_str!("../examples/nat.mk");
         elaborate_source(source).unwrap();
         let invalid_decider = format!(
-            "{source}\n(check (by_cases (Eq Nat 2 3) zero (intro (left assumption)) (intro (right assumption))) (Prop.Or (Eq Nat 2 3) (Prop.Not (Eq Nat 2 3))))"
+            "{source}\ncheck(byCases(Eq(Nat, 2, 3), zero, intro(left(assumption)), intro(right(assumption)))): Prop.Or(Eq(Nat, 2, 3), Prop.Not(Eq(Nat, 2, 3)));\n"
         );
         let error = elaborate_source(&invalid_decider).unwrap_err();
         assert!(error.contains("type mismatch"), "{error}");
         let invalid_branch = format!(
-            "{source}\n(check (by_cases (Eq Nat 2 3) (app (app eqDec 2) 3) (intro zero) (intro (right assumption))) (Prop.Or (Eq Nat 2 3) (Prop.Not (Eq Nat 2 3))))"
+            "{source}\ncheck(byCases(Eq(Nat, 2, 3), app(app(eqDec, 2), 3), intro(zero), intro(right(assumption)))): Prop.Or(Eq(Nat, 2, 3), Prop.Not(Eq(Nat, 2, 3)));\n"
         );
         let error = elaborate_source(&invalid_branch).unwrap_err();
         assert!(error.contains("type mismatch"), "{error}");
@@ -5476,12 +5345,12 @@ mod tests {
         let source = include_str!("../examples/nat.mk");
         elaborate_source(source).unwrap();
         let invalid_decision = format!(
-            "{source}\n(check (by_contra h zero (app h (refl Nat 2))) (Eq Nat 2 2))"
+            "{source}\ncheck(byContra(h, zero, app(h, refl(Nat, 2)))): Eq(Nat, 2, 2);\n"
         );
         let error = elaborate_source(&invalid_decision).unwrap_err();
         assert!(error.contains("type mismatch"), "{error}");
         let invalid_refutation = format!(
-            "{source}\n(check (by_contra h (app (app eqDec 2) 3) zero) (Eq Nat 2 3))"
+            "{source}\ncheck(byContra(h, app(app(eqDec, 2), 3), zero)): Eq(Nat, 2, 3);\n"
         );
         let error = elaborate_source(&invalid_refutation).unwrap_err();
         assert!(error.contains("type mismatch"), "{error}");
@@ -5489,23 +5358,23 @@ mod tests {
 
     #[test]
     fn have_proof_sugar_checks_local_fact_and_restores_scope() {
-        elaborate_source("(check (have (h : (Eq Nat 4 4)) rfl h) (Eq Nat 4 4))").unwrap();
-        elaborate_source("(check (have (h : (Eq Nat 4 4)) rfl assumption) (Eq Nat 4 4))").unwrap();
-        elaborate_source("(check (have (h := (refl Nat 4)) assumption) (Eq Nat 4 4))").unwrap();
-        assert!(elaborate_source("(check (have (h := (app zero zero)) assumption) Nat)").is_err());
+        elaborate_source("check(have(h: Eq(Nat, 4, 4), rfl, h)): Eq(Nat, 4, 4);\n").unwrap();
+        elaborate_source("check(have(h: Eq(Nat, 4, 4), rfl, assumption)): Eq(Nat, 4, 4);\n").unwrap();
+        elaborate_source("check(have(h = refl(Nat, 4), assumption)): Eq(Nat, 4, 4);\n").unwrap();
+        assert!(elaborate_source("check(have(h = app(zero, zero), assumption)): Nat;\n").is_err());
         assert!(
-            elaborate_source("(check (have (h : Nat) zero assumption) (Eq Nat zero zero))")
+            elaborate_source("check(have(h: Nat, zero, assumption)): Eq(Nat, zero, zero);\n")
                 .is_err()
         );
         let mut scope = Vec::new();
-        let raw = parse_file("(check (have (h : Nat) rfl h) Nat)").unwrap();
+        let raw = crate::ts_syntax::parse_file("check(have(h: Nat, rfl, h)): Nat;\n").unwrap();
         let RawDecl::Check { term, ty } = &raw[0] else {
             panic!("expected check")
         };
         assert!(elab_proof(term, ty, &mut scope, &mut Vec::new()).is_err());
         assert!(scope.is_empty());
         let shadow = elaborate_source(
-            "(check (intro (have (h : (Eq Nat zero zero)) rfl rfl)) (pi (h : Nat) (Eq Nat h h)))",
+            "check(intro(have(h: Eq(Nat, zero, zero), rfl, rfl))): (h: Nat) => Eq(Nat, h, h);\n",
         )
         .unwrap_err();
         assert!(shadow.contains("have binder may not shadow"), "{shadow}");
@@ -5514,24 +5383,24 @@ mod tests {
     #[test]
     fn specialize_applies_local_functions_into_checked_have_terms() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
-        let missing = elaborate_source("(check (specialize missing 0 assumption) Nat)").unwrap_err();
+        let missing = elaborate_source("check(specialize(missing, 0, assumption)): Nat;\n").unwrap_err();
         assert!(missing.contains("specialize target `missing` is not a visible local fact"), "{missing}");
-        let wrong_argument = elaborate_source("(check (intro (specialize h zero assumption)) (pi (h : (pi (p : Prop) Prop)) Prop))").unwrap_err();
+        let wrong_argument = elaborate_source("check(intro(specialize(h, zero, assumption))): (h: (p: Prop) => Prop) => Prop;\n").unwrap_err();
         assert!(!wrong_argument.is_empty());
     }
 
     #[test]
     fn proof_search_conversion_reduces_local_have_values() {
-        elaborate_source("(check (have (n : Nat) 0 (have (h : (Eq Nat n 0)) rfl assumption)) (Eq Nat 0 0))").unwrap();
-        elaborate_source("(def useZeroEquality (pi (h : (Eq Nat 0 0)) Nat) (lam (h : (Eq Nat 0 0)) 0)) (check (have (n : Nat) 0 (have (h : (Eq Nat n 0)) rfl (apply useZeroEquality))) Nat)").unwrap();
+        elaborate_source("check(have(n: Nat, 0, have(h: Eq(Nat, n, 0), rfl, assumption))): Eq(Nat, 0, 0);\n").unwrap();
+        elaborate_source("def useZeroEquality: (h: Eq(Nat, 0, 0)) => Nat = (h: Eq(Nat, 0, 0)) => 0;\ncheck(have(n: Nat, 0, have(h: Eq(Nat, n, 0), rfl, apply(useZeroEquality)))): Nat;\n").unwrap();
     }
 
     #[test]
     fn obtain_proof_sugar_eliminates_dependent_pairs() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
-        elaborate_source("(check (intro (obtain (x : Nat) (h : (Eq Nat x x)) p h)) (pi (p : (Sigma (n : Nat) (Eq Nat n n))) (Eq Nat (fst p) (fst p))))").unwrap();
+        elaborate_source("check(intro(obtain(p, (x: Nat, h: Eq(Nat, x, x)) => h))): (p: Sigma((n: Nat) => Eq(Nat, n, n))) => Eq(Nat, fst(p), fst(p));\n").unwrap();
         let error =
-            elaborate_source("(check (obtain (x : Nat) (h : Nat) zero h) Nat)").unwrap_err();
+            elaborate_source("check(obtain(zero, (x: Nat, h: Nat) => h)): Nat;\n").unwrap_err();
         assert!(
             error.contains("expected") || error.contains("inferred"),
             "{error}"
@@ -5540,15 +5409,15 @@ mod tests {
 
     #[test]
     fn change_proof_sugar_checks_both_goal_types() {
-        elaborate_source("(check (change (Sigma (ignored : Prop.True) Prop.True) (pair (Prop.And Prop.True Prop.True) (lam (e : Empty) e) (lam (e : Empty) e))) (Prop.And Prop.True Prop.True))").unwrap();
+        elaborate_source("check(change(Sigma((ignored: Prop.True) => Prop.True), pair(Prop.And(Prop.True, Prop.True), (e: Empty) => e, (e: Empty) => e))): Prop.And(Prop.True, Prop.True);\n").unwrap();
         let mismatch =
-            elaborate_source("(check (change (Eq Nat zero zero) zero) Nat)").unwrap_err();
+            elaborate_source("check(change(Eq(Nat, zero, zero), zero)): Nat;\n").unwrap_err();
         assert!(
             mismatch.contains("expected") || mismatch.contains("inferred"),
             "{mismatch}"
         );
         let not_convertible =
-            elaborate_source("(check (change Nat zero) (Eq Nat zero zero))").unwrap_err();
+            elaborate_source("check(change(Nat, zero)): Eq(Nat, zero, zero);\n").unwrap_err();
         assert!(
             not_convertible.contains("expected") || not_convertible.contains("inferred"),
             "{not_convertible}"
@@ -5558,34 +5427,34 @@ mod tests {
     #[test]
     fn apply_proof_sugar_builds_checked_explicit_application() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
-        elaborate_source("(check (apply (lam (x : Nat) x) zero) Nat)").unwrap();
-        let bad = elaborate_source("(check (apply (lam (x : Nat) x) zero) (Eq Nat zero zero))")
+        elaborate_source("check(apply((x: Nat) => x, zero)): Nat;\n").unwrap();
+        let bad = elaborate_source("check(apply((x: Nat) => x, zero)): Eq(Nat, zero, zero);\n")
             .unwrap_err();
         assert!(
             bad.contains("expected") || bad.contains("inferred"),
             "{bad}"
         );
-        let missing = elaborate_source("(check (apply zero) Nat)").unwrap_err();
+        let missing = elaborate_source("check(apply(zero)): Nat;\n").unwrap_err();
         assert!(missing.contains("no local function"), "{missing}");
-        elaborate_source("(def reflNat (pi (n : Nat) (Eq Nat n n)) (lam (n : Nat) (refl Nat n))) (check (apply reflNat) (Eq Nat 4 4))").unwrap();
-        assert!(elaborate_source("(def reflNat (pi (n : Nat) (Eq Nat n n)) (lam (n : Nat) (refl Nat n))) (check (apply reflNat) (Eq Nat 4 5))").is_err());
-        elaborate_source("(def needsEvidence (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n))) (lam (n : Nat) (lam (h : (Eq Nat n n)) h))) (def evidenceFour (Eq Nat 4 4) (refl Nat 4)) (check (apply needsEvidence) (Eq Nat 4 4))").unwrap();
+        elaborate_source("def reflNat: (n: Nat) => Eq(Nat, n, n) = (n: Nat) => refl(Nat, n);\ncheck(apply(reflNat)): Eq(Nat, 4, 4);\n").unwrap();
+        assert!(elaborate_source("def reflNat: (n: Nat) => Eq(Nat, n, n) = (n: Nat) => refl(Nat, n);\ncheck(apply(reflNat)): Eq(Nat, 4, 5);\n").is_err());
+        elaborate_source("def needsEvidence: (n: Nat) => (h: Eq(Nat, n, n)) => Eq(Nat, n, n) = (n: Nat) => (h: Eq(Nat, n, n)) => h;\ndef evidenceFour: Eq(Nat, 4, 4) = refl(Nat, 4);\ncheck(apply(needsEvidence)): Eq(Nat, 4, 4);\n").unwrap();
     }
 
     #[test]
     fn rewrite_proof_sugar_transports_the_left_endpoint() {
-        elaborate_source("(check (intro (intro (intro (intro (rewrite (Eq Nat x y) h rfl))))) (pi (f : (pi (n : Nat) Nat)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat (app f x) (app f y)))))))").unwrap();
-        let error = elaborate_source("(check (rewrite (Eq Nat 1 1) rfl rfl) (Eq Nat zero zero))")
+        elaborate_source("check(intro(intro(intro(intro(rewrite(Eq(Nat, x, y), h, rfl)))))): (f: (n: Nat) => Nat) => (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => Eq(Nat, app(f, x), app(f, y));\n").unwrap();
+        let error = elaborate_source("check(rewrite(Eq(Nat, 1, 1), rfl, rfl)): Eq(Nat, zero, zero);\n")
             .unwrap_err();
         assert!(error.contains("rewrite FROM does not occur"), "{error}");
         assert!(
-            elaborate_source("(check (rewrite (Eq Nat zero 1) rfl rfl) (Eq Nat zero zero))")
+            elaborate_source("check(rewrite(Eq(Nat, zero, 1), rfl, rfl)): Eq(Nat, zero, zero);\n")
                 .is_err()
         );
         let absent =
-            elaborate_source("(check (rewrite (Eq Nat zero zero) rfl zero) Nat)").unwrap_err();
+            elaborate_source("check(rewrite(Eq(Nat, zero, zero), rfl, zero)): Nat;\n").unwrap_err();
         assert!(absent.contains("does not occur in the goal"), "{absent}");
-        let capture = "(check (intro (intro (intro (rewrite (Eq Nat x y) h rfl)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq (pi (y : Nat) Nat) (lam (y : Nat) x) (lam (y : Nat) x)))))";
+        let capture = "check(intro(intro(intro(rewrite(Eq(Nat, x, y), h, rfl))))): (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => Eq(pi((y: Nat) => Nat), (y: Nat) => x, (y: Nat) => x);\n";
         assert!(
             elaborate_source(capture).is_err(),
             "rewrite must reject a capturing replacement"
@@ -5596,7 +5465,7 @@ mod tests {
     fn rewrite_matches_nested_terms_and_rejects_absent_nested_terms() {
         let source = include_str!("../examples/nat.mk");
         let absent = format!(
-            "{source}\n(check (rewrite (Eq Nat (app (app add 0) 1) (app (app add 1) 0)) (app (app addComm 0) 1) rfl) (Eq Nat 8 8))"
+            "{source}\ncheck(rewrite(Eq(Nat, app(app(add, 0), 1), app(app(add, 1), 0)), app(app(addComm, 0), 1), rfl)): Eq(Nat, 8, 8);\n"
         );
         let error = elaborate_source(&absent).unwrap_err();
         assert!(error.contains("rewrite FROM does not occur"), "{error}");
@@ -5604,93 +5473,90 @@ mod tests {
 
     #[test]
     fn rewrite_proof_sugar_transports_the_right_endpoint() {
-        elaborate_source("(check (intro (intro (intro (intro (rewrite-rhs (Eq Nat x y) h rfl))))) (pi (f : (pi (n : Nat) Nat)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat (app f y) (app f x)))))))").unwrap();
+        elaborate_source("check(intro(intro(intro(intro(rewriteRhs(Eq(Nat, x, y), h, rfl)))))): (f: (n: Nat) => Nat) => (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => Eq(Nat, app(f, y), app(f, x));\n").unwrap();
     }
 
     #[test]
     fn rw_in_rewrites_local_facts_through_checked_transport() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
-        let missing = elaborate_source("(check (rw-in missing equality assumption) Nat)").unwrap_err();
+        let missing = elaborate_source("check(rwIn(missing, equality, assumption)): Nat;\n").unwrap_err();
         assert!(missing.contains("target `missing` is not a visible local fact"), "{missing}");
-        let shadowed = elaborate_source(r#"(check
-          (intro (intro (intro (intro (intro (intro (rw-in hp he assumption)))))))
-          (pi (P : (pi (n : Nat) Prop))
-            (pi (z : Nat) (pi (hp : (app P z)) (pi (x : Nat)
-              (pi (he : (Eq Nat 0 1)) (pi (z : Nat) Nat)))))))"#).unwrap_err();
+        let shadowed = elaborate_source(r#"check(intro(intro(intro(intro(intro(intro(rwIn(hp, he, assumption)))))))): (P: (n: Nat) => Prop) => (z: Nat) => (hp: app(P, z)) => (x: Nat) => (he: Eq(Nat, 0, 1)) => (z: Nat) => Nat;
+"#).unwrap_err();
         assert!(shadowed.contains("target `hp` is not a visible local fact"), "{shadowed}");
     }
 
     #[test]
     fn rw_chain_lowers_to_checked_rewrite_steps() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
-        elaborate_source("(check (intro (intro (intro (rw h rfl)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x y)))))").unwrap();
-        elaborate_source("(check (intro (intro (intro (rw-rhs h h)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x x)))))").unwrap();
-        let shadowed = elaborate_source("(check (intro (intro (intro (intro (rw h rfl))))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (pi (x : Nat) (Eq Nat x y))))))").unwrap_err();
+        elaborate_source("check(intro(intro(intro(rw(h, rfl))))): (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => Eq(Nat, x, y);\n").unwrap();
+        elaborate_source("check(intro(intro(intro(rwRhs(h, h))))): (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => Eq(Nat, x, x);\n").unwrap();
+        let shadowed = elaborate_source("check(intro(intro(intro(intro(rw(h, rfl)))))): (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => (x: Nat) => Eq(Nat, x, y);\n").unwrap_err();
         assert!(shadowed.contains("is shadowed"), "{shadowed}");
-        let malformed = elaborate_source("(check (rw nope rfl) (Eq Nat zero zero))")
+        let malformed = elaborate_source("check(rw(nope, rfl)): Eq(Nat, zero, zero);\n")
             .unwrap_err();
         assert!(malformed.contains("not a local fact"), "{malformed}");
         let malformed_rhs =
-            elaborate_source("(check (rw-rhs nope rfl) (Eq Nat zero zero))").unwrap_err();
+            elaborate_source("check(rwRhs(nope, rfl)): Eq(Nat, zero, zero);\n").unwrap_err();
         assert!(malformed_rhs.contains("not a local fact"), "{malformed_rhs}");
     }
 
     #[test]
     fn simp_uses_checked_rewrites_and_reflexivity() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
-        elaborate_source("(check (simp) (Eq Nat (succ 1) 2))").unwrap();
-        elaborate_source("(check (simp_all) (Eq Nat 1 1))").unwrap();
-        assert!(elaborate_source("(check (simp_all) (Eq Nat 0 1))").is_err());
-        elaborate_source("(check (intro (intro (intro (intro (intro (simp h)))))) (pi (P : (pi (n : Nat) Prop)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (pi (hy : (app P y)) (app P x)))))))").unwrap();
-        elaborate_source("(check (intro (intro (simp))) (pi (P : Prop) (pi (h : P) P)))").unwrap();
-        let no_fact = elaborate_source("(check (simp missing) (Eq Nat zero zero))").unwrap_err();
+        elaborate_source("check(simp()): Eq(Nat, succ(1), 2);\n").unwrap();
+        elaborate_source("check(simpAll()): Eq(Nat, 1, 1);\n").unwrap();
+        assert!(elaborate_source("check(simpAll()): Eq(Nat, 0, 1);\n").is_err());
+        elaborate_source("check(intro(intro(intro(intro(intro(simp(h))))))): (P: (n: Nat) => Prop) => (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => (hy: app(P, y)) => app(P, x);\n").unwrap();
+        elaborate_source("check(intro(intro(simp()))): (P: Prop) => (h: P) => P;\n").unwrap();
+        let no_fact = elaborate_source("check(simp(missing)): Eq(Nat, zero, zero);\n").unwrap_err();
         assert!(no_fact.contains("not a local fact"), "{no_fact}");
-        let wrong_goal = elaborate_source("(check (simp) Nat)").unwrap_err();
+        let wrong_goal = elaborate_source("check(simp()): Nat;\n").unwrap_err();
         assert!(wrong_goal.contains("rfl proof expects an equality goal"), "{wrong_goal}");
     }
 
     #[test]
     fn unit_cases_lowers_to_checked_unitrec() {
-        elaborate_source("(check (cases (refl Unit star)) (pi (u : Unit) (Eq Unit u star)))").unwrap();
-        elaborate_source("(check (intro (cases u rfl)) (pi (u : Unit) (Eq Unit u star)))").unwrap();
-        let wrong_arity = elaborate_source("(check (cases rfl rfl) (pi (u : Unit) (Eq Unit u star)))").unwrap_err();
+        elaborate_source("check(cases(refl(Unit, star))): (u: Unit) => Eq(Unit, u, star);\n").unwrap();
+        elaborate_source("check(intro(cases(u, rfl))): (u: Unit) => Eq(Unit, u, star);\n").unwrap();
+        let wrong_arity = elaborate_source("check(cases(rfl, rfl)): (u: Unit) => Eq(Unit, u, star);\n").unwrap_err();
         assert!(wrong_arity.contains("usage: (cases UNIT_CASE)"), "{wrong_arity}");
     }
 
     #[test]
     fn empty_cases_lowers_to_checked_emptyrec() {
-        elaborate_source("(check (cases) (pi (e : Empty) Nat))").unwrap();
-        let wrong_arity = elaborate_source("(check (cases rfl) (pi (e : Empty) Nat))").unwrap_err();
+        elaborate_source("check(cases()): (e: Empty) => Nat;\n").unwrap();
+        let wrong_arity = elaborate_source("check(cases(rfl)): (e: Empty) => Nat;\n").unwrap_err();
         assert!(wrong_arity.contains("usage: (cases) for an Empty goal"), "{wrong_arity}");
     }
 
     #[test]
     fn equality_cases_lowers_to_checked_eqrec() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
-        elaborate_source("(check (intro (intro (intro (cases h zero)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) Nat))))").unwrap();
-        elaborate_source("(check (intro (intro (intro (casesEq h (intro zero))))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (pi (n : Nat) Nat)))))").unwrap();
-        let absent = elaborate_source("(check (cases missing rfl) (Eq Nat zero zero))").unwrap_err();
+        elaborate_source("check(intro(intro(intro(cases(h, zero))))): (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => Nat;\n").unwrap();
+        elaborate_source("check(intro(intro(intro(casesEq(h, intro(zero)))))): (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => (n: Nat) => Nat;\n").unwrap();
+        let absent = elaborate_source("check(cases(missing, rfl)): Eq(Nat, zero, zero);\n").unwrap_err();
         assert!(absent.contains("not a local fact"), "{absent}");
     }
 
     #[test]
     fn sum_fact_cases_lowers_to_checked_sumrec() {
         elaborate_source(include_str!("../examples/logic-sugar.mk")).unwrap();
-        assert!(elaborate_source("(check (intro (cases s (intro zero) (intro zero))) (pi (s : (Sum Nat Nat)) Nat))").is_ok());
-        assert!(elaborate_source("(check (intro (cases s (intro rfl) (intro rfl))) (pi (s : (Sum Nat Nat)) (Eq (Sum Nat Nat) s s)))").is_ok());
-        assert!(elaborate_source("(check (intro (cases n zero (intro zero))) (pi (n : Nat) Nat))").is_ok());
+        assert!(elaborate_source("check(intro(cases(s, intro(zero), intro(zero)))): (s: Sum(Nat, Nat)) => Nat;\n").is_ok());
+        assert!(elaborate_source("check(intro(cases(s, intro(rfl), intro(rfl)))): (s: Sum(Nat, Nat)) => Eq(Sum(Nat, Nat), s, s);\n").is_ok());
+        assert!(elaborate_source("check(intro(cases(n, zero, intro(zero)))): (n: Nat) => Nat;\n").is_ok());
     }
 
     #[test]
     fn symmetry_proof_sugar_checks_via_eqrec() {
-        elaborate_source("(check (symm rfl) (Eq Nat zero zero))").unwrap();
-        let error = elaborate_source("(check (symm rfl) Nat)").unwrap_err();
+        elaborate_source("check(symm(rfl)): Eq(Nat, zero, zero);\n").unwrap();
+        let error = elaborate_source("check(symm(rfl)): Nat;\n").unwrap_err();
         assert!(error.contains("expects an equality goal"), "{error}");
     }
 
     #[test]
     fn intro_proof_sugar_requires_pi_expected_type() {
-        let error = elaborate_source("(check (intro zero) Nat)").unwrap_err();
+        let error = elaborate_source("check(intro(zero)): Nat;\n").unwrap_err();
         assert!(
             error.contains("intro expects a universal Pi goal"),
             "{error}"
@@ -5699,13 +5565,13 @@ mod tests {
 
     #[test]
     fn rejects_bad_check() {
-        let bad = "(check zero (pi (n : Nat) Nat))";
+        let bad = "check(zero): (n: Nat) => Nat;\n";
         assert!(elaborate_source(bad).is_err());
     }
 
     #[test]
     fn rejects_unknown_const() {
-        let bad = "(check nosuchthing Nat)";
+        let bad = "check(nosuchthing): Nat;\n";
         assert!(elaborate_source(bad).is_err());
     }
 
@@ -5713,15 +5579,14 @@ mod tests {
     fn rejects_global_redefinitions() {
         let cases = [
             (
-                "(def P Prop (Eq Nat zero zero)) (def h P (refl Nat zero)) \
-              (def P Prop Empty) (check h Empty)",
+                "def P: Prop = Eq(Nat, zero, zero);\ndef h: P = refl(Nat, zero);\ndef P: Prop = Empty;\ncheck(h): Empty;\n",
                 3,
                 "P",
             ),
-            ("(axiom X Prop) (axiom X (Type 0))", 2, "X"),
-            ("(axiom X Prop) (def X Prop Empty)", 2, "X"),
-            ("(def X Prop Empty) (axiom X Prop)", 2, "X"),
-            ("(def x Nat zero) (def x Nat x)", 2, "x"),
+            ("axiom X: Prop;\naxiom X: Type(0);\n", 2, "X"),
+            ("axiom X: Prop;\ndef X: Prop = Empty;\n", 2, "X"),
+            ("def X: Prop = Empty;\naxiom X: Prop;\n", 2, "X"),
+            ("def x: Nat = zero;\ndef x: Nat = x;\n", 2, "x"),
         ];
         for (src, tag, name) in cases {
             let error = elaborate_source(src).expect_err("global names must not be redefined");
@@ -5732,8 +5597,7 @@ mod tests {
         }
         // Local shadowing has lexical scope and remains valid.
         elaborate_source(
-            "(def x Nat zero) \
-            (check (lam (x : Unit) x) (pi (x : Unit) Unit)) (check x Nat)",
+            "def x: Nat = zero;\ncheck((x: Unit) => x): (x: Unit) => Unit;\ncheck(x): Nat;\n",
         )
         .unwrap();
     }
@@ -5741,26 +5605,26 @@ mod tests {
     #[test]
     fn rejects_universe_overflow() {
         for src in [
-            "(check (Sort 18446744073709551615) Prop)",
-            "(check (Type 18446744073709551615) (Type 0))",
-            "(check (Type 18446744073709551614) Prop)",
+            "check(Sort(18446744073709551615)): Prop;\n",
+            "check(Type(18446744073709551615)): Type(0);\n",
+            "check(Type(18446744073709551614)): Prop;\n",
         ] {
             let error = elaborate_source(src).expect_err("universe arithmetic must not overflow");
             assert_eq!(error, "declaration 1: universe level overflow");
         }
-        elaborate_source("(check (Sort 18446744073709551613) (Sort 18446744073709551614))")
+        elaborate_source("check(Sort(18446744073709551613)): Sort(18446744073709551614);\n")
             .expect("the term and its claimed type both have representable successors");
     }
 
     #[test]
     fn nat_literals_work() {
-        let ok = "(check 2 Nat)";
+        let ok = "check(2): Nat;\n";
         assert!(elaborate_source(ok).is_ok());
     }
 
     #[test]
     fn proposition_sugar_elaborates_to_core_with_correct_binder_shifts() {
-        let declarations = parse_file("(check (Prop.And P P) Prop)").unwrap();
+        let declarations = crate::ts_syntax::parse_file("check(Prop.And(P, P)): Prop;\n").unwrap();
         let RawDecl::Check { term, .. } = &declarations[0] else {
             panic!()
         };
@@ -5772,7 +5636,7 @@ mod tests {
             Term::Sigma(Box::new(Term::Bound(1)), Box::new(Term::Bound(2)))
         );
 
-        let collision = parse_file("(check (Prop.And P __mini_kernel_anon_0) Prop)").unwrap();
+        let collision = crate::ts_syntax::parse_file("check(Prop.And(P, __mini_kernel_anon_0)): Prop;\n").unwrap();
         let RawDecl::Check { term, .. } = &collision[0] else {
             panic!()
         };
@@ -5785,7 +5649,7 @@ mod tests {
             )
         );
 
-        let iff = parse_file("(check (Prop.Iff P Q) Prop)").unwrap();
+        let iff = crate::ts_syntax::parse_file("check(Prop.Iff(P, Q)): Prop;\n").unwrap();
         let RawDecl::Check { term, .. } = &iff[0] else {
             panic!()
         };
@@ -5807,7 +5671,7 @@ mod tests {
         );
 
         let elaborate = |source: &str, scope: &mut Vec<String>| {
-            let declarations = parse_file(&format!("(check {source} Prop)")).unwrap();
+            let declarations = crate::ts_syntax::parse_file(&format!("check({source}): Prop;")).unwrap();
             let RawDecl::Check { term, .. } = &declarations[0] else {
                 panic!()
             };
@@ -5819,11 +5683,11 @@ mod tests {
         );
         assert_eq!(elaborate("Prop.False", &mut vec![]), Term::Empty);
         assert_eq!(
-            elaborate("(Prop.And P Q)", &mut vec!["P".into(), "Q".into()]),
+            elaborate("Prop.And(P, Q)", &mut vec!["P".into(), "Q".into()]),
             Term::Sigma(Box::new(Term::Bound(1)), Box::new(Term::Bound(1)))
         );
         assert_eq!(
-            elaborate("(Prop.Imp P Q)", &mut vec!["P".into(), "Q".into()]),
+            elaborate("Prop.Imp(P, Q)", &mut vec!["P".into(), "Q".into()]),
             Term::Pi(
                 "_imp".into(),
                 Box::new(Term::Bound(1)),
@@ -5831,18 +5695,18 @@ mod tests {
             )
         );
         assert_eq!(
-            elaborate("(Prop.Or P Q)", &mut vec!["P".into(), "Q".into()]),
+            elaborate("Prop.Or(P, Q)", &mut vec!["P".into(), "Q".into()]),
             Term::Sum(Box::new(Term::Bound(1)), Box::new(Term::Bound(0)))
         );
         assert_eq!(
-            elaborate("(Prop.Not P)", &mut vec!["P".into()]),
+            elaborate("Prop.Not(P)", &mut vec!["P".into()]),
             Term::Pi(
                 "_not".into(),
                 Box::new(Term::Bound(0)),
                 Box::new(Term::Empty)
             )
         );
-        let forall = elaborate("(Prop.Forall (x : Nat) (Eq Nat x x))", &mut vec![]);
+        let forall = elaborate("Prop.Forall((x: Nat) => Eq(Nat, x, x))", &mut vec![]);
         let expected_quantified = Term::Pi(
             "x".into(),
             Box::new(Term::NatTy),
@@ -5853,7 +5717,7 @@ mod tests {
             )),
         );
         assert_eq!(forall, expected_quantified);
-        let exists = elaborate("(Prop.Exists (x : Nat) (Eq Nat x x))", &mut vec![]);
+        let exists = elaborate("Prop.Exists((x: Nat) => Eq(Nat, x, x))", &mut vec![]);
         assert_eq!(
             exists,
             Term::Sigma(
@@ -5877,23 +5741,23 @@ mod tests {
             .expect("checker thread")
     }
 
-    /// A well-typed `n`-deep identity: nested `lam`s over `Nat` returning
-    /// `zero`, checked against the matching nested `pi` type.
+    /// A well-typed `n`-deep identity: nested arrows over `Nat` returning
+    /// `zero`, checked against the matching nested arrow type.
     fn nested_lams(n: usize) -> String {
         let mut term = "zero".to_string();
         let mut ty = "Nat".to_string();
         for i in (0..n).rev() {
-            term = format!("(lam (x{i} : Nat) {term})");
-            ty = format!("(pi (x{i} : Nat) {ty})");
+            term = format!("(x{i}: Nat) => {term}");
+            ty = format!("(x{i}: Nat) => {ty}");
         }
-        format!("(check {term} {ty})")
+        format!("check({term}): {ty};")
     }
 
     #[test]
     fn nat_literal_cap_boundary() {
-        assert!(elaborate_source("(check 10000000 Nat)").is_ok());
-        assert!(elaborate_source("(check 2000000 Nat)").is_ok());
-        let err = elaborate_source("(check 10000001 Nat)").unwrap_err();
+        assert!(elaborate_source("check(10000000): Nat;\n").is_ok());
+        assert!(elaborate_source("check(2000000): Nat;\n").is_ok());
+        let err = elaborate_source("check(10000001): Nat;\n").unwrap_err();
         assert_eq!(err, "declaration 1: nat literal too large");
     }
 
@@ -5910,17 +5774,26 @@ mod tests {
 
     #[test]
     fn syntax_nesting_cap_is_clean() {
-        on_big_stack(|| {
+        // Tripping the 100k raw-syntax cap needs 100k parser frames, and
+        // unoptimized test frames are wide: this needs ~1 GiB of stack in
+        // debug builds (release needs a fraction of it). Virtual only —
+        // untouched pages never commit.
+        std::thread::Builder::new()
+            .stack_size(1024 * 1024 * 1024)
+            .spawn(|| {
             // Explicit `succ` nesting past the raw-syntax cap fails cleanly.
             let mut term = "zero".to_string();
             for _ in 0..MAX_SYNTAX_DEPTH + 1000 {
-                term = format!("(succ {term})");
+                term = format!("succ({term})");
             }
-            let err = elaborate_source(&format!("(check {term} Nat)")).unwrap_err();
+            let err = elaborate_source(&format!("check({term}): Nat;")).unwrap_err();
             // Raw-syntax errors surface before per-declaration tagging, like
             // the pre-existing `unclosed \`(\`` error.
             assert_eq!(err, "maximum nesting depth exceeded");
-        });
+            })
+            .expect("nesting thread")
+            .join()
+            .expect("nesting thread");
     }
 
     #[test]
@@ -5938,7 +5811,7 @@ mod tests {
     fn rejects_wrong_factorization_product() {
         let src = concat!(
             include_str!("../examples/prime-factorization.mk"),
-            "\n(check (refl Nat (Prod 3 twelveFactors)) (Eq Nat (Prod 3 twelveFactors) 13))\n",
+            "\ncheck(refl(Nat, Prod(3, twelveFactors))): Eq(Nat, Prod(3, twelveFactors), 13);\n",
         );
         let error = elaborate_source(src).expect_err("2 * 2 * 3 is twelve, not thirteen");
         assert!(error.contains("type mismatch"), "{error}");

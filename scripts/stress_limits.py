@@ -32,9 +32,9 @@ NESTING_DEPTH = 9_000
 def nested_lams(n):
     term, ty = "zero", "Nat"
     for i in range(n - 1, -1, -1):
-        term = f"(lam (x{i} : Nat) {term})"
-        ty = f"(pi (x{i} : Nat) {ty})"
-    return f"(check {term} {ty})\n"
+        term = f"(x{i}: Nat) => {term}"
+        ty = f"(x{i}: Nat) => {ty}"
+    return f"check({term}): {ty};\n"
 
 
 def run(cmd, path):
@@ -65,7 +65,7 @@ def main():
 
         for size in LITERAL_SIZES:
             path = tmp / f'nat{size}.mk'
-            path.write_text(f'(check {size} Nat)\n')
+            path.write_text(f'check({size}): Nat;\n')
             results = []
             for name, cmd in ports:
                 code, out, err, secs, peak = run(cmd, path)
@@ -86,11 +86,11 @@ def main():
 
         # Over-cap inputs fail cleanly (exit 1) with byte-identical output.
         cases = {
-            'over nat cap': ('(check 10000001 Nat)\n',
+            'over nat cap': ('check(10000001): Nat;\n',
                              b'', b'error: declaration 1: nat literal too large\n'),
             'over binder cap': (nested_lams(10_001),
                                 b'', b'error: declaration 1: maximum nesting depth exceeded\n'),
-            'huge false claim': ('(check (refl Nat 1000000) (Eq Nat 1000000 1000001))\n', None, None),
+            'huge false claim': ('check(refl(Nat, 1000000)): Eq(Nat, 1000000, 1000001);\n', None, None),
         }
         for label, (src, want_out, want_err) in cases.items():
             path = tmp / 'cap.mk'

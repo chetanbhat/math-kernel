@@ -1,1 +1,1 @@
-(check (natRec (lam (_ : Nat) Nat) zero (lam (n : Nat) (lam (ih : Unit) zero)) zero) Nat)
+check(natRec((_: Nat) => Nat, zero, (n: Nat) => (ih: Unit) => zero, zero)): Nat;

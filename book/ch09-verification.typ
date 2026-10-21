@@ -5,16 +5,16 @@
 #intuition[
 Consider the distinction between these two expressions:
 
-```lisp
-(check (refl Nat zero) (Eq Nat zero zero))
+```ts
+check(refl(Nat, zero)): Eq(Nat, zero, zero);
 ```
 
 Both endpoints are `zero`, so the checker accepts the proof.
 
 Now consider:
 
-```lisp
-(check (refl Nat zero) (Eq Nat zero 1))
+```ts
+check(refl(Nat, zero)): Eq(Nat, zero, 1);
 ```
 
 The checker rejects this term: the left endpoint is `zero`, but the right endpoint
@@ -152,9 +152,8 @@ Write a function that accepts two natural numbers and returns the second argumen
 Predict its type and the de Bruijn index of the returned variable.
 
 *Answer:*
-```lisp
-(check (lam (x : Nat) (lam (y : Nat) y))
-       (pi (x : Nat) (pi (y : Nat) Nat)))
+```ts
+check((x: Nat) => (y: Nat) => y): (x: Nat) => (y: Nat) => Nat;
 ```
 From the innermost scope, `y` is the nearest binder (index 0).
 The body elaborates to `Bound(0)`.
@@ -163,29 +162,28 @@ The body elaborates to `Bound(0)`.
 Check both `Eq Nat zero zero` and `(refl Nat zero)` against their respective types.
 
 *Answer:*
-```lisp
-(check (Eq Nat zero zero) Prop)
-(check (refl Nat zero) (Eq Nat zero zero))
+```ts
+check(Eq(Nat, zero, zero)): Prop;
+check(refl(Nat, zero)): Eq(Nat, zero, zero);
 ```
-`Eq Nat zero zero` is a *proposition*, classified by `Prop`.
-`(refl Nat zero)` is *evidence*, typed by the equality proposition itself.
-Checking `(refl Nat zero)` against `Prop` fails with a type mismatch.
+`Eq(Nat, zero, zero)` is a *proposition*, classified by `Prop`.
+`refl(Nat, zero)` is *evidence*, typed by the equality proposition itself.
+Checking `refl(Nat, zero)` against `Prop` fails with a type mismatch.
 
 === Exercise 3: Case Analysis on a Sum
 In Chapter 6, we introduced `sumRec`. Consider applying `sumRec` to `(inl (Sum Nat Nat) 2)`.
 Predict the result of evaluation before running the kernel.
 
 *Answer:*
-Given the left branch `(lam (a : Nat) a)`, because the input is `inl 2`, `sumRec` selects
+Given the left branch `(a: Nat) => a`, because the input is `inl(Sum(Nat, Nat), 2)`, `sumRec` selects
 the left branch, evaluates the application, and yields `2`.
 
 === Exercise 4: Right Identity by Computation
 After defining `add`, prove that for all $n$, $n + 0 = n$.
 
 *Answer:*
-```lisp
-(check (lam (n : Nat) (refl Nat n))
-       (pi (n : Nat) (Eq Nat (add n zero) n)))
+```ts
+check((n: Nat) => refl(Nat, n)): (n: Nat) => Eq(Nat, add(n, zero), n);
 ```
 Because addition is defined by recursion on its second argument, `add n zero` reduces
 definitionally to `n`. `refl` discharges the proof immediately.

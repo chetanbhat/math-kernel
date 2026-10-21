@@ -838,19 +838,19 @@ fn mismatch_errors_truncate_deep_types() {
 
 #[test]
 fn variable_operations_agree_with_name_resolution() {
-    use crate::syntax::{elab_term, parse_file, RawDecl};
+    use crate::syntax::{elab_term, RawDecl};
     fn named(source: &str, scope: &[&str]) -> Term {
-        let declarations = parse_file(&format!("(check {source} Nat)")).unwrap();
+        let declarations = crate::ts_syntax::parse_file(&format!("check({source}): Nat;")).unwrap();
         let RawDecl::Check { term, .. } = &declarations[0] else { panic!() };
         elab_term(term, &mut scope.iter().map(|s| s.to_string()).collect()).unwrap()
     }
     for template in include_str!("../tests/substitution.txt").lines()
-        .filter(|s| !s.is_empty() && !s.starts_with(';'))
+        .filter(|s| !s.is_empty() && !s.starts_with("//"))
     {
         // Exercise every constructor at several depths, including let values
         // and domains outside the new binder, and references past the target.
         for source in [template.to_string(), format!(
-            "(lam (y : __x) (let (w : __x := __x) (app {template} __a)))")]
+            "(y: __x) => let w: __x = __x; app({template}, __a)")]
         {
             let term = named(&source, &["__a", "__b", "__x"]);
             let original_scope = ["__a", "__b", "__x"];
@@ -867,7 +867,7 @@ fn variable_operations_agree_with_name_resolution() {
                         "shift by {amount} at cutoff {cutoff} in {source}");
                 }
             }
-            for replacement in ["zero", "__a", "(lam (k : __a) (app __b k))"] {
+            for replacement in ["zero", "__a", "lam((k: __a) => app(__b, k))"] {
                 let arg = named(replacement, &["__a", "__b"]);
                 let expected = named(&source.replace("__x", replacement), &["__a", "__b"]);
                 assert_eq!(subst_top(&arg, &term).unwrap(), expected,

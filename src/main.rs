@@ -7,6 +7,7 @@
 //! invoked me wrong" apart from "your proof is wrong".
 mod kernel;
 mod syntax;
+mod ts_syntax;
 
 use std::env;
 use std::fs;
@@ -24,7 +25,31 @@ use syntax::elaborate_source;
 const CHECKER_STACK: usize = 256 * 1024 * 1024;
 
 fn usage() -> String {
-    "usage: mini-kernel <file.mk>".to_string()
+    "usage: mini-kernel <file.mk> | mini-kernel --to-ts <file.mk>".to_string()
+}
+
+/// Print the canonical TypeScript-syntax rendering of a source file:
+/// one declaration per line, comments not preserved. Parse-level only, so
+/// files that fail checking still convert.
+fn run_to_ts(path: &str) -> ExitCode {
+    let src = match fs::read_to_string(path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("cannot read {path}: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let decls = ts_syntax::parse_file(&src);
+    match decls {
+        Ok(decls) => {
+            println!("{}", ts_syntax::render_file(&decls));
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::from(1)
+        }
+    }
 }
 
 fn run_file(path: &str) -> ExitCode {
@@ -51,6 +76,26 @@ fn run_file(path: &str) -> ExitCode {
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
+    if args.len() == 3 && args[1] == "--to-ts" {
+        let path = args[2].clone();
+        let child = std::thread::Builder::new()
+            .name("mini-kernel-convert".to_string())
+            .stack_size(CHECKER_STACK)
+            .spawn(move || run_to_ts(&path));
+        return match child {
+            Ok(handle) => match handle.join() {
+                Ok(code) => code,
+                Err(_) => {
+                    eprintln!("error: converter thread failed");
+                    ExitCode::from(1)
+                }
+            },
+            Err(e) => {
+                eprintln!("error: cannot start converter thread: {e}");
+                ExitCode::from(2)
+            }
+        };
+    }
     if args.len() != 2 {
         eprintln!("{}", usage());
         return ExitCode::from(2);

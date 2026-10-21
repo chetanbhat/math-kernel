@@ -113,24 +113,20 @@ public static class SelfTest
 
     /// A well-typed <paramref name="n"/>-deep identity: nested <c>lam</c>s
     /// over <c>Nat</c> returning <c>zero</c> against the matching nested
-    /// <c>pi</c> type.
+    /// arrow type.
     private static string NestedLams(int n)
     {
-        var sb = new System.Text.StringBuilder("(check ");
+        var sb = new System.Text.StringBuilder("check(");
         for (int i = 0; i < n; i++)
         {
-            sb.Append($"(lam (x{i} : Nat) ");
+            sb.Append($"(x{i}: Nat) => ");
         }
-        sb.Append("zero");
-        sb.Append(')', n);
-        sb.Append(' ');
+        sb.Append("zero): ");
         for (int i = 0; i < n; i++)
         {
-            sb.Append($"(pi (x{i} : Nat) ");
+            sb.Append($"(x{i}: Nat) => ");
         }
-        sb.Append("Nat");
-        sb.Append(')', n);
-        sb.Append(')');
+        sb.Append("Nat;");
         return sb.ToString();
     }
 
@@ -138,204 +134,235 @@ public static class SelfTest
     {
         var env = new Env();
 
+        ExpectOk("ts_checks_basic_decls", () =>
+        {
+            Syntax.ElaborateSource("""
+                def one: Nat = succ(zero);
+                theorem two: Nat = succ(succ(zero));
+                def idNat: (n: Nat) => Nat = (n: Nat) => n;
+                def two2: Nat = let t: Nat = succ(zero); succ(t);
+                axiom em: (p: Prop) => Prop.Or(p, Prop.Not(p));
+                check(refl(Nat, succ(zero))): Eq(Nat, succ(zero), succ(zero));
+                check((n: Nat) => n): (n: Nat) => Nat;
+                check(Sigma((x: Nat) => Nat)): Type(0);
+                """);
+        });
+        ExpectOk("ts_induction_object_matches_legacy_intro_pattern", () =>
+            Syntax.ElaborateSource("""
+                theorem reflAll: (n: Nat) => Eq(Nat, n, n)
+                  = (n: Nat) => induction(n, {
+                      zero: refl(Nat, zero),
+                      succ: (k, ih) => refl(Nat, succ(k))
+                    });
+                """));
+        ExpectOk("ts_symm_trans_work_with_bound_carriers", () =>
+            Syntax.ElaborateSource("""
+                def symmTest: (A: Type(0)) => (x: A) => (y: A) => (e: Eq(A, x, y)) => Eq(A, y, x)
+                  = (A) => (x) => (y) => (e) => symm(e);
+                def transTest: (A: Type(0)) => (x: A) => (y: A) => (z: A)
+                    => (xy: Eq(A, x, y)) => (yz: Eq(A, y, z)) => Eq(A, x, z)
+                  = (A) => (x) => (y) => (z) => (xy) => (yz) => trans(y, xy, yz);
+                """));
+        ExpectOk("ts_have_obtain_closers", () =>
+            Syntax.ElaborateSource("""
+                def useHave: (p: Prop) => (h: p) => p
+                  = intro(p, intro(h, have(h2: p, h, h2)));
+                def useHaveVal: Nat = have(w = succ(zero), succ(w));
+                def useObtain: (S: Type(0)) => (s: S) => S
+                  = (S) => (s) => obtain(pair(Sigma((x: S) => S), s, s), (w: S, e: S) => w);
+                check(normNum()): Eq(Nat, zero, zero);
+                check(auto): Eq(Nat, zero, zero);
+                """));
+        ExpectFail("ts_rejects_mixed_arrow_binders", () =>
+            Syntax.ElaborateSource("def x: Nat = (a: Nat, b) => a;"));
+        ExpectFail("ts_rejects_bad_object", () =>
+            Syntax.ElaborateSource("def x: Nat = induction(zero, { foo: zero });"));
+        ExpectOk("equivalent_spellings_agree_on_core", () =>
+        {
+            var (_, defLog) = Syntax.ElaborateSource(
+                "def two: Nat = succ(succ(zero)); check(refl(Nat, succ(zero))): Eq(Nat, succ(zero), succ(zero));");
+            var (_, theoremLog) = Syntax.ElaborateSource(
+                "theorem two: Nat = succ(succ(zero)); check(refl(Nat, succ(succ(zero)))): Eq(Nat, succ(succ(zero)), succ(succ(zero)));");
+            if (defLog.Count != theoremLog.Count || defLog[0] != theoremLog[0])
+                throw new KernelException("port agreement failed");
+        });
+
         ExpectOk("calc_proof_sugar_lowers_to_checked_transitivity", () =>
-            Syntax.ElaborateSource("(check (calc (step 4 rfl) (done rfl)) (Eq Nat 4 4))"));
+            Syntax.ElaborateSource("check(calc(step(4, rfl), done(rfl))): Eq(Nat, 4, 4);\n"));
         ExpectOk("exact_proof_form_elaborates_a_term_for_kernel_checking", () =>
-            Syntax.ElaborateSource("(check (exact (refl Nat 4)) (Eq Nat 4 4))"));
+            Syntax.ElaborateSource("check(exact(refl(Nat, 4))): Eq(Nat, 4, 4);\n"));
         ExpectFail("exact_proof_form_is_type_checked", () =>
-            Syntax.ElaborateSource("(check (exact zero) (Eq Nat 0 0))"));
+            Syntax.ElaborateSource("check(exact(zero)): Eq(Nat, 0, 0);\n"));
         ExpectFail("exact_proof_form_requires_one_term", () =>
-            Syntax.ElaborateSource("(check (exact zero extra) Nat)"));
+            Syntax.ElaborateSource("check(exact(zero, extra)): Nat;\n"));
         ExpectFail("calc_proof_sugar_requires_equality_goal", () =>
-            Syntax.ElaborateSource("(check (calc (step 4 rfl) (done rfl)) Nat"));
+            Syntax.ElaborateSource("check(calc(step(4, rfl), done(rfl))): Nat;\n"));
         ExpectOk("have_proof_sugar_checks_local_fact", () =>
-            Syntax.ElaborateSource("(check (have (h : (Eq Nat 4 4)) rfl h) (Eq Nat 4 4))"));
+            Syntax.ElaborateSource("check(have(h: Eq(Nat, 4, 4), rfl, h)): Eq(Nat, 4, 4);\n"));
         ExpectOk("have_synthesizes_checked_term_type", () =>
-            Syntax.ElaborateSource("(check (have (h := (refl Nat 4)) assumption) (Eq Nat 4 4))"));
+            Syntax.ElaborateSource("check(have(h = refl(Nat, 4), assumption)): Eq(Nat, 4, 4);\n"));
         ExpectFail("have_rejects_ill_typed_inferred_term", () =>
-            Syntax.ElaborateSource("(check (have (h := (app zero zero)) assumption) Nat)"));
+            Syntax.ElaborateSource("check(have(h = app(zero, zero), assumption)): Nat;\n"));
         ExpectFail("specialize_requires_visible_local_function", () =>
-            Syntax.ElaborateSource("(check (specialize missing 0 assumption) Nat)"));
+            Syntax.ElaborateSource("check(specialize(missing, 0, assumption)): Nat;\n"));
         ExpectFail("specialize_kernel_checks_arguments", () =>
-            Syntax.ElaborateSource("(check (intro (specialize h zero assumption)) (pi (h : (pi (p : Prop) Prop)) Prop))"));
+            Syntax.ElaborateSource("check(intro(specialize(h, zero, assumption))): (h: (p: Prop) => Prop) => Prop;\n"));
         ExpectOk("have_assumption_shorthand_uses_kernel_checked_bound", () =>
-            Syntax.ElaborateSource("(check (have (h : (Eq Nat 4 4)) rfl assumption) (Eq Nat 4 4))"));
+            Syntax.ElaborateSource("check(have(h: Eq(Nat, 4, 4), rfl, assumption)): Eq(Nat, 4, 4);\n"));
         ExpectOk("proof_search_conversion_reduces_local_have_values", () =>
-            Syntax.ElaborateSource("(check (have (n : Nat) 0 (have (h : (Eq Nat n 0)) rfl assumption)) (Eq Nat 0 0))"));
+            Syntax.ElaborateSource("check(have(n: Nat, 0, have(h: Eq(Nat, n, 0), rfl, assumption))): Eq(Nat, 0, 0);\n"));
         ExpectOk("apply_search_conversion_reduces_local_have_values", () =>
-            Syntax.ElaborateSource("(def useZeroEquality (pi (h : (Eq Nat 0 0)) Nat) (lam (h : (Eq Nat 0 0)) 0)) (check (have (n : Nat) 0 (have (h : (Eq Nat n 0)) rfl (apply useZeroEquality))) Nat)"));
+            Syntax.ElaborateSource("def useZeroEquality: (h: Eq(Nat, 0, 0)) => Nat = (h: Eq(Nat, 0, 0)) => 0;\ncheck(have(n: Nat, 0, have(h: Eq(Nat, n, 0), rfl, apply(useZeroEquality)))): Nat;\n"));
         ExpectOk("intro_assumption_shorthand_uses_kernel_checked_bound", () =>
-            Syntax.ElaborateSource("(check (intro assumption) (pi (h : Nat) Nat))"));
+            Syntax.ElaborateSource("check(intro(assumption)): (h: Nat) => Nat;\n"));
         ExpectOk("contradiction_sugar_uses_kernel_emptyrec", () =>
-            Syntax.ElaborateSource("(def EmptyAlias Prop Empty) (check (intro contradiction) (pi (h : EmptyAlias) Nat))"));
+            Syntax.ElaborateSource("def EmptyAlias: Prop = Empty;\ncheck(intro(contradiction)): (h: EmptyAlias) => Nat;\n"));
         ExpectFail("contradiction_requires_local_empty_fact", () =>
-            Syntax.ElaborateSource("(check contradiction Nat)"));
+            Syntax.ElaborateSource("check(contradiction): Nat;\n"));
         ExpectOk("contradiction_applies_checked_refutation_lemmas", () =>
             Syntax.ElaborateSource(File.ReadAllText(Path.Combine(FindExamplesDir()!, "logic-sugar.mk"))));
         ExpectFail("intro_assumption_shorthand_is_kernel_type_checked", () =>
-            Syntax.ElaborateSource("(check (intro assumption) (pi (h : Nat) (Eq Nat h h)))"));
+            Syntax.ElaborateSource("check(intro(assumption)): (h: Nat) => Eq(Nat, h, h);\n"));
         ExpectOk("assumption_search_shifts_outer_facts", () =>
-            Syntax.ElaborateSource("(check (intro (intro (intro assumption))) (pi (P : Prop) (pi (hp : P) (pi (n : Nat) P))))"));
+            Syntax.ElaborateSource("check(intro(intro(intro(assumption)))): (P: Prop) => (hp: P) => (n: Nat) => P;\n"));
         ExpectOk("constructor_infers_dependent_sigma_goal", () =>
-            Syntax.ElaborateSource("(check (constructor 2 rfl) (Sigma (n : Nat) (Eq Nat n n)))"));
+            Syntax.ElaborateSource("check(constructor(2, rfl)): Sigma((n: Nat) => Eq(Nat, n, n));\n"));
         ExpectOk("constructor_builds_conjunction", () =>
-            Syntax.ElaborateSource("(check (constructor (lam (e : Empty) e) (lam (e : Empty) e)) (Prop.And Prop.True Prop.True))"));
+            Syntax.ElaborateSource("check(constructor((e: Empty) => e, (e: Empty) => e)): Prop.And(Prop.True, Prop.True);\n"));
         ExpectFail("constructor_requires_sigma_goal", () =>
-            Syntax.ElaborateSource("(check (constructor 2 rfl) (Eq Nat 2 2))"));
+            Syntax.ElaborateSource("check(constructor(2, rfl)): Eq(Nat, 2, 2);\n"));
         ExpectOk("apply_discharges_pi_premises_from_local_facts", () =>
             Syntax.ElaborateSource("""
-                (check
-                  (intro (intro (intro (intro (intro (intro (apply h)))))))
-                  (pi (P : Prop) (pi (Q : Prop) (pi (R : Prop)
-                    (pi (h : (Prop.Imp P (Prop.Imp Q R)))
-                      (pi (hp : P) (pi (hq : Q) R)))))))
-                """));
+check(intro(intro(intro(intro(intro(intro(apply(h)))))))): (P: Prop) => (Q: Prop) => (R: Prop) => (h: Prop.Imp(P, Prop.Imp(Q, R))) => (hp: P) => (hq: Q) => R;
+"""));
         ExpectFail("apply_rejects_missing_local_premise", () =>
-            Syntax.ElaborateSource("(check (intro (intro (apply h))) (pi (P : Prop) (pi (h : (Prop.Imp P P)) P))"));
+            Syntax.ElaborateSource("check(intro(intro(apply(h)))): (P: Prop) => (h: Prop.Imp(P, P)) => P;\n"));
         ExpectOk("apply_substitutes_dependent_premises", () =>
             Syntax.ElaborateSource("""
-                (check
-                  (intro (intro (intro (apply f))))
-                  (pi (n : Nat)
-                    (pi (f : (pi (x : Nat) (pi (h : (Eq Nat x x)) (Eq Nat x x))))
-                      (pi (hEq : (Eq Nat n n)) (Eq Nat n n)))))
-                """));
+check(intro(intro(intro(apply(f))))): (n: Nat) => (f: (x: Nat) => (h: Eq(Nat, x, x)) => Eq(Nat, x, x)) => (hEq: Eq(Nat, n, n)) => Eq(Nat, n, n);
+"""));
         ExpectFail("have_assumption_shorthand_is_kernel_type_checked", () =>
-            Syntax.ElaborateSource("(check (have (h : Nat) zero assumption) (Eq Nat zero zero))"));
+            Syntax.ElaborateSource("check(have(h: Nat, zero, assumption)): Eq(Nat, zero, zero);\n"));
         ExpectFail("have_rejects_shadowing_outer_names", () =>
-            Syntax.ElaborateSource("(check (intro (have (h : (Eq Nat zero zero)) rfl rfl)) (pi (h : Nat) (Eq Nat h h)))"));
+            Syntax.ElaborateSource("check(intro(have(h: Eq(Nat, zero, zero), rfl, rfl))): (h: Nat) => Eq(Nat, h, h);\n"));
         ExpectOk("obtain_proof_sugar_eliminates_dependent_pairs", () =>
             Syntax.ElaborateSource(File.ReadAllText(Path.Combine(FindExamplesDir()!, "logic-sugar.mk"))));
         ExpectOk("obtain_eliminates_local_dependent_pair_fact", () =>
-            Syntax.ElaborateSource("(check (intro (obtain (x : Nat) (h : (Eq Nat x x)) p h)) (pi (p : (Sigma (n : Nat) (Eq Nat n n))) (Eq Nat (fst p) (fst p))))"));
+            Syntax.ElaborateSource("check(intro(obtain(p, (x: Nat, h: Eq(Nat, x, x)) => h))): (p: Sigma((n: Nat) => Eq(Nat, n, n))) => Eq(Nat, fst(p), fst(p));\n"));
         ExpectFail("obtain_rejects_non_pair_proofs", () =>
-            Syntax.ElaborateSource("(check (obtain (x : Nat) (h : Nat) zero h) Nat)"));
+            Syntax.ElaborateSource("check(obtain(zero, (x: Nat, h: Nat) => h)): Nat;\n"));
         ExpectOk("change_proof_sugar_checks_convertible_goal", () =>
-            Syntax.ElaborateSource("(check (change (Sigma (ignored : Prop.True) Prop.True) (pair (Prop.And Prop.True Prop.True) (lam (e : Empty) e) (lam (e : Empty) e))) (Prop.And Prop.True Prop.True))"));
+            Syntax.ElaborateSource("check(change(Sigma((ignored: Prop.True) => Prop.True), pair(Prop.And(Prop.True, Prop.True), (e: Empty) => e, (e: Empty) => e))): Prop.And(Prop.True, Prop.True);\n"));
         ExpectFail("change_rejects_proof_not_at_stated_goal", () =>
-            Syntax.ElaborateSource("(check (change (Eq Nat zero zero) zero) Nat)"));
+            Syntax.ElaborateSource("check(change(Eq(Nat, zero, zero), zero)): Nat;\n"));
         ExpectFail("change_requires_goal_convertibility", () =>
-            Syntax.ElaborateSource("(check (change Nat zero) (Eq Nat zero zero))"));
+            Syntax.ElaborateSource("check(change(Nat, zero)): Eq(Nat, zero, zero);\n"));
         ExpectOk("apply_builds_checked_explicit_application", () =>
-            Syntax.ElaborateSource("(check (apply (lam (x : Nat) x) zero) Nat)"));
+            Syntax.ElaborateSource("check(apply((x: Nat) => x, zero)): Nat;\n"));
         ExpectOk("apply_infers_arguments_from_equality_goal", () =>
-            Syntax.ElaborateSource("(def reflNat (pi (n : Nat) (Eq Nat n n)) (lam (n : Nat) (refl Nat n))) (check (apply reflNat) (Eq Nat 4 4))"));
+            Syntax.ElaborateSource("def reflNat: (n: Nat) => Eq(Nat, n, n) = (n: Nat) => refl(Nat, n);\ncheck(apply(reflNat)): Eq(Nat, 4, 4);\n"));
         ExpectFail("apply_rejects_inconsistent_inferred_arguments", () =>
-            Syntax.ElaborateSource("(def reflNat (pi (n : Nat) (Eq Nat n n)) (lam (n : Nat) (refl Nat n))) (check (apply reflNat) (Eq Nat 4 5))"));
+            Syntax.ElaborateSource("def reflNat: (n: Nat) => Eq(Nat, n, n) = (n: Nat) => refl(Nat, n);\ncheck(apply(reflNat)): Eq(Nat, 4, 5);\n"));
         ExpectOk("apply_discharges_inferred_premise_from_global_fact", () =>
-            Syntax.ElaborateSource("(def needsEvidence (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n))) (lam (n : Nat) (lam (h : (Eq Nat n n)) h))) (def evidenceFour (Eq Nat 4 4) (refl Nat 4)) (check (apply needsEvidence) (Eq Nat 4 4))"));
+            Syntax.ElaborateSource("def needsEvidence: (n: Nat) => (h: Eq(Nat, n, n)) => Eq(Nat, n, n) = (n: Nat) => (h: Eq(Nat, n, n)) => h;\ndef evidenceFour: Eq(Nat, 4, 4) = refl(Nat, 4);\ncheck(apply(needsEvidence)): Eq(Nat, 4, 4);\n"));
         ExpectFail("apply_result_must_match_goal", () =>
-            Syntax.ElaborateSource("(check (apply (lam (x : Nat) x) zero) (Eq Nat zero zero))"));
+            Syntax.ElaborateSource("check(apply((x: Nat) => x, zero)): Eq(Nat, zero, zero);\n"));
         ExpectFail("apply_requires_an_argument", () =>
-            Syntax.ElaborateSource("(check (apply zero) Nat)"));
+            Syntax.ElaborateSource("check(apply(zero)): Nat;\n"));
         ExpectOk("rewrite_proof_sugar_transports_left_endpoint", () =>
-            Syntax.ElaborateSource("(check (intro (intro (intro (intro (rewrite (Eq Nat x y) h rfl))))) (pi (f : (pi (n : Nat) Nat)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat (app f x) (app f y)))))))"));
+            Syntax.ElaborateSource("check(intro(intro(intro(intro(rewrite(Eq(Nat, x, y), h, rfl)))))): (f: (n: Nat) => Nat) => (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => Eq(Nat, app(f, x), app(f, y));\n"));
         ExpectOk("rewrite_proof_sugar_transports_right_endpoint", () =>
-            Syntax.ElaborateSource("(check (intro (intro (intro (intro (rewrite-rhs (Eq Nat x y) h rfl))))) (pi (f : (pi (n : Nat) Nat)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat (app f y) (app f x)))))))"));
+            Syntax.ElaborateSource("check(intro(intro(intro(intro(rewriteRhs(Eq(Nat, x, y), h, rfl)))))): (f: (n: Nat) => Nat) => (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => Eq(Nat, app(f, y), app(f, x));\n"));
         ExpectFail("rw_in_requires_visible_local_target", () =>
-            Syntax.ElaborateSource("(check (rw-in missing equality assumption) Nat)"));
+            Syntax.ElaborateSource("check(rwIn(missing, equality, assumption)): Nat;\n"));
         ExpectFail("rw_in_rejects_shadowed_type_names", () => Syntax.ElaborateSource(
-            "(check\n          (intro (intro (intro (intro (intro (intro (rw-in hp he assumption)))))))\n          (pi (P : (pi (n : Nat) Prop))\n            (pi (z : Nat) (pi (hp : (app P z)) (pi (x : Nat)\n              (pi (he : (Eq Nat 0 1)) (pi (z : Nat) Nat)))))))"));
+            "check(intro(intro(intro(intro(intro(intro(rwIn(hp, he, assumption)))))))): (P: (n: Nat) => Prop) => (z: Nat) => (hp: app(P, z)) => (x: Nat) => (he: Eq(Nat, 0, 1)) => (z: Nat) => Nat;\n"));
         ExpectOk("rw_uses_local_equality_name", () =>
-            Syntax.ElaborateSource("(check (intro (intro (intro (rw h rfl)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x y)))))"));
+            Syntax.ElaborateSource("check(intro(intro(intro(rw(h, rfl))))): (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => Eq(Nat, x, y);\n"));
         ExpectOk("rw_rhs_uses_local_equality_name", () =>
-            Syntax.ElaborateSource("(check (intro (intro (intro (rw-rhs h h)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x x)))))"));
+            Syntax.ElaborateSource("check(intro(intro(intro(rwRhs(h, h))))): (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => Eq(Nat, x, x);\n"));
         ExpectFail("rw_rejects_shadowed_equality_name", () =>
-            Syntax.ElaborateSource("(check (intro (intro (intro (intro (rw h rfl))))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (pi (x : Nat) (Eq Nat x y))))))"));
+            Syntax.ElaborateSource("check(intro(intro(intro(intro(rw(h, rfl)))))): (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => (x: Nat) => Eq(Nat, x, y);\n"));
         ExpectOk("simp_uses_local_equality_chain", () =>
-            Syntax.ElaborateSource("(check (intro (intro (intro (intro (intro (simp hxy hyz)))))) (pi (x : Nat) (pi (y : Nat) (pi (z : Nat) (pi (hxy : (Eq Nat x y)) (pi (hyz : (Eq Nat y z)) (Eq Nat x z)))))))"));
+            Syntax.ElaborateSource("check(intro(intro(intro(intro(intro(simp(hxy, hyz))))))): (x: Nat) => (y: Nat) => (z: Nat) => (hxy: Eq(Nat, x, y)) => (hyz: Eq(Nat, y, z)) => Eq(Nat, x, z);\n"));
         ExpectOk("simp_all_rewrites_local_hypotheses", () =>
             Syntax.ElaborateSource(File.ReadAllText(FindRepositoryFile(Path.Combine("examples", "logic-sugar.mk")))));
         ExpectOk("simp_all_closes_by_conversion", () =>
-            Syntax.ElaborateSource("(check (simp_all) (Eq Nat 1 1))"));
+            Syntax.ElaborateSource("check(simpAll()): Eq(Nat, 1, 1);\n"));
         ExpectFail("simp_all_rejects_false_goal", () =>
-            Syntax.ElaborateSource("(check (simp_all) (Eq Nat 0 1))"));
+            Syntax.ElaborateSource("check(simpAll()): Eq(Nat, 0, 1);\n"));
         ExpectOk("simp_closes_by_conversion", () =>
-            Syntax.ElaborateSource("(check (simp) (Eq Nat (succ 1) 2))"));
+            Syntax.ElaborateSource("check(simp()): Eq(Nat, succ(1), 2);\n"));
         ExpectOk("simp_rewrite_closes_by_local_assumption", () =>
-            Syntax.ElaborateSource("(check (intro (intro (intro (intro (intro (simp h)))))) (pi (P : (pi (n : Nat) Prop)) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (pi (hy : (app P y)) (app P x)))))))"));
+            Syntax.ElaborateSource("check(intro(intro(intro(intro(intro(simp(h))))))): (P: (n: Nat) => Prop) => (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => (hy: app(P, y)) => app(P, x);\n"));
         ExpectOk("simp_uses_local_assumption_without_rewrites", () =>
-            Syntax.ElaborateSource("(check (intro (intro (simp))) (pi (P : Prop) (pi (h : P) P)))"));
+            Syntax.ElaborateSource("check(intro(intro(simp()))): (P: Prop) => (h: P) => P;\n"));
         ExpectOk("simp_closes_by_contradiction", () =>
-            Syntax.ElaborateSource("(check (intro (simp)) (pi (h : Empty) Nat))"));
+            Syntax.ElaborateSource("check(intro(simp())): (h: Empty) => Nat;\n"));
         ExpectOk("simp_falls_back_to_bounded_auto", () =>
-            Syntax.ElaborateSource("(check (intro (intro (simp))) (pi (P : Prop) (pi (h : P) (Prop.And P P))))"));
+            Syntax.ElaborateSource("check(intro(intro(simp()))): (P: Prop) => (h: P) => Prop.And(P, P);\n"));
         ExpectOk("ring_builds_checked_semiring_certificates", () =>
         {
             string arithmetic = File.ReadAllText(FindRepositoryFile(Path.Combine("examples", "prime-factorization.mk")));
             string theorem = """
-                (def ringTacticExpansion
-                  (pi (a : Nat) (pi (b : Nat) (Eq Nat (add a b) (add b a))))
-                  (intro (intro (ring))))
-                (def ringTacticDistribution
-                  (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat)
-                    (Eq Nat (mul (add a b) (add c d))
-                      (add (add (mul a c) (mul a d)) (add (mul b c) (mul b d))))))))
-                  (intro (intro (intro (intro (ring))))))
-                (def ringTacticNumeral
-                  (pi (a : Nat) (Eq Nat (mul 2 a) (add a a)))
-                  (intro (ring)))
-                (def ringTacticPower
-                  (pi (a : Nat) (Eq Nat (Pow a 2) (mul a a)))
-                  (intro (ring)))
-                (def ringTacticPower32
-                  (pi (a : Nat) (Eq Nat (Pow a 32) (mul (Pow a 16) (Pow a 16))))
-                  (intro (ring)))
-                (def ringTacticPower64
-                  (pi (a : Nat) (Eq Nat (Pow a 64) (mul (Pow a 32) (Pow a 32))))
-                  (intro (ring)))
-                """;
+def ringTacticExpansion: (a: Nat) => (b: Nat) => Eq(Nat, add(a, b), add(b, a)) = intro(intro(ring()));
+def ringTacticDistribution: (a: Nat) => (b: Nat) => (c: Nat) => (d: Nat) => Eq(Nat, mul(add(a, b), add(c, d)), add(add(mul(a, c), mul(a, d)), add(mul(b, c), mul(b, d)))) = intro(intro(intro(intro(ring()))));
+def ringTacticNumeral: (a: Nat) => Eq(Nat, mul(2, a), add(a, a)) = intro(ring());
+def ringTacticPower: (a: Nat) => Eq(Nat, Pow(a, 2), mul(a, a)) = intro(ring());
+def ringTacticPower32: (a: Nat) => Eq(Nat, Pow(a, 32), mul(Pow(a, 16), Pow(a, 16))) = intro(ring());
+def ringTacticPower64: (a: Nat) => Eq(Nat, Pow(a, 64), mul(Pow(a, 32), Pow(a, 32))) = intro(ring());
+""";
             Syntax.ElaborateSource(arithmetic + "\n" + theorem);
         });
         ExpectFail("ring_rejects_false_polynomial_identity", () =>
-            Syntax.ElaborateSource("(check (ring) (Eq Nat (add 1 1) 3))"));
+            Syntax.ElaborateSource("check(ring()): Eq(Nat, add(1, 1), 3);\n"));
         ExpectFail("ring_keeps_large_powers_opaque", () =>
         {
             string arithmetic = File.ReadAllText(FindRepositoryFile(Path.Combine("examples", "prime-factorization.mk")));
-            Syntax.ElaborateSource(arithmetic + "\n(def ringPowerBound (pi (a : Nat) (Eq Nat (Pow a 65) (mul a a))) (intro (ring)))");
+            Syntax.ElaborateSource(arithmetic + "\ndef ringPowerBound: (a: Nat) => Eq(Nat, Pow(a, 65), mul(a, a)) = intro(ring());\n");
         });
         ExpectFail("simp_rejects_non_equality_goal", () =>
-            Syntax.ElaborateSource("(check (simp) Nat)"));
+            Syntax.ElaborateSource("check(simp()): Nat;\n"));
         ExpectOk("unit_cases_uses_kernel_unitrec", () =>
-            Syntax.ElaborateSource("(check (cases (refl Unit star)) (pi (u : Unit) (Eq Unit u star)))"));
+            Syntax.ElaborateSource("check(cases(refl(Unit, star))): (u: Unit) => Eq(Unit, u, star);\n"));
         ExpectOk("unit_fact_cases_checks_dependent_goal", () =>
-            Syntax.ElaborateSource("(check (intro (cases u rfl)) (pi (u : Unit) (Eq Unit u star)))"));
+            Syntax.ElaborateSource("check(intro(cases(u, rfl))): (u: Unit) => Eq(Unit, u, star);\n"));
         ExpectFail("unit_cases_rejects_wrong_arity", () =>
-            Syntax.ElaborateSource("(check (cases rfl rfl) (pi (u : Unit) (Eq Unit u star)))"));
+            Syntax.ElaborateSource("check(cases(rfl, rfl)): (u: Unit) => Eq(Unit, u, star);\n"));
         ExpectOk("empty_cases_uses_kernel_emptyrec", () =>
-            Syntax.ElaborateSource("(check (cases) (pi (e : Empty) Nat))"));
+            Syntax.ElaborateSource("check(cases()): (e: Empty) => Nat;\n"));
         ExpectFail("empty_cases_rejects_branches", () =>
-            Syntax.ElaborateSource("(check (cases rfl) (pi (e : Empty) Nat))"));
+            Syntax.ElaborateSource("check(cases(rfl)): (e: Empty) => Nat;\n"));
         ExpectOk("equality_cases_uses_kernel_eqrec", () =>
-            Syntax.ElaborateSource("(check (intro (intro (intro (cases h rfl)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq Nat x y)))))"));
+            Syntax.ElaborateSource("check(intro(intro(intro(cases(h, rfl))))): (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => Eq(Nat, x, y);\n"));
         ExpectOk("equality_cases_eliminates_into_non_equality_goal", () =>
-            Syntax.ElaborateSource("(check (intro (intro (intro (cases h zero)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) Nat))))"));
+            Syntax.ElaborateSource("check(intro(intro(intro(cases(h, zero))))): (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => Nat;\n"));
         ExpectOk("casesEq_disambiguates_datatype_goal", () =>
-            Syntax.ElaborateSource("(check (intro (intro (intro (casesEq h (intro zero))))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (pi (n : Nat) Nat)))))"));
+            Syntax.ElaborateSource("check(intro(intro(intro(casesEq(h, intro(zero)))))): (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => (n: Nat) => Nat;\n"));
         ExpectFail("equality_cases_rejects_unknown_fact", () =>
-            Syntax.ElaborateSource("(check (cases missing rfl) (Eq Nat zero zero))"));
+            Syntax.ElaborateSource("check(cases(missing, rfl)): Eq(Nat, zero, zero);\n"));
         ExpectOk("sum_fact_cases_uses_kernel_sumrec", () =>
-            Syntax.ElaborateSource("(check (intro (cases s (intro zero) (intro zero))) (pi (s : (Sum Nat Nat)) Nat))"));
+            Syntax.ElaborateSource("check(intro(cases(s, intro(zero), intro(zero)))): (s: Sum(Nat, Nat)) => Nat;\n"));
         ExpectOk("sum_fact_cases_checks_dependent_goal", () =>
-            Syntax.ElaborateSource("(check (intro (cases s (intro rfl) (intro rfl))) (pi (s : (Sum Nat Nat)) (Eq (Sum Nat Nat) s s)))"));
+            Syntax.ElaborateSource("check(intro(cases(s, intro(rfl), intro(rfl)))): (s: Sum(Nat, Nat)) => Eq(Sum(Nat, Nat), s, s);\n"));
         ExpectOk("nat_fact_cases_checks_dependent_goal", () =>
-            Syntax.ElaborateSource("(check (intro (cases n rfl (intro rfl))) (pi (n : Nat) (Eq Nat n n)))"));
+            Syntax.ElaborateSource("check(intro(cases(n, rfl, intro(rfl)))): (n: Nat) => Eq(Nat, n, n);\n"));
         ExpectOk("nat_cases_names_successor_predecessor", () =>
-            Syntax.ElaborateSource("(check (intro (intro (cases n (generalize h) (as pred) (intro (refl Nat zero)) (intro (intro (refl Nat (succ pred))))))) (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n))))"));
+            Syntax.ElaborateSource("check(intro(intro(cases(n, generalize(h), as(pred), intro(refl(Nat, zero)), intro(intro(refl(Nat, succ(pred)))))))): (n: Nat) => (h: Eq(Nat, n, n)) => Eq(Nat, n, n);\n"));
         ExpectFail("nat_cases_rejects_shadowed_successor_binder", () =>
-            Syntax.ElaborateSource("(check (intro (intro (cases n (generalize h) (as n) (intro (refl Nat zero)) (intro (intro (refl Nat (succ n))))))) (pi (n : Nat) (pi (h : (Eq Nat n n)) (Eq Nat n n))))"));
+            Syntax.ElaborateSource("check(intro(intro(cases(n, generalize(h), as(n), intro(refl(Nat, zero)), intro(intro(refl(Nat, succ(n)))))))): (n: Nat) => (h: Eq(Nat, n, n)) => Eq(Nat, n, n);\n"));
         ExpectFail("local_nat_induction_rejects_missing_ih", () =>
-            Syntax.ElaborateSource("(check (intro (induction n rfl (intro (intro assumption)))) (pi (n : Nat) (Eq Nat n n)))"));
+            Syntax.ElaborateSource("check(intro(induction(n, rfl, intro(intro(assumption))))): (n: Nat) => Eq(Nat, n, n);\n"));
         ExpectFail("rewrite_rejects_invalid_equality_proof", () =>
-            Syntax.ElaborateSource("(check (rewrite (Eq Nat zero 1) rfl rfl) (Eq Nat zero zero)"));
+            Syntax.ElaborateSource("check(rewrite(Eq(Nat, zero, 1), rfl, rfl)): Eq(Nat, zero, zero);\n"));
         ExpectFail("rewrite_rejects_capture_under_binder", () =>
-            Syntax.ElaborateSource("(check (intro (intro (intro (rewrite (Eq Nat x y) h rfl)))) (pi (x : Nat) (pi (y : Nat) (pi (h : (Eq Nat x y)) (Eq (pi (y : Nat) Nat) (lam (y : Nat) x) (lam (y : Nat) x)))))"));
+            Syntax.ElaborateSource("check(intro(intro(intro(rewrite(Eq(Nat, x, y), h, rfl))))): (x: Nat) => (y: Nat) => (h: Eq(Nat, x, y)) => Eq(pi((y: Nat) => Nat), (y: Nat) => x, (y: Nat) => x);\n"));
         ExpectFail("rewrite_requires_matching_occurrence_in_general_goal", () =>
-            Syntax.ElaborateSource("(check (rewrite (Eq Nat zero zero) rfl zero) Nat)"));
+            Syntax.ElaborateSource("check(rewrite(Eq(Nat, zero, zero), rfl, zero)): Nat;\n"));
         ExpectFail("rw_rejects_malformed_step", () =>
-            Syntax.ElaborateSource("(check (rw nope rfl) (Eq Nat zero zero)"));
+            Syntax.ElaborateSource("check(rw(nope, rfl)): Eq(Nat, zero, zero);\n"));
         ExpectFail("rw_rhs_rejects_malformed_step", () =>
-            Syntax.ElaborateSource("(check (rw-rhs nope rfl) (Eq Nat zero zero)"));
+            Syntax.ElaborateSource("check(rwRhs(nope, rfl)): Eq(Nat, zero, zero);\n"));
 
         ExpectOk("identity_types", () =>
         {
@@ -860,46 +887,46 @@ public static class SelfTest
         });
 
         ExpectFail("rejects_bad_check", () =>
-            Syntax.ElaborateSource("(check zero (pi (n : Nat) Nat))"));
+            Syntax.ElaborateSource("check(zero): (n: Nat) => Nat;\n"));
 
         ExpectFail("induction_requires_universal_expected_type", () =>
-            Syntax.ElaborateSource("(check (induction zero (lam (n : Nat) (lam (ih : Nat) ih))) Nat)"));
+            Syntax.ElaborateSource("check(induction(zero, (n: Nat) => (ih: Nat) => ih)): Nat;\n"));
         ExpectFail("induction_step_is_checked_at_the_motive", () =>
-            Syntax.ElaborateSource("(check (induction (refl Nat zero) (intro (intro (refl Nat n)))) (pi (n : Nat) (Eq Nat n n)))"));
+            Syntax.ElaborateSource("check(induction(refl(Nat, zero), intro(intro(refl(Nat, n))))): (n: Nat) => Eq(Nat, n, n);\n"));
         ExpectFail("nat_cases_successor_is_checked_at_the_motive", () =>
-            Syntax.ElaborateSource("(check (cases rfl (intro (refl Nat n))) (pi (n : Nat) (Eq Nat n n)))"));
+            Syntax.ElaborateSource("check(cases(rfl, intro(refl(Nat, n)))): (n: Nat) => Eq(Nat, n, n);\n"));
         ExpectFail("sum_cases_branch_is_checked_at_the_motive", () =>
-            Syntax.ElaborateSource("(check (cases (intro rfl) (intro rfl)) (pi (s : (Sum Nat Nat)) Nat))"));
+            Syntax.ElaborateSource("check(cases(intro(rfl), intro(rfl))): (s: Sum(Nat, Nat)) => Nat;\n"));
 
         ExpectFail("cases_requires_universal_expected_type", () =>
-            Syntax.ElaborateSource("(check (cases zero (lam (n : Nat) zero)) Nat)"));
+            Syntax.ElaborateSource("check(cases(zero, (n: Nat) => zero)): Nat;\n"));
 
         ExpectFail("rfl_requires_equality_expected_type", () =>
-            Syntax.ElaborateSource("(check rfl Nat)"));
+            Syntax.ElaborateSource("check(rfl): Nat;\n"));
 
         ExpectFail("intro_requires_universal_expected_type", () =>
-            Syntax.ElaborateSource("(check (intro zero) Nat)"));
+            Syntax.ElaborateSource("check(intro(zero)): Nat;\n"));
 
         ExpectFail("symm_requires_equality_expected_type", () =>
-            Syntax.ElaborateSource("(check (symm rfl) Nat)"));
+            Syntax.ElaborateSource("check(symm(rfl)): Nat;\n"));
 
         ExpectFail("trans_requires_equality_expected_type", () =>
-            Syntax.ElaborateSource("(check (trans zero rfl rfl) Nat)"));
+            Syntax.ElaborateSource("check(trans(zero, rfl, rfl)): Nat;\n"));
 
         ExpectFail("split_requires_and_expected_type", () =>
-            Syntax.ElaborateSource("(check (split zero zero) Prop)"));
+            Syntax.ElaborateSource("check(split(zero, zero)): Prop;\n"));
 
         ExpectFail("left_requires_or_expected_type", () =>
-            Syntax.ElaborateSource("(check (left zero) Prop)"));
+            Syntax.ElaborateSource("check(left(zero)): Prop;\n"));
 
         ExpectFail("absurd_requires_empty_proof", () =>
-            Syntax.ElaborateSource("(check (absurd zero) Nat)"));
+            Syntax.ElaborateSource("check(absurd(zero)): Nat;\n"));
 
         ExpectFail("exists_requires_exists_expected_type", () =>
-            Syntax.ElaborateSource("(check (exists zero zero) Nat)"));
+            Syntax.ElaborateSource("check(exists(zero, zero)): Nat;\n"));
 
         ExpectFail("rejects_unknown_const", () =>
-            Syntax.ElaborateSource("(check nosuchthing Nat)"));
+            Syntax.ElaborateSource("check(nosuchthing): Nat;\n"));
 
         ExpectOk("sum_conversion_preserves_local_scope", () =>
         {
@@ -915,7 +942,7 @@ public static class SelfTest
         });
 
         ExpectOk("nat_literals_work", () =>
-            Syntax.ElaborateSource("(check 2 Nat)"));
+            Syntax.ElaborateSource("check(2): Nat;\n"));
 
         ExpectOk("numerals_compare_by_value", () =>
         {
@@ -980,10 +1007,10 @@ public static class SelfTest
 
         ExpectOk("nat_literal_cap_boundary", () =>
         {
-            Syntax.ElaborateSource("(check 10000000 Nat)");
-            Syntax.ElaborateSource("(check 2000000 Nat)");
+            Syntax.ElaborateSource("check(10000000): Nat;\n");
+            Syntax.ElaborateSource("check(2000000): Nat;\n");
             RequireKernelError("declaration 1: nat literal too large", () =>
-                Syntax.ElaborateSource("(check 10000001 Nat)"));
+                Syntax.ElaborateSource("check(10000001): Nat;\n"));
         });
 
         ExpectOk("binder_nesting_cap_boundary", () => RunBigStack(() =>
@@ -995,12 +1022,12 @@ public static class SelfTest
 
         ExpectOk("syntax_nesting_cap_is_clean", () => RunBigStack(() =>
         {
-            var sb = new System.Text.StringBuilder("(check ");
+            var sb = new System.Text.StringBuilder("check(");
             for (int i = 0; i < Syntax.MaxSyntaxDepth + 1000; i++)
-                sb.Append("(succ ");
+                sb.Append("succ(");
             sb.Append("zero");
             sb.Append(')', Syntax.MaxSyntaxDepth + 1000);
-            sb.Append(" Nat)");
+            sb.Append("): Nat;");
             // Raw-syntax errors surface before per-declaration tagging.
             RequireKernelError("maximum nesting depth exceeded", () =>
                 Syntax.ElaborateSource(sb.ToString()));
@@ -1062,35 +1089,35 @@ public static class SelfTest
         {
             var cases = new (string Source, int Tag, string Name)[]
             {
-                ("(def P Prop (Eq Nat zero zero)) (def h P (refl Nat zero)) " +
-                 "(def P Prop Empty) (check h Empty)", 3, "P"),
-                ("(axiom X Prop) (axiom X (Type 0))", 2, "X"),
-                ("(axiom X Prop) (def X Prop Empty)", 2, "X"),
-                ("(def X Prop Empty) (axiom X Prop)", 2, "X"),
-                ("(def x Nat zero) (def x Nat x)", 2, "x"),
+                ("def P: Prop = Eq(Nat, zero, zero);\ndef h: P = refl(Nat, zero);\n" +
+                 "def P: Prop = Empty;\ncheck(h): Empty;\n", 3, "P"),
+                ("axiom X: Prop;\naxiom X: Type(0);\n", 2, "X"),
+                ("axiom X: Prop;\ndef X: Prop = Empty;\n", 2, "X"),
+                ("def X: Prop = Empty;\naxiom X: Prop;\n", 2, "X"),
+                ("def x: Nat = zero;\ndef x: Nat = x;\n", 2, "x"),
             };
             foreach (var (source, tag, name) in cases)
             {
                 RequireKernelError($"declaration {tag}: duplicate declaration `{name}`", () =>
                     Syntax.ElaborateSource(source));
             }
-            Syntax.ElaborateSource("(def x Nat zero) " +
-                "(check (lam (x : Unit) x) (pi (x : Unit) Unit)) (check x Nat)");
+            Syntax.ElaborateSource("def x: Nat = zero;\n" +
+                "check((x: Unit) => x): (x: Unit) => Unit;\ncheck(x): Nat;\n");
         });
 
         ExpectOk("rejects_universe_overflow", () =>
         {
             foreach (string source in new[]
             {
-                "(check (Sort 18446744073709551615) Prop)",
-                "(check (Type 18446744073709551615) (Type 0))",
-                "(check (Type 18446744073709551614) Prop)",
+                "check(Sort(18446744073709551615)): Prop;\n",
+                "check(Type(18446744073709551615)): Type(0);\n",
+                "check(Type(18446744073709551614)): Prop;\n",
             })
             {
                 RequireKernelError("declaration 1: universe level overflow", () =>
                     Syntax.ElaborateSource(source));
             }
-            Syntax.ElaborateSource("(check (Sort 18446744073709551613) (Sort 18446744073709551614))");
+            Syntax.ElaborateSource("check(Sort(18446744073709551613)): Sort(18446744073709551614);\n");
         });
 
         ExpectOk("variable_arithmetic_fails_closed", () =>
@@ -1163,22 +1190,22 @@ public static class SelfTest
         {
             ExpectOk("logic_sugar_binder_shifts", () =>
             {
-                var declaration = (RawDecl.Check)Syntax.ParseFile("(check (Prop.And P P) Prop)")[0];
+                var declaration = (RawDecl.Check)TsSyntax.ParseFile("check(Prop.And(P, P)): Prop;\n")[0];
                 var scope = new List<string> { "P", "h" };
                 Term actual = Syntax.ElabTerm(declaration.Term, scope);
                 var expected = new Term.Sigma(new Term.Bound(1), new Term.Bound(2));
                 if (!actual.Equals(expected) || !scope.SequenceEqual(new[] { "P", "h" }))
                     throw new KernelException($"And expanded with incorrect scope: {Typer.Pp(actual)}");
 
-                var collision = (RawDecl.Check)Syntax.ParseFile(
-                    "(check (Prop.And P __mini_kernel_anon_0) Prop)")[0];
+                var collision = (RawDecl.Check)TsSyntax.ParseFile(
+                    "check(Prop.And(P, __mini_kernel_anon_0)): Prop;\n")[0];
                 Term collisionTerm = Syntax.ElabTerm(collision.Term, new List<string> { "P" });
                 var collisionExpected = new Term.Sigma(new Term.Bound(0),
                     new Term.Const("__mini_kernel_anon_0"));
                 if (!collisionTerm.Equals(collisionExpected))
                     throw new KernelException("anonymous And binder captured a source name");
 
-                var iff = (RawDecl.Check)Syntax.ParseFile("(check (Prop.Iff P Q) Prop)")[0];
+                var iff = (RawDecl.Check)TsSyntax.ParseFile("check(Prop.Iff(P, Q)): Prop;\n")[0];
                 Term iffTerm = Syntax.ElabTerm(iff.Term, new List<string> { "P", "Q" });
                 var iffExpected = new Term.Sigma(
                     new Term.Pi("_imp", new Term.Bound(1), new Term.Bound(1)),
@@ -1188,28 +1215,28 @@ public static class SelfTest
 
                 static Term Elaborate(string source, params string[] names)
                 {
-                    var declaration = (RawDecl.Check)Syntax.ParseFile($"(check {source} Prop)")[0];
+                    var declaration = (RawDecl.Check)TsSyntax.ParseFile($"check({source}): Prop;")[0];
                     return Syntax.ElabTerm(declaration.Term, names.ToList());
                 }
                 if (!Elaborate("Prop.True").Equals(new Term.Pi("_true", new Term.Empty(), new Term.Empty())) ||
                     !Elaborate("Prop.False").Equals(new Term.Empty()))
                     throw new KernelException("truth proposition aliases expanded incorrectly");
-                if (!Elaborate("(Prop.And P Q)", "P", "Q").Equals(
+                if (!Elaborate("Prop.And(P, Q)", "P", "Q").Equals(
                     new Term.Sigma(new Term.Bound(1), new Term.Bound(1))))
                     throw new KernelException("And proposition alias expanded incorrectly");
-                if (!Elaborate("(Prop.Imp P Q)", "P", "Q").Equals(
+                if (!Elaborate("Prop.Imp(P, Q)", "P", "Q").Equals(
                     new Term.Pi("_imp", new Term.Bound(1), new Term.Bound(1))))
                     throw new KernelException("Imp proposition alias expanded incorrectly");
-                if (!Elaborate("(Prop.Or P Q)", "P", "Q").Equals(
+                if (!Elaborate("Prop.Or(P, Q)", "P", "Q").Equals(
                     new Term.Sum(new Term.Bound(1), new Term.Bound(0))))
                     throw new KernelException("Or proposition alias expanded incorrectly");
-                if (!Elaborate("(Prop.Not P)", "P").Equals(
+                if (!Elaborate("Prop.Not(P)", "P").Equals(
                     new Term.Pi("_not", new Term.Bound(0), new Term.Empty())))
                     throw new KernelException("Not proposition alias expanded incorrectly");
                 var quantifiedType = new Term.Eq(new Term.NatTy(), new Term.Bound(0), new Term.Bound(0));
-                if (!Elaborate("(Prop.Forall (x : Nat) (Eq Nat x x))").Equals(
+                if (!Elaborate("Prop.Forall((x: Nat) => Eq(Nat, x, x))").Equals(
                     new Term.Pi("x", new Term.NatTy(), quantifiedType)) ||
-                    !Elaborate("(Prop.Exists (x : Nat) (Eq Nat x x))").Equals(
+                    !Elaborate("Prop.Exists((x: Nat) => Eq(Nat, x, x))").Equals(
                     new Term.Sigma(new Term.NatTy(), quantifiedType)))
                     throw new KernelException("quantifier proposition aliases expanded incorrectly");
             });
@@ -1218,14 +1245,14 @@ public static class SelfTest
             {
                 static Term Named(string source, params string[] scope)
                 {
-                    var declaration = (RawDecl.Check)Syntax.ParseFile($"(check {source} Nat)")[0];
+                    var declaration = (RawDecl.Check)TsSyntax.ParseFile($"check({source}): Nat;")[0];
                     return Syntax.ElabTerm(declaration.Term, scope.ToList());
                 }
                 foreach (string template in File.ReadLines(Path.Combine(examples, "..", "tests", "substitution.txt"))
-                    .Where(s => s.Length != 0 && !s.StartsWith(';')))
+                    .Where(s => s.Length != 0 && !s.StartsWith("//")))
                 {
                     foreach (string source in new[] { template,
-                        $"(lam (y : __x) (let (w : __x := __x) (app {template} __a)))" })
+                        $"(y: __x) => let w: __x = __x; app({template}, __a)" })
                     {
                         Term term = Named(source, "__a", "__b", "__x");
                         string[] originalScope = ["__a", "__b", "__x"];
@@ -1238,7 +1265,7 @@ public static class SelfTest
                             if (!Kernel.Shift(term, cutoff, amount).Equals(Named(source, shiftedScope)))
                                 throw new KernelException($"shift by {amount} at cutoff {cutoff} disagrees with name resolution: {source}");
                         }
-                        foreach (string replacement in new[] { "zero", "__a", "(lam (k : __a) (app __b k))" })
+                        foreach (string replacement in new[] { "zero", "__a", "lam((k: __a) => app(__b, k))" })
                         {
                             Term arg = Named(replacement, "__a", "__b");
                             Term expected = Named(source.Replace("__x", replacement), "__a", "__b");
@@ -1262,119 +1289,170 @@ public static class SelfTest
                 ExpectOk($"example_{file}", () =>
                     Syntax.ElaborateSource(File.ReadAllText(path)));
             }
+            static void RoundTripTerms(string path, string tag)
+            {
+                string src = File.ReadAllText(path);
+                List<RawDecl> decls = TsSyntax.ParseFile(src);
+                string rendered = string.Join("\n", decls.Select(TsSyntax.RenderDecl));
+                List<RawDecl> redecls = TsSyntax.ParseFile(rendered);
+                if (redecls.Count != decls.Count)
+                    throw new KernelException($"{tag}: decl count diverged");
+                var (env1, log1) = Syntax.ElaborateSource(src);
+                var (env2, log2) = Syntax.ElaborateSource(rendered);
+                if (!log1.SequenceEqual(log2))
+                    throw new KernelException($"{tag}: log diverged");
+                foreach (RawDecl decl in decls)
+                {
+                    string? name = decl switch
+                    {
+                        RawDecl.Axiom(var n, _) => n,
+                        RawDecl.Def(var n, _, _) => n,
+                        _ => null,
+                    };
+                    if (name is null) continue;
+                    Decl? first = env1.Lookup(name);
+                    Decl? second = env2.Lookup(name);
+                    if (first is null || second is null || !first.Equals(second))
+                        throw new KernelException($"{tag}: term for `{name}` diverged");
+                }
+            }
+            static void RoundTripRejects(string path, string tag)
+            {
+                string src = File.ReadAllText(path);
+                List<RawDecl> decls = TsSyntax.ParseFile(src);
+                string rendered = string.Join("\n", decls.Select(TsSyntax.RenderDecl));
+                TsSyntax.ParseFile(rendered);
+                string? first = null, second = null;
+                try { Syntax.ElaborateSource(src); }
+                catch (KernelException e) { first = e.Message; }
+                try { Syntax.ElaborateSource(rendered); }
+                catch (KernelException e) { second = e.Message; }
+                if (first is null || second is null || first != second)
+                    throw new KernelException($"{tag}: rejection diverged ('{first}' vs '{second}')");
+            }
+            foreach (string file in new[] { "logic.mk", "logic-sugar.mk", "nat.mk", "prime-factorization.mk" })
+                ExpectOk($"ts_roundtrip_{file}", () =>
+                    RoundTripTerms(Path.Combine(examples, file), file));
+            ExpectOk("ts_roundtrip_prime_four", () =>
+                RoundTripRejects(Path.Combine(examples, "..", "tests", "fixtures", "prime-four.mk"), "prime-four.mk"));
+            ExpectOk("ts_roundtrip_accept", () =>
+                RoundTripTerms(Path.Combine(soundness, "accept.mk"), "accept.mk"));
+            foreach (string path in Directory.GetFiles(Path.Combine(soundness, "reject"), "*.mk").OrderBy(p => p))
+                ExpectOk("ts_roundtrip_reject_" + Path.GetFileNameWithoutExtension(path), () =>
+                    RoundTripRejects(path, Path.GetFileName(path)));
             string nat = File.ReadAllText(Path.Combine(examples, "nat.mk"));
             ExpectFail("rewrite_rejects_absent_nested_subterm", () =>
                 Syntax.ElaborateSource(nat +
-                    "\n(check (rewrite (Eq Nat (app (app add 0) 1) (app (app add 1) 0)) (app (app addComm 0) 1) rfl) (Eq Nat 8 8))\n"));
+                    "\ncheck(rewrite(Eq(Nat, app(app(add, 0), 1), app(app(add, 1), 0)), app(app(addComm, 0), 1), rfl)): Eq(Nat, 8, 8);\n"));
             ExpectFail("relational_calc_rejects_incompatible_midpoint", () =>
                 Syntax.ElaborateSource(nat +
-                    "\n(check (calc (via leTrans) (step 4 (app (app leAddRight 1) 2)) (done (app (app leAddRight 3) 3))) (app (app Le 1) 6))\n"));
+                    "\ncheck(calc(via(leTrans), step(4, app(app(leAddRight, 1), 2)), done(app(app(leAddRight, 3), 3)))): app(app(Le, 1), 6);\n"));
             ExpectFail("norm_num_rejects_false_order_goal", () =>
-                Syntax.ElaborateSource(nat + "\n(check (norm_num) (app (app Le 9) 3))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(normNum()): app(app(Le, 9), 3);\n"));
             ExpectFail("omega_rejects_unjustified_order_goal", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro omega)) (pi (n : Nat) (pi (h : (app (app Le n) 4)) (app (app Le 5) n))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(omega))): (n: Nat) => (h: app(app(Le, n), 4)) => app(app(Le, 5), n);\n"));
             ExpectFail("omega_rejects_unrelated_equality_order_goal", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (Eq Nat a b)) (app (app Le a) c))))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: Eq(Nat, a, b)) => app(app(Le, a), c);\n"));
             ExpectFail("omega_rejects_unjustified_strict_order_goal", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro omega)) (pi (n : Nat) (pi (h : (app (app Lt n) 4)) (app (app Lt 5) n))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(omega))): (n: Nat) => (h: app(app(Lt, n), 4)) => app(app(Lt, 5), n);\n"));
             ExpectFail("omega_rejects_unjustified_nat_equality", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro omega)) (pi (a : Nat) (pi (h : (app (app Le a) 4)) (Eq Nat a 4))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(omega))): (a: Nat) => (h: app(app(Le, a), 4)) => Eq(Nat, a, 4);\n"));
             ExpectFail("omega_rejects_reversed_multiplication_monotonicity", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro (intro omega)))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le b) c)) (app (app Le (app (app mul c) a)) (app (app mul b) a))))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: app(app(Le, b), c)) => app(app(Le, app(app(mul, c), a)), app(app(mul, b), a));\n"));
             ExpectFail("omega_rejects_reversed_additive_bound", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro omega)) (pi (a : Nat) (pi (k : Nat) (app (app Le (app (app add a) k)) a))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(omega))): (a: Nat) => (k: Nat) => app(app(Le, app(app(add, a), k)), a);\n"));
             ExpectFail("omega_rejects_reversed_additive_cancellation", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le (app (app add a) c)) (app (app add b) c))) (app (app Le b) a))))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: app(app(Le, app(app(add, a), c)), app(app(add, b), c))) => app(app(Le, b), a);\n"));
             ExpectFail("omega_rejects_reversed_nested_additive_cancellation", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro (intro (intro omega))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (h : (app (app Le (app (app add (app (app add a) c)) d)) (app (app add (app (app add b) c)) d))) (app (app Le b) a)))))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(intro(intro(intro(omega)))))): (a: Nat) => (b: Nat) => (c: Nat) => (d: Nat) => (h: app(app(Le, app(app(add, app(app(add, a), c)), d)), app(app(add, app(app(add, b), c)), d))) => app(app(Le, b), a);\n"));
             ExpectFail("omega_rejects_reversed_successor_additive_cancellation", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro (intro omega)))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le (succ (app (app add a) c))) (succ (app (app add b) c))) (app (app Le b) a))))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: app(app(Le, succ(app(app(add, a), c))), succ(app(app(add, b), c)))) => app(app(Le, b), a);\n"));
             ExpectFail("omega_rejects_reversed_left_additive_cancellation", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Le (app (app add c) a)) (app (app add c) b))) (app (app Le b) a))))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: app(app(Le, app(app(add, c), a)), app(app(add, c), b))) => app(app(Le, b), a);\n"));
             ExpectFail("omega_rejects_reversed_componentwise_addition", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro (intro (intro (intro omega))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (hab : (app (app Le a) b)) (pi (hcd : (app (app Le c) d) (app (app Le (app (app add b) d)) (app (app add a) c))))))))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(intro(intro(intro(intro(omega))))))): (a: Nat) => (b: Nat) => (c: Nat) => (d: Nat) => (hab: app(app(Le, a), b)) => (hcd: app(app(Le, c), d)) => app(app(Le, app(app(add, b), d)), app(app(add, a), c));\n"));
             ExpectFail("omega_rejects_reversed_componentwise_multiplication", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro (intro (intro (intro omega))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (hab : (app (app Le a) b)) (pi (hcd : (app (app Le c) d)) (app (app Le (app (app mul b) d)) (app (app mul a) c))))))))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(intro(intro(intro(intro(omega))))))): (a: Nat) => (b: Nat) => (c: Nat) => (d: Nat) => (hab: app(app(Le, a), b)) => (hcd: app(app(Le, c), d)) => app(app(Le, app(app(mul, b), d)), app(app(mul, a), c));\n"));
             ExpectFail("omega_rejects_reversed_mixed_addition", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (hab : (app (app Le a) b)) (app (app Le (app (app add b) 5)) (app (app add a) 2)))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(intro(omega)))): (a: Nat) => (b: Nat) => (hab: app(app(Le, a), b)) => app(app(Le, app(app(add, b), 5)), app(app(add, a), 2));\n"));
             ExpectFail("omega_rejects_reversed_mixed_multiplication", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (hab : (app (app Le a) b)) (app (app Le (app (app mul b) 5)) (app (app mul a) 2)))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(intro(omega)))): (a: Nat) => (b: Nat) => (hab: app(app(Le, a), b)) => app(app(Le, app(app(mul, b), 5)), app(app(mul, a), 2));\n"));
             ExpectFail("omega_rejects_reversed_strict_addition", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Lt a) b)) (app (app Lt (app (app add b) c)) (app (app add a) c))))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: app(app(Lt, a), b)) => app(app(Lt, app(app(add, b), c)), app(app(add, a), c));\n"));
             ExpectFail("omega_rejects_reversed_strict_left_addition", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Lt a) b)) (app (app Lt (app (app add c) b)) (app (app add c) a))))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: app(app(Lt, a), b)) => app(app(Lt, app(app(add, c), b)), app(app(add, c), a));\n"));
             ExpectFail("omega_rejects_reversed_strict_additive_cancellation", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Lt (app (app add a) c)) (app (app add b) c))) (app (app Lt b) a))))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: app(app(Lt, app(app(add, a), c)), app(app(add, b), c))) => app(app(Lt, b), a);\n"));
             ExpectFail("omega_rejects_reversed_strict_left_additive_cancellation", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (app (app Lt (app (app add c) a)) (app (app add c) b))) (app (app Lt b) a))))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: app(app(Lt, app(app(add, c), a)), app(app(add, c), b))) => app(app(Lt, b), a);\n"));
             ExpectFail("omega_rejects_reversed_commuted_additive_bound", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro omega)) (pi (a : Nat) (pi (b : Nat) (app (app Le (app (app add b) a)) a))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(omega))): (a: Nat) => (b: Nat) => app(app(Le, app(app(add, b), a)), a);\n"));
             ExpectFail("omega_rejects_reverse_zero_bound", () =>
-                Syntax.ElaborateSource(nat + "\n(check omega (app (app Le 1) 0))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(omega): app(app(Le, 1), 0);\n"));
             ExpectFail("omega_rejects_reversed_successor_monotonicity", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (h : (app (app Le a) b)) (app (app Le (succ b)) (succ a)))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(intro(omega)))): (a: Nat) => (b: Nat) => (h: app(app(Le, a), b)) => app(app(Le, succ(b)), succ(a));\n"));
             ExpectFail("omega_rejects_reversed_successor_cancellation", () =>
-                Syntax.ElaborateSource(nat + "\n(check (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (h : (app (app Le (succ a)) (succ b))) (app (app Le b) a)))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(intro(intro(intro(omega)))): (a: Nat) => (b: Nat) => (h: app(app(Le, succ(a)), succ(b))) => app(app(Le, b), a);\n"));
             ExpectFail("norm_num_rejects_false_equality_goal", () =>
-                Syntax.ElaborateSource(nat + "\n(check (norm_num) (Eq Nat 1 2))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(normNum()): Eq(Nat, 1, 2);\n"));
             ExpectFail("norm_num_rejects_values_above_certificate_bound", () =>
-                Syntax.ElaborateSource(nat + "\n(check (norm_num) (Eq Nat 10001 10001))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(normNum()): Eq(Nat, 10001, 10001);\n"));
             ExpectFail("norm_num_rejects_nondivisor", () =>
-                Syntax.ElaborateSource(nat + "\n(check (norm_num) (app (app Divides 5) 12))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(normNum()): app(app(Divides, 5), 12);\n"));
             ExpectFail("norm_num_rejects_false_disequality", () =>
-                Syntax.ElaborateSource(nat + "\n(check (norm_num) (pi (h : (Eq Nat 3 3)) Empty))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(normNum()): (h: Eq(Nat, 3, 3)) => Empty;\n"));
             ExpectFail("norm_num_rejects_false_conjunction", () =>
-                Syntax.ElaborateSource(nat + "\n(check (norm_num) (Prop.And (Eq Nat 1 1) (Eq Nat 2 3)))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(normNum()): Prop.And(Eq(Nat, 1, 1), Eq(Nat, 2, 3));\n"));
             ExpectFail("norm_num_rejects_false_disjunction", () =>
-                Syntax.ElaborateSource(nat + "\n(check (norm_num) (Prop.Or (Eq Nat 1 2) (Prop.Not (Eq Nat 3 3))))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(normNum()): Prop.Or(Eq(Nat, 1, 2), Prop.Not(Eq(Nat, 3, 3)));\n"));
             ExpectFail("norm_num_rejects_false_implication", () =>
-                Syntax.ElaborateSource(nat + "\n(check (norm_num) (Prop.Imp (Eq Nat 1 1) (Eq Nat 2 3)))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(normNum()): Prop.Imp(Eq(Nat, 1, 1), Eq(Nat, 2, 3));\n"));
             ExpectFail("norm_num_rejects_false_iff", () =>
-                Syntax.ElaborateSource(nat + "\n(check (norm_num) (Prop.Iff (Eq Nat 1 1) (Eq Nat 2 3)))\n"));
+                Syntax.ElaborateSource(nat + "\ncheck(normNum()): Prop.Iff(Eq(Nat, 1, 1), Eq(Nat, 2, 3));\n"));
             ExpectFail("auto_rejects_unproved_goal", () =>
-                Syntax.ElaborateSource("(check (auto) (Eq Nat 2 3))\n"));
+                Syntax.ElaborateSource("check(auto()): Eq(Nat, 2, 3);\n"));
             ExpectFail("strong_induction_rejects_ill_typed_step", () =>
                 Syntax.ElaborateSource(nat +
-                    "\n(check (strong_induction (intro (intro zero))) (pi (n : Nat) (app (app Le n) n)))\n"));
+                    "\ncheck(strongInduction(intro(intro(zero)))): (n: Nat) => app(app(Le, n), n);\n"));
             ExpectFail("by_cases_rejects_invalid_decider", () =>
                 Syntax.ElaborateSource(nat +
-                    "\n(check (by_cases (Eq Nat 2 3) zero (intro (left assumption)) (intro (right assumption))) (Prop.Or (Eq Nat 2 3) (Prop.Not (Eq Nat 2 3))))\n"));
+                    "\ncheck(byCases(Eq(Nat, 2, 3), zero, intro(left(assumption)), intro(right(assumption)))): Prop.Or(Eq(Nat, 2, 3), Prop.Not(Eq(Nat, 2, 3)));\n"));
             ExpectFail("by_cases_rejects_ill_typed_branch", () =>
                 Syntax.ElaborateSource(nat +
-                    "\n(check (by_cases (Eq Nat 2 3) (app (app eqDec 2) 3) (intro zero) (intro (right assumption))) (Prop.Or (Eq Nat 2 3) (Prop.Not (Eq Nat 2 3))))\n"));
+                    "\ncheck(byCases(Eq(Nat, 2, 3), app(app(eqDec, 2), 3), intro(zero), intro(right(assumption)))): Prop.Or(Eq(Nat, 2, 3), Prop.Not(Eq(Nat, 2, 3)));\n"));
             ExpectFail("by_contra_rejects_invalid_decider", () =>
                 Syntax.ElaborateSource(nat +
-                    "\n(check (by_contra h zero (app h (refl Nat 2))) (Eq Nat 2 2))\n"));
+                    "\ncheck(byContra(h, zero, app(h, refl(Nat, 2)))): Eq(Nat, 2, 2);\n"));
             ExpectFail("by_contra_rejects_ill_typed_refutation", () =>
                 Syntax.ElaborateSource(nat +
-                    "\n(check (by_contra h (app (app eqDec 2) 3) zero) (Eq Nat 2 3))\n"));
+                    "\ncheck(byContra(h, app(app(eqDec, 2), 3), zero)): Eq(Nat, 2, 3);\n"));
             string arithmetic = File.ReadAllText(Path.Combine(examples, "prime-factorization.mk"));
             string composite = File.ReadAllText(Path.Combine(examples, "..", "tests", "fixtures", "prime-four.mk"));
             ExpectFail("omega_rejects_reversed_strict_positive_multiplication", () =>
-                Syntax.ElaborateSource(arithmetic + "\n(check (intro (intro (intro (intro (intro omega))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (positive : (Le 1 c)) (pi (h : (Lt a b)) (Lt (mul c b) (mul c a)))))))\n"));
+                Syntax.ElaborateSource(arithmetic + "\ncheck(intro(intro(intro(intro(intro(omega)))))): (a: Nat) => (b: Nat) => (c: Nat) => (positive: Le(1, c)) => (h: Lt(a, b)) => Lt(mul(c, b), mul(c, a));\n"));
             ExpectFail("omega_rejects_reversed_left_strict_multiplication_cancellation", () =>
-                Syntax.ElaborateSource(arithmetic + "\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (Lt (mul c a) (mul c b))) (Lt b a))))))\n"));
+                Syntax.ElaborateSource(arithmetic + "\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: Lt(mul(c, a), mul(c, b))) => Lt(b, a);\n"));
             ExpectFail("omega_rejects_reversed_right_strict_multiplication_cancellation", () =>
-                Syntax.ElaborateSource(arithmetic + "\n(check (intro (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (h : (Lt (mul a c) (mul b c))) (Lt b a))))))\n"));
+                Syntax.ElaborateSource(arithmetic + "\ncheck(intro(intro(intro(intro(omega))))): (a: Nat) => (b: Nat) => (c: Nat) => (h: Lt(mul(a, c), mul(b, c))) => Lt(b, a);\n"));
             ExpectFail("omega_nested_strict_product_cancellation_preserves_direction", () =>
-                Syntax.ElaborateSource(arithmetic + "\n(check (intro (intro (intro (intro (intro omega))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (h : (Lt (mul c (mul d a)) (mul c (mul d b)))) (Lt b a)))))))\n"));
+                Syntax.ElaborateSource(arithmetic + "\ncheck(intro(intro(intro(intro(intro(omega)))))): (a: Nat) => (b: Nat) => (c: Nat) => (d: Nat) => (h: Lt(mul(c, mul(d, a)), mul(c, mul(d, b)))) => Lt(b, a);\n"));
             ExpectFail("omega_rejects_reversed_left_non_strict_multiplication_cancellation", () =>
-                Syntax.ElaborateSource(arithmetic + "\n(check (intro (intro (intro (intro (intro omega)))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (positive : (Le 1 c)) (pi (h : (Le (mul c a) (mul c b))) (Le b a)))))))\n"));
+                Syntax.ElaborateSource(arithmetic + "\ncheck(intro(intro(intro(intro(intro(omega)))))): (a: Nat) => (b: Nat) => (c: Nat) => (positive: Le(1, c)) => (h: Le(mul(c, a), mul(c, b))) => Le(b, a);\n"));
             ExpectFail("omega_rejects_reversed_right_non_strict_multiplication_cancellation", () =>
-                Syntax.ElaborateSource(arithmetic + "\n(check (intro (intro (intro (intro (intro omega)))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (positive : (Le 1 c)) (pi (h : (Le (mul a c) (mul b c))) (Le b a)))))))\n"));
+                Syntax.ElaborateSource(arithmetic + "\ncheck(intro(intro(intro(intro(intro(omega)))))): (a: Nat) => (b: Nat) => (c: Nat) => (positive: Le(1, c)) => (h: Le(mul(a, c), mul(b, c))) => Le(b, a);\n"));
             ExpectFail("omega_nested_product_cancellation_requires_each_factor_positive", () =>
-                Syntax.ElaborateSource(arithmetic + "\n(check (intro (intro (intro (intro (intro (intro omega)))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (positiveC : (Le 1 c)) (pi (h : (Le (mul c (mul d a)) (mul c (mul d b)))) (Le a b)))))))\n"));
+                Syntax.ElaborateSource(arithmetic + "\ncheck(intro(intro(intro(intro(intro(intro(omega))))))): (a: Nat) => (b: Nat) => (c: Nat) => (d: Nat) => (positiveC: Le(1, c)) => (h: Le(mul(c, mul(d, a)), mul(c, mul(d, b)))) => Le(a, b);\n"));
             ExpectFail("omega_does_not_treat_zero_as_a_positive_multiplier", () =>
-                Syntax.ElaborateSource(arithmetic + "\n(check (intro (intro (intro omega))) (pi (a : Nat) (pi (b : Nat) (pi (h : (Le (mul 0 a) (mul 0 b))) (Le a b))))\n"));
+                Syntax.ElaborateSource(arithmetic + "\ncheck(intro(intro(intro(omega)))): (a: Nat) => (b: Nat) => (h: Le(mul(0, a), mul(0, b))) => Le(a, b);\n"));
             ExpectFail("omega_rejects_reversed_mixed_product", () =>
-                Syntax.ElaborateSource(arithmetic + "\n(check (intro (intro (intro (intro (intro (intro (intro omega))))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (hab : (Le a b)) (pi (hcd : (Lt c d)) (pi (positive : (Le 1 b)) (Lt (mul b d) (mul a c)))))))))\n"));
+                Syntax.ElaborateSource(arithmetic + "\ncheck(intro(intro(intro(intro(intro(intro(intro(omega)))))))): (a: Nat) => (b: Nat) => (c: Nat) => (d: Nat) => (hab: Le(a, b)) => (hcd: Lt(c, d)) => (positive: Le(1, b)) => Lt(mul(b, d), mul(a, c));\n"));
             ExpectFail("omega_rejects_reversed_strict_product", () =>
-                Syntax.ElaborateSource(arithmetic + "\n(check (intro (intro (intro (intro (intro (intro (intro (intro omega)))))))) (pi (a : Nat) (pi (b : Nat) (pi (c : Nat) (pi (d : Nat) (pi (hab : (Lt a b)) (pi (hcd : (Lt c d)) (pi (positiveB : (Le 1 b)) (pi (positiveC : (Le 1 c)) (Lt (mul b d) (mul a c))))))))))\n"));
+                Syntax.ElaborateSource(arithmetic + "\ncheck(intro(intro(intro(intro(intro(intro(intro(intro(omega))))))))): (a: Nat) => (b: Nat) => (c: Nat) => (d: Nat) => (hab: Lt(a, b)) => (hcd: Lt(c, d)) => (positiveB: Le(1, b)) => (positiveC: Le(1, c)) => Lt(mul(b, d), mul(a, c));\n"));
             ExpectFail("rejects_composite_prime_certificate", () =>
                 Syntax.ElaborateSource(arithmetic + composite));
             ExpectFail("rejects_wrong_factorization_product", () =>
                 Syntax.ElaborateSource(arithmetic +
-                    "\n(check (refl Nat (Prod 3 twelveFactors)) (Eq Nat (Prod 3 twelveFactors) 13))\n"));
+                    "\ncheck(refl(Nat, Prod(3, twelveFactors))): Eq(Nat, Prod(3, twelveFactors), 13);\n"));
         }
 
         Console.WriteLine($"selftest: {_passed} passed, {_failed} failed");

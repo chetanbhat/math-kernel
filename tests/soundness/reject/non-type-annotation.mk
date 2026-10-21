@@ -1,1 +1,1 @@
-(axiom h zero)
+axiom h: zero;

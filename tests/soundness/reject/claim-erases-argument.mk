@@ -1,1 +1,1 @@
-(check zero ((lam (x : Nat) Nat) star))
+check(zero): ((x: Nat) => Nat, star);

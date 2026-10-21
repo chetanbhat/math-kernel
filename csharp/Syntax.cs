@@ -1,29 +1,30 @@
 namespace MiniKernel;
 
 /// <summary>
-/// Tokenizer, tree parser, and name-to-index elaborator: the C# port of
-/// <c>src/syntax.rs</c>, whose module docs carry the full grammar and the
-/// rationale. The one thing to know here rather than there:
-/// <c>ElabTerm</c> threads a <c>List&lt;string&gt;</c> scope stack,
-/// outermost first, and a name resolves to its position counted back from
-/// the end — so in <c>(lam (x : Nat) (lam (y : Nat) x))</c> the body
+/// Name-to-index elaborator: the C# port of <c>src/syntax.rs</c>, whose
+/// module docs carry the full story. The one thing to know here rather
+/// than there: <c>ElabTerm</c> threads a <c>List&lt;string&gt;</c> scope
+/// stack, outermost first, and a name resolves to its position counted
+/// back from the end — so in <c>(x: Nat) => (y: Nat) => x</c> the body
 /// <c>x</c> elaborates with scope <c>["x", "y"]</c> to <c>Bound(1)</c>.
 /// Binder blocks elaborate their annotations <em>before</em> pushing the
 /// name (annotations live in the outer scope); the caller pops after the
 /// body. Unknown names become global <c>Const</c>s, failing later as
 /// "unknown constant" during checking.
-/// A declaration body may also use <c>(induction BASE STEP)</c> when its
+/// A declaration body may also use <c>induction(BASE, STEP)</c> when its
 /// expected type is an outer Pi over Nat; <c>ElabInductionProof</c> expands
 /// it to lambda plus the existing <c>NatRec</c> constructor.
-/// <c>(cases ZERO_CASE SUCCESSOR_CASE)</c> similarly inserts an ignored
+/// <c>cases(ZERO_CASE, SUCCESSOR_CASE)</c> similarly inserts an ignored
 /// induction-hypothesis binder and applies the supplied successor case.
 /// The <c>rfl</c> form constructs <c>Refl</c> from the expected equality;
 /// conversion remains checked by the kernel.
-/// <c>(intro BODY)</c> recursively introduces the expected Pi binder and
-/// elaborates <c>BODY</c> against the codomain. <c>(symm PROOF)</c> expands
+/// <c>intro(BODY)</c> recursively introduces the expected Pi binder and
+/// elaborates <c>BODY</c> against the codomain. <c>symm(PROOF)</c> expands
 /// equality symmetry through the existing <c>EqRec</c> constructor.
 /// Nested rewrite matching compares parsed syntax trees structurally, including
 /// independently parsed application subterms.
+/// (Source files are parsed by <c>TsSyntax</c>; an earlier Lisp frontend
+/// produced the same raw tree and was removed after migration.)
 /// </summary>
 public abstract record RawTerm
 {
@@ -55,125 +56,6 @@ public static class Syntax
     /// Largest accepted raw parenthesization depth (same clean error as the
     /// binder cap). Matches the Rust <c>syntax::MAX_SYNTAX_DEPTH</c> exactly.
     public const int MaxSyntaxDepth = 100_000;
-
-    public static List<string> Tokenize(string src)
-    {
-        var toks = new List<string>();
-        int i = 0;
-        while (i < src.Length)
-        {
-            char c = src[i];
-            if (c == ';')
-            {
-                while (i < src.Length && src[i] != '\n')
-                {
-                    i++;
-                }
-            }
-            else if (char.IsWhiteSpace(c))
-            {
-                i++;
-            }
-            else if (c == '(' || c == ')')
-            {
-                toks.Add(c.ToString());
-                i++;
-            }
-            else
-            {
-                int j = i;
-                while (j < src.Length && !char.IsWhiteSpace(src[j]) && src[j] != '(' && src[j] != ')' && src[j] != ';')
-                {
-                    j++;
-                }
-                toks.Add(src[i..j]);
-                i = j;
-            }
-        }
-        return toks;
-    }
-
-    private sealed class Parser
-    {
-        private readonly List<string> _toks;
-        private int _pos;
-
-        public Parser(List<string> toks) => _toks = toks;
-
-        public bool AtEnd => _pos >= _toks.Count;
-
-        private string Next() => _pos < _toks.Count
-            ? _toks[_pos++]
-            : throw new KernelException("unexpected end of input");
-
-        private string? Peek() => _pos < _toks.Count ? _toks[_pos] : null;
-
-        public RawTerm ParseTerm(int depth = 0)
-        {
-            if (depth > MaxSyntaxDepth)
-            {
-                throw new KernelException("maximum nesting depth exceeded");
-            }
-            string t = Next();
-            if (t == "(")
-            {
-                var items = new List<RawTerm>();
-                while (true)
-                {
-                    string? p = Peek();
-                    if (p is null)
-                    {
-                        throw new KernelException("unclosed `(`");
-                    }
-                    if (p == ")")
-                    {
-                        Next();
-                        break;
-                    }
-                    items.Add(ParseTerm(depth + 1));
-                }
-                return new RawTerm.Seq(items.ToArray());
-            }
-            if (t == ")")
-            {
-                throw new KernelException("unexpected `)`");
-            }
-            return new RawTerm.Atom(t);
-        }
-
-        public RawDecl ParseDecl()
-        {
-            if (ParseTerm() is not RawTerm.Seq(var items) || items.Length == 0
-                || items[0] is not RawTerm.Atom(var head))
-            {
-                throw new KernelException("declaration must be a list starting with a keyword");
-            }
-            return head switch
-            {
-                "axiom" when items.Length == 3 && items[1] is RawTerm.Atom(var an) =>
-                    new RawDecl.Axiom(an, items[2]),
-                "def" when items.Length == 4 && items[1] is RawTerm.Atom(var dn) =>
-                    new RawDecl.Def(dn, items[2], items[3]),
-                "check" when items.Length == 3 =>
-                    new RawDecl.Check(items[1], items[2]),
-                "axiom" => throw new KernelException("usage: (axiom NAME TYPE)"),
-                "def" => throw new KernelException("usage: (def NAME TYPE BODY)"),
-                "check" => throw new KernelException("usage: (check TERM TYPE)"),
-                _ => throw new KernelException($"unknown declaration keyword `{head}`"),
-            };
-        }
-    }
-
-    public static List<RawDecl> ParseFile(string src)
-    {
-        var p = new Parser(Tokenize(src));
-        var decls = new List<RawDecl>();
-        while (!p.AtEnd)
-        {
-            decls.Add(p.ParseDecl());
-        }
-        return decls;
-    }
 
     // Match Rust's unsigned decimal syntax exactly, independently of culture.
     // ulong.TryParse alone also accepts "-0", unlike Rust's u64 parser.
@@ -2605,7 +2487,11 @@ public static class Syntax
         Term shiftedRhs2 = Kernel.Shift(rhs, 0, 2);
         var innerDomain = new Term.Eq(shiftedTy1, shiftedRhs1, new Term.Bound(0));
         var motiveResult = new Term.Eq(shiftedTy2, new Term.Bound(1), shiftedRhs2);
-        var motive = new Term.Lam("_symm_target", Kernel.Shift(ty, 0, 1),
+        // The motive target's type lives in the current context, so it is
+        // not shifted (shifting here rejected goals whose carrier mentions
+        // a bound variable). Inner uses sit under motive binders, so their
+        // shifts stay. Mirrors the Rust `elab_symm_proof` fix.
+        var motive = new Term.Lam("_symm_target", ty,
             new Term.Lam("_symm_eq", innerDomain, motiveResult));
         return new Term.EqRec(ty, rhs, motive, new Term.Refl(ty, rhs), lhs, proof);
     }
@@ -2641,7 +2527,9 @@ public static class Syntax
         var eqBinderDomain = new Term.Eq(a1, lhs1, new Term.Bound(0));
         var thirdDomain = new Term.Eq(a2, new Term.Bound(1), rhs2);
         var result = new Term.Eq(a3, lhs3, rhs3);
-        var motive = new Term.Lam("_trans_target", Kernel.Shift(ty, 0, 1),
+        // Same scoping as `symm` above: the outer motive domain lives in
+        // the current context and is not shifted.
+        var motive = new Term.Lam("_trans_target", ty,
             new Term.Lam("_trans_left", eqBinderDomain,
                 new Term.Pi("_trans_right", thirdDomain, result)));
         var baseDomain = new Term.Eq(ty, lhs, rhs);
@@ -3712,7 +3600,7 @@ public static class Syntax
     /// Returns the environment plus one log line per declaration.
     public static (Env Env, List<string> Log) ElaborateSource(string src)
     {
-        List<RawDecl> decls = ParseFile(src);
+        List<RawDecl> decls = TsSyntax.ParseFile(src);
         var env = new Env();
         var log = new List<string>();
         var globalFacts = new List<LocalFact>();

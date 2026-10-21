@@ -138,7 +138,7 @@ if global_definition_application not in rust_tests:
 if global_definition_application not in (ROOT / "csharp/SelfTest.cs").read_text():
     errors.append("C# lacks the matching global-definition application regression")
 accept_fixture = (ROOT / "tests/soundness/accept.mk").read_text()
-if "(def NatAlias (Type 0) Nat)" not in accept_fixture or "(check (idNatAlias zero) NatAlias)" not in accept_fixture:
+if "def NatAlias: Type(0) = Nat;" not in accept_fixture or "check(idNatAlias(zero)): NatAlias;" not in accept_fixture:
     errors.append("Shared fixtures lack the global-definition application regression")
 if rust_variants != set(rules):
     errors.append(

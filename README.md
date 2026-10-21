@@ -92,12 +92,17 @@ elaboration, and the kernel never sees them again.
 - [`src/kernel.rs`](src/kernel.rs) — the trusted core. Start with its
   module docs (theory, judgments, de Bruijn tutorial, fuel), then
   `map_vars`/`subst_top`, `whnf` (rule table), `defeq`, and `infer` arm by arm.
-- [`src/syntax.rs`](src/syntax.rs) — tokenizer, tree parser, elaborator.
-  Its module docs carry the full grammar and explain why some terms need
-  type annotations (`pair` needs its `Sigma`, `inl` its `Sum`).
+- [`src/syntax.rs`](src/syntax.rs) — name-to-index elaborator. Its module
+  docs explain why some terms need type annotations (`pair` needs its
+  `Sigma`, `inl` its `Sum`).
+- [`src/ts_syntax.rs`](src/ts_syntax.rs) — the source frontend: lexer,
+  parser, and canonical renderer. It desugars to the `RawTerm` AST the
+  elaborator consumes; the grammar lives in
+  [`TYPESCRIPT_SYNTAX.md`](TYPESCRIPT_SYNTAX.md).
+  `mini-kernel --to-ts <file.mk>` prints the canonical rendering.
 - [`src/main.rs`](src/main.rs) — CLI front end and exit codes.
 - [`examples/logic.mk`](examples/logic.mk) — connectives from scratch,
-  equality symmetry via path induction.
+  equality symmetry via path induction (in the TypeScript syntax).
 - [`examples/logic-sugar.mk`](examples/logic-sugar.mk) — `Prop.*` proposition
   notation elaborated to existing core types (`Pi`, `Sigma`, `Sum`, `Empty`).
 - [`examples/nat.mk`](examples/nat.mk) — addition by recursion, with

@@ -1,1 +1,1 @@
-(check (emptyRec Nat star) Nat)
+check(emptyRec(Nat, star)): Nat;

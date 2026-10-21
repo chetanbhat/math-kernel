@@ -1,1 +1,1 @@
-(check (unitRec (lam (_ : Unit) Nat) star star) Nat)
+check(unitRec((_: Unit) => Nat, star, star)): Nat;

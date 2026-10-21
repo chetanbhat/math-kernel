@@ -5,12 +5,12 @@
 #intuition[
 Consider packing a value and a proof together in a pair:
 
-```lisp
-(pair Witness 2 (refl Nat 2))
+```ts
+pair(Witness, 2, refl(Nat, 2))
 ```
 
 The first component is a number (`2`); the second is evidence about that
-specific number (`(refl Nat 2)`).
+specific number (`refl(Nat, 2)`).
 To introduce the pair, use `pair`.
 To eliminate the pair, use projections: `fst` extracts the number `2`, and
 `snd` extracts the evidence, whose type depends on `2`.
@@ -44,16 +44,15 @@ In our kernel, `Eq A x y` is the proposition asserting that two terms `x` and `y
 
 Evidence for equality is introduced with `refl` (reflexivity):
 
-```lisp
-(check (refl Nat zero) (Eq Nat zero zero))
-(check (refl Nat ((lam (n : Nat) n) zero))
-       (Eq Nat zero zero))
+```ts
+check(refl(Nat, zero)): Eq(Nat, zero, zero);
+check(refl(Nat, ((n: Nat) => n)(zero))): Eq(Nat, zero, zero);
 ```
 
-`refl A x` synthesizes evidence that `x` equals itself: `Eq A x x`.
+`refl(A, x)` synthesizes evidence that `x` equals itself: `Eq(A, x, x)`.
 Because type checking uses definitional equality (`defeq`), it accepts any
 claimed endpoints that compute to the same value: in the second line,
-`((lam (n : Nat) n) zero)` reduces to `zero`, matching the claim.
+`((n: Nat) => n)(zero)` reduces to `zero`, matching the claim.
 
 When an assumed equality holds between arbitrary variables (such as `e : Eq A x y`),
 the terms cannot evaluate definitionally to each other. To reason about such
@@ -97,17 +96,17 @@ nothing to do with the value of `x`.
 A *dependent pair* (written `Sigma`) is far more interesting:
 *the type of the second element can depend on the actual value of the first element!*
 
-```lisp
-(def Witness (Type 0) (Sigma (n : Nat) (Eq Nat n n)))
-(def witness Witness (pair Witness 2 (refl Nat 2)))
-(check (fst witness) Nat)
-(check (snd witness) (Eq Nat 2 2))
+```ts
+def Witness: Type(0) = Sigma((n: Nat) => Eq(Nat, n, n));
+def witness: Witness = pair(Witness, 2, refl(Nat, 2));
+check(fst(witness)): Nat;
+check(snd(witness)): Eq(Nat, 2, 2);
 ```
 
 Look closely at `Witness`:
 - The first element is a number `n : Nat`.
 - The second element is evidence that *that specific number* equals itself:
-  `Eq Nat n n`!
+  `Eq(Nat, n, n)`!
 
 When we construct the pair `(pair Witness 2 (refl Nat 2))`, the first element
 is `2`, and the second element is a proof of `Eq Nat 2 2`.
@@ -159,24 +158,22 @@ To *build* a sum:
 - `(inl S a)` injects value `a` into the left branch.
 - `(inr S b)` injects value `b` into the right branch.
 
-```lisp
-(check (inl (Sum Nat Nat) 2) (Sum Nat Nat))
-(check (inr (Sum Nat Nat) 2) (Sum Nat Nat))
+```ts
+check(inl(Sum(Nat, Nat), 2)): Sum(Nat, Nat);
+check(inr(Sum(Nat, Nat), 2)): Sum(Nat, Nat);
 ```
 
-Why does `inl` carry the full sum type `(Sum Nat Nat)`?
-Because if you only wrote `inl 2`, the compiler would have no idea what type was
+Why does `inl` carry the full sum type `Sum(Nat, Nat)`?
+Because if you only wrote `inl(2)`, the compiler would have no idea what type was
 supposed to be on the right side! Carrying the type explicitly avoids any guessing.
 
 To *use* a sum, we use `sumRec` (case analysis):
 
-```lisp
-(check
-  (sumRec (lam (_ : (Sum Nat Nat)) Nat)
-          (lam (a : Nat) a)
-          (lam (b : Nat) (succ b))
-          (inr (Sum Nat Nat) 2))
-  Nat)
+```ts
+check(sumRec((_: Sum(Nat, Nat)) => Nat,
+             (a: Nat) => a,
+             (b: Nat) => succ(b),
+             inr(Sum(Nat, Nat), 2))): Nat;
 ```
 
 Look at the three parts:

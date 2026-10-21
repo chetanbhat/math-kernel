@@ -26,28 +26,28 @@ def natural(rng, depth, scope=()):
     b, bv = natural(rng, depth - 1, scope)
     kind = rng.randrange(10)
     if kind == 0:
-        return f'(succ {a})', av + 1
+        return f'succ({a})', av + 1
     if kind in (1, 2):
         name = f'x{depth}'
         body, value = natural(rng, depth - 1, scope + ((name, av),))
         if kind == 1:
-            return f'((lam ({name} : Nat) {body}) {a})', value
-        return f'(let ({name} : Nat := {a}) {body})', value
+            return f'(({name}: Nat) => {body})({a})', value
+        return f'let {name}: Nat = {a}; {body}', value
     if kind == 3:
-        return f'(fst (pair (Sigma (x : Nat) Nat) {a} {b}))', av
+        return f'fst(pair(Sigma((x: Nat) => Nat), {a}, {b}))', av
     if kind == 4:
-        return f'(snd (pair (Sigma (x : Nat) Nat) {a} {b}))', bv
+        return f'snd(pair(Sigma((x: Nat) => Nat), {a}, {b}))', bv
     if kind == 5:
         side = rng.choice(('inl', 'inr'))
-        term = (f'(sumRec (lam (_ : (Sum Nat Nat)) Nat) '
-                f'(lam (x : Nat) x) (lam (x : Nat) (succ x)) '
-                f'({side} (Sum Nat Nat) {a}))')
+        term = (f'sumRec((_: Sum(Nat, Nat)) => Nat, '
+                f'(x: Nat) => x, (x: Nat) => succ(x), '
+                f'{side}(Sum(Nat, Nat), {a}))')
         return term, av + (side == 'inr')
     if kind == 6:
-        return f'(unitRec (lam (_ : Unit) Nat) {a} star)', av
+        return f'unitRec((_: Unit) => Nat, {a}, star)', av
     if kind == 8:
-        return (f'(eqRec Nat zero (lam (y : Nat) (lam (e : (Eq Nat zero y)) Nat)) '
-                f'{a} zero (refl Nat zero))'), av
+        return (f'eqRec(Nat, zero, (y: Nat) => (e: Eq(Nat, zero, y)) => Nat, '
+                f'{a}, zero, refl(Nat, zero))'), av
     if kind == 9:
         # Shadowing: the inner let rebinds the lam parameter, so the body
         # resolves `x` to the closed initializer, not the applied argument.
@@ -55,10 +55,10 @@ def natural(rng, depth, scope=()):
         # by the lam binder and the oracle value below would be wrong.
         c, cv = natural(rng, depth - 1, ())
         body, value = natural(rng, depth - 1, scope + (('x', cv),))
-        return f'((lam (x : Nat) (let (x : Nat := {c}) {body})) {b})', value
+        return f'((x: Nat) => let x: Nat = {c}; {body})({b})', value
     n = rng.randrange(4)
-    return (f'(natRec (lam (_ : Nat) Nat) {a} '
-            f'(lam (n : Nat) (lam (ih : Nat) (succ ih))) {n})'), av + n
+    return (f'natRec((_: Nat) => Nat, {a}, '
+            f'(n: Nat) => (ih: Nat) => succ(ih), {n})'), av + n
 
 
 def main():
@@ -91,7 +91,7 @@ def main():
         for _ in range(args.cases):
             term, value = natural(rng, 3)
             for offset in (0, 1):
-                path.write_text(f'(check (refl Nat {term}) (Eq Nat {term} {value + offset}))\n')
+                path.write_text(f'check(refl(Nat, {term})): Eq(Nat, {term}, {value + offset});\n')
                 compare(path, offset)
     print(f'All {count} cases matched exit status, stdout, and stderr.')
 

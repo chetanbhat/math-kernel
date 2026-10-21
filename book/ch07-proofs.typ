@@ -26,9 +26,9 @@ and inductive equality, and the symmetry of equality.
 
 Consider `idProp` from `examples/logic.mk`:
 
-```lisp
-(def idProp (pi (p : Prop) (pi (h : p) p))
-  (lam (p : Prop) (lam (h : p) h)))
+```ts
+def idProp: (p: Prop) => (h: p) => p
+  = (p: Prop) => (h: p) => h;
 ```
 
 Let's trace how the kernel verifies this definition:
@@ -37,7 +37,7 @@ Let's trace how the kernel verifies this definition:
 2. The inner lambda introduces hypothesis `h : p`, pushed onto the context stack.
 3. The body is `h`. Looking up `h` in the context synthesizes type `p`.
 4. Wrapping `p` in the enclosing binders yields:
-   `(pi (p : Prop) (pi (h : p) p))`.
+   `(p: Prop) => (h: p) => p`.
 
 The synthesized type matches the claimed type exactly.
 
@@ -50,19 +50,17 @@ evidence.
 Before proving $1 + 1 = 2$, we define addition. In `examples/nat.mk`, addition
 is defined by recursion on its *second* argument:
 
-```lisp
-(def add (pi (m : Nat) (pi (n : Nat) Nat))
-  (lam (m : Nat)
-    (lam (n : Nat)
-      (natRec (lam (_ : Nat) Nat)
-              m
-              (lam (p : Nat) (lam (r : Nat) (succ r)))
-              n))))
+```ts
+def add: (m: Nat) => (n: Nat) => Nat
+  = (m: Nat) => (n: Nat) => natRec((_: Nat) => Nat,
+                                  m,
+                                  (p: Nat) => (r: Nat) => succ(r),
+                                  n);
 ```
 
 Examining the `natRec` arguments:
 - *Target:* `n` (the recursive argument).
-- *Motive:* `(lam (_ : Nat) Nat)` (always produces a `Nat`).
+- *Motive:* `(_: Nat) => Nat` (always produces a `Nat`).
 - *Base Case:* `m`. When `n` is `zero`, the result is `m`.
 - *Step:* When `n` is `(succ p)`, apply `succ` to the recursive result `r`.
 
@@ -87,18 +85,18 @@ definitional equality cannot bridge the gap; an inductive proof is required.
 
 Now consider verifying that $1 + 1 = 2$:
 
-```lisp
-(check (refl Nat (add 1 1)) (Eq Nat (add 1 1) 2))
+```ts
+check(refl(Nat, add(1, 1))): Eq(Nat, add(1, 1), 2);
 ```
 
 Tracing the check step by step:
 
 1. *Infer evidence type:*
-   The term is `(refl Nat (add 1 1))`.
+   The term is `refl(Nat, add(1, 1))`.
    By the typing rule for `refl`, it synthesizes:
-   `Eq Nat (add 1 1) (add 1 1)`.
+   `Eq(Nat, add(1, 1), add(1, 1))`.
 2. *Compare with claimed type:*
-   The expected type is `Eq Nat (add 1 1) 2`.
+   The expected type is `Eq(Nat, add(1, 1), 2)`.
    The left endpoints are identical (`add 1 1`).
    The checker asks `defeq`: does `add 1 1` evaluate to `2`?
 
@@ -149,10 +147,8 @@ Therefore, `add n zero` evaluates directly to `n`.
 Because the computation completes even when $n$ is an unknown variable, right
 identity holds for all natural numbers by reflexivity:
 
-```lisp
-(check
-  (lam (n : Nat) (refl Nat n))
-  (pi (n : Nat) (Eq Nat (add n zero) n)))
+```ts
+check((n: Nat) => refl(Nat, n)): (n: Nat) => Eq(Nat, add(n, zero), n);
 ```
 
 The kernel verifies this in a single conversion check without induction.
@@ -171,8 +167,8 @@ The recursor cannot take a base step (since $n$ may not be zero) nor a step step
 Computation is blocked: `add zero n` is a *neutral term*.
 
 Consequently, `0 + n = n` cannot be verified by `refl`. Writing
-`(lam (n : Nat) (refl Nat n))` is rejected by the checker because `add zero n`
-does not convert to `n`.
+`(n: Nat) => refl(Nat, n)` against that type is rejected by the checker because
+`add(zero, n)` does not convert to `n`.
 
 To prove left identity for all $n$, we must write an explicit proof by
 *mathematical induction* using `natRec`: establishing the base case for $0$,
@@ -191,19 +187,13 @@ eqRec A a m h x e
 
 Here is the complete, runnable definition of symmetry from `examples/logic.mk`:
 
-```lisp
-(def eqSymm
-  (pi (A : (Type 0))
-    (pi (x : A) (pi (y : A)
-      (pi (e : (Eq A x y)) (Eq A y x)))))
-  (lam (A : (Type 0))
-    (lam (x : A) (lam (y : A)
-      (lam (e : (Eq A x y))
-        (eqRec A x
-          (lam (z : A)
-            (lam (q : (Eq A x z)) (Eq A z x)))
-          (refl A x)
-          y e))))))
+```ts
+def eqSymm: (A: Type(0)) => (x: A) => (y: A) => (e: Eq(A, x, y)) => Eq(A, y, x)
+  = (A: Type(0)) => (x: A) => (y: A) => (e: Eq(A, x, y))
+    => eqRec(A, x,
+             (z: A) => (q: Eq(A, x, z)) => Eq(A, z, x),
+             refl(A, x),
+             y, e);
 ```
 
 We can analyze each of the six arguments passed to `eqRec`:
@@ -213,8 +203,8 @@ We can analyze each of the six arguments passed to `eqRec`:
   [*Position*], [*Argument passed*], [*What question it answers*],
   [1], [`A`], [What type do the endpoints belong to?],
   [2], [`x`], [What is the fixed starting point?],
-  [3], [The motive: `lam z. lam q. (Eq A z x)`], [What theorem do we want at endpoint `z`? (Reversed equality)],
-  [4], [`refl A x`], [What is the proof for the base case where `z` is `x`? (`Eq A x x`)],
+  [3], [The motive: `(z: A) => (q: Eq(A, x, z)) => Eq(A, z, x)`], [What theorem do we want at endpoint `z`? (Reversed equality)],
+  [4], [`refl(A, x)`], [What is the proof for the base case where `z` is `x`? (`Eq(A, x, x)`)],
   [5], [`y`], [What is the actual destination endpoint?],
   [6], [`e`], [What is the actual evidence that connects `x` to `y`?],
 )
@@ -223,11 +213,11 @@ When the kernel checks this `eqRec` call, it evaluates the motive at destination
 `y` and evidence `e`:
 
 ```text
-(lam (z : A) (lam (q : ...) (Eq A z x))) y e
+((z: A) => (q: Eq(A, x, z)) => Eq(A, z, x)) y e
   --> beta reduces to: Eq A y x
 ```
 
-The synthesized type matches our requested theorem `Eq A y x`.
+The synthesized type matches our requested theorem `Eq(A, y, x)`.
 
 If someone ever calls `eqSymm` on a concrete equality that evaluates to `refl`,
 `eqRec` evaluates immediately to argument 4 (`refl A x`), yielding an instant,

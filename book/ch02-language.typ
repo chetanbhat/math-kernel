@@ -10,8 +10,8 @@ value it is. Taking one step up: what classifies `Nat`?
 ordinary data types.
 
 The central insight of type theory is that proofs use the exact same
-classification: when you write `(refl Nat zero) : Eq Nat zero zero`, the term
-`(refl Nat zero)` is an evidence term, and `Eq Nat zero zero` is the theorem it
+classification: when you write `refl(Nat, zero) : Eq(Nat, zero, zero)`, the term
+`refl(Nat, zero)` is an evidence term, and `Eq(Nat, zero, zero)` is the theorem it
 establishes.
 Whenever you see `a : B`, `a` is the evidence and `B` is the claim.
 ]
@@ -53,18 +53,18 @@ Now consider proving our first theorem: "If $P$ is true, then $P$ is true."
 In ordinary programming, a function that returns its argument unchanged is the
 identity function:
 
-```lisp
-(def idProp (pi (p : Prop) (pi (h : p) p))
-  (lam (p : Prop) (lam (h : p) h)))
+```ts
+def idProp: (p: Prop) => (h: p) => p
+  = (p: Prop) => (h: p) => h;
 ```
 
 Let's examine each component:
 
-First, look at the type: `(pi (p : Prop) (pi (h : p) p))`.
+First, look at the type: `(p: Prop) => (h: p) => p`.
 It states: "Given any proposition `p`, and given evidence `h` for `p`, return
 evidence for `p`."
 
-Next, look at the body: `(lam (p : Prop) (lam (h : p) h))`.
+Next, look at the body: `(p: Prop) => (h: p) => h`.
 It binds proposition `p`, binds evidence `h`, and returns `h` directly.
 
 Proving the implication is simply implementing the identity function.
@@ -75,23 +75,24 @@ type that maps evidence for $P$ into evidence for $Q$.
 
 The distinction between `pi` and `lam` is fundamental:
 
-- `pi` is a *type*, specifying what argument a function expects and what type
-  it returns.
-- `lam` is a *term*, specifying the actual function abstraction and body.
+- An arrow in a *type slot* is a `pi` type, specifying what argument a
+  function expects and what type it returns.
+- An arrow in a *term slot* is a `lam` term, specifying the actual function
+  abstraction and body.
 
 #table(
   columns: (1fr, 1fr),
   [*Expression*], [*What it means*],
-  [`(pi (n : Nat) Nat)`], [The type: "A function that takes a `Nat` and returns a `Nat`."],
-  [`(lam (n : Nat) n)`], [The term: "The function that returns its argument `n`."],
+  [`(n: Nat) => Nat`], [The type: "A function that takes a `Nat` and returns a `Nat`."],
+  [`(n: Nat) => n`], [The term: "The function that returns its argument `n`."],
 )
 
-Think of `pi` as a function signature or interface: it describes a type.
-Think of `lam` as the lambda expression or function implementation: it contains
-the executable body.
+Think of an arrow in type position as a function signature or interface: it
+describes a type. Think of an arrow in term position as the lambda expression
+or function implementation: it contains the executable body.
 
-Whenever you see `pi`, read: *"the type of a function that..."*
-Whenever you see `lam`, read: *"a function that..."*
+Whenever you see `(x: A) => B` as a type, read: *"the type of a function that..."*
+Whenever you see it as a term, read: *"a function that..."*
 
 == Dependent Functions
 
@@ -104,13 +105,11 @@ value passed to it:
 
 Consider this runnable example:
 
-```lisp
-(check
-  (lam (n : Nat) (refl Nat n))
-  (pi (n : Nat) (Eq Nat n n)))
+```ts
+check((n: Nat) => refl(Nat, n)): (n: Nat) => Eq(Nat, n, n);
 ```
 
-Look at the return type: `(Eq Nat n n)`. The parameter `n` appears directly
+Look at the return type: `Eq(Nat, n, n)`. The parameter `n` appears directly
 inside the return type:
 - Called with `0`, it produces a proof of `Eq Nat 0 0`.
 - Called with `1`, it produces a proof of `Eq Nat 1 1`.
@@ -136,7 +135,7 @@ Other standard logical connectives follow similarly:
 
 == Three Questions the Checker Asks
 
-When the kernel looks at an expression like `(app (lam (n : Nat) n) zero)`, it
+When the kernel looks at an expression like `((n: Nat) => n)(zero)`, it
 doesn't just gaze at it blankly. It asks three very specific questions:
 
 1. *Infer (Synthesis):* What type does this expression have? The function expects
@@ -146,7 +145,7 @@ doesn't just gaze at it blankly. It asks three very specific questions:
    If someone claims this expression has type `Nat`, we infer its type and see if
    they match.
 3. *Compare (Definitional Equality):* Do two expressions compute to the exact
-   same value? Calling `(lam (n : Nat) n)` on `zero` evaluates to `zero`.
+   same value? Calling `(n: Nat) => n` on `zero` evaluates to `zero`.
    So the call and `zero` are definitionally equal!
 
 In math papers, logicians use formal symbols called *judgments* for these three

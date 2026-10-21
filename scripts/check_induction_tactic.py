@@ -174,37 +174,37 @@ require("Rust checked Nat ring certificates", rust,
         "fn elab_ring_proof(", "fn ring_normalize(", 'kind == "pow" || kind == "Pow"',
         "*n <= 64", "ring certificate exceeds its normalization budget",
         "ring could not prove the polynomial identity", "ring_tactic_builds_kernel_checked_semiring_certificates",
-        "ringTacticPower64", "Pow a 65")
+        "ringTacticPower64", "Pow(a, 65)")
 require("C# checked Nat ring certificates", csharp,
         "ElabRingProof(", "RingNormalize(", 'powerName is "pow" or "Pow"',
         "exponent is <= 64", "ring certificate exceeds its normalization budget",
         "ring could not prove the polynomial identity")
 require("C# ring tactic regressions", csharp_tests, "ring_builds_checked_semiring_certificates",
         "ring_rejects_false_polynomial_identity", "ring_keeps_large_powers_opaque",
-        "ringTacticPower32", "ringTacticPower64", "Pow a 65")
+        "ringTacticPower32", "ringTacticPower64", "Pow(a, 65)")
 require("Generated arithmetic examples use the paired ring tactic",
-        (ROOT / "arithmetic/05-ring-checks.mk").read_text(), " ring)" , "ringExample0", "ringExample1", "ringExample2")
+        (ROOT / "arithmetic/05-ring-checks.mk").read_text(), "ring" , "ringExample0", "ringExample1", "ringExample2")
 require("Generated arithmetic powers exercise polynomial normalization",
         (ROOT / "examples/prime-factorization.mk").read_text(),
         "ringPowerBinomialCube", "ringPowerProductCube")
 prime_factorization = (ROOT / "examples/prime-factorization.mk").read_text()
-divides_difference = prime_factorization.split("(def dividesDifference", 1)[1].split("(def positiveNeZero", 1)[0]
+divides_difference = prime_factorization.split("def dividesDifference:", 1)[1].split("def positiveNeZero:", 1)[0]
 require("Divisibility cancellation proof composes ring with checked quotient steps",
-        divides_difference, "(have", "ring", "apply addCancelLeft")
-lt_to_le = prime_factorization.split("(def ltToLe", 1)[1].split("(def ltSuccSelf", 1)[0]
+        divides_difference, "have(", "ring", "apply(addCancelLeft")
+lt_to_le = prime_factorization.split("def ltToLe:", 1)[1].split("def ltSuccSelf:", 1)[0]
 require("Arithmetic theorem composes ring with its witness proof", lt_to_le,
-        "(trans (add (succ a) (fst h)) ring (snd h))")
-le_mul_positive = prime_factorization.split("(def leMulPositive", 1)[1].split("(def mulLtMono", 1)[0]
+        "trans(add(succ(a), fst(h)), ring, snd(h))")
+le_mul_positive = prime_factorization.split("def leMulPositive:", 1)[1].split("def mulLtMono:", 1)[0]
 require("Arithmetic order proof composes ring with congruence", le_mul_positive,
-        "(mul a (fst positive))", "ring", "mulCongRight")
-mul_lt_mono = prime_factorization.split("(def mulLtMono", 1)[1].split("(def mulLeCancel", 1)[0]
+        "mul(a, fst(positive))", "ring", "mulCongRight")
+mul_lt_mono = prime_factorization.split("def mulLtMono:", 1)[1].split("def mulLeCancel:", 1)[0]
 require("Strict multiplication proof composes two ring certificates", mul_lt_mono,
-        "(add (fst positive) (mul c (fst ab)))", "congr", "ring", "mulCongRight")
+        "add(fst(positive), mul(c, fst(ab)))", "congr", "ring", "mulCongRight")
 if mul_lt_mono.count("ring") < 2:
     errors.append("Strict multiplication theorem needs two ring subproofs")
-lt_add_positive = prime_factorization.split("(def ltAddPositive", 1)[1].split("(def mulLeMono", 1)[0]
+lt_add_positive = prime_factorization.split("def ltAddPositive:", 1)[1].split("def mulLeMono:", 1)[0]
 require("Strict additive theorem constructs its witness with ring", lt_add_positive,
-        "exists", "fst positive", "ring", "addCongRight")
+        "exists", "fst(positive)", "ring", "addCongRight")
 require("Rust strong-induction application sugar", rust,
         "fn elab_strong_induction_proof(", 'h == "strong_induction"',
         'let strong_name = if is_prop', '"strongInductionProp"', '"strongInduction"',
@@ -352,7 +352,7 @@ require("Rust checked simp sugar", rust, "fn elab_simp_proof(", 'expand("assumpt
 require("C# checked simp sugar", csharp, "ElabSimpProof(", 'Expand("assumption")',
         'Expand("rfl")', 'new RawTerm.Atom("rw")', 'fact.RawType')
 require("Shared simp accepts an explicit checked global rewrite proof", example,
-        "addCommTransportBySimp", "(app (app addComm a) b)")
+        "addCommTransportBySimp", "app(app(addComm, a), b)")
 require("Lean equality symmetry expansion model", lean,
         "def proofSymmMotive", "def proofSymmExpansion",
         "proofSymmExpansion_erases", "proofSymmExpansion_hasType")
@@ -387,89 +387,89 @@ require("C# empty elimination", csharp,
         "ElabAbsurdProof(RawTerm raw, RawTerm expected, List<string> scope, List<LocalFact> facts)",
         'Atom("absurd")', "new Term.EmptyRec(")
 require("Shared induction regression", example,
-        "(induction", "(def addZeroLeft", "(def addSuccLeft", "(def addComm",
-        "(def addAssoc", "(def mul", "(def mulZeroLeft", "(def mulOneLeft",
-        "(def mulSuccRight", "(app (app mulSuccRight 2) 3)",
-        "(def mulOneRight", "(app mulOneRight 6)",
-        "(def addExchange", "(def mulDistribRight",
-        "(app (app (app mulDistribRight 2) 3) 4)",
-        "(def mulDistribLeft", "(app (app (app mulDistribLeft 2) 3) 4)",
-        "(def mulAssoc", "(app (app (app mulAssoc 2) 3) 4)",
-        "(def pow", "(def powAdd", "(app (app (app powAdd 2) 3) 4)",
-        "(def powMul", "(app (app (app powMul 2) 3) 4)",
-        "(def powOne", "(app powOne 8)",
-        "(def powZeroSucc", "(app powZeroSucc 8)",
-        "(def Le", "(def leRefl", "(def leAddRight", "(def leAddComm", "(def leTrans",
-        "(def leAddLeftMono", "(def leMulRightMono", "(def leMulLeftMono",
-        "(app leAddLeftMono 2)", "(app leMulRightMono 2)", "(app leMulLeftMono 2)",
-        "(def Lt", "(def ltSucc", "(def lePredLeft", "(def leSucc",
-        "(check (norm_num) (Eq Nat (app (app add 23) 19) 42))",
-        "(check (norm_num) (Eq Nat (app (app mul 6) 7) 42))",
-        "(check (norm_num) (Eq Nat (app (app pow 2) 5) 32))",
-        "(check (norm_num) (Eq Nat (app (app sub 11) 4) 7))",
-        "(check (norm_num) (Eq Nat (app (app sub 4) 9) 0))",
-        "(check (norm_num) (Prop.Not (Eq Nat 2 5)))",
-        "(check (norm_num) (app (app Le 23) 42))",
-        "(check (intro (intro omega))",
-        "(check (norm_num) (app (app Le (app (app sub 4) 9)) 0))",
-        "(def Divides", "(check (norm_num) (app (app Divides 3) 12))",
-        "(check (norm_num) (app (app Divides 7) (app (app mul 3) 7)))",
-        "(app (app Le (app (app add 2) 3)) (app (app mul 4) 2)",
-        "(check (norm_num) (app (app Lt 23) 42))",
-        "(app (app Lt (app (app mul 2) 3)) (app (app pow 2) 4)",
-        "(def strongInduction", "(def strongInductionProp",
-        "(strong_induction (intro (intro (apply leRefl n))))",
-        "(strong_induction (intro (intro rfl)))",
-        "(by_cases (Eq Nat 2 3) (app (app eqDec 2) 3)",
-        "(def ltTrans", "(def leLtTrans", "(def ltLeTrans", "(def ltAddRightMono",
-        "(obtain (x : Nat)", "(calc", "(app (app (app (app (app leTrans 2) 3) 5)",
-        "(def mulSuccLeft", "(def mulComm", "(app (app mulComm 2) 3)",
-        "(def mulExchange", "(def powProduct",
-        "(app (app (app powProduct 2) 3) 4)",
-        "(apply succCong", "(apply addSuccLeft n m)",
-        "(app addZeroLeft 5)", "(app (app addComm 2) 3)",
-        "(app (app (app addAssoc 1) 2) 3)", "(app (app mul 2) 3) 6")
+        "induction(", "def addZeroLeft:", "def addSuccLeft:", "def addComm:",
+        "def addAssoc:", "def mul:", "def mulZeroLeft:", "def mulOneLeft:",
+        "def mulSuccRight:", "app(app(mulSuccRight, 2), 3)",
+        "def mulOneRight:", "app(mulOneRight, 6)",
+        "def addExchange:", "def mulDistribRight:",
+        "app(app(app(mulDistribRight, 2), 3), 4)",
+        "def mulDistribLeft:", "app(app(app(mulDistribLeft, 2), 3), 4)",
+        "def mulAssoc:", "app(app(app(mulAssoc, 2), 3), 4)",
+        "def pow:", "def powAdd:", "app(app(app(powAdd, 2), 3), 4)",
+        "def powMul:", "app(app(app(powMul, 2), 3), 4)",
+        "def powOne:", "app(powOne, 8)",
+        "def powZeroSucc:", "app(powZeroSucc, 8)",
+        "def Le:", "def leRefl:", "def leAddRight:", "def leAddComm:", "def leTrans:",
+        "def leAddLeftMono:", "def leMulRightMono:", "def leMulLeftMono:",
+        "app(leAddLeftMono, 2)", "app(leMulRightMono, 2)", "app(leMulLeftMono, 2)",
+        "def Lt:", "def ltSucc:", "def lePredLeft:", "def leSucc:",
+        "check(normNum()): Eq(Nat, app(app(add, 23), 19), 42)",
+        "check(normNum()): Eq(Nat, app(app(mul, 6), 7), 42)",
+        "check(normNum()): Eq(Nat, app(app(pow, 2), 5), 32)",
+        "check(normNum()): Eq(Nat, app(app(sub, 11), 4), 7)",
+        "check(normNum()): Eq(Nat, app(app(sub, 4), 9), 0)",
+        "check(normNum()): Prop.Not(Eq(Nat, 2, 5))",
+        "check(normNum()): app(app(Le, 23), 42)",
+        "check(intro(intro(omega))):",
+        "check(normNum()): app(app(Le, app(app(sub, 4), 9)), 0)",
+        "def Divides:", "check(normNum()): app(app(Divides, 3), 12)",
+        "check(normNum()): app(app(Divides, 7), app(app(mul, 3), 7))",
+        "app(app(Le, app(app(add, 2), 3)), app(app(mul, 4), 2)",
+        "check(normNum()): app(app(Lt, 23), 42)",
+        "app(app(Lt, app(app(mul, 2), 3)), app(app(pow, 2), 4)",
+        "def strongInduction:", "def strongInductionProp:",
+        "strongInduction(intro(intro(apply(leRefl, n))))",
+        "strongInduction(intro(intro(rfl)))",
+        "byCases(Eq(Nat, 2, 3), app(app(eqDec, 2), 3)",
+        "def ltTrans:", "def leLtTrans:", "def ltLeTrans:", "def ltAddRightMono:",
+        "obtain(hab, (x: Nat,", "(calc", "app(app(app(app(leTrans, 2), 3), 5)",
+        "def mulSuccLeft:", "def mulComm:", "app(app(mulComm, 2), 3)",
+        "def mulExchange:", "def powProduct:",
+        "app(app(app(powProduct, 2), 3), 4)",
+        "apply(succCong", "apply(addSuccLeft, n, m)",
+        "app(addZeroLeft, 5)", "app(app(addComm, 2), 3)",
+        "app(app(app(addAssoc, 1), 2), 3)", "app(app(mul, 2), 3), 6)")
 require("Shared goal-directed Nat cases regression", example,
-        "(cases", "(intro rfl)", "(app (app diagonalByCases 3) 2)")
+        "(cases", "intro(rfl)", "app(app(diagonalByCases, 3), 2)")
 require("Shared cases regression", example,
-        "(cases", "(Prop.Forall (n : Nat) (Eq Nat n n))")
+        "(cases", "Prop.Forall((n: Nat) => Eq(Nat, n, n))")
 require("Shared Unit and Empty cases regressions", logic_example,
-        "(cases (refl Unit star))", "unitFactCases", "(cases u rfl)",
-        "(check (cases) (pi (e : Empty) Nat))")
+        "cases(refl(Unit, star))", "unitFactCases", "cases(u, rfl)",
+        "check(cases()): (e: Empty) => Nat")
 require("Shared dependent-pair fact elimination regression", logic_example,
-        "sigmaFactEvidence", "(obtain (x : Nat) (h : (Eq Nat x x)) p h)")
+        "sigmaFactEvidence", "obtain(p, (x: Nat, h: Eq(Nat, x, x)) => h)")
 require("Shared local Nat cases regression", logic_example,
-        "natFactCases", "(cases n rfl (intro rfl))")
+        "natFactCases", "cases(n, rfl, intro(rfl))")
 require("Shared local Nat induction regression", logic_example,
-        "natFactInduction", "(induction n rfl (intro (intro (apply succCong n n ih))))",
+        "natFactInduction", "induction(n, rfl, intro(intro(apply(succCong, n, n, ih))))",
         "succCong")
 require("Shared bounded auto regression", logic_example,
-        "(check (auto) Nat)", "(def trueEvidence Prop.True", "(check (auto) Prop.True)",
-        "(check (auto) (Prop.Or Prop.True Prop.False))",
-        "(check (auto) (Prop.And Prop.True Prop.True))",
-        "(check (auto) (pi (h : Prop.True) Prop.True))",
-        "(check (auto) Unit)",
-        "(def autoUsesLocalFact", "(intro (intro (auto)))")
+        "check(auto()): Nat", "def trueEvidence: Prop.True", "check(auto()): Prop.True",
+        "check(auto()): Prop.Or(Prop.True, Prop.False)",
+        "check(auto()): Prop.And(Prop.True, Prop.True)",
+        "check(auto()): (h: Prop.True) => Prop.True",
+        "check(auto()): Unit",
+        "def autoUsesLocalFact", "intro(intro(auto()))")
 require("Arithmetic proof uses local Nat induction", example,
-        "(def addZeroLeft", "(intro", "(induction n",
-        "(apply succCong (app (app add zero) n) n ih)")
+        "def addZeroLeft:", "intro(", "induction(n",
+        "apply(succCong, app(app(add, zero), n), n, ih)")
 require("Nested-binder arithmetic proof uses local induction", example,
-        "(def addAssoc", "(intro", "(intro", "(intro", "(induction c",
-        "(app (app add a) (app (app add b) c))", "ih")
+        "def addAssoc:", "intro(", "intro(", "intro(", "induction(c",
+        "app(app(add, a), app(app(add, b), c))", "ih")
 require("Shared equality cases regressions", logic_example,
         "equalityCasesProofDependent", "equalityCasesIntoNat", "equalityCasesPi",
-        "(cases h zero)", "(cases h rfl)", "(casesEq h (intro zero))")
+        "cases(h, zero)", "cases(h, rfl)", "casesEq(h, intro(zero))")
 require("Shared local Sum cases regression", logic_example,
-        "sumFactCases", "sumFactCasesDependent", "(cases s (intro zero) (intro zero))",
-        "(cases s (intro rfl) (intro rfl))")
-require("Shared rfl regression", example, "(check rfl", "(Eq Nat (app (app add one) one) two)")
-require("Shared symmetry regression", example, "(symm h)", "symmetricByIntro")
+        "sumFactCases", "sumFactCasesDependent", "cases(s, intro(zero), intro(zero))",
+        "cases(s, intro(rfl), intro(rfl))")
+require("Shared rfl regression", example, "check(rfl)", "Eq(Nat, app(app(add, one), one), two)")
+require("Shared symmetry regression", example, "symm(h)", "symmetricByIntro")
 require("Shared transitivity regression", example,
-        "(trans y xy yz)", "transSurface", "(refl Nat 4)")
+        "trans(y, xy, yz)", "transSurface", "refl(Nat, 4)")
 require("Shared calc regression", example,
-        "(calc (step 4 rfl) (done rfl))", "(step 4 rfl) (step 4 rfl)")
+        "calc(step(4, rfl), done(rfl))", "step(4, rfl), step(4, rfl)")
 require("Shared local-fact regression", example,
-        "(have (h : (Eq Nat 4 4)) rfl h)")
+        "have(h: Eq(Nat, 4, 4), rfl, h)")
 require("Rust checked assumption shorthand", rust,
         'struct LocalFact', 'fn elab_assumption_proof(', 'fn proof_search_context(',
         'defeq(&env, &ctx, &candidate_ty, &expected_ty',
@@ -500,80 +500,80 @@ require("Rust generalized local induction expansion", rust,
 require("C# generalized local induction expansion", csharp,
         "var generalizedFacts", 'Atom("generalize")', "foreach (LocalFact generalizedFact in generalizedFacts)")
 require("Shared checked assumption regressions", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "(intro assumption)", "(pi (n : NatAlias) Nat)", "(intro contradiction)", "(pi (impossible : EmptyAlias) Nat)", "(pi (P : Prop) (pi (hp : P) (pi (n : Nat) P)))",
-        "andLeftByObtain", "(exists w assumption)")
+        "intro(assumption)", "(n: NatAlias) => Nat", "intro(contradiction)", "(impossible: EmptyAlias) => Nat", "(P: Prop) => (hp: P) => (n: Nat) => P",
+        "andLeftByObtain", "exists(w, assumption)")
 require("Shared kernel-inferred have regression", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "haveWithInferredType", "(have (h := (refl Nat n)) assumption)")
+        "haveWithInferredType", "have(h = refl(Nat, n), assumption)")
 require("Shared specialize regression", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "specializeLocalFunction", "specializeDependentFunction", "(specialize h hp hq h)",
-        "(specialize h hp h)")
+        "specializeLocalFunction", "specializeDependentFunction", "specialize(h, hp, hq, h)",
+        "specialize(h, hp, h)")
 require("Shared checked no-confusion contradiction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "natNoZeroSucc", "natNoSuccZero", "(check (intro (intro contradiction))")
+        "natNoZeroSucc", "natNoSuccZero", "check(intro(intro(contradiction)))")
 require("Shared local apply regression", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "(apply h)", "(pi (hp : P) (pi (hq : Q) R))", "(apply f)",
-        "(pi (h : (Eq Nat x x)) (Eq Nat x x))", "andLeftByAutoApply",
-        "(apply andLeftByObtain)")
+        "apply(h)", "(hp: P) => (hq: Q) => R", "apply(f)",
+        "(h: Eq(Nat, x, x)) => Eq(Nat, x, x)", "andLeftByAutoApply",
+        "apply(andLeftByObtain)")
 require("Shared generalized local Nat induction regression", logic_example,
-        "natInductionGeneralizesDependentFact", "natInductionGeneralizesDependentFactChain", "(generalize h)", "(generalize h k)")
+        "natInductionGeneralizesDependentFact", "natInductionGeneralizesDependentFactChain", "generalize(h)", "generalize(h, k)")
 require("Shared Sigma constructor regression", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "(check (constructor 2 rfl)", "(Sigma (n : Nat) (Eq Nat n n))",
-        "(constructor (lam (e : Empty) e) (lam (e : Empty) e))",
-        "(Prop.And Prop.True Prop.True)")
+        "check(constructor(2, rfl)", "Sigma((n: Nat) => Eq(Nat, n, n))",
+        "constructor((e: Empty) => e, (e: Empty) => e)",
+        "Prop.And(Prop.True, Prop.True)")
 require("Shared dependent-pair regression", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "andLeftByObtain", "existsRepackByObtain", "(obtain (hp : p) (hq : q)",
-        "(obtain (w : Nat)", "nestedSigmaObtain", "tripleNestedSigmaObtain",
-        "(obtain (x : Nat) (y : Nat) (h : (Eq Nat x y)) p h)",
-        "(obtain (x : Nat) (y : Nat) (z : Nat)",
-        "inductionGeneralizesObtainedSigmaFacts", "(generalize p m h)")
+        "andLeftByObtain", "existsRepackByObtain", "(hp: p, hq: q) =>",
+        "(w: Nat, hw:", "nestedSigmaObtain", "tripleNestedSigmaObtain",
+        "obtain(p, (x: Nat, y: Nat, h: Eq(Nat, x, y)) => h)",
+        "(x: Nat, y: Nat, z: Nat, h:",
+        "inductionGeneralizesObtainedSigmaFacts", "generalize(p, m, h)")
 require("Shared explicit-application regression", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "andLeftByExplicitApply", "(apply andLeftByObtain p q h)")
+        "andLeftByExplicitApply", "apply(andLeftByObtain, p, q, h)")
 require("Shared convertible-goal regression", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "(change (Sigma (ignored : Prop.True) Prop.True)", "(Prop.And Prop.True Prop.True)")
+        "change(Sigma((ignored: Prop.True) => Prop.True)", "Prop.And(Prop.True, Prop.True)")
 require("Shared equality-rewrite regressions", example,
         "rewriteLeft", "rewriteRight", "rewriteUnderLambda",
-        "(rewrite (Eq Nat x y) h rfl)", "(rewrite-rhs (Eq Nat x y) h rfl)")
+        "rewrite(Eq(Nat, x, y), h, rfl)", "rewriteRhs(Eq(Nat, x, y), h, rfl)")
 require("Shared arbitrary-goal rewrite regression", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "rewritePredicate", "(rewrite (Eq Nat x y) h hy)")
+        "rewritePredicate", "rewrite(Eq(Nat, x, y), h, hy)")
 require("Shared multi-step rewrite regression", logic_example,
         "rewriteChain", "rewriteChainRight",
-        "(rw ((Eq Nat x y) hxy) ((Eq Nat y z) hyz) rfl)",
-        "(rw-rhs ((Eq Nat x y) hxy) ((Eq Nat y z) hyz) rfl)",
-        "rewriteByLocalName", "rewriteRhsByLocalName", "(rw h rfl)", "(rw-rhs h h)")
+        "rw((Eq(Nat, x, y), hxy), (Eq(Nat, y, z), hyz), rfl)",
+        "rwRhs((Eq(Nat, x, y), hxy), (Eq(Nat, y, z), hyz), rfl)",
+        "rewriteByLocalName", "rewriteRhsByLocalName", "rw(h, rfl)", "rwRhs(h, h)")
 require("Shared rewrite-in-hypothesis regression", logic_example,
-        "rwInHypothesis", "rwInHypothesisReverse", "(rw-in hy hxy assumption)", "(rw-in hx hxy assumption)")
+        "rwInHypothesis", "rwInHypothesisReverse", "rwIn(hy, hxy, assumption)", "rwIn(hx, hxy, assumption)")
 require("Shared simplify-in-hypothesis regression", logic_example,
-        "simpInHypothesis", "simpInHypothesisReverse", "(simp-in hx assumption)")
+        "simpInHypothesis", "simpInHypothesisReverse", "simpIn(hx, assumption)")
 require("Shared simp-all regression", logic_example,
-        "simpAllRewritesLocalHypotheses", "simpAllUsesUpdatedHypothesis", "(simp_all)")
+        "simpAllRewritesLocalHypotheses", "simpAllUsesUpdatedHypothesis", "simpAll()")
 require("Shared checked simp regressions", logic_example,
         "simpRewriteChain", "simpRewriteByAssumption", "simpByAssumption",
         "simpUsesLocalRewrite", "simpRepeatsContextPasses", "simpReversesEqualityWhenNeeded",
         "simpCombinesExplicitAndLocalRewrites",
         "simpByContradiction", "simpClosesByAuto",
-        "(simp hxy hyz)", "(simp h)",
-        "(check (simp) (Eq Nat")
+        "simp(hxy, hyz)", "simp(h)",
+        "check(simp()): Eq(Nat")
 require("Shared conjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "(split hp hp)", "andSplit", "Prop.And")
+        "split(hp, hp)", "andSplit", "Prop.And")
 require("Shared disjunction regression", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "(left hp)", "(right hq)", "orLeft", "orRight")
+        "left(hp)", "right(hq)", "orLeft", "orRight")
 require("Shared Sum-cases regression", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "(cases leftCase rightCase)", "orElimSurface", "orElimByCases",
-        "(apply leftCase h)", "(cases (intro rfl) (intro rfl))", "Prop.Or")
+        "cases(leftCase, rightCase)", "orElimSurface", "orElimByCases",
+        "apply(leftCase, h)", "cases(intro(rfl), intro(rfl))", "Prop.Or")
 require("Shared empty-elimination regression", (ROOT / "examples/logic-sugar.mk").read_text(),
-        "(absurd e)", "falseElim", "emptyElimData")
+        "absurd(e)", "falseElim", "emptyElimData")
 require("Nested binder regressions", example,
-        "(intro", "diagonalByInduction", "diagonalByCases", "(Eq Nat n n)")
+        "intro(", "diagonalByInduction", "diagonalByCases", "Eq(Nat, n, n)")
 require("Witness-defined Nat order totality regression", example,
-        "(def leTotal", "(app ih b)", "(cases h", "(app leTotal 2) 5", "(app leTotal 5) 2")
+        "def leTotal:", "app(ih, b)", "cases(h", "app(app(leTotal, 2), 5)", "app(app(leTotal, 5), 2)")
 require("Shared generalized local Nat cases regression", logic_example,
-        "casesGeneralizesObtainedSigmaFacts", "(cases n (generalize p m h)")
+        "casesGeneralizesObtainedSigmaFacts", "cases(n, generalize(p, m, h)")
 require("Shared generalized local Sum cases regression", logic_example,
-        "sumCasesGeneralizesDependentFact", "(cases s (generalize h)")
+        "sumCasesGeneralizesDependentFact", "cases(s, generalize(h)")
 require("Shared generalized local equality cases regression", logic_example,
         "equalityCasesGeneralizesDependentFact", "equalityCasesGeneralizesProofDependentFact",
-        "(casesEq h (generalize k)")
+        "casesEq(h, generalize(k)")
 require("Shared generalized local Unit cases regression", logic_example,
-        "unitCasesGeneralizesDependentFact", "(cases u (generalize h)")
+        "unitCasesGeneralizesDependentFact", "cases(u, generalize(h)")
 require("Exact Rust induction expansion regression", rust,
         "induction_proof_sugar_expands_to_natrec", "assert_eq!(actual, direct)")
 require("Exact Rust cases expansion regression", rust,

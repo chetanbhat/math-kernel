@@ -1,1 +1,1 @@
-(check (Sigma (A : Prop) (Eq Nat zero zero)) Prop)
+check(Sigma((A: Prop) => Eq(Nat, zero, zero))): Prop;

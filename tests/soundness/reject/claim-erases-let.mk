@@ -1,1 +1,1 @@
-(check zero (let (x : Nat := star) Nat))
+check(zero): let x: Nat = star; Nat;

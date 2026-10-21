@@ -87,12 +87,12 @@ carrying a computational witness.
 
 Now we can define what it means for a number $p$ to be *prime*:
 
-```lisp
-(def Prime (pi (p : Nat) (Type 0))
-  (lam (p : Nat)
-    (Sigma (positive : (Lt 1 p))
-      (pi (d : Nat) (pi (dp : (Divides d p))
-        (Sum (Eq Nat d 1) (Eq Nat d p)))))))
+```ts
+def Prime: (p: Nat) => Prop
+  = (p: Nat) => Sigma((positive: Lt(1, p))
+                      => (d: Nat)
+                      => (dp: Divides(d, p))
+                      => Sum(Eq(Nat, d, 1), Eq(Nat, d, p)));
 ```
 
 Let's read this signature:
@@ -240,19 +240,15 @@ To verify the complete theorem, run:
 cargo run -- examples/prime-factorization.mk
 ```
 
-The terminal verifies all 163 declarations sequentially.
-Near the end of the file, concrete certificates verify factorizations for 12
-and 60:
+The terminal verifies all 190 declarations sequentially.
+Near the end of the file, a concrete certificate verifies the factorization
+of 12:
 
-```lisp
-(check (refl Nat (Prod 3 twelveFactors))
-       (Eq Nat (Prod 3 twelveFactors) 12))
-
-(check (refl Nat (Count 3 twelveFactors 2))
-       (Eq Nat (Count 3 twelveFactors 2) 2))
+```ts
+check(refl(Nat, Prod(3, twelveFactors))): Eq(Nat, Prod(3, twelveFactors), 12);
 ```
 
-The first checks that the product of the factors is 12.
+It checks that the product of the factors is 12.
 The second checks that the prime 2 appears with multiplicity 2.
 
 === Code Generation and Untrusted Proofs

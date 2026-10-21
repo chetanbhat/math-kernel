@@ -1,1 +1,1 @@
-(check (succ zero nonexistent) Nat)
+check(succ(zero, nonexistent)): Nat;

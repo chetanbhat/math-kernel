@@ -1,1 +1,1 @@
-(check (refl Unit zero) (Eq Nat zero zero))
+check(refl(Unit, zero)): Eq(Nat, zero, zero);

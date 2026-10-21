@@ -1,1 +1,1 @@
-(check (Sort -1) Prop)
+check(Sort(-1)): Prop;

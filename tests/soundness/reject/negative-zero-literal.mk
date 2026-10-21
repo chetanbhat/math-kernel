@@ -1,1 +1,1 @@
-(check -0 Nat)
+check(-0): Nat;

@@ -1,1 +1,1 @@
-(check (Sort -0) (Type 0))
+check(Sort(-0)): Type(0);

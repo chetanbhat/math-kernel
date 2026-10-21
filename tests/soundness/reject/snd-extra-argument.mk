@@ -1,1 +1,1 @@
-(check (snd (pair (Sigma (_ : Nat) Nat) zero zero) nonexistent) Nat)
+check(snd(pair(Sigma((_: Nat) => Nat), zero, zero), nonexistent)): Nat;

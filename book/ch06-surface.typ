@@ -6,15 +6,15 @@
 Follow one short line of code as it travels from your keyboard all the way into
 the kernel:
 
-```lisp
-(lam (n : Nat) n)
+```ts
+(n: Nat) => n
 ```
 
 The journey has five clean steps:
-1. *Text:* The raw ASCII string in your file: `"(lam (n : Nat) n)"`.
-2. *Tokens:* The lexer chops it into pieces: `(`, `lam`, `(`, `n`, `:`, `Nat`, `)`, `n`, `)`.
-3. *Tree:* The parser nests the parentheses into an S-expression tree—a `lam`
-   form containing a binder `(n : Nat)` and a body `n`.
+1. *Text:* The raw ASCII string in your file: `"(n: Nat) => n"`.
+2. *Tokens:* The lexer chops it into pieces: `(`, `n`, `:`, `Nat`, `)`, `=>`, `n`.
+3. *Tree:* The parser nests the arrow into a binder `(n : Nat)` and a body `n`,
+   desugaring to the same `lam` tree the elaborator consumes.
 4. *Elaboration:* The elaborator walks the tree with a scope stack. When it reaches
    the body `n`, the stack is `[n]`. So `n` becomes `Bound(0)`, producing
    `Lam("n", NatTy, Bound(0))`.
@@ -33,10 +33,12 @@ long before the kernel type checker is even invoked!
 Up to this point, we have focused on internal kernel data structures: syntax
 trees with de Bruijn indices, substitution algorithms, and reduction rules.
 Writing raw syntax trees directly in host code would be cumbersome. Instead,
-users author definitions and proofs in a lightweight surface syntax.
+users author definitions and proofs in a lightweight TypeScript-like surface
+syntax.
 
-This chapter presents the front-end pipeline: the surface syntax, the parser,
-and the *elaborator* that converts human-readable identifiers into indexed core
+This chapter presents the front-end pipeline: the surface syntax, the parser
+(which desugars to the raw tree the elaborator consumes), and the
+*elaborator* that converts human-readable identifiers into indexed core
 terms.
 
 == Design of the Surface Syntax
@@ -45,30 +47,33 @@ When designing a surface syntax for a proof assistant, it is tempting to introdu
 custom mathematical operators, Unicode symbols ($forall$, $exists$, $->$), and
 complex precedence rules.
 
-In our mini-kernel, we deliberately adopt *S-expressions* (symbolic expressions):
+In our mini-kernel, we deliberately adopt a *TypeScript-like* notation with no
+precedence puzzles:
 
-- *Unambiguous structure:* Fully parenthesized prefix expressions eliminate operator
-  precedence and associativity ambiguities.
-- *Prefix notation:* Operations precede their arguments uniformly: `(succ zero)`
-  applies `succ` to `zero`; `(Eq Nat zero zero)` supplies the carrier type and
+- *Calls:* Function application is written `f(a, b)`: `succ(zero)` applies
+  `succ` to `zero`; `Eq(Nat, zero, zero)` supplies the carrier type and
   endpoints to `Eq`.
-- *Auditable implementation:* The parser remains compact and transparent, keeping
+- *Arrows:* `(x: A) => e` is a function in term position and a function type
+  in type position; bare binders `(x, y) => e` introduce names from the goal.
+- *Braces:* `{ zero: ..., succ: ... }` gives named induction/cases branches.
+- *Auditable implementation:* The frontend desugars to one shared tree, keeping
   the trusted base easy to inspect.
 
-There are only three top-level declaration forms in the language:
+There are only three top-level declaration forms in the language, each
+terminated by `;`:
 
-```lisp
-(axiom NAME TYPE)
-(def NAME TYPE BODY)
-(check TERM TYPE)
+```ts
+axiom NAME: TYPE;
+def NAME: TYPE = BODY;
+check(TERM): TYPE;
 ```
 
 Each serves a distinct role:
-- `(axiom NAME TYPE)` introduces an assumed premise. It validates that `TYPE`
+- `axiom NAME: TYPE;` introduces an assumed premise. It validates that `TYPE`
   is a well-formed type, and adds `NAME` to the global environment without a body.
-- `(def NAME TYPE BODY)` defines a named constant. It validates `TYPE`, checks
+- `def NAME: TYPE = BODY;` defines a named constant. It validates `TYPE`, checks
   that `BODY` has that type, and records both in the environment for delta reduction.
-- `(check TERM TYPE)` runs an anonymous test. It validates that `TYPE` is a type,
+- `check(TERM): TYPE;` runs an anonymous test. It validates that `TYPE` is a type,
   type-checks `TERM` against `TYPE`, prints `ok`, and leaves the environment
   unmodified.
 
@@ -83,14 +88,13 @@ with a duplicate-name error.
 
 Create a file called `book-scratch.mk` in the repository root:
 
-```lisp
-; A function, a call, and evidence about the call.
-(def idNat (pi (n : Nat) Nat)
-  (lam (n : Nat) n))
+```ts
+// A function, a call, and evidence about the call.
+def idNat: (n: Nat) => Nat = (n: Nat) => n;
 
-(check (idNat 2) Nat)
+check(idNat(2)): Nat;
 
-(check (refl Nat (idNat 2)) (Eq Nat (idNat 2) 2))
+check(refl(Nat, idNat(2))): Eq(Nat, idNat(2), 2);
 ```
 
 Run the file from the command line:
@@ -102,33 +106,32 @@ cargo run -- book-scratch.mk
 The output displays three confirmations:
 
 ```text
-ok
-ok
-ok
+1: ok def idNat
+2: ok check
+3: ok check
 ```
 
 Let's trace each declaration:
-1. The first validates `(pi (n : Nat) Nat)`, checks that `(lam (n : Nat) n)` has
+1. The first validates `(n: Nat) => Nat`, checks that `(n: Nat) => n` has
    that type, and registers `idNat`.
 2. The second applies `idNat` to `2` and confirms the result has type `Nat`.
-3. The third checks that `(refl Nat (idNat 2))` proves `Eq Nat (idNat 2) 2`.
+3. The third checks that `refl(Nat, idNat(2))` proves `Eq(Nat, idNat(2), 2)`.
    The kernel unrolls `idNat` by delta reduction, beta-reduces the application,
    and confirms that both endpoints compute to `2`.
 
 Additional surface syntax conventions include:
-- Semicolons (`;`) denote comments extending to the end of the line.
+- Double slashes (`//`) denote comments extending to the end of the line.
 - Decimal integer literals (such as `2`) elaborate to compact `NatLit` nodes
   capped at `MAX_NAT_LITERAL = 10_000_000`, checking in $O(1)$ memory while
   converting identically to explicit successor chains.
 
-== Currying and Multi-Argument Application
+== Calls and Multi-Argument Application
 
-In our surface syntax, you can write multi-argument function calls in natural
-curried style:
+In our surface syntax, you write multi-argument function calls directly:
 
-```lisp
-(idNat 2)       ; expands to (app idNat 2)
-(add m n)       ; expands to (app (app add m) n)
+```ts
+idNat(2)       // applies idNat to 2
+add(m, n)      // applies add to m, then the result to n
 ```
 
 Under the hood, every multi-argument call is just nested single-argument `app`
@@ -151,7 +154,7 @@ it ensures that elaboration remains transparent and fully deterministic.
 Let's watch how the elaborator translates friendly variable names into de Bruijn
 indices.
 
-Take the nested function `(lam (x : Nat) (lam (y : Nat) x))`.
+Take the nested function `(x: Nat) => (y: Nat) => x`.
 As the elaborator walks down into the AST, it maintains a *scope stack* of
 names:
 
@@ -193,20 +196,20 @@ local distances and global constants keeps your programs completely safe.
 == Diagnostics and Exit Codes
 
 When an error occurs during checking, the CLI reports the location and nature
-of the mismatch. Consider introducing an intentional error:
+of the mismatch. Append an intentional error to `book-scratch.mk`:
 
-```lisp
-(check (idNat star) Nat)
+```ts
+check(idNat(star)): Nat;
 ```
 
 Run it with `cargo run -- book-scratch.mk`.
-Instead of an `ok`, the compiler prints:
+Instead of a fourth `ok`, the compiler prints:
 
 ```text
-book-scratch.mk: line 4: type mismatch: inferred Unit but expected Nat
+error: declaration 4: type mismatch: inferred Unit but expected Nat
 ```
 
-The error tells you the exact declaration number and line where the discrepancy
+The error tells you the exact declaration number where the discrepancy
 occurred. It explains what type was synthesized (`Unit`, because `star : Unit`)
 and what type the function demanded (`Nat`).
 
@@ -216,13 +219,13 @@ The CLI uses Unix standard exit codes:
 - *Exit 2:* File not found or command-line usage error.
 
 #checkpoint[
-Does the fact that an S-expression parses into a valid tree mean that it is
+Does the fact that a source file parses into a valid tree mean that it is
 well-typed?
 
-*Answer:* Not at all! Parsing only verifies that your parentheses match.
-Elaboration resolves names into de Bruijn indices, and only then does the kernel
-validate that the types and terms follow the mathematical rules.
+*Answer:* Not at all! Parsing only verifies that the calls, arrows, and braces
+nest correctly. Elaboration resolves names into de Bruijn indices, and only then
+does the kernel validate that the types and terms follow the mathematical rules.
 ]
 
-Sources: Check out `src/syntax.rs` and `src/main.rs`;
-or `csharp/Syntax.cs` and `csharp/Program.cs`.
+Sources: Check out `src/ts_syntax.rs`, `src/syntax.rs`, and `src/main.rs`;
+or `csharp/TsSyntax.cs` and `csharp/Program.cs`.

@@ -1,1 +1,1 @@
-(check zero ((lam (x : Nat) Nat) nonexistent))
+check(zero): ((x: Nat) => Nat, nonexistent);
