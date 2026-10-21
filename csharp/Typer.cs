@@ -403,7 +403,7 @@ public static class Typer
         Term.Sort(var n) => $"(Sort {n})",
         Term.Bound(var i) => i >= 0 && i < names.Count ? names[names.Count - 1 - i] : $"${i}",
         Term.Const(var n) => n,
-        Term.App(var f, var a) => $"(app {PpRec(f, names)} {PpRec(a, names)})",
+        Term.App(var f, var a) => $"{PpRec(f, names)}({PpRec(a, names)})",
         Term.Lam(var x, var d, var b) => PpBinder("lam", x, d, b, names),
         Term.Pi(var x, var d, var b) => PpBinder("pi", x, d, b, names),
         Term.Let(var x, var ty, var v, var b) => PpLet(x, ty, v, b, names),
@@ -442,7 +442,7 @@ public static class Typer
         names.Add(x);
         string bs = PpRec(b, names);
         names.RemoveAt(names.Count - 1);
-        return $"({head} ({x} : {ds}) {bs})";
+        return $"{head}(({x}: {ds}) => {bs})";
     }
 
     private static string PpLet(string x, Term ty, Term v, Term b, List<string> names)
@@ -452,7 +452,7 @@ public static class Typer
         names.Add(x);
         string bs = PpRec(b, names);
         names.RemoveAt(names.Count - 1);
-        return $"(let ({x} : {ts} := {vs}) {bs})";
+        return $"let {x}: {ts} = {vs}; {bs}";
     }
 
     private static string PpSigma(Term a, Term b, List<string> names)
@@ -461,6 +461,6 @@ public static class Typer
         names.Add("_");
         string body = PpRec(b, names);
         names.RemoveAt(names.Count - 1);
-        return $"(Sigma (_ : {head}) {body})";
+        return $"Sigma((_: {head}) => {body})";
     }
 }

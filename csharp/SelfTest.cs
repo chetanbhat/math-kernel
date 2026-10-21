@@ -1005,6 +1005,22 @@ def ringTacticPower64: (a: Nat) => Eq(Nat, Pow(a, 64), mul(Pow(a, 32), Pow(a, 32
             }
         }));
 
+        ExpectOk("pp_prints_ts_shaped_terms", () =>
+        {
+            static void RequirePp(Term term, string expected)
+            {
+                string actual = Typer.Pp(term);
+                if (actual != expected)
+                    throw new KernelException($"pp mismatch: got `{actual}`, want `{expected}`");
+            }
+            RequirePp(new Term.Lam("n", new Term.NatTy(), new Term.Bound(0)), "lam((n: Nat) => n)");
+            RequirePp(new Term.Pi("n", new Term.NatTy(), new Term.NatTy()), "pi((n: Nat) => Nat)");
+            RequirePp(new Term.App(new Term.App(new Term.Const("f"), new Term.Zero()), new Term.Zero()), "f(zero)(zero)");
+            RequirePp(new Term.Let("x", new Term.NatTy(), new Term.Zero(), new Term.Bound(0)), "let x: Nat = zero; x");
+            RequirePp(new Term.Sigma(new Term.NatTy(), new Term.Bound(0)), "Sigma((_: Nat) => _)");
+            RequirePp(new Term.Bound(5), "$5");
+        });
+
         ExpectOk("nat_literal_cap_boundary", () =>
         {
             Syntax.ElaborateSource("check(10000000): Nat;\n");

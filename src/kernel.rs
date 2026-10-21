@@ -1011,20 +1011,20 @@ fn pp_rec(t: &Term, names: &mut Vec<String>) -> String {
             }
         }
         Term::Const(n) => n.clone(),
-        Term::App(f, a) => format!("(app {} {})", pp_rec(f, names), pp_rec(a, names)),
+        Term::App(f, a) => format!("{}({})", pp_rec(f, names), pp_rec(a, names)),
         Term::Lam(x, d, b) => {
             let ds = pp_rec(d, names);
             names.push(x.clone());
             let bs = pp_rec(b, names);
             names.pop();
-            format!("(lam ({x} : {ds}) {bs})")
+            format!("lam(({x}: {ds}) => {bs})")
         }
         Term::Pi(x, d, b) => {
             let ds = pp_rec(d, names);
             names.push(x.clone());
             let bs = pp_rec(b, names);
             names.pop();
-            format!("(pi ({x} : {ds}) {bs})")
+            format!("pi(({x}: {ds}) => {bs})")
         }
         Term::Let(x, ty, v, b) => {
             let ts = pp_rec(ty, names);
@@ -1032,7 +1032,7 @@ fn pp_rec(t: &Term, names: &mut Vec<String>) -> String {
             names.push(x.clone());
             let bs = pp_rec(b, names);
             names.pop();
-            format!("(let ({x} : {ts} := {vs}) {bs})")
+            format!("let {x}: {ts} = {vs}; {bs}")
         }
         Term::NatTy => "Nat".to_string(),
         Term::Zero => "zero".to_string(),
@@ -1078,7 +1078,7 @@ fn pp_rec(t: &Term, names: &mut Vec<String>) -> String {
             names.push("_".to_string());
             let bs = pp_rec(b, names);
             names.pop();
-            format!("(Sigma (_ : {as_}) {bs})")
+            format!("Sigma((_: {as_}) => {bs})")
         }
         Term::Pair(s, a, b) => format!(
             "(pair {} {} {})",

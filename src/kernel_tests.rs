@@ -837,6 +837,38 @@ fn mismatch_errors_truncate_deep_types() {
 }
 
 #[test]
+fn pp_prints_ts_shaped_terms() {
+    // The pretty-printer speaks surface shapes: calls apply, binders use
+    // arrows, and lam/pi stay distinct through the escape forms.
+    assert_eq!(pp(&lam_id_nat()), "lam((n: Nat) => n)");
+    assert_eq!(
+        pp(&Term::Pi("n".to_string(), Box::new(Term::NatTy), Box::new(Term::NatTy))),
+        "pi((n: Nat) => Nat)"
+    );
+    assert_eq!(
+        pp(&Term::App(
+            Box::new(Term::App(Box::new(Term::Const("f".to_string())), Box::new(Term::Zero))),
+            Box::new(Term::Zero)
+        )),
+        "f(zero)(zero)"
+    );
+    assert_eq!(
+        pp(&Term::Let(
+            "x".to_string(),
+            Box::new(Term::NatTy),
+            Box::new(Term::Zero),
+            Box::new(Term::Bound(0))
+        )),
+        "let x: Nat = zero; x"
+    );
+    assert_eq!(
+        pp(&Term::Sigma(Box::new(Term::NatTy), Box::new(Term::Bound(0)))),
+        "Sigma((_: Nat) => _)"
+    );
+    assert_eq!(pp(&Term::Bound(5)), "$5");
+}
+
+#[test]
 fn variable_operations_agree_with_name_resolution() {
     use crate::syntax::{elab_term, RawDecl};
     fn named(source: &str, scope: &[&str]) -> Term {
