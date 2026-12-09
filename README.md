@@ -35,10 +35,9 @@ A C# port lives in [`csharp`](csharp) (`net8.0`, no external packages)
 and checks the same `examples/*.mk` files with byte-identical output;
 see [`csharp/README.md`](csharp/README.md).
 
-The literate companion to all of it is [the Mini-Kernel
-book](book/book.typ) (Typst sources; build with `typst compile
-book/book.typ book/mini-kernel.pdf`), which derives every rule
-step by step in prose, Rust, and C#.
+[The Mini-Kernel Book (PDF)](book/mini-kernel.pdf) derives every rule
+step by step in prose, Rust, and C#. To rebuild the book from its
+[Typst source](book/book.typ), run `typst compile book/book.typ book/mini-kernel.pdf`.
 
 The book starts with ordinary functions and builds up to proofs, with
 worked computation traces, answered checkpoints, and guided exercises.

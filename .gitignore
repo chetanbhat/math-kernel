@@ -6,9 +6,6 @@
 csharp/[Bb]in/
 csharp/[Oo]bj/
 
-# Typst book output (rebuilt with `typst compile book/book.typ book/mini-kernel.pdf`)
-book/mini-kernel.pdf
-
 # OS / editor leftovers
 .DS_Store
 *~
